@@ -245,3 +245,49 @@ public enum IndividualTraining {
             oopRole: oopRole, oopRoleIsTheTactics: oopRole.name == assignment.oopRole.name, worthMost: Array(worthMost))
     }
 }
+
+/// A focus the owner has moved on from for a player, with its attributes' values on the day he did.
+public struct SpentFocusValues: Equatable, Sendable {
+    public let focus: String
+    public let values: [Attribute: Int]
+
+    public init(focus: String, values: [Attribute: Int]) {
+        self.focus = focus
+        self.values = values
+    }
+}
+
+/// A focus moved on from that is offered again: the attribute that fell, from what to what.
+public struct FocusOfferedAgain: Equatable, Codable, Sendable {
+    public let focus: String
+    public let attribute: Attribute
+    public let was: Int
+    public let now: Int
+
+    public init(focus: String, attribute: Attribute, was: Int, now: Int) {
+        self.focus = focus
+        self.attribute = attribute
+        self.was = was
+        self.now = now
+    }
+}
+
+extension IndividualTraining {
+    /// The focuses of `spent` that are offered again, in its order: those with an attribute now at least
+    /// `spentFocusReturnDrop` below its kept value, each naming the first such attribute in the catalogue's order for
+    /// the focus. Players' reports name a long injury that cost physical attributes as the one case in which a focus the
+    /// staff said to end pays again. A focus not in the catalogue, an attribute with no kept value and one the player
+    /// lacks are never a reason.
+    public static func offeredAgain(_ player: Player, spent: [SpentFocusValues], training: TrainingCatalog,
+                                    parameters: EngineParameters) -> [FocusOfferedAgain] {
+        let drop = parameters.spentFocusReturnDrop.value
+        return spent.compactMap { entry in
+            guard let focus = training.focuses.first(where: { $0.name == entry.focus }) else { return nil }
+            for attribute in focus.attributes {
+                guard let was = entry.values[attribute], let now = player.attributes[attribute] else { continue }
+                if was - now >= drop { return FocusOfferedAgain(focus: entry.focus, attribute: attribute, was: was, now: now) }
+            }
+            return nil
+        }
+    }
+}

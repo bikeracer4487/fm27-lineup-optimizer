@@ -386,4 +386,57 @@ import Testing
         #expect(focuses == ["Quickness": 22, "GK Shot Stopping": 1])
         #expect(r.advice.allSatisfy { $0.focus.worth > 0 && !$0.worthMost.isEmpty })
     }
+
+    // MARK: A spent focus offered again
+
+    /// The fixture's first outfield player with Jumping Reach and Strength set as given.
+    func resistancePlayer(jumping: Int, strength: Int) throws -> Player {
+        var player = try #require(try squad().first { !$0.positionsText.contains("GK") })
+        player.attributes[.jumpingReach] = jumping
+        player.attributes[.strength] = strength
+        return player
+    }
+
+    func spentResistance(jumping: Int, strength: Int) -> [SpentFocusValues] {
+        [SpentFocusValues(focus: "Resistance", values: [.jumpingReach: jumping, .strength: strength])]
+    }
+
+    @Test func aDropOfOneDoesNotBringAFocusBackAndADropOfTwoDoes() throws {
+        let one = try resistancePlayer(jumping: 12, strength: 10)
+        #expect(IndividualTraining.offeredAgain(one, spent: spentResistance(jumping: 12, strength: 11), training: training,
+                                                parameters: .fm27).isEmpty)
+        let two = try resistancePlayer(jumping: 12, strength: 9)
+        #expect(IndividualTraining.offeredAgain(two, spent: spentResistance(jumping: 12, strength: 11), training: training,
+                                                parameters: .fm27)
+            == [FocusOfferedAgain(focus: "Resistance", attribute: .strength, was: 11, now: 9)])
+    }
+
+    @Test func theFirstFallenAttributeInTheFocusesOrderIsNamed() throws {
+        let player = try resistancePlayer(jumping: 9, strength: 8)
+        let first = try #require(training.focuses.first { $0.name == "Resistance" }?.attributes.first)
+        let found = IndividualTraining.offeredAgain(player, spent: spentResistance(jumping: 12, strength: 11),
+                                                    training: training, parameters: .fm27)
+        #expect(found.map(\.attribute) == [first])
+    }
+
+    @Test func aFocusNotInTheCatalogueOrWithoutValuesIsNeverOfferedAgain() throws {
+        let player = try resistancePlayer(jumping: 1, strength: 1)
+        let spent = [SpentFocusValues(focus: "Nonsense", values: [.strength: 20]),
+                     SpentFocusValues(focus: "Quickness", values: [:])]
+        #expect(IndividualTraining.offeredAgain(player, spent: spent, training: training, parameters: .fm27).isEmpty)
+    }
+
+    @Test func aRiseNeverBringsAFocusBack() throws {
+        let player = try resistancePlayer(jumping: 16, strength: 16)
+        #expect(IndividualTraining.offeredAgain(player, spent: spentResistance(jumping: 12, strength: 11), training: training,
+                                                parameters: .fm27).isEmpty)
+    }
+
+    @Test func theDropIsAParameter() throws {
+        var parameters = EngineParameters.fm27
+        parameters.spentFocusReturnDrop = Parameter(1, .derived, source: "test")
+        let one = try resistancePlayer(jumping: 12, strength: 10)
+        #expect(IndividualTraining.offeredAgain(one, spent: spentResistance(jumping: 12, strength: 11), training: training,
+                                                parameters: parameters).count == 1)
+    }
 }

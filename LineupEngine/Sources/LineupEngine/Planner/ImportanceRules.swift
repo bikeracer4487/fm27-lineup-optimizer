@@ -329,10 +329,10 @@ public enum ImportanceRules {
         switch context.importance {
         case .high: return []
         case .medium:
-            from = parameters.retrainingFromFamiliarityMedium.value
+            from = parameters.retrainingLines.value.fromMedium
             factor = parameters.retrainingFactorMedium.value
         case .low, .sharpness:
-            from = parameters.retrainingFromFamiliarity.value
+            from = parameters.retrainingLines.value.fromLow
             factor = parameters.retrainingFactorLow.value
         }
         guard factor != 1 else { return [] }
@@ -340,7 +340,7 @@ public enum ImportanceRules {
         for item in context.retraining where item.player == player.id
             && (item.position == assignment.ipPosition || item.position == assignment.oopPosition) {
             guard let familiarity = player.familiarity[item.position],
-                  familiarity >= from, familiarity < parameters.retrainingUntilFamiliarity.value else { continue }
+                  familiarity >= from, familiarity < parameters.retrainingLines.value.until else { continue }
             found.append((item.position, Adjustment(
                 kind: .retraining, factor: factor,
                 reason: "Retraining at \(PositionText.plain(item.position)) (familiarity \(familiarity)): favoured for match experience there (×\(Display.twoDecimals(factor)))")))

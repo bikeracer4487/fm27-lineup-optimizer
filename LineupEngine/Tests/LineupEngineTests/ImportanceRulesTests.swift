@@ -984,9 +984,7 @@ import Testing
         #expect(factor(19, .low) == 1.15)
         #expect(factor(20, .low) == nil)
         #expect(factor(12, .high) == nil)
-        #expect(EngineParameters.fm27.retrainingFromFamiliarity.value == 1)
-        #expect(EngineParameters.fm27.retrainingFromFamiliarityMedium.value == 10)
-        #expect(EngineParameters.fm27.retrainingUntilFamiliarity.value == 20)
+        #expect(EngineParameters.fm27.retrainingLines.value == RetrainingLines(fromLow: 1, fromMedium: 10, until: 20))
     }
 
     @Test func anOutOfPossessionPositionCounts() {

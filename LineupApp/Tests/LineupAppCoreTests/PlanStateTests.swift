@@ -1403,7 +1403,7 @@ import Testing
         let id = fixture.id
         let tactic = try #require(model.primaryTactic).tactic
         let parameters = EngineParameters.fm27
-        let range = parameters.retrainingFromFamiliarity.value..<parameters.retrainingUntilFamiliarity.value
+        let range = parameters.retrainingLines.value.fromLow..<parameters.retrainingLines.value.until
         // A player who can play, fixed in a slot whose in-possession position he knows well enough to be favoured there.
         var found: (slot: SlotID, player: PlayerID, position: Position)?
         search: for assignment in try tactic.assignments(catalog: model.catalog) {

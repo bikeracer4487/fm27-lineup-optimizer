@@ -62,15 +62,18 @@ import Testing
         let lines = AdvisorText.individualTrainingLines
         #expect(lines.count == 6)
         #expect(lines[5] == "When your staff recommend ending a player's individual training, as unlikely to bring further "
-            + "improvement, list the hidden players and press Change focus: the next best focus is advised, which may be none.")
+            + "improvement, list the hidden players and press Change focus: the next best focus is advised, which may be none. "
+            + "A focus moved on from is offered again if one of its attributes falls by 2 or more from where it stood, as "
+            + "after a long injury.")
         #expect(lines[0].contains("worth most to his rating"))
         #expect(lines.contains { $0.contains("not measured") })
         #expect(lines.contains { $0.contains("Out of Possession") && $0.contains("FM26") })
         #expect(lines[2] == "An outfield player is always given a named role: the game may not count him at the position "
             + "you mean, so \"Playing position\" could train another role. A goalkeeper plays one position, and is set to it.")
         #expect(lines[4] == "This app cannot read what is set in the game. Press Set when a player's training is as "
-            + "advised: he is then hidden until the advice for him changes, he moves to another squad, or an import finds "
-            + "him out on loan, after which he is listed when he is back.")
+            + "advised: he is then hidden until the advice for him changes, an import finds him out on loan, or he joins or "
+            + "leaves the club's own players by a loan (the game clears his training then). A move between your squads "
+            + "keeps it.")
     }
 
     @Test func theFocusesMovedOnFromAreListed() {
@@ -100,5 +103,18 @@ import Testing
         moved.ipRolePosition = .defenderRight
         #expect(AdvisorText.changedSinceSet(now, was: moved)
             == "Changed since you set him: In Possession role (was Wide Centre-Back under right back).")
+    }
+
+    @Test func aFocusOfferedAgainIsSaidWithTheAttributeAndBothValues() {
+        #expect(AdvisorText.focusOfferedAgain(FocusOfferedAgain(focus: "Resistance", attribute: .strength, was: 12, now: 9))
+            == "Strength fell from 12 to 9 since Resistance was ended: it is offered again.")
+    }
+
+    @Test func thePassageSaysAMoveKeepsASettingAndALoanChangeEndsIt() {
+        let lines = AdvisorText.individualTrainingLines
+        #expect(lines[4].contains("A move between your squads keeps it."))
+        #expect(lines[4].contains("joins or leaves the club's own players by a loan"))
+        #expect(!lines[4].contains("he moves to another squad"))
+        #expect(lines[5].contains("falls by 2 or more"))
     }
 }

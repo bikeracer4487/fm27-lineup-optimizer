@@ -1,14 +1,14 @@
 /// The individual training advice in words.
 extension AdvisorText {
     /// The tab's passage: what the advice is, what it rests on and what the app cannot see.
-    public static let individualTrainingLines = [
+    public static var individualTrainingLines: [String] { [
         "For each player: the focus and the two roles whose attributes are worth most to his rating at the slot named, above what an average attribute is worth to him.",
         "A focus moves a player's growth toward its attributes and does not add to it (FM27, one tester's young players). That the attributes the game's training screen marks are the ones trained is not measured, and nor is how fast anything grows; age is not counted.",
         "An outfield player is always given a named role: the game may not count him at the position you mean, so \"Playing position\" could train another role. A goalkeeper plays one position, and is set to it.",
         "The game marks no attributes for an Out of Possession role. The advice takes it to train the role's attributes, as Sports Interactive's FM26 guidance has it, and keeps to the roles of his position.",
-        "This app cannot read what is set in the game. Press Set when a player's training is as advised: he is then hidden until the advice for him changes, he moves to another squad, or an import finds him out on loan, after which he is listed when he is back.",
-        "When your staff recommend ending a player's individual training, as unlikely to bring further improvement, list the hidden players and press Change focus: the next best focus is advised, which may be none.",
-    ]
+        "This app cannot read what is set in the game. Press Set when a player's training is as advised: he is then hidden until the advice for him changes, an import finds him out on loan, or he joins or leaves the club's own players by a loan (the game clears his training then). A move between your squads keeps it.",
+        "When your staff recommend ending a player's individual training, as unlikely to bring further improvement, list the hidden players and press Change focus: the next best focus is advised, which may be none. A focus moved on from is offered again if one of its attributes falls by \(EngineParameters.fm27.spentFocusReturnDrop.value) or more from where it stood, as after a long injury.",
+    ] }
 
     /// The game's name for training the role the tactic gives the player.
     public static let playingPosition = "Playing position"
@@ -59,6 +59,11 @@ extension AdvisorText {
         }
         if was.oopRole != now.oopRole { parts.append("Out of Possession role (was \(was.oopRole))") }
         return parts.isEmpty ? nil : "Changed since you set him: \(nameList(parts))."
+    }
+
+    /// "Strength fell from 12 to 9 since Resistance was ended: it is offered again."
+    public static func focusOfferedAgain(_ r: FocusOfferedAgain) -> String {
+        "\(r.attribute.rawValue) fell from \(r.was) to \(r.now) since \(r.focus) was ended: it is offered again."
     }
 
     /// "Moved on from Quickness and Resistance": the focuses the owner has said to move on from for a player, in the

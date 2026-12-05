@@ -629,16 +629,15 @@ public struct EngineParameters: Sendable {
     /// Factor on the value, in a low or sharpness fixture, of a player the owner has marked to sell or to loan out;
     /// 1 switches the rule off.
     public var shopWindowFactor: Parameter<Double>
-    /// Lowest familiarity at which a retrainee is favoured in a low or sharpness fixture.
-    public var retrainingFromFamiliarity: Parameter<Int>
-    /// Lowest familiarity at which a retrainee is favoured in a medium fixture.
-    public var retrainingFromFamiliarityMedium: Parameter<Int>
-    /// Familiarity at and above which a retrainee is no longer favoured.
-    public var retrainingUntilFamiliarity: Parameter<Int>
+    /// The familiarities between which a retrainee is favoured in a low, sharpness or medium fixture.
+    public var retrainingLines: Parameter<RetrainingLines>
     /// Factor on a retrainee's value in a low or sharpness fixture.
     public var retrainingFactorLow: Parameter<Double>
     /// Factor on a retrainee's value in a medium fixture.
     public var retrainingFactorMedium: Parameter<Double>
+    /// How far, in displayed points, one attribute of a focus the owner has moved on from must fall below where it
+    /// stood that day for the focus to be offered again.
+    public var spentFocusReturnDrop: Parameter<Int>
     /// How many recent starts in one slot count as holding it.
     public var stabilityAnchorRun: Parameter<Int>
     /// Bonus, at stability 1, for having held the slot for the whole anchor run.
@@ -1039,11 +1038,16 @@ public struct EngineParameters: Sendable {
                 1.03, .derived,
                 source: "this design's size, a tie-breaker: no test in any version shows that playing a player brings offers "
                     + "(docs/Research/fm27-playing-time-and-transfer-interest.md, docs/Research/fm27-selling-and-loans.md)"),
-            retrainingFromFamiliarity: Parameter(1, .derived, source: retrainingLinesSource),
-            retrainingFromFamiliarityMedium: Parameter(10, .derived, source: retrainingLinesSource),
-            retrainingUntilFamiliarity: Parameter(20, .derived, source: retrainingLinesSource),
+            retrainingLines: Parameter(RetrainingLines(fromLow: 1, fromMedium: 10, until: 20), .derived,
+                                       source: retrainingLinesSource),
             retrainingFactorLow: Parameter(1.15, .carriedOverFM26, source: retrainingSource),
             retrainingFactorMedium: Parameter(1.08, .carriedOverFM26, source: retrainingSource),
+            spentFocusReturnDrop: Parameter(
+                2, .derived,
+                source: "docs/superpowers/specs/2026-12-05-fm27-individual-training-moves-loans-and-spent-focuses-design.md: "
+                    + "a single displayed point can be one step of the game's finer scale, and four of the owner's players lost "
+                    + "one point after their message with no known injury; players' reports name a long injury as the case in "
+                    + "which a spent focus pays again. This design's call of 5 December 2026, the owner's to change"),
             stabilityAnchorRun: Parameter(
                 3, .derived, source: "rescaled from ui/api/stability.py (branch customizable-tactics); three matches running counts as holding a slot"),
             stabilityAnchorBonus: Parameter(
