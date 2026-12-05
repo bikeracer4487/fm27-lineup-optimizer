@@ -190,6 +190,29 @@ The same screenshots settle the colour of an attribute that is in both the role 
 
 Several older fm-arena test threads no longer open, and their figures above this line are not used. The app now keeps what is needed to measure this on the owner's own save: the game's date when a player is set, and his attributes at each import after it (`docs/notes/app.md`, "Individual training").
 
+### When the staff say to end a focus (searched and measured 5 December 2026)
+
+The owner asked whether a focus the staff say to end can become worth setting again, and whether the wordings mean different things. Three wordings he saw in FM27: "I would recommend ending [his] individual resistance training as I believe it's unlikely to lead to any further improvement in his strength and jumping"; "[He] isn't seeing any results from his individual endurance training now and it should stop as soon as possible"; "We need to end [his] individual resistance training because it's no longer serving any notable purpose."
+
+**Nothing authoritative was found.** No Sports Interactive statement, no controlled test and no published game text says what triggers these messages or whether the wordings differ. None of the three FM27 wordings was found online. The Sports Interactive forums and fm-arena refused the fetches, so what is said of them below comes from search summaries, not the pages. All of it is players' reports and opinion:
+
+- **They come for young players far below any ceiling.** An FM26 bug report has players of 16 to 19 told to stop because they are "unlikely to improve further" or "showing no improvement", one with Strength 5 and about four-star potential.\[15\] An FM24 report has the same member of staff suggest a focus and, "3 days later", say to remove it because "it is not producing any results".\[16\]
+- **"No longer a weakness" came with no change in the attributes** in FM22 and FM23 reports.\[17\] An FM27 guide says the advice flags a focus to stop "once the weaknesses a programme targets are no longer weaknesses",\[2\] without a source.
+- **Jumping Reach is said to be capped by height.** Players of earlier versions report a message that additional focus "cannot increase jumping any further", and that when it does rise it is "often just one point before the same message returns".\[18\] That is the one ceiling with a steady explanation, and it fits the first wording, but nothing tests it.
+- **A split the wordings may follow, unproven:** a ceiling ("unlikely to lead to any further improvement"), no progress lately ("isn't seeing any results"), and no longer a weakness ("no longer serving any notable purpose").
+- **The check seems to run again over time,** from the report that the message returns after a one-point rise and the report of staff swinging between suggesting a focus and ending it. **The one case named in which a spent focus is worth setting again** is after a long injury has cost a player physical attributes (a Steam reply, opinion).
+
+**The owner's save, measured.** On 5 December 2026 the app held 45 focuses ruled out for 24 players, between 12 January and 24 July 2030 in the game, each with the date he pressed Change focus (about the day of the message). Set beside the app's readings and its import snapshots:
+
+- **Which focuses:** Quickness 21, Resistance 14, Endurance 6, GK Shot Stopping 3, Agility and Balance 1. Every one is a physical focus or a goalkeeper's, the kind the app advises most.
+- **Nobody was at his potential.** Current ability was 7 to 77 below potential; the players were 16 to 25.
+- **The attributes were often modest.** An 18-year-old was told to stop Resistance with Jumping Reach 6 and Strength 4; a 24-year-old with 8 and 9.
+- **Some came quickly.** Resistance was ended after 7 to 17 days for five players. One of them rose a point in Strength in his two weeks on it.
+- **Little moved during a focus.** Over runs of one to seven months, the focus's attributes rose 0 or 1 displayed point in nearly every case.
+- **Little moved after.** In the one to six months since each message, the attributes stayed level, except three up by a point and four down by a point (Strength, Work Rate, Pace and Reflexes), with no injury known.
+
+**What follows, and what the app does.** The messages do not mean an attribute has reached 20 or the player his potential, and nothing says what each wording means. In this save a ruled-out focus has not started paying again on its own. The owner chose on 5 December 2026 to keep a ruled-out focus out unless one of its attributes falls by 2 or more from where it stood when it was ruled out, the injury case (`docs/superpowers/specs/2026-12-05-fm27-individual-training-moves-loans-and-spent-focuses-design.md`).
+
 ## 5. The focuses and roles beside the app's attribute weights
 
 The standard rating profile's base weights (harvestgreen22's four-tactic test) for the attributes each option marks. Higher means the option marks attributes the rating values more. This says nothing about how fast an attribute grows, what it costs in ability, or the player's age.
@@ -304,6 +327,7 @@ The mean weight of each role's key and preferable attributes, from the owner's r
 - Sports Interactive publishes no list of what a focus or a role trains.
 - The owner's screenshots show two players on one setting each; the other focuses and roles are his spoken reading, not seen.
 - For the online check of the three open points, sortitoutsi's two FM26 pages, the Sports Interactive forum thread on FM26 roles and three other pages refused the request; what is said of them above comes from search summaries, not the pages.
+- For the search of 5 December 2026 on the end-of-focus messages, the Sports Interactive forums and fm-arena refused every fetch and a Wayback Machine copy was not tried further; what is said of them comes from search summaries, and their quotes should be checked in a browser before they are relied on.
 
 ## Sources
 
@@ -321,3 +345,7 @@ The mean weight of each role's key and preferable attributes, from the owner's r
 12. [Football Manager 2026 player roles (FM Scout, October 2025)](https://www.fmscout.com/a-football-manager-2026-player-roles.html): role names by group, before release.
 13. [We were wrong about training (FM Projects, 9 February 2025)](https://fmprojects.substack.com/p/we-were-wrong-about-training): a second-hand account of an fm-arena test of FM24's time; its per-season figures are in images that were not read.
 14. [FM20 development guide and training schedules (FM Scout, RDF Tactics)](https://www.fmscout.com/a-fm20-development-guide-and-training-schedules.html): when to change a focus, as opinion.
+15. [Incorrect Individual Training Advice for Young Players (FM26 bug tracker, r36599, 1 November 2025)](https://community.sports-interactive.com/bugtracker/previous-versions/1644_football-manager-26-bugs-tracker/all-other-issues/incorrect-individual-training-advice-for-young-players-r36599/): seen as a search summary.
+16. [Individual Training Staff Suggestions (FM24 Early Access bug tracker, r16489)](https://community.sigames.com/bugtracker/football-manager-2024-early-access-bugs-tracker/finances-training-medical-and-development-centres/individual-training-staff-suggestions-r16489/): seen as a search summary.
+17. ["No longer a weakness" advice (FM22 bug tracker, r2505)](https://community.sigames.com/bugtracker/football-manager-2022-bugs-forum/medical-and-development-centre-training-and-finances/no-longer-a-weakness-advice-when-training-playersweaknesses-r2505/) and [its FM23 thread](https://community.sigames.com/forums/topic/569891-is-no-longer-a-weakness-in-his-game-feedback-on-individual-training-is-still-broken/): seen as search summaries.
+18. [Additional focus training cannot increase jumping any further (Sports Interactive forum)](https://community.sports-interactive.com/forums/topic/575464-additional-focus-training-cannot-increase-jumping-any-further/) and [Jumping reach doesn't improve on newgens](https://community.sports-interactive.com/forums/topic/557146-jumping-reach-doesnt-improve-on-newgens/): opinion, seen as search summaries.

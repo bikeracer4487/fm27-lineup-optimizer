@@ -559,3 +559,16 @@ Recovery and sharpness between matches, jadedness's effect on recovery and injur
 - **Change:** none until it is run; the Loans tab labels its thresholds carried over from FM24 until then.
 
 **Built on 4 December 2026:** P32 (the Loans tab) and P33's first part (Player Removal's "Loan for matches" now comes from the Loans advice, `docs/superpowers/plans/2026-12-04-fm27-loans-tab.md`). Still open: P33's second part (the planner's favour to young players counting only full games at 18 and under), P34 and P35.
+
+## From the research on the staff's end-of-focus messages (5 December 2026)
+
+The research is in `docs/Research/fm27-individual-training-focuses-and-roles.md`, "When the staff say to end a focus": no source says what triggers the messages, and in the owner's save a ruled-out focus has not started paying again on its own.
+
+**P36. A ruled-out focus comes back after a drop (decided 5 December 2026).**
+- **Now:** a focus ruled out with Change focus stays out until Offer again, or until the player is in no squad.
+- **Evidence:** players' reports name one case in which a spent focus is worth setting again, a long injury that cost physical attributes; the owner's save shows single-point moves either way with no injury.
+- **Change:** keep the focus's attributes with it when it is ruled out, and offer it again when any of them falls by 2 or more. Designed in `docs/superpowers/specs/2026-12-05-fm27-individual-training-moves-loans-and-spent-focuses-design.md`.
+
+**P37. Tell the three wordings apart (not built; the owner chose not to on 5 December 2026).**
+- **Evidence:** a loose split (ceiling, no progress lately, no longer a weakness) fits the reports, unproven.
+- **Change:** Change focus would ask which wording the staff used, to gather evidence in the save. Held.
