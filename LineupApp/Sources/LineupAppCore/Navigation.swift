@@ -49,6 +49,9 @@ public enum MentoringEditing: Identifiable, Equatable, Sendable {
     /// Nil: the primary tactic.
     public var tacticID: UUID?
     public var squadSort = SquadSort()
+    /// The player whose advice the panel beside the squad table shows; nil: the panel is closed. In memory only: closed
+    /// at every launch. A filter or search that hides him leaves his panel open.
+    public var squadSelection: PlayerID?
     /// Nil: the editor is closed.
     public var fixtureEditing: FixtureEditing?
     /// The fixture whose suggested importance's reasons are shown under its row; nil: none. One at a time.
@@ -116,6 +119,39 @@ public enum MentoringEditing: Identifiable, Equatable, Sendable {
             break
         }
         screen = tab.screen
+    }
+
+    /// Opens the panel on the player, or closes it when it already shows him.
+    public func select(_ player: PlayerID) {
+        squadSelection = squadSelection == player ? nil : player
+    }
+
+    public func closePanel() {
+        squadSelection = nil
+    }
+
+    /// Follows a link of the player panel: sets what the screen needs to open on him (his squad on Mentoring, the
+    /// eleven he is in and the primary tactic on Elevens, his slot on Depth, every level and his row open on Player
+    /// Removal, `rows` being the removal sheet's), then shows the tab.
+    public func follow(_ link: PanelLink, rows: [RemovalRow]) {
+        if let squad = link.squad { mentoringSquad = squad }
+        switch link.tab {
+        case .elevens:
+            elevensTacticID = nil
+            if let eleven = link.eleven { elevensView = eleven }
+        case .depth:
+            elevensTacticID = nil
+            if let slot = link.slot { elevensSlot = slot }
+        case .removal where link.opensRemovalRow:
+            removalFilter = .all
+            if let player = squadSelection, let row = rows.first(where: { $0.id == player }) {
+                removalDisclosure.open(row)
+            }
+        case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .retraining, .mentoring, .individual,
+             .scouting, .removal, .loans, .contracts, .offers:
+            break
+        }
+        show(link.tab)
     }
 
     /// Shows the area on the tab it last showed, or on its first before any was.

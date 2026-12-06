@@ -306,6 +306,15 @@ public struct RemovalDisclosure: Equatable, Sendable {
         }
     }
 
+    /// Opens the row, whether it was closed by default or by the owner; an open row stays open.
+    public mutating func open(_ row: RemovalRow) {
+        if row.opensByDefault {
+            if closed[row.id] == row.level { closed[row.id] = nil }
+        } else {
+            opened[row.id] = row.level
+        }
+    }
+
     /// Drops each choice whose player is no longer among `rows` (every row of the sheet, whatever the filter), or is
     /// at another level than the choice was made at, so a stale choice cannot come back if he returns to that level.
     public mutating func prune(to rows: [RemovalRow]) {

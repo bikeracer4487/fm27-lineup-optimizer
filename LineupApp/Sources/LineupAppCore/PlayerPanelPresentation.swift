@@ -97,6 +97,12 @@ public enum PlayerPanelPresentation {
 }
 
 extension AppModel {
+    /// The panel for the player the navigation has chosen; nil when none is, or he is in no squad held, which closes
+    /// the panel. It only reads: a stale choice is harmless and is replaced at the next click.
+    public func panelPlayer(_ navigation: Navigation) -> PlayerPanel? {
+        navigation.squadSelection.flatMap(playerPanel(for:))
+    }
+
     /// The panel for the player; nil when he is in no squad held.
     public func playerPanel(for player: PlayerID) -> PlayerPanel? {
         guard let row = squadRows(in: nil, matching: "").first(where: { $0.id == player }),
