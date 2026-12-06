@@ -31,9 +31,17 @@ extension AppModel {
     /// The note: nil when nobody needs a holiday or Rest cannot be worked out.
     public var holidayNote: HolidayNote? {
         guard let advice = holidayAdvice, !advice.isEmpty else { return nil }
-        return HolidayNote(heading: AdvisorText.holidayNoteHeading, lines: advice.map {
-            AdvisorText.holidayLine(name: $0.name, jadedness: $0.jadedness, limit: $0.limit, reason: $0.reasons.first)
-        })
+        return HolidayNote(heading: AdvisorText.holidayNoteHeading, lines: advice.map(holidayLine))
+    }
+
+    /// The note's line for each player it names, for the player panel; the same sentence the note shows.
+    public var holidayLines: [PlayerID: String] {
+        Dictionary((holidayAdvice ?? []).map { ($0.player, holidayLine($0)) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private func holidayLine(_ advice: RestAdvice) -> String {
+        AdvisorText.holidayLine(name: advice.name, jadedness: advice.jadedness, limit: advice.limit,
+                                reason: advice.reasons.first)
     }
 
     /// The players the note names.

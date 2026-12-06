@@ -29,6 +29,8 @@ public struct LoansRow: Equatable, Identifiable, Sendable {
 public struct LoansSection: Equatable, Sendable {
     /// "Loan him out (3)".
     public let title: String
+    /// Its name without the count: "Loan him out".
+    public let heading: String
     public let rows: [LoansRow]
 }
 
@@ -42,6 +44,7 @@ public struct LoansSheet: Equatable, Sendable {
 
 public enum LoansPresentation {
     public static let youthOnly = "Youth only"
+    public static let notConsideredHeading = "Not considered"
     public static let notSet = "Not set"
     public static let fullGamesLabel = "Full games this season"
     public static let establishedLabel = "Established at"
@@ -101,7 +104,7 @@ public enum LoansPresentation {
 
         var sections: [LoansSection] = []
         func add(_ heading: String, _ rows: [LoansRow]) {
-            if !rows.isEmpty { sections.append(LoansSection(title: "\(heading) (\(rows.count))", rows: rows)) }
+            if !rows.isEmpty { sections.append(LoansSection(title: "\(heading) (\(rows.count))", heading: heading, rows: rows)) }
         }
         add("Loan him out", report.loanOut.map(row))
         add("Out on loan", report.outOnLoan.map(checkRow))
@@ -114,7 +117,8 @@ public enum LoansPresentation {
                             fullGamesPlaceholder: placeholder, established: nil, loanLeague: nil)
         }
         if !groups.isEmpty {
-            sections.append(LoansSection(title: "Not considered (\(report.notConsidered.count))", rows: groups))
+            sections.append(LoansSection(title: "\(notConsideredHeading) (\(report.notConsidered.count))",
+                                         heading: notConsideredHeading, rows: groups))
         }
         return LoansSheet(sections: sections,
                           clubLeagueLine: report.clubLeague == nil
