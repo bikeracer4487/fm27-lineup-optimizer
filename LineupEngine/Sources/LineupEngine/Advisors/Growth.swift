@@ -14,6 +14,23 @@ public enum GrowthTrend: Equatable, Sendable {
     case unknown
 }
 
+/// What a player's kept readings show of his ability (`Growth.abilityRecord`), at any age.
+public enum AbilityRecord: Equatable, Sendable {
+    /// No reading holds his abilities.
+    case unknown
+    /// His ability is at or above his potential.
+    case atPotential(ability: Int)
+    /// Above the baseline's ability: the points, the baseline's day, and the last day it rose.
+    case rising(points: Int, since: Day, lastRise: Day)
+    /// Not rising, and the readings cover under `stallDays`: how many days they cover.
+    case tooShort(days: Int)
+    /// Not rising, and more than `stallWithinPoints` below his best since the baseline: that best, the first day he
+    /// reached it, and how far below it he is.
+    case falling(best: Int, bestDay: Day, below: Int)
+    /// No rise over at least `stallDays`, within `stallWithinPoints` of his best: his ability and the baseline's day.
+    case flat(ability: Int, since: Day)
+}
+
 /// What is known about growth beyond the paste. `.unknown` is the command line's and a pasted candidate's.
 public struct GrowthContext: Equatable, Sendable {
     /// 1...20; nil until the owner types it.
@@ -40,13 +57,9 @@ public enum Growth {
     public static func trend(of player: Player, readings: [FitnessReading], asOf: Day,
                              parameters: EngineParameters) -> GrowthTrend {
         let rules = parameters.growthRules.value
-        let known = readings
-            .filter { $0.day <= asOf && $0.currentAbility != nil && $0.potentialAbility != nil }
-            .sorted { $0.day < $1.day }
         let potential = player.potentialAbility, ability = player.currentAbility
-        guard potential > 0, let earliest = known.first, let latest = known.last else { return .unknown }
-        let cutoff = latest.day.adding(days: -rules.stallDays)
-        let baseline = known.last { $0.day <= cutoff } ?? earliest
+        guard potential > 0, let window = Window(readings, asOf: asOf, stallDays: rules.stallDays) else { return .unknown }
+        let known = window.known, baseline = window.baseline, cutoff = window.cutoff
         // `known` holds only readings with both abilities.
         let baselineAbility = baseline.currentAbility ?? 0
         if ability > baselineAbility {
@@ -60,6 +73,59 @@ public enum Growth {
         let epsilon = 1e-9
         guard let cap = rules.caps.filter({ $0 < 1 && now >= $0 * top - slack - epsilon }).max() else { return .unknown }
         return .stalled(GrowthStall(capShare: cap, isAtCap: abs(now - cap * top) <= slack + epsilon, since: baseline.day))
+    }
+
+    /// The readings `trend` and `abilityRecord` judge, and the baseline both count from: those holding both abilities,
+    /// dated on or before `asOf`, in day order; the latest at or before the latest one's day minus `stallDays`, else
+    /// the earliest. Nil with no such reading.
+    private struct Window {
+        let known: [FitnessReading]
+        let baseline: FitnessReading
+        let cutoff: Day
+
+        init?(_ readings: [FitnessReading], asOf: Day, stallDays: Int) {
+            let known = readings
+                .filter { $0.day <= asOf && $0.currentAbility != nil && $0.potentialAbility != nil }
+                .sorted { $0.day < $1.day }
+            guard let earliest = known.first, let latest = known.last else { return nil }
+            let cutoff = latest.day.adding(days: -stallDays)
+            self.known = known; self.cutoff = cutoff
+            baseline = known.last { $0.day <= cutoff } ?? earliest
+        }
+    }
+
+    /// What his kept readings show of his ability, at any age, on `trend`'s baseline, so the two never disagree: he is
+    /// rising exactly when `trend` says he is growing. Checked in order: no reading is `.unknown`; an ability at or
+    /// above his potential is `.atPotential`; above the baseline's is `.rising`, with the last day it rose; a baseline
+    /// under `stallDays` before his latest reading is `.tooShort`; more than `stallWithinPoints` below his best since
+    /// the baseline is `.falling`; anything else `.flat`. His ability today is his own and stands at his latest
+    /// reading's day. The readings are FMRTE's figures; the six months and two points are this tool's estimate, the
+    /// stall's.
+    public static func abilityRecord(of player: Player, readings: [FitnessReading], asOf: Day,
+                                     parameters: EngineParameters) -> AbilityRecord {
+        let rules = parameters.growthRules.value
+        let ability = player.currentAbility
+        guard let window = Window(readings, asOf: asOf, stallDays: rules.stallDays),
+              let latest = window.known.last else { return .unknown }
+        if player.potentialAbility > 0, ability >= player.potentialAbility { return .atPotential(ability: ability) }
+        // `known` holds only readings with both abilities; today's ability replaces the latest reading's.
+        let sequence = window.known.dropLast().map { (day: $0.day, ability: $0.currentAbility ?? 0) }
+            + [(day: latest.day, ability: ability)]
+        let baseline = window.baseline, baselineAbility = baseline.currentAbility ?? 0
+        if ability > baselineAbility {
+            let lastRise = sequence.indices.dropFirst().last { sequence[$0].ability > sequence[$0 - 1].ability }
+                .map { sequence[$0].day } ?? latest.day
+            return .rising(points: ability - baselineAbility, since: baseline.day, lastRise: lastRise)
+        }
+        if baseline.day.days(to: latest.day) < rules.stallDays {
+            return .tooShort(days: window.known[0].day.days(to: latest.day))
+        }
+        let since = sequence.filter { $0.day >= baseline.day }
+        let best = since.map(\.ability).max() ?? ability
+        if best - ability > rules.stallWithinPoints, let first = since.first(where: { $0.ability == best }) {
+            return .falling(best: best, bestDay: first.day, below: best - ability)
+        }
+        return .flat(ability: ability, since: baseline.day)
     }
 
     /// A trend for every player handed in, a player with no readings getting `.unknown`.
