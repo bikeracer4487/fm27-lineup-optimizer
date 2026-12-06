@@ -6,7 +6,7 @@ The FM27 lineup optimizer is a native Mac app for Football Manager 27: SwiftUI, 
 
 ## Where the detail is
 
-This file holds the commands and the rules. How each part works, and why, is in three notes, moved there word for word from this file on 30 November 2026. Read the section for the area you are changing before you change it, and keep it up to date when you change a rule:
+This file holds the commands and the rules. How each part works, and why, is in three notes, moved there word for word from this file on 30 November 2026 (the command-line examples and tools, and the list of plans, followed on 5 December 2026: `docs/notes/commands.md`, `docs/notes/plans.md`). Read the section for the area you are changing before you change it, and keep it up to date when you change a rule:
 
 - `docs/notes/engine.md`: what the engine has built, its test counts, the command line's options, and "How the engine works": Import, Identity, Rating profiles (the goalkeeper's rating among them), the port check, Selection (the picker's current rating among them), Planning, Advisors (Elevens, Depth, Training, retraining by choice, individual training, Rest, Player Removal, young players' reach, importance, opponent's strength, game plans, Mentoring), League table, Scouting, Jadedness trend, a stall, Offers, league points, Contracts and the wage range (who is worth renewing among them).
 - `docs/notes/app.md`: the app's package, each screen (the advisor screens, Scouting, Fixtures, Match Selection and Settings in one section; then retraining by choice, individual training, Mentoring, Rest, League, Earlier matches, Offers, the top row's areas and tabs, Contracts), the tests' run times, which pictures were checked for each change, and the scroll check.
@@ -14,56 +14,9 @@ This file holds the commands and the rules. How each part works, and why, is in 
 
 Each area in the notes is one line, some over 20,000 characters, under its own heading or opening with its name in bold. List them with `grep -noE '^ *- \*\*[^*]+\*\*|^#.*' docs/notes/engine.md` and read only the lines you need.
 
-Each plan's closing sections list the decisions that changed during the build and the limits and small faults left. A "this design's call" or "call this plan makes" is the tool's and the owner's to change. When a change ships, add its entry to `docs/notes/history.md` and a line below, put how it works in the notes for its area, and keep this file to commands, rules and pointers.
+Each plan's closing sections list the decisions that changed during the build and the limits and small faults left. A "this design's call" or "call this plan makes" is the tool's and the owner's to change. When a change ships, add its entry to `docs/notes/history.md` and a line to `docs/notes/plans.md`, put how it works in the notes for its area, and keep this file to commands, rules and pointers.
 
-Design and plans (`docs/superpowers/`), in the order built:
-
-- Design: `specs/2026-11-12-fm27-native-app-design.md`; the look: `specs/2026-11-13-fm27-app-visual-direction.md`
-- Engine: `plans/2026-11-12-fm27-engine-foundation.md`
-- Planner: `plans/2026-11-13-fm27-planner.md`
-- Advisors: `plans/2026-11-13-fm27-advisors.md`
-- App, first screens: `plans/2026-11-13-fm27-app-first-screens.md`
-- Advisor screens: `plans/2026-11-13-fm27-advisor-screens.md`
-- Sale and loan marks: `plans/2026-11-14-fm27-sale-marks.md`, `specs/2026-11-14-fm27-sale-marks-design.md`
-- Mentoring: `plans/2026-11-14-fm27-mentoring.md`, `specs/2026-11-14-fm27-mentoring-design.md` (its rules for who influences whom were replaced by the next)
-- Mentoring arrows: `plans/2026-11-14-fm27-mentoring-arrows.md`, `specs/2026-11-14-fm27-mentoring-arrows-design.md` (wins over the first mentoring design; section 13a built with no plan)
-- Money as FMRTE shows it (no plan): `specs/2026-11-14-fm27-money-as-fmrte-shows-it-design.md`
-- Young players' development: `plans/2026-11-14-fm27-young-players-development.md`, `specs/2026-11-14-fm27-young-players-development-design.md`
-- League situation and the opponent's squad: `plans/2026-11-15-fm27-league-situation-and-opponent-squad.md`, `specs/2026-11-15-fm27-league-situation-and-opponent-squad-design.md`
-- Game plan advice (no plan): `specs/2026-11-15-fm27-game-plan-advice-design.md`
-- Scouting: `plans/2026-11-18-fm27-scouting.md`, `specs/2026-11-18-fm27-scouting-design.md`
-- League table: `plans/2026-11-19-fm27-league-table.md`, `specs/2026-11-19-fm27-league-table-design.md`
-- Earlier matches: `plans/2026-11-20-fm27-earlier-matches.md`, `specs/2026-11-20-fm27-earlier-matches-design.md`
-- Jadedness trend: `plans/2026-11-21-fm27-jadedness-trend.md`, `specs/2026-11-21-fm27-jadedness-trend-design.md`
-- Scouting's best five and hidden candidates: `plans/2026-11-22-fm27-scouting-best-five-and-hidden.md`, `specs/2026-11-22-fm27-scouting-best-five-and-hidden-design.md` (wins over the first scouting design)
-- Who the planner favours for minutes in a lesser fixture (Tasks 7 and 8 of the plan above): `specs/2026-11-22-fm27-minutes-and-development-favours-design.md`
-- A young player's reach against a rival's ability (25 November 2026, no plan): `docs/notes/history.md`
-- The picker's current rating (26 November 2026, no plan): `docs/notes/history.md`
-- Offers: `plans/2026-11-22-fm27-offers.md`, `specs/2026-11-22-fm27-offers-design.md`
-- Player Removal's row facts: `plans/2026-11-23-fm27-removal-row-facts.md`, `specs/2026-11-23-fm27-removal-row-facts-design.md`
-- Menu, Contracts screen and wage range: `plans/2026-11-25-fm27-contracts-and-wage-range.md`, `specs/2026-11-25-fm27-contracts-and-wage-range-design.md`
-- Wages by the year (no plan): `specs/2026-11-27-fm27-wages-by-the-year-design.md` (wins over the money design)
-- Who is worth renewing: `plans/2026-11-27-fm27-renewal-worth.md`, `specs/2026-11-27-fm27-renewal-worth-design.md`
-- The goalkeeper's rating (28 November 2026, no plan): `docs/notes/history.md`
-- Lists that froze while scrolling (29 November 2026, no plan): `docs/notes/history.md`
-- Forum research (30 November 2026): ten research documents and the owner's list of proposed changes, `docs/notes/proposed-changes-from-research.md`
-- The four-tactic rating profile made the standard (30 November 2026, Part 1 of `specs/2026-11-30-fm27-forum-research-changes-design.md`): `docs/notes/history.md`
-- Changes from the forum research (built on 30 November 2026, Tasks 1 to 18; the plan's closing sections list what changed and what is left): `plans/2026-11-30-fm27-forum-research-changes.md`, `specs/2026-11-30-fm27-forum-research-changes-design.md`
-- Clean-up (run on 1 December 2026, Tasks 1 to 7; the plan's closing sections list what changed and what is left): `plans/2026-11-30-fm27-clean-up.md`
-- One player's condition and sharpness, measured with FM27 Match Lab (`~/Github/Fm-Match-Lab`, a separate clone this project may read): `specs/2026-11-30-fm27-condition-sharpness-lab-study-design.md`. The owner ran it and two more studies (jadedness, position familiarity) on 1 December 2026. The lab writes each finding for this app in its `docs/app-findings/`; what they would change is P11 to P13 in `docs/notes/proposed-changes-from-research.md`. The owner's decision of 1 December 2026: build condition, sharpness and jadedness (P11, P12, built: the next line) before the clean-up, and hold familiarity (P13) for a further lab study, designed in `specs/2026-12-01-fm27-position-familiarity-neighbours-lab-study-design.md`, which the lab ran the same day as its Study 35 (its finding is final, and nothing from it is built or decided). Three more studies were designed the same day: `specs/2026-12-01-fm27-jadedness-and-sharpness-together-lab-study-design.md` (run as the lab's Study 34 and built: the line after next), `specs/2026-12-01-fm27-condition-at-full-time-lab-study-design.md` (the lab's Study 36) and `specs/2026-12-01-fm27-real-swap-lab-study-design.md` (its Study 37); both finished on 2 December 2026 (final). Three further designs were written on 2 December 2026: `specs/2026-12-02-fm27-squad-member-in-any-slot-lab-study-design.md` (the lab's Study 38, final the same day), `specs/2026-12-02-fm27-injuries-in-a-match-lab-study-design.md` (its Study 39, final that day) and `specs/2026-12-02-fm27-attribute-values-in-the-saved-tactic-lab-study-design.md` (its Study 40, final that day); both are built: the last line of this list. The app's rating was scored against Study 38's replays with `tools/lab_scoring`. What the lab found later and what these add is under "The lab's later findings" in `docs/notes/proposed-changes-from-research.md`. The lab's Studies 41 to 43 (3 December 2026: the app's own eleven in play, a man's fit to his role, Stamina with low condition) are read there too, under "Read again on 3 December 2026, after Studies 41 to 43"; nothing from them is built or decided. A further study is designed from them and not yet run: `specs/2026-12-03-fm27-familiarity-cost-size-in-play-lab-study-design.md` (the size of the familiarity cost, and the four cells, as arms of the app's own selection in play)
-- Condition, sharpness and jadedness from the lab's measured costs (designed, built and installed on 1 December 2026, Tasks 1 to 7; the owner saw the comparison on the captured squad and his own before the install; the plan's closing sections list what changed and what is left): `plans/2026-12-01-fm27-lab-fitness-costs.md`, `specs/2026-12-01-fm27-lab-fitness-costs-design.md`
-- Jadedness as lost sharpness (designed, built and installed on 1 December 2026, Tasks 1 to 5; it replaced the jadedness part of the line above; the owner saw the comparison on the captured squad and his own, and the review's points, before the install; the plan's closing sections list what changed and what is left): `plans/2026-12-01-fm27-jadedness-as-lost-sharpness.md`, `specs/2026-12-01-fm27-jadedness-as-lost-sharpness-design.md`
-- Familiarity as a measured cost, the condition a match costs, and who counts as cover (designed and built on 2 December 2026, from the lab's Studies 36 to 38 and the app's scoring of Study 38; the owner chose what to build and what to hold; the plan's closing sections list what changed and what is left): `plans/2026-12-02-fm27-familiarity-cost-condition-loss-and-cover.md`, `specs/2026-12-02-fm27-familiarity-cost-condition-loss-and-cover-design.md`
-- Individual training advice: which focus and which two roles to set for each player, on the Training screen's third tab (designed and built on 2 December 2026 while the owner was away, on the best guess the research supports; he checked the three open points of the lists in the game that evening, and "None" as a focus, the Set and Show all buttons, and the date and attribute readings kept with each Set the list of hidden players with Change focus, named roles for outfield players and positions in place of slots were added then with no plan, the design's sections 12 to 14): `plans/2026-12-02-fm27-individual-training-advice.md`, `specs/2026-12-02-fm27-individual-training-advice-design.md`
-- Retraining by choice: the Retraining tab's table of every player's rating if natural, its top five and the planner's widened lines (designed and built on 2 December 2026 from the owner's words, no plan): `specs/2026-12-02-fm27-retraining-by-choice-design.md`
-- Refresh from FMRTE: one button on the Squad screen that copies the three squads, the league table and the next opponent's squad out of FMRTE's window through macOS Accessibility and imports each, with the build signed by the owner's certificate (designed and built on 2 December 2026, Tasks 1 to 7; a dry run on the owner's save fetched all five; the install and the owner's checks are the plan's Task 8; the plan's closing sections list what changed and what is left): `plans/2026-12-02-fm27-refresh-from-fmrte.md`, `specs/2026-12-02-fm27-refresh-from-fmrte-design.md`
-- The condition floor from measured injuries, the role score's share, four emphasis cells and league points (designed, built and installed on 3 December 2026, Tasks 1 to 8, from the lab's Studies 39 and 40 and the app's own scoring of Study 40; the owner made the four decisions and saw the comparison on the captured squad and his own, and the review's points, before the install; the plan's closing sections list what changed and what is left): `plans/2026-12-03-fm27-injury-floor-role-share-and-emphasis.md`, `specs/2026-12-03-fm27-injury-floor-role-share-and-emphasis-design.md`
-- Four areas in the top row, and Settings checked against the lab (designed and built on 3 December 2026, Tasks 1 to 7; the owner chose four areas over a sidebar and a Today board, saw the header's pictures before the other screens were moved under it, and chose what to do with three Settings controls; the plan's closing sections list what changed and what is left): `plans/2026-12-03-fm27-four-areas-and-settings-wording.md`, `specs/2026-12-03-fm27-four-areas-and-settings-wording-design.md`
-- Training and recovery, measured in the owner's save (designed and built on 3 December 2026, Tasks 1 to 8; the owner chose three game weeks of daily refreshes, Sat 26 January to Sat 16 February 2030 in the game, with a second at full time of each first-team match; the app keeps every import whole as a snapshot and the tool `tools/save_study` scores the engine's fitness forecast against them; the research document and the proposals are written when the stint ends, and reading the slow measures is designed at the season's end; the plan's closing sections list what changed and what is left): `plans/2026-12-03-fm27-training-and-recovery-save-study.md`, `specs/2026-12-03-fm27-training-and-recovery-save-study-design.md`
-- The save study's figures in the engine, training by condition band, the lab's Studies 44 and 45, and a holiday note (designed, built and installed on 3 and 4 December 2026, Tasks 1 to 10; the owner approved P26 to P31, asked for a highlighted note on the Squad screen when a player needs a week's holiday, chose the Rest screen's line and a note with a row tag, saw the comparison on his own squad before the install, and chose that Rest counts a jaded player's days with no training; the plan's closing sections list what changed and what is left): `plans/2026-12-03-fm27-save-study-changes-and-holiday-note.md`, `specs/2026-12-03-fm27-save-study-changes-and-holiday-note-design.md`
-- Fetch the next five or ten opponents: two buttons on the Squad screen that copy the squads of the next five or ten opponents from their tabs open in FMRTE and read them onto their fixtures, keeping importances set by hand (designed and built on 4 December 2026, Tasks 1 to 5; the owner chose to open the tabs himself over the app typing in FMRTE's search box; the plan's closing sections list what changed and what is left): `plans/2026-12-04-fm27-fetch-next-opponents.md`, `specs/2026-12-04-fm27-fetch-next-opponents-design.md`
-- A Loans tab under Transfers: whom to loan out, to which tier of league and with what playing time, from the FM24 match-points code against staying (the youth credit, the owner's measured 6.3 full games), and Player Removal's "Loan for matches" from the same rule (designed and built on 4 December 2026, Tasks 1 to 9, from two research documents, `docs/Research/fm27-loan-playing-time.md` and `docs/Research/fm27-league-level-minutes-and-development.md`; the owner chose England only for a likely first-eleven player not yet home-grown, and the install before the unoptimized run; the plan's closing sections list what changed and what is left): `plans/2026-12-04-fm27-loans-tab.md`, `specs/2026-12-04-fm27-loans-tab-design.md`
-- Individual training's squad moves, loan changes and spent focuses: a move between squads keeps a setting, a change of loan standing ends it, a ruled-out focus comes back after one of its attributes falls by 2, and Refresh settles once after its last squad (designed and built on 5 December 2026, Tasks 1 to 4, with research on the staff's end-of-focus messages in `docs/Research/fm27-individual-training-focuses-and-roles.md`; the owner chose the fall over keeping focuses out for good or a set time, and one-click Change focus; the plan's closing sections list what changed and what is left): `plans/2026-12-05-fm27-individual-training-moves-loans-and-spent-focuses.md`, `specs/2026-12-05-fm27-individual-training-moves-loans-and-spent-focuses-design.md`
+Design and plans (`docs/superpowers/`), in the order built, each with what the owner decided and where its plan and design are: `docs/notes/plans.md`. Read it to find the plan or design for an area; add a line there when a change ships.
 
 ## The engine: `LineupEngine/`
 
@@ -75,54 +28,7 @@ Test it with:
 
 Run one suite or test with `swift test --filter <name>`. Test output must be clean: no build warnings. The suite has 2,280 tests and takes about three minutes.
 
-Try it on the captured squad. `select` prints the lineup with reasons; `--profile` picks the rating profile: `fm27` the standard (the four-tactic profile since 30 November 2026; `four-tactic` names the same one), `carried-over`, and, for `select` only, `both` (the standard and carried-over, compared, with the ratings that move most):
-
-    cd LineupEngine && swift run -q lineup-cli select \
-      --grids Tests/LineupEngineTests/Fixtures/captures/first-team.grids.json \
-      --tactic Tests/LineupEngineTests/Fixtures/tactics/sample-4231.json \
-      --first-team Tests/LineupEngineTests/Fixtures/captures/first-team.tsv \
-      --u21 Tests/LineupEngineTests/Fixtures/captures/u21.tsv --own-club "Oxford City"
-
-Plan the next five fixtures (`--saving 0` turns off saving players for bigger fixtures, `--development 0` the favour to young players):
-
-    cd LineupEngine && swift run -q lineup-cli plan \
-      --grids Tests/LineupEngineTests/Fixtures/captures/first-team.grids.json \
-      --tactic Tests/LineupEngineTests/Fixtures/tactics/sample-4231.json \
-      --first-team Tests/LineupEngineTests/Fixtures/captures/first-team.tsv \
-      --u21 Tests/LineupEngineTests/Fixtures/captures/u21.tsv --own-club "Oxford City" \
-      --fixtures Tests/LineupEngineTests/Fixtures/plans/sample-fixtures.json \
-      --history Tests/LineupEngineTests/Fixtures/plans/sample-history.json --as-of 2026-11-13
-
-Run every advisor:
-
-    cd LineupEngine && swift run -q lineup-cli advise \
-      --grids Tests/LineupEngineTests/Fixtures/captures/first-team.grids.json \
-      --tactic Tests/LineupEngineTests/Fixtures/tactics/sample-4231.json \
-      --first-team Tests/LineupEngineTests/Fixtures/captures/first-team.tsv \
-      --u21 Tests/LineupEngineTests/Fixtures/captures/u21.tsv --own-club "Oxford City" \
-      --fixtures Tests/LineupEngineTests/Fixtures/plans/sample-fixtures-with-competitions.json \
-      --history Tests/LineupEngineTests/Fixtures/plans/sample-history.json --as-of 2026-11-13
-
-`advise` also takes `--standings`, `--league-situation`, `--league-table` with `--league-format`, and (with `plan`) `--fitness-readings`; what each does, and the sample files to try them with, are in `docs/notes/engine.md`, "The command line's options".
-
-Judge players pasted from FMRTE's search grid (`--candidates` is a saved paste, here the captured search of 109 players at other clubs; the captured U21 is the owner's own, so it is left out whole as candidates):
-
-    cd LineupEngine && swift run -q lineup-cli scout \
-      --grids Tests/LineupEngineTests/Fixtures/captures/first-team.grids.json \
-      --tactic Tests/LineupEngineTests/Fixtures/tactics/sample-4231.json \
-      --first-team Tests/LineupEngineTests/Fixtures/captures/first-team.tsv \
-      --u21 Tests/LineupEngineTests/Fixtures/captures/u21.tsv --own-club "Oxford City" \
-      --fixtures Tests/LineupEngineTests/Fixtures/plans/sample-fixtures-with-competitions.json \
-      --history Tests/LineupEngineTests/Fixtures/plans/sample-history.json --as-of 2026-11-13 \
-      --candidates Tests/LineupEngineTests/Fixtures/captures/scouting-search.tsv
-
-Tools:
-
-- `tools/capture_fmrte_paste.sh <name>` saves the clipboard and FMRTE's column layouts for the player grids and the standings grids (those with both a `TeamName` and a `Points` column) as a test fixture; `--list-grids` lists the grids it would save and writes nothing. It has not yet been run on a standings paste: `league-table` was rebuilt from the design's appendix, and a real capture should replace it. How each capture was taken: `LineupEngine/Tests/LineupEngineTests/Fixtures/captures/README.md`.
-- `tools/make_app_icon.sh` rebuilds the app's icon from its source artwork.
-- `tools/lab_scoring/` sets the app's rating against a FM27 Match Lab study (numpy for the scripts). Study 38: `swift run -q lab-scoring <the lab's squads.json> <pieces.json>` rates every player of the lab's squads in every slot with the app's profiles, and `python3 fit.py <pieces.json> <the lab's run folder>` fits the results on those ratings. Study 40: `swift run -c release -q lab-scoring study40 <the lab's run folder> <an output folder>` rates every configuration with the standard profile, and `python3 fit40.py <that folder>` (how well the rating follows the results), `cells40.py` (the multiplier the profile applies at each position, and the best value for a cell) and `worth40.py` (league points a level at the app's positions) read it. Study 42: `lab-scoring study42 <the lab's run folder> <an output folder>` and `python3 fit42.py <that folder>` (the rating and the familiarity cost's size, with men and roles drawn). The lab's files are private to the lab: every path lies outside this repository and nothing from them is committed.
-- `tools/save_study/` sets the engine's fitness forecast against the snapshots the app keeps of every import (`snapshots/` beside the app's files) and the study's four hand-written files (`schedules.json`, `matches.json`, `bands.json`, `events.json`, kept in `study/` beside them; their shapes are in `Sources/SaveStudy/StudyFiles.swift`). From `tools/save_study`: `swift run -q save-study check <the app's data folder> <the study folder> <from day> <to day>` names what would spoil the study (a day with no refresh, a date used twice, a match with no refresh after it, a day with no schedule, a name that is no player's); `swift run -q save-study intervals <the app's data folder> <the study folder> <an output folder> [--no-schedules] [--allow-missing-matches]` writes one row for each pair of a player's consecutive readings, with the engine's forecast beside what happened, and stops at a day with no schedule or a match the files do not hold unless told not to; `python3 fit.py <that folder>` prints the fits (numpy; `--self-test` checks them on made-up rows); `backfill` writes the snapshots of an import made before the app kept them. Test it with `cd tools/save_study && swift test` (71 tests). Every path lies outside this repository and nothing from them is committed: the snapshots are the owner's save.
-- `swift tools/read_screenshot.swift <image> <out-dir>` reads the text of a long screenshot with the Vision framework (`text.txt`, each line with its y and x in pixels) and cuts it into half-size tiles (`tile-NN.png`) to check it by eye. OCR can misread numbers and tables: check every figure taken from it against the image.
+Running `select`, `plan`, `advise` and `scout` on the captured squad, with the commands written out, and the tools (`tools/capture_fmrte_paste.sh`, `tools/make_app_icon.sh`, `tools/lab_scoring/`, `tools/save_study/`, `tools/read_screenshot.swift`): `docs/notes/commands.md`. Tools' paths to the lab's files and the owner's save lie outside this repository, and nothing from them is committed.
 
 Rules for the engine:
 
@@ -184,7 +90,7 @@ Rules for the app:
 
 The owner supplies forum threads as long screenshots to be turned into research documents. The copy attached to the conversation is shrunk too small to read; the full-size file is in `~/Downloads` (`screenshot-<date>-<time>.png`). Read it with `tools/read_screenshot.swift` into the scratchpad, check every number, table and list against the image, and watch for a capture that repeats the page from the top. Keep the transcript out of the repository, since forum posts are not ours to publish: the document summarises them, quotes briefly and says what was not seen. The first was `docs/Research/fm27-progression-tier-ca-cap.md` (30 November 2026).
 
-Every change to the app that the forum research suggests goes in `docs/notes/proposed-changes-from-research.md`, at the owner's request of 30 November 2026. Add to it with each new research document. The owner went through the first ten documents' changes on 30 November 2026 and they were built the same day: what he decided is in `docs/superpowers/specs/2026-11-30-fm27-forum-research-changes-design.md` and the plan that built it is `docs/superpowers/plans/2026-11-30-fm27-forum-research-changes.md`. Q1 stays open.
+Every change to the app that the forum research suggests goes in `docs/notes/proposed-changes-from-research.md`, at the owner's request of 30 November 2026. Add to it with each new research document; what was decided and what is still open is at its top.
 
 ## The old FM26 app
 
