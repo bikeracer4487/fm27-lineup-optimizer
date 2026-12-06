@@ -95,7 +95,7 @@ import Testing
     @Test func theFirstElevenIsNotConsidered() throws {
         let report = try report([])
         let first = PlannerFixture.id(.D_L, "first")
-        #expect(report.loanOut.notConsidered.first { $0.player == first }?.reason == .tooOld)
+        #expect(report.loanOut.notConsidered.first { $0.player == first }?.reason == .firstChoice(.D_L))
         let young = young("Starter", age: 19, ability: 200)
         var starter = young
         starter.attributes = Dictionary(uniqueKeysWithValues: Attribute.allCases.map { ($0, 20) })

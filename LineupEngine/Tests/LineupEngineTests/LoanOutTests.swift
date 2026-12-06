@@ -46,7 +46,8 @@ import Testing
     // MARK: Who is considered
 
     @Test func playersOutsideTheAdviceAreNotConsidered() throws {
-        #expect(try place(lad(age: 24)) == .notConsidered(.tooOld))
+        #expect(try place(lad(age: 26)) == .notConsidered(.tooOld(consideredToAge: 25)))
+        #expect(try place(lad(potential: 104)) == .notConsidered(.atPotential))
         #expect(try place(youth(age: 16)) == .notConsidered(.youthContract(loanFromAge: 17)))
         #expect(try place(lad(), firstChoiceAt: .D_L) == .notConsidered(.firstChoice(.D_L)))
         #expect(try place(lad(), neededAt: .M_C) == .notConsidered(.neededAsCover(.M_C)))
@@ -70,8 +71,22 @@ import Testing
         #expect(try place(youth(age: 17), rules: later) == .notConsidered(.youthContract(loanFromAge: 18)))
     }
 
-    @Test func aPlayerOf23IsConsidered() throws {
-        guard case .advice = try place(lad(age: 23)) else { Issue.record("not considered at 23"); return }
+    @Test func aPlayerOf25IsConsidered() throws {
+        // The owner's decision of 5 December 2026: 24 and 25 are considered, from 26 not.
+        for age in [23, 24, 25] {
+            guard case .advice = try place(lad(age: age)) else { Issue.record("not considered at \(age)"); return }
+        }
+    }
+
+    /// A player at his potential is not considered at any age; one a point below it is.
+    @Test func aPlayerAtHisPotentialIsNotConsidered() throws {
+        for age in [19, 25] {
+            #expect(try place(lad(age: age, ability: 104, potential: 104)) == .notConsidered(.atPotential))
+            #expect(try place(lad(age: age, ability: 105, potential: 104)) == .notConsidered(.atPotential))
+            guard case .advice = try place(lad(age: age, ability: 103, potential: 104)) else {
+                Issue.record("not considered a point below his potential at \(age)"); return
+            }
+        }
     }
 
     @Test func aMissingProfessionalismNamesThePlayer() throws {

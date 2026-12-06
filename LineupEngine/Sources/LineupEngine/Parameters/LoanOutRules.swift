@@ -220,9 +220,10 @@ public struct LoanOutRules: Sendable {
             source: "FM26 squad-registration rules (FMTweak, 'FM27 Squad Registration Explained'), \(research) Q9 "
                 + "(E14), to check in FM27"),
         considerToAge: Parameter(
-            23, .carriedOverFM26,
-            source: "\(research) Part 3: from 24 a loan adds little growth, at most about +1 CA a month at the top "
-                + "band (E1, FM24)"),
+            25, .carriedOverFM26,
+            source: "the owner's decision of 5 December 2026, from \(research) Part 3: growth at the top band was "
+                + "about +1 CA a month at 24 (+1.04) and +0.84 and −0.02 at 26 (E1, FM24 single-player runs), so 25 "
+                + "is the last age considered (23 until then)"),
         youthContractLoanFromAge: Parameter(
             17, .fm27Observation,
             source: "the owner's FM27 save, his correction of 5 December 2026: a player on a youth contract can be "

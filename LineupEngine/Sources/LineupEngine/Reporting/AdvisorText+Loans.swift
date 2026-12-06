@@ -80,7 +80,9 @@ extension AdvisorText {
 
     public static func loanNotConsidered(_ reason: NotConsideredReason) -> String {
         switch reason {
-        case .tooOld: "24 or over: a loan adds little growth; loan him for fitness, value or squad space, not development."
+        case .tooOld(let age):
+            "\(age + 1) or over: a loan adds little growth; loan him for fitness, value or squad space, not development."
+        case .atPotential: "At his potential ability: a loan cannot grow him, so it cannot raise his value that way."
         case .youthContract(let fromAge):
             "On a youth contract, which can be loaned out only from \(fromAge); he can be sold or released."
         case .firstChoice(let slot): "First choice at \(PositionText.plain(slot))."

@@ -70,8 +70,10 @@ import Testing
     }
 
     @Test func eachReasonNotConsideredHasASentence() {
-        #expect(AdvisorText.loanNotConsidered(.tooOld)
-            == "24 or over: a loan adds little growth; loan him for fitness, value or squad space, not development.")
+        #expect(AdvisorText.loanNotConsidered(.tooOld(consideredToAge: 25))
+            == "26 or over: a loan adds little growth; loan him for fitness, value or squad space, not development.")
+        #expect(AdvisorText.loanNotConsidered(.atPotential)
+            == "At his potential ability: a loan cannot grow him, so it cannot raise his value that way.")
         #expect(AdvisorText.loanNotConsidered(.youthContract(loanFromAge: 17))
                 == "On a youth contract, which can be loaned out only from 17; he can be sold or released.")
         #expect(AdvisorText.loanNotConsidered(.firstChoice(.D_L)) == "First choice at left back.")
