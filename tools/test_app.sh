@@ -24,7 +24,8 @@
 # took 42 seconds, and then runs the tests.
 #
 # `cd LineupApp && swift test` still works and is the unoptimized run: slower, and with the
-# assertions an optimized build leaves out. Run it once before work is called finished.
+# assertions an optimized build leaves out. Run it only for the largest changes to the app,
+# after offering to install (CLAUDE.md, the app's rules on the order at the end of a change).
 set -euo pipefail
 
 ROOT="$(pwd)"
