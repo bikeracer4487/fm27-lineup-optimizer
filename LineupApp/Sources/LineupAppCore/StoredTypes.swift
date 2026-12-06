@@ -212,6 +212,31 @@ public struct AttributeReading: Equatable, Codable, Sendable {
     }
 }
 
+/// Whether a player was the club's own or on loan to it, and from which club, as the app's loan rule read him: the
+/// game clears a player's individual training when that changes.
+public enum LoanStanding: Equatable, Codable, Sendable {
+    case own
+    case loanedIn(from: String?)
+
+    /// Nil for a player out on loan, who is not trained here.
+    public init?(_ status: LoanStatus) {
+        switch status {
+        case .own: self = .own
+        case .loanedIn(let from): self = .loanedIn(from: from)
+        case .loanedOut: return nil
+        }
+    }
+
+    /// Whether the two are the same standing, parent clubs compared as `PlayerID.normalise` leaves them.
+    public func isSame(as other: LoanStanding) -> Bool {
+        switch (self, other) {
+        case (.own, .own): true
+        case (.loanedIn(let a), .loanedIn(let b)): a.map(PlayerID.normalise) == b.map(PlayerID.normalise)
+        case (.own, .loanedIn), (.loanedIn, .own): false
+        }
+    }
+}
+
 /// A player whose individual training the owner has set in the game: what was set, the squad he was in then, the
 /// game's date that day, and his attributes since.
 public struct IndividualTrainingMark: Equatable, Codable, Sendable {
@@ -224,17 +249,21 @@ public struct IndividualTrainingMark: Equatable, Codable, Sendable {
     /// In day order: his attributes at the import before he was set, then at each later import that found a figure
     /// changed.
     public var readings: [AttributeReading]
+    /// Whether he was the club's own or on loan to it when he was set; nil only in a mark saved before it was kept,
+    /// until the next import settles it.
+    public var standing: LoanStanding?
 
     public init(setting: TrainingSetting, squad: Squad, setOn: Day? = nil, name: String? = nil,
-                readings: [AttributeReading] = []) {
+                readings: [AttributeReading] = [], standing: LoanStanding? = nil) {
         self.setting = setting
         self.squad = squad
         self.setOn = setOn
         self.name = name
         self.readings = readings
+        self.standing = standing
     }
 
-    private enum CodingKeys: String, CodingKey { case setting, squad, setOn, name, readings }
+    private enum CodingKeys: String, CodingKey { case setting, squad, setOn, name, readings, standing }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -244,6 +273,8 @@ public struct IndividualTrainingMark: Equatable, Codable, Sendable {
         setOn = try c.decodeIfPresent(Day.self, forKey: .setOn)
         name = try c.decodeIfPresent(String.self, forKey: .name)
         readings = try c.decodeIfPresent([AttributeReading].self, forKey: .readings) ?? []
+        // Absent from a mark saved before the loan standing was kept.
+        standing = try c.decodeIfPresent(LoanStanding.self, forKey: .standing)
     }
 
     /// Takes a reading of him on `day`: readings after `day` go first (the game's date was moved back), one of the
@@ -261,10 +292,14 @@ public struct IndividualTrainingMark: Equatable, Codable, Sendable {
 public struct SpentFocus: Equatable, Codable, Sendable {
     public var focus: String
     public var on: Day
+    /// The focus's attributes as they stood that day, from which a fall is measured; nil only for one moved on from
+    /// before they were kept, until the next start fills them.
+    public var values: [Attribute: Int]?
 
-    public init(focus: String, on: Day) {
+    public init(focus: String, on: Day, values: [Attribute: Int]? = nil) {
         self.focus = focus
         self.on = on
+        self.values = values
     }
 }
 
@@ -298,17 +333,22 @@ public struct TrainingState: Equatable, Codable, Sendable {
     /// For a player, the focuses the owner has said to move on from, in the order he said so. They are not advised for
     /// him again until he asks.
     public var individualFocusesMovedOn: [PlayerID: [SpentFocus]]
+    /// For a player, the focuses moved on from that were offered again because an attribute fell, in the order found;
+    /// his row says so until he is set again.
+    public var individualFocusesOfferedAgain: [PlayerID: [FocusOfferedAgain]]
 
     /// `accepted` is kept in `order`, as decoding keeps it, so a state equals its own round trip.
     public init(accepted: [Retraining] = [], rejected: Set<RetrainingChoice> = [],
                 observations: [RetrainingChoice: [FamiliarityObservation]] = [:], names: [PlayerID: String] = [:],
                 individualSet: [PlayerID: IndividualTrainingMark] = [:], individualPast: [PastIndividualTraining] = [],
-                individualFocusesMovedOn: [PlayerID: [SpentFocus]] = [:]) {
+                individualFocusesMovedOn: [PlayerID: [SpentFocus]] = [:],
+                individualFocusesOfferedAgain: [PlayerID: [FocusOfferedAgain]] = [:]) {
         self.accepted = accepted.sorted { Self.order(Self.choice($0), Self.choice($1)) }
         self.rejected = rejected; self.observations = observations; self.names = names
         self.individualSet = individualSet
         self.individualPast = individualPast
         self.individualFocusesMovedOn = individualFocusesMovedOn
+        self.individualFocusesOfferedAgain = individualFocusesOfferedAgain
     }
 
     /// Takes a reading on `day` of each of `players` who is set, as `IndividualTrainingMark.record` does.
@@ -367,6 +407,7 @@ public struct TrainingState: Equatable, Codable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case accepted, rejected, observations, names, individualSet, individualPast, individualFocusesMovedOn
+        case individualFocusesOfferedAgain
     }
 
     public init(from decoder: any Decoder) throws {
@@ -380,6 +421,8 @@ public struct TrainingState: Equatable, Codable, Sendable {
         individualSet = try c.decodeIfPresent([PlayerID: IndividualTrainingMark].self, forKey: .individualSet) ?? [:]
         individualPast = try c.decodeIfPresent([PastIndividualTraining].self, forKey: .individualPast) ?? []
         individualFocusesMovedOn = try c.decodeIfPresent([PlayerID: [SpentFocus]].self, forKey: .individualFocusesMovedOn) ?? [:]
+        individualFocusesOfferedAgain = try c.decodeIfPresent([PlayerID: [FocusOfferedAgain]].self,
+                                                               forKey: .individualFocusesOfferedAgain) ?? [:]
     }
 
     /// Every list is written in `order`, because neither a set nor a dictionary keyed by pairs has a fixed order.
@@ -394,5 +437,6 @@ public struct TrainingState: Equatable, Codable, Sendable {
         try c.encode(individualSet, forKey: .individualSet)
         try c.encode(individualPast, forKey: .individualPast)
         try c.encode(individualFocusesMovedOn, forKey: .individualFocusesMovedOn)
+        try c.encode(individualFocusesOfferedAgain, forKey: .individualFocusesOfferedAgain)
     }
 }

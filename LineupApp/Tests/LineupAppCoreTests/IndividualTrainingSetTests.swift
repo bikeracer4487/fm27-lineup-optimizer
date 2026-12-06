@@ -503,6 +503,45 @@ import LineupEngine
         #expect(state == TrainingState())
     }
 
+    @Test func aMarkKeepsHisLoanStandingAndAnOldOneReadsWithout() throws {
+        let setting = TrainingSetting(focus: "Quickness", ipRolePosition: .defenderLeft, ipRole: nil, oopRole: "Full-Back")
+        var state = TrainingState()
+        state.individualSet[PlayerID(key: "own")] = IndividualTrainingMark(setting: setting, squad: .firstTeam, standing: .own)
+        state.individualSet[PlayerID(key: "in")] = IndividualTrainingMark(setting: setting, squad: .u21,
+                                                                          standing: .loanedIn(from: "Elsewhere"))
+        let read = try JSONDecoder().decode(TrainingState.self, from: try JSONEncoder().encode(state))
+        #expect(read == state)
+        let old = Data(#"{"setting": {"focus": "Quickness", "ipRolePosition": "D (L)", "oopRole": "Full-Back"}, "squad": "firstTeam"}"#.utf8)
+        #expect(try JSONDecoder().decode(IndividualTrainingMark.self, from: old).standing == nil)
+    }
+
+    @Test func aLoanStandingIsTheSameWhateverTheClubsCaseAndSpacing() {
+        #expect(LoanStanding.loanedIn(from: "Oxford  city").isSame(as: .loanedIn(from: "oxford city")))
+        #expect(!LoanStanding.loanedIn(from: "Oxford City").isSame(as: .loanedIn(from: "Elsewhere")))
+        #expect(!LoanStanding.own.isSame(as: .loanedIn(from: nil)))
+        #expect(LoanStanding.own.isSame(as: .own))
+        #expect(LoanStanding(.own) == .own)
+        #expect(LoanStanding(.loanedIn(from: "A")) == .loanedIn(from: "A"))
+        #expect(LoanStanding(.loanedOut(to: "A")) == nil)
+    }
+
+    @Test func aSpentFocusKeepsItsValuesAndAnOldOneReadsWithout() throws {
+        let spent = SpentFocus(focus: "Resistance", on: TestModel.today, values: [.strength: 11, .jumpingReach: 12])
+        #expect(try JSONDecoder().decode(SpentFocus.self, from: try JSONEncoder().encode(spent)) == spent)
+        let old = Data(#"{"focus": "Quickness", "on": "2030-04-06"}"#.utf8)
+        #expect(try JSONDecoder().decode(SpentFocus.self, from: old).values == nil)
+    }
+
+    @Test func theFocusesOfferedAgainAreSavedAndAFileFromBeforeReadsAsNone() throws {
+        let t = try TestModel()
+        let model = try squad(t)
+        let note = FocusOfferedAgain(focus: "Resistance", attribute: .strength, was: 12, now: 9)
+        model.changeTraining(replanning: false) { $0.individualFocusesOfferedAgain[PlayerID(key: "p")] = [note] }
+        #expect(t.reopened().training.individualFocusesOfferedAgain == [PlayerID(key: "p"): [note]])
+        let old = Data(#"{"accepted": [], "rejected": [], "observations": [], "names": {}}"#.utf8)
+        #expect(try JSONDecoder().decode(TrainingState.self, from: old).individualFocusesOfferedAgain.isEmpty)
+    }
+
     @Test func theButtonsWordsArePlain() {
         #expect(IndividualTrainingPresentation.setTitle == "Set")
         #expect(IndividualTrainingPresentation.showAllTitle == "Show all")
