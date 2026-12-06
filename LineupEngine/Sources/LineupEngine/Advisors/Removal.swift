@@ -259,8 +259,15 @@ public enum Removal {
             let tier = tiers.tier(of: player.id)
             var firstChoiceAt: SlotID?
             if case .first(let slot)? = tier { firstChoiceAt = slot }
+            // Loans are considered past the ages young players' reach covers, so their starts are counted here too;
+            // Player Removal's own advice keeps `matchesHere`, which only those with an outlook have.
+            let startsForLoan = try matchesHere
+                ?? (player.age <= parameters.loanOutRules.value.considerToAge.value
+                    ? Development.matchesHere(for: player, assignments: assignments, tiers: tiers, history: history,
+                                              asOf: asOf, parameters: parameters)
+                    : nil)
             let placement = try LoanOut.placement(
-                for: player, prospect: LoanOutProspect(outlook: outlook), gettingMatches: matchesHere?.isEnough ?? false,
+                for: player, prospect: LoanOutProspect(outlook: outlook), gettingMatches: startsForLoan?.isEnough ?? false,
                 firstChoiceAt: firstChoiceAt, neededAt: squad.need(of: player.id, tier: tier)?.slot,
                 inputs: loans, asOf: asOf,
                 rules: parameters.loanOutRules.value, renewAtMonthsOrFewer: parameters.loanForMatchesMonthsAbove.value)

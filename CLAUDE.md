@@ -26,7 +26,7 @@ Test it with:
 
     cd LineupEngine && swift test
 
-Run one suite or test with `swift test --filter <name>`. Test output must be clean: no build warnings. The suite has 2,282 tests and takes about three minutes.
+Run one suite or test with `swift test --filter <name>`. Test output must be clean: no build warnings. The suite has 2,283 tests and takes about three minutes.
 
 Running `select`, `plan`, `advise` and `scout` on the captured squad, with the commands written out, and the tools (`tools/capture_fmrte_paste.sh`, `tools/make_app_icon.sh`, `tools/lab_scoring/`, `tools/save_study/`, `tools/read_screenshot.swift`): `docs/notes/commands.md`. Tools' paths to the lab's files and the owner's save lie outside this repository, and nothing from them is committed.
 

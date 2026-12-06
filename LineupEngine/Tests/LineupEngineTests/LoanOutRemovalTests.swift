@@ -11,10 +11,10 @@ import Testing
     let asOf = Day(year: 2026, month: 11, day: 14)!
 
     func report(_ players: [Player], entries: [PlayerID: LoanOutEntry] = [:],
-                clubLeague: String? = "Sky Bet League One") throws -> RemovalReport {
+                clubLeague: String? = "Sky Bet League One", history: StartHistory = StartHistory([])) throws -> RemovalReport {
         let loans = LoanOutInputs(entries: entries, leagues: try LoanLeagueCatalog.bundled(), clubLeague: clubLeague)
         return try Removal.report(tactic: tactic, players: try PlannerFixture.squad() + players, ownClub: "Oxford City",
-                                  money: .weeklyPounds, history: StartHistory([]), asOf: asOf, retraining: [],
+                                  money: .weeklyPounds, history: history, asOf: asOf, retraining: [],
                                   catalog: catalog, profile: profile, parameters: parameters, loans: loans)
     }
 
@@ -90,6 +90,31 @@ import Testing
         let report = try report([away])
         #expect(report.loanOut.outOnLoan.map(\.player) == [away.id])
         #expect(!report.advice.contains { $0.player == away.id })
+    }
+
+    /// Twelve confirmed matches three days apart up to the day of the plan; he started every third, a third of them.
+    func history(startedBy player: PlayerID) -> StartHistory {
+        StartHistory((0..<12).map { n in
+            ConfirmedLineup(fixture: FixtureID("f\(n)"), date: asOf.adding(days: -3 * n),
+                            starters: n % 3 == 0 ? [.D_L: player] : [:])
+        })
+    }
+
+    /// Starts are counted at every age a loan is considered, not only at the ages young players' reach covers: a
+    /// player of 24 or 25 who starts a third of the matches is getting his matches (the owner's finding of 6 December
+    /// 2026, when two of his second eleven at 24 and 25 were offered a loan).
+    @Test func startsAreCountedAtEveryAgeConsidered() throws {
+        for age in [23, 24, 25] {
+            let lad = young("Lad", age: age, ability: 120)
+            let started = try report([lad], history: history(startedBy: lad.id))
+            #expect(started.loanOut.notConsidered.first { $0.player == lad.id }?.reason == .gettingMatches,
+                    "age \(age)")
+            let benched = try report([lad])
+            #expect(benched.loanOut.loanOut.map(\.player).contains(lad.id), "age \(age)")
+        }
+        let older = young("Older", age: 26, ability: 120)
+        let report = try report([older], history: history(startedBy: older.id))
+        #expect(report.loanOut.notConsidered.first { $0.player == older.id }?.reason == .tooOld(consideredToAge: 25))
     }
 
     @Test func theFirstElevenIsNotConsidered() throws {

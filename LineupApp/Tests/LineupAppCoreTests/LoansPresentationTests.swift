@@ -32,7 +32,7 @@ import LineupEngine
     @Test func theSectionsAreInOrderAndEmptyOnesLeftOut() throws {
         let t = try listing()
         let sheet = t.model.loansSheet(try report(t.model))
-        #expect(sheet.sections.map(\.title) == ["Loan him out (4)", "Out on loan (1)", "Not considered (19)"])
+        #expect(sheet.sections.map(\.title) == ["Loan him out (3)", "Out on loan (1)", "Not considered (20)"])
         #expect(sheet.foot == AdvisorText.loansFoot)
         #expect(sheet.clubLeagueLine == nil)
     }
@@ -81,7 +81,7 @@ import LineupEngine
         let t = try listing()
         let rows = t.model.loansSheet(try report(t.model)).sections[2].rows
         #expect(rows.map(\.title) == ["26 or over (10)", "First choice at a slot (4)", "Needed as cover (1)",
-                                      "Getting his matches here (2)", "Player Removal advises moving him on (2)"])
+                                      "Getting his matches here (3)", "Player Removal advises moving him on (2)"])
         #expect(rows.first?.lines.first?.hasPrefix("Alfie Potter, Canice Carroll") == true)
     }
 
