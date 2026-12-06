@@ -50,7 +50,10 @@
 //                                              window "squad-opponents-fetched-narrow-…"), with a
 //                                              player who needs a week's holiday ("squad-holiday-…",
 //                                              "squad-holiday-narrow-…"),
-//                                              each run on a scripted FMRTE; and the Tactics screen
+//                                              each run on a scripted FMRTE; the player panel open
+//                                              ("squad-panel-young-…", "-stalled-", "-growing-",
+//                                              "-older-", "-loanee-", "-no-tactic-", "-small-"); and the
+//                                              Tactics screen
 //                                              empty and with a tactic that has a problem ("tactics-empty-…",
 //                                              "tactics-problem-…"). The Tactics editor is drawn with a slot
 //                                              selected, and "tactics-…" with an unsaved change. The Fixtures
@@ -962,6 +965,35 @@ let narrowWindow = CGSize(width: 800, height: 700)
     try ScreenPictures.writeOfferEditor(model: offers, draft: loan, to: directory, name: "offers-editor-loan")
 }
 
+/// The Squad screen with the player panel open: a young player with a reach, a stalled one and one growing (the
+/// contracts sample's readings), a player of 29 or over, a loanee, with no usable tactic, and in the smallest window.
+@MainActor func drawPlayerPanel(_ root: String, to directory: URL, size: CGSize) throws {
+    let url = URL(fileURLWithPath: root, isDirectory: true)
+    func sample(_ make: (URL) throws -> AppModel) -> AppModel {
+        do { return try make(url) } catch { fail("\(error)") }
+    }
+    let young = sampleModel(root, .youngPlayers)
+    let contracts = sample(SampleData.modelWithContracts)
+    let plain = sampleModel(root)
+    let loanee = sampleModel(root, .loanee)
+    let problem = sampleModel(root, .tacticProblem)
+    guard let older = plain.players.first(where: { $0.age >= 29 })?.name else { fail("The sample has nobody of 29 or over.") }
+    let tall = CGSize(width: size.width, height: size.height * 2)
+    let pictures: [(String, AppModel, String, CGSize)] = [
+        ("panel-young", young, "Brayden Daniel", tall),
+        ("panel-stalled", contracts, SampleData.contractsStalledName, tall),
+        ("panel-growing", contracts, SampleData.contractsGrowingName, size),
+        ("panel-older", plain, older, tall),
+        ("panel-loanee", loanee, SampleData.loaneeName, size),
+        ("panel-no-tactic", problem, older, size),
+        ("panel-small", plain, older, Theme.Layout.minimumWindow),
+    ]
+    for (variant, model, name, window) in pictures {
+        try ScreenPictures.write(model: model, to: directory, size: window, variant: variant, screens: [.squad],
+                                 squadSelection: samplePlayer(name, in: model))
+    }
+}
+
 /// The Contracts screen: see the usage at the top.
 @MainActor func drawContracts(_ root: String, to directory: URL, size: CGSize) throws {
     let url = URL(fileURLWithPath: root, isDirectory: true)
@@ -1072,6 +1104,7 @@ let narrowWindow = CGSize(width: 800, height: 700)
                                      screens: [.squad])
             try ScreenPictures.write(model: sampleModel(root, .holiday), to: directory, size: narrowWindow,
                                      variant: "holiday-narrow", screens: [.squad])
+            try drawPlayerPanel(root, to: directory, size: size)
             try drawFixtures(root, to: directory, size: size)
             try drawMatchSelection(root, to: directory, size: size)
             try drawElevens(root, to: directory, size: size)
@@ -1133,6 +1166,7 @@ let narrowWindow = CGSize(width: 800, height: 700)
         ("rest-trend", { RootView(model: trends, showing: .rest) }),
         ("training-mentoring", { RootView(model: mentoring, showing: .training, trainingStart: TrainingStart(view: .mentoring)) }),
         ("training-individual", { RootView(model: plain, showing: .training, trainingStart: TrainingStart(view: .individual)) }),
+        ("squad-panel", { RootView(model: young, showing: .squad, squadSelection: samplePlayer("Brayden Daniel", in: young)) }),
         ("scouting-candidates-open", { RootView(model: candidates, showing: .scouting, scoutingStart: everyCandidate) }),
         ("scouting-crowded-open", { RootView(model: crowded, showing: .scouting, scoutingStart: everyCandidate) }),
         ("offers-measured", { RootView(model: offers, showing: .offers, offersStart: OffersStart(earlierOpen: true)) }),

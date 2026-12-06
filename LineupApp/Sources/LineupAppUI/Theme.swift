@@ -837,6 +837,25 @@ public enum Theme {
         public static let menuWidth: CGFloat = 230
     }
 
+    // MARK: The player panel
+
+    /// The panel beside the squad table with one player's advice.
+    public enum PlayerPanel {
+        /// Wide enough for a sentence of the advice to read in a few lines, narrow enough to leave the five columns of
+        /// the narrowed table beside it at the default window.
+        public static let width: CGFloat = 360
+        public static let padding: CGFloat = Spacing.l
+        public static let sectionGap: CGFloat = Spacing.xl
+        public static let blockGap: CGFloat = Spacing.m
+        public static let lineGap: CGFloat = Spacing.xs
+        /// Room for "Condition", "Sharpness" and "Jadedness" before their figures.
+        public static let figureLabelWidth: CGFloat = 96
+        /// The rule between the screen and the panel.
+        public static let ruleWidth: CGFloat = Table.rowRule
+        /// The chosen row of the squad table: a faint wash of marker blue.
+        public static let chosenRow = Colour.hex(0xE6EDF9)
+    }
+
     // MARK: League
 
     /// The League screen: the three numbers, and the table's columns and rules.

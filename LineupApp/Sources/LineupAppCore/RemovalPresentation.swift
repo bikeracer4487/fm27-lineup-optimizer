@@ -43,6 +43,9 @@ public struct PlayerFacts: Equatable, Sendable {
     /// The four on one line, leaving out what is not known: "CA 92 · PA 120 · $68,820 a year · contract ends 30 Jun
     /// 2030", the last part "28 months left" or "no contract" as it falls.
     public let line: String
+    /// The line without the abilities, for the player panel, whose head shows them: "$68,820 a year · contract ends
+    /// 30 Jun 2030"; nil when neither is known.
+    public let moneyLine: String?
     /// The line as said to assistive technology, the abilities by their full names.
     public let spokenText: String
 
@@ -68,6 +71,8 @@ public struct PlayerFacts: Equatable, Sendable {
         }
         line = (["CA \(abilityText)", "PA \(potentialText)", salaryPart, contractPart] as [String?])
             .compactMap { $0 }.joined(separator: " · ")
+        let money = [salaryPart, contractPart].compactMap { $0 }
+        moneyLine = money.isEmpty ? nil : money.joined(separator: " · ")
         spokenText = (["Current ability \(abilityText)", "potential ability \(potentialText)", salaryPart, contractPart]
                       as [String?]).compactMap { $0 }.joined(separator: ", ")
     }

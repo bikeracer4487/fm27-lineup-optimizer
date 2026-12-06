@@ -5,10 +5,12 @@ import SwiftUI
 /// The squad as last imported from FMRTE: the three imports as cards on the board with what the last one did on a
 /// note beside them, then the squad table with its filter and search. The whole screen scrolls, the table's headings
 /// staying in view; when the board is narrower than the table, the table scrolls sideways and its headings go with it.
+/// Clicking a player opens his advice in a panel beside the whole screen, which scrolls on its own; while it is open the
+/// table shows only its first five columns.
 public struct SquadScreen: View {
     let model: AppModel
     @Bindable var navigation: Navigation
-    @State private var fitsTable = true
+    @State private var listWidth: CGFloat = .infinity
     @Environment(\.showScreen) private var showScreen
 
     public init(model: AppModel, navigation: Navigation) {
@@ -17,6 +19,21 @@ public struct SquadScreen: View {
     }
 
     public var body: some View {
+        let panel = model.panelPlayer(navigation)
+        HStack(alignment: .top, spacing: 0) {
+            screen(narrow: panel != nil)
+            if let panel {
+                Rectangle()
+                    .fill(Theme.Colour.faintRule)
+                    .frame(width: Theme.PlayerPanel.ruleWidth)
+                    .frame(maxHeight: .infinity)
+                    .accessibilityHidden(true)
+                PlayerPanelView(model: model, navigation: navigation, panel: panel)
+            }
+        }
+    }
+
+    @ViewBuilder private func screen(narrow: Bool) -> some View {
         if model.players.isEmpty {
             VStack(alignment: .leading, spacing: Theme.Spacing.l) {
                 ImportPanel(model: model, navigation: navigation)
@@ -26,14 +43,14 @@ public struct SquadScreen: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
             ScrollView(.vertical) {
-                if fitsTable {
+                if listWidth >= PlayerTable.width(narrow: narrow) {
                     // A plain stack, so its length is exact: see `PinnedHeadingsTable`.
                     VStack(alignment: .leading, spacing: 0) {
                         top
                         PinnedHeadingsTable {
-                            PlayerTable.Headings(sort: $navigation.squadSort)
+                            PlayerTable.Headings(sort: $navigation.squadSort, narrow: narrow)
                         } rows: {
-                            PlayerTable.Rows(rows: rows, sort: navigation.squadSort)
+                            rowsView(narrow: narrow)
                         }
                     }
                     // As wide as the list is given, never as wide as the table needs: the list's width is what says
@@ -45,15 +62,21 @@ public struct SquadScreen: View {
                         top
                         ScrollView(.horizontal) {
                             VStack(alignment: .leading, spacing: 0) {
-                                PlayerTable.Headings(sort: $navigation.squadSort)
-                                PlayerTable.Rows(rows: rows, sort: navigation.squadSort)
+                                PlayerTable.Headings(sort: $navigation.squadSort, narrow: narrow)
+                                rowsView(narrow: narrow)
                             }
-                            .frame(width: PlayerTable.leastWidth)
+                            .frame(width: PlayerTable.width(narrow: narrow))
                         }
                     }
                 }
             }
-            .onGeometryChange(for: Bool.self) { $0.size.width >= PlayerTable.leastWidth } action: { fitsTable = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { listWidth = $0 }
+        }
+    }
+
+    private func rowsView(narrow: Bool) -> PlayerTable.Rows {
+        PlayerTable.Rows(rows: rows, sort: navigation.squadSort, narrow: narrow, chosen: navigation.squadSelection) {
+            navigation.select($0)
         }
     }
 

@@ -34,7 +34,7 @@ public enum ScreenPictures {
         removalStart: RemovalStart = RemovalStart(), fixturesStart: FixturesStart = FixturesStart(),
         trainingStart: TrainingStart = TrainingStart(), scoutingStart: ScoutingStart = ScoutingStart(),
         offersStart: OffersStart = OffersStart(), contractsStart: ContractsStart = ContractsStart(),
-        scrolledTo: CGFloat = 0
+        squadSelection: PlayerID? = nil, scrolledTo: CGFloat = 0
     ) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let appearances: [(suffix: String, name: NSAppearance.Name)] = [("light", .aqua), ("dark", .darkAqua)]
@@ -46,7 +46,7 @@ public enum ScreenPictures {
                                             elevensStart: elevensStart, removalStart: removalStart,
                                             fixturesStart: fixturesStart, trainingStart: trainingStart,
                                             scoutingStart: scoutingStart, offersStart: offersStart,
-                                            contractsStart: contractsStart),
+                                            contractsStart: contractsStart, squadSelection: squadSelection),
                                    size: size, appearance: appearance.name, name: name, scrolledTo: scrolledTo)
                 do {
                     try png.write(to: directory.appendingPathComponent(name), options: .atomic)

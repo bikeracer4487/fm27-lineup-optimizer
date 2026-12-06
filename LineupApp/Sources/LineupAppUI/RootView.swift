@@ -1,4 +1,5 @@
 import LineupAppCore
+import LineupEngine
 import SwiftUI
 
 /// Shows another screen on the board. `RootView` owns which screen is shown and puts this in the environment, so a
@@ -38,11 +39,13 @@ public struct RootView: View {
     ///   - offersStart: the clubs typed in the Offers screen's "To a club" rows, and whether "Earlier offers" is open.
     ///   - contractsStart: whether the Contracts screen's players not recommended for renewal and those not being
     ///     renewed are open.
+    ///   - squadSelection: the player whose panel the Squad screen opens with.
     public init(model: AppModel, showing screen: Screen = .squad, tacticSlot: TacticSlot? = nil,
                 matchStart: MatchStart = MatchStart(), elevensStart: ElevensStart = ElevensStart(),
                 removalStart: RemovalStart = RemovalStart(), fixturesStart: FixturesStart = FixturesStart(),
                 trainingStart: TrainingStart = TrainingStart(), scoutingStart: ScoutingStart = ScoutingStart(),
-                offersStart: OffersStart = OffersStart(), contractsStart: ContractsStart = ContractsStart()) {
+                offersStart: OffersStart = OffersStart(), contractsStart: ContractsStart = ContractsStart(),
+                squadSelection: PlayerID? = nil) {
         self.model = model
         self.tacticSlot = tacticSlot
         var selection: PickSelection?
@@ -79,6 +82,7 @@ public struct RootView: View {
         navigation.offersEarlierOpen = offersStart.earlierOpen
         navigation.contractsNotRecommendedOpen = contractsStart.notRecommendedOpen
         navigation.contractsDismissedOpen = contractsStart.dismissedOpen
+        navigation.squadSelection = squadSelection
         _navigation = State(initialValue: navigation)
     }
 

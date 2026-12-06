@@ -60,7 +60,8 @@ import Testing
         let young = try #require(sheet.young.first { $0.id == (try? id(SampleData.youngToDevelopName, in: model)) })
         let development = blocks(try panel(model, young.id), .development)
         #expect(development.count == 2)
-        #expect(development[1].title == young.actionText && development[1].lines == young.lines)
+        #expect(development[1].title == (young.actionText == young.stamp.text ? nil : young.actionText))
+        #expect(development[1].stamp == young.stamp && development[1].lines == young.lines)
         #expect(development[1].link?.tab == .removal)
         let older = try #require(model.players.first { $0.age >= 24 })
         #expect(blocks(try panel(model, older.id), .development).count == 1)
@@ -98,7 +99,7 @@ import Testing
         #expect(!sheet.rows.isEmpty)
         for row in sheet.rows {
             let block = try #require(blocks(try panel(model, row.id), .selling).first)
-            #expect(block.title == row.actionText && block.stamp == row.stamp)
+            #expect(block.title == (row.actionText == row.stamp.text ? nil : row.actionText) && block.stamp == row.stamp)
             #expect(block.lines.contains(row.whyText) && block.lines.contains(row.costsText))
             #expect(row.reasons.allSatisfy { block.lines.contains($0.spokenText) })
             #expect(block.note == row.noteText)
@@ -265,4 +266,31 @@ import Testing
         #expect(blocks(shown, .selling).first?.lines.first == message)
         #expect(!shown.sections.contains { [.contract, .training, .matchDay].contains($0.kind) })
     }
+
+    @Test func aTitleNeverRepeatsItsStamp() throws {
+        for model in [try sample(), try sample(SampleData.modelWithYoungPlayers)] {
+            for player in model.players {
+                for block in try panel(model, player.id).sections.flatMap(\.blocks) where block.stamp != nil {
+                    #expect(block.title != block.stamp?.text, "\(player.name): \(block.title ?? "")")
+                }
+            }
+        }
+    }
+
+    @Test func theFactsLineLeavesOutTheAbilitiesTheHeadShows() throws {
+        let model = try sample()
+        let report = try report(model)
+        let row = try #require(model.removalSheet(report).rows.first { $0.facts?.salaryText != nil })
+        let facts = try #require(row.facts)
+        #expect(try panel(model, row.id).head.factsLine == facts.moneyLine)
+        #expect(facts.moneyLine?.contains("CA ") == false)
+        #expect(facts.line.hasSuffix(try #require(facts.moneyLine)))
+    }
+
+    @Test func theAdvicesSentenceLinksToWhereItIsPutRight() throws {
+        let model = try sample(SampleData.modelWithTacticProblem)
+        let player = try #require(model.players.first)
+        #expect(blocks(try panel(model, player.id), .selling).first?.link?.tab == .tactics)
+    }
 }
+

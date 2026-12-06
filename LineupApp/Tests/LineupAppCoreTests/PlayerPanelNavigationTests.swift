@@ -123,4 +123,18 @@ import Testing
         disclosure.open(open)
         #expect(disclosure.isOpen(open))
     }
+
+    @Test func aLinkIsNamedForItsTab() {
+        #expect(PanelLink(.removal).buttonTitle == "Player Removal ›")
+        #expect(PanelLink(.depth, slot: nil).buttonTitle == "Depth ›")
+    }
+
+    @Test func theModelFollowsALinkWithTheRemovalRows() throws {
+        let model = try sample(), navigation = Navigation()
+        let report = try #require(AdvicePresentation.report(model.adviceState))
+        let closed = try #require(model.removalSheet(report).rows.first { !$0.opensByDefault })
+        navigation.select(closed.id)
+        model.follow(PanelLink(.removal, opensRemovalRow: true), in: navigation)
+        #expect(navigation.tab == .removal && navigation.removalDisclosure.isOpen(closed))
+    }
 }

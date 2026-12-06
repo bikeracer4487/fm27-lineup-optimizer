@@ -28,6 +28,9 @@ public struct PanelLink: Equatable, Sendable {
     public let slot: SlotID?
     public let opensRemovalRow: Bool
 
+    /// The link's words: "Player Removal ›".
+    public var buttonTitle: String { "\(title) ›" }
+
     init(_ tab: AreaTab, squad: Squad? = nil, eleven: ElevensView? = nil, slot: SlotID? = nil,
          opensRemovalRow: Bool = false) {
         self.tab = tab; title = tab.title; self.squad = squad; self.eleven = eleven; self.slot = slot
@@ -83,6 +86,8 @@ public struct PlayerPanel: Equatable, Sendable {
 public enum PlayerPanelPresentation {
     /// The label before his level in the hierarchy: "Hierarchy: Team Leader".
     public static let hierarchyLabel = "Hierarchy"
+    /// The close button's name; Esc closes the panel too.
+    public static let closeTitle = "Close"
     /// The block's title for his individual training.
     public static let individualTitle = "Individual training"
     /// The block's title for his ability record.
@@ -103,13 +108,19 @@ extension AppModel {
         navigation.squadSelection.flatMap(playerPanel(for:))
     }
 
+    /// Follows a panel link with the Player Removal rows it may open one of.
+    public func follow(_ link: PanelLink, in navigation: Navigation) {
+        let rows = AdvicePresentation.report(adviceState).map { removalSheet($0).rows } ?? []
+        navigation.follow(link, rows: rows)
+    }
+
     /// The panel for the player; nil when he is in no squad held.
     public func playerPanel(for player: PlayerID) -> PlayerPanel? {
         guard let row = squadRows(in: nil, matching: "").first(where: { $0.id == player }),
               let held = squad.book.allPlayers.first(where: { $0.id == player }) else { return nil }
         let report = AdvicePresentation.report(adviceState)
         let removal = report.map(removalSheet)
-        let facts = removal?.rows.first { $0.id == player }?.facts?.line
+        let facts = removal?.rows.first { $0.id == player }?.facts?.moneyLine
         let head = PanelHead(
             name: row.name, detailLine: "\(row.age) · \(row.squadName) · \(row.positions)",
             abilityText: String(row.currentAbility), potentialText: String(row.potentialAbility),
@@ -150,7 +161,8 @@ extension AppModel {
                                 note: AdvisorText.note(for: found.basis).map { "(\($0))" }, link: nil)
         }
         guard let young = removal?.young.first(where: { $0.id == player.id }) else { return [record] }
-        return [record, PanelBlock(id: "young", title: young.actionText, stamp: young.stamp, lines: young.lines, note: nil,
+        return [record, PanelBlock(id: "young", title: Self.title(young.actionText, unless: young.stamp),
+                                   stamp: young.stamp, lines: young.lines, note: nil,
                                    link: PanelLink(.removal, opensRemovalRow: true))]
     }
 
@@ -161,7 +173,8 @@ extension AppModel {
         if let row = removal.rows.first(where: { $0.id == player }) {
             let lines = [ "\(RemovalPresentation.scoreLabel) \(row.scoreText)", row.whyText]
                 + row.reasons.map(\.spokenText) + [row.costsText] + [row.markText, row.replaceFirstText].compactMap { $0 }
-            blocks.append(PanelBlock(id: "removal", title: row.actionText, stamp: row.stamp, lines: lines,
+            blocks.append(PanelBlock(id: "removal", title: Self.title(row.actionText, unless: row.stamp),
+                                     stamp: row.stamp, lines: lines,
                                      note: row.noteText, link: PanelLink(.removal, opensRemovalRow: true)))
         } else if let loan = removal.loans.first(where: { $0.id == player }) {
             let lines = ["\(RemovalPresentation.scoreLabel) \(loan.scoreText)"] + loan.reasons.map(\.spokenText)
@@ -351,7 +364,8 @@ extension AppModel {
         if let row = restRows(report).first(where: { $0.id == player }) {
             let lines = [row.jadednessText] + [row.limitNotesText, row.clearText].compactMap { $0 }
                 + row.reasons.map(\.text) + [row.planText].compactMap { $0 } + row.trendLines
-            blocks.append(PanelBlock(id: "rest", title: PlayerPanelPresentation.restTitle, stamp: row.stamp, lines: lines,
+            blocks.append(PanelBlock(id: "rest", title: Self.title(PlayerPanelPresentation.restTitle, unless: row.stamp),
+                                     stamp: row.stamp, lines: lines,
                                      note: row.trendNoteText ?? row.noteText, link: PanelLink(.rest)))
         }
         if let line = holidayLines[player] {
@@ -363,10 +377,17 @@ extension AppModel {
 
     // MARK: Not ready
 
-    /// The advice's own sentence for why it is not ready, and its problems, as one block.
+    /// The advice's own sentence for why it is not ready, and its problems, as one block, with a link to the screen
+    /// where it is put right (Tactics, or Players for want of a squad), else `link`.
     private func notReadyBlocks(_ state: AdviceState, link: PanelLink? = nil) -> [PanelBlock] {
         guard let notReady = AdvicePresentation.notReady(state) else { return [] }
+        let fix = notReady.screen.flatMap { AreaTab.shown(screen: $0, elevensView: .first, trainingView: .retraining) }
         return [PanelBlock(id: "not-ready", title: nil, stamp: nil, lines: [notReady.message] + notReady.problems,
-                           note: nil, link: link)]
+                           note: nil, link: fix.map { PanelLink($0) } ?? link)]
+    }
+
+    /// A block's title, left out where its stamp already says it: "Keep" beside a "Keep" stamp.
+    private static func title(_ title: String, unless stamp: StatusStamp?) -> String? {
+        title == stamp?.text ? nil : title
     }
 }
