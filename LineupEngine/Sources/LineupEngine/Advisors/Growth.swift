@@ -29,6 +29,15 @@ public enum AbilityRecord: Equatable, Sendable {
     case falling(best: Int, bestDay: Day, below: Int)
     /// No rise over at least `stallDays`, within `stallWithinPoints` of his best: his ability and the baseline's day.
     case flat(ability: Int, since: Day)
+
+    /// The figures are FMRTE's readings of the game; calling a record flat, falling or too short rests on this tool's
+    /// six months and two points.
+    public var basis: Evidence {
+        switch self {
+        case .unknown, .atPotential, .rising: .fm27Measured
+        case .tooShort, .falling, .flat: .derived
+        }
+    }
 }
 
 /// What is known about growth beyond the paste. `.unknown` is the command line's and a pasted candidate's.

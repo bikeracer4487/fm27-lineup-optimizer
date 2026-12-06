@@ -347,3 +347,27 @@ extension AdvisorText {
         return n == 1 ? "1 point" : "\(n) points"
     }
 }
+
+extension AdvisorText {
+    /// What a player's kept readings show of his ability, at any age: "His ability has risen 3 since 12 Sep 2029, last
+    /// on 4 Feb 2030."; "No rise in his ability since 4 Jun 2029: 121 then and now."; "His ability is 4 below his best,
+    /// 125 on 4 Jun 2029."; that he is at his potential; that the readings are too short to say; or that none are kept.
+    public static func abilityRecordLine(_ record: AbilityRecord) -> String {
+        switch record {
+        case .unknown:
+            return "No readings of his ability are kept yet."
+        case .atPotential(let ability):
+            return "He is at his potential ability, \(ability): there is no room to rise."
+        case .rising(let points, let since, let lastRise):
+            return "His ability has risen \(points) since \(fullDay(since)), last on \(fullDay(lastRise))."
+        case .tooShort(let days):
+            let months = days / 30
+            let span = months == 0 ? "less than a month" : "only \(months) month\(months == 1 ? "" : "s")"
+            return "His readings cover \(span), too short to say whether he is still improving."
+        case .falling(let best, let bestDay, let below):
+            return "His ability is \(below) below his best, \(best) on \(fullDay(bestDay))."
+        case .flat(let ability, let since):
+            return "No rise in his ability since \(fullDay(since)): \(ability) then and now."
+        }
+    }
+}
