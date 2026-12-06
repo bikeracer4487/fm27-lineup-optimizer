@@ -10,7 +10,7 @@ import SwiftUI
 public struct SquadScreen: View {
     let model: AppModel
     @Bindable var navigation: Navigation
-    @State private var listWidth: CGFloat = .infinity
+    @State private var fit = TableFit.wide
     @Environment(\.showScreen) private var showScreen
 
     public init(model: AppModel, navigation: Navigation) {
@@ -19,16 +19,18 @@ public struct SquadScreen: View {
     }
 
     public var body: some View {
-        let panel = model.panelPlayer(navigation)
+        // The panel is built in its own view, so its many reads are observed there and a resize or a keystroke in Find
+        // does not build it again.
+        let isOpen = model.panelIsOpen(navigation)
         HStack(alignment: .top, spacing: 0) {
-            screen(narrow: panel != nil)
-            if let panel {
+            screen(narrow: isOpen)
+            if isOpen, let player = navigation.squadSelection {
                 Rectangle()
                     .fill(Theme.Colour.faintRule)
                     .frame(width: Theme.PlayerPanel.ruleWidth)
                     .frame(maxHeight: .infinity)
                     .accessibilityHidden(true)
-                PlayerPanelView(model: model, navigation: navigation, panel: panel)
+                PlayerPanelView(model: model, navigation: navigation, player: player)
             }
         }
     }
@@ -43,7 +45,7 @@ public struct SquadScreen: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
             ScrollView(.vertical) {
-                if listWidth >= PlayerTable.width(narrow: narrow) {
+                if fit.fits(narrow: narrow) {
                     // A plain stack, so its length is exact: see `PinnedHeadingsTable`.
                     VStack(alignment: .leading, spacing: 0) {
                         top
@@ -70,7 +72,7 @@ public struct SquadScreen: View {
                     }
                 }
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { listWidth = $0 }
+            .onGeometryChange(for: TableFit.self) { TableFit($0.size.width) } action: { fit = $0 }
         }
     }
 
@@ -148,6 +150,24 @@ public struct SquadScreen: View {
                     .boardField()
                     .frame(width: Theme.Layout.searchFieldWidth)
             }
+        }
+    }
+}
+
+/// Which form of the table the list's width holds: every column, only the five beside the panel, or neither. Kept as
+/// this rather than the width, so the screen is drawn again only when a resize crosses a threshold.
+private enum TableFit: Equatable {
+    case wide, narrow, neither
+
+    init(_ width: CGFloat) {
+        self = width >= PlayerTable.leastWidth ? .wide : width >= PlayerTable.narrowWidth ? .narrow : .neither
+    }
+
+    func fits(narrow: Bool) -> Bool {
+        switch self {
+        case .wide: true
+        case .narrow: narrow
+        case .neither: false
         }
     }
 }

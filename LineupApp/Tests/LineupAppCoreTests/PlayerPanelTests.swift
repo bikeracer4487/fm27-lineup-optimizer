@@ -82,7 +82,10 @@ import Testing
         guard case .stalled(let stall)? = model.growthContext.trends[stalled] else {
             Issue.record("the sample's stalled player is not stalled"); return
         }
-        #expect(blocks(try panel(model, stalled), .development).first?.lines == [AdvisorText.stallLine(stall)])
+        // He is 21, so Player Removal's young block carries the stall line, and it is not repeated above it.
+        let development = blocks(try panel(model, stalled), .development)
+        #expect(development.count == 1 && development[0].link?.tab == .removal)
+        #expect(development[0].lines.joined().contains(AdvisorText.stallLine(stall)))
     }
 
     @Test func aPlayerWithOneReadingIsTooShortToSay() throws {
@@ -291,6 +294,40 @@ import Testing
         let model = try sample(SampleData.modelWithTacticProblem)
         let player = try #require(model.players.first)
         #expect(blocks(try panel(model, player.id), .selling).first?.link?.tab == .tactics)
+    }
+
+    @Test func depthRanksAmongTheOptionsAsTheScreenDoes() throws {
+        let model = try sample(SampleData.modelWithContracts)
+        guard case .ready(_, let depth) = model.elevens(for: nil) else { Issue.record("not ready"); return }
+        let details = depth.slots.compactMap { model.depthDetail(for: $0.slot, in: depth) }
+        let withLoans = try #require(details.first { !$0.onLoan.isEmpty && !$0.options.isEmpty })
+        let loanee = try #require(withLoans.onLoan.first)
+        let loaneeLines = blocks(try panel(model, loanee.player), .matchDay).first { $0.link?.tab == .depth }?.lines ?? []
+        #expect(loaneeLines.contains { $0.hasPrefix("\(withLoans.title): \(ElevensPresentation.onLoanHeading)") })
+        let option = try #require(withLoans.options.first)
+        let optionLines = blocks(try panel(model, option.player), .matchDay).first { $0.link?.tab == .depth }?.lines ?? []
+        #expect(optionLines.contains { $0.hasPrefix("\(withLoans.title): 1 of \(withLoans.options.count),") })
+    }
+
+    @Test func restKeepsBothItsNotes() throws {
+        let model = try sample(SampleData.modelWithFallingTrends)
+        let rows = model.restRows(try report(model)).filter { $0.trendNoteText != nil }
+        #expect(!rows.isEmpty)
+        for row in rows {
+            let block = try #require(blocks(try panel(model, row.id), .matchDay).first { $0.link?.tab == .rest })
+            #expect(block.lines.last == row.trendNoteText)
+            #expect(block.note == row.noteText)
+        }
+    }
+
+    @Test func aStalledYoungPlayersStallLineIsSaidOnce() throws {
+        let model = try sample(SampleData.modelWithYoungPlayers)
+        let stalled = try id(SampleData.youngStalledName, in: model)
+        guard case .stalled(let stall)? = model.growthContext.trends[stalled] else {
+            Issue.record("the sample's stalled player is not stalled"); return
+        }
+        let text = blocks(try panel(model, stalled), .development).flatMap(\.lines).joined(separator: "\n")
+        #expect(text.components(separatedBy: AdvisorText.stallLine(stall)).count == 2)
     }
 }
 

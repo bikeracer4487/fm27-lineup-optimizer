@@ -13,8 +13,13 @@ import Testing
     }
 
     @Test func flat() {
-        #expect(AdvisorText.abilityRecordLine(.flat(ability: 121, since: day(2029, 6, 4)))
+        #expect(AdvisorText.abilityRecordLine(.flat(ability: 121, was: 121, since: day(2029, 6, 4)))
                 == "No rise in his ability since 4 Jun 2029: 121 then and now.")
+    }
+
+    @Test func flatAfterASmallDipGivesBothFigures() {
+        #expect(AdvisorText.abilityRecordLine(.flat(ability: 121, was: 123, since: day(2029, 6, 4)))
+                == "No rise in his ability since 4 Jun 2029: 123 then, 121 now.")
     }
 
     @Test func falling() {
@@ -41,7 +46,7 @@ import Testing
     }
 
     @Test func theJudgementsAreThisToolsEstimate() {
-        #expect(AbilityRecord.flat(ability: 121, since: day(2029, 6, 4)).basis == .derived)
+        #expect(AbilityRecord.flat(ability: 121, was: 121, since: day(2029, 6, 4)).basis == .derived)
         #expect(AbilityRecord.falling(best: 125, bestDay: day(2029, 6, 4), below: 4).basis == .derived)
         #expect(AbilityRecord.tooShort(days: 95).basis == .derived)
     }

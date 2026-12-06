@@ -137,4 +137,15 @@ import Testing
         model.follow(PanelLink(.removal, opensRemovalRow: true), in: navigation)
         #expect(navigation.tab == .removal && navigation.removalDisclosure.isOpen(closed))
     }
+
+    @Test func thePanelIsOpenOnlyForAPlayerHeld() throws {
+        let model = try sample(), navigation = Navigation()
+        #expect(!model.panelIsOpen(navigation))
+        let player = try firstTeamPlayer(model)
+        navigation.select(player)
+        #expect(model.panelIsOpen(navigation))
+        model.changePlayers(of: .firstTeam) { $0.removeAll { $0.id == player } }
+        #expect(!model.panelIsOpen(navigation))
+    }
 }
+

@@ -8,11 +8,17 @@ import SwiftUI
 struct PlayerPanelView: View {
     let model: AppModel
     let navigation: Navigation
-    let panel: PlayerPanel
+    let player: PlayerID
 
     var body: some View {
+        if let panel = model.playerPanel(for: player) {
+            content(panel)
+        }
+    }
+
+    private func content(_ panel: PlayerPanel) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            titleRow
+            titleRow(panel)
                 .padding(.horizontal, Theme.PlayerPanel.padding)
                 .padding(.bottom, Theme.Spacing.s)
             HeavyRule()
@@ -35,7 +41,7 @@ struct PlayerPanelView: View {
         .accessibilityLabel(PlayerPanelPresentation.accessibilityLabel(panel.head.name))
     }
 
-    private var titleRow: some View {
+    private func titleRow(_ panel: PlayerPanel) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.m) {
             Text(panel.head.name)
                 .font(Theme.Typeface.display(Theme.TypeSize.boardTitle))

@@ -350,7 +350,7 @@ extension AdvisorText {
 
 extension AdvisorText {
     /// What a player's kept readings show of his ability, at any age: "His ability has risen 3 since 12 Sep 2029, last
-    /// on 4 Feb 2030."; "No rise in his ability since 4 Jun 2029: 121 then and now."; "His ability is 4 below his best,
+    /// on 4 Feb 2030."; "No rise in his ability since 4 Jun 2029: 121 then and now." (or "123 then, 121 now."); "His ability is 4 below his best,
     /// 125 on 4 Jun 2029."; that he is at his potential; that the readings are too short to say; or that none are kept.
     public static func abilityRecordLine(_ record: AbilityRecord) -> String {
         switch record {
@@ -366,8 +366,9 @@ extension AdvisorText {
             return "His readings cover \(span), too short to say whether he is still improving."
         case .falling(let best, let bestDay, let below):
             return "His ability is \(below) below his best, \(best) on \(fullDay(bestDay))."
-        case .flat(let ability, let since):
-            return "No rise in his ability since \(fullDay(since)): \(ability) then and now."
+        case .flat(let ability, let was, let since):
+            let figures = was == ability ? "\(ability) then and now" : "\(was) then, \(ability) now"
+            return "No rise in his ability since \(fullDay(since)): \(figures)."
         }
     }
 }

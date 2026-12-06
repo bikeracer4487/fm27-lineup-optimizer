@@ -27,8 +27,9 @@ public enum AbilityRecord: Equatable, Sendable {
     /// Not rising, and more than `stallWithinPoints` below his best since the baseline: that best, the first day he
     /// reached it, and how far below it he is.
     case falling(best: Int, bestDay: Day, below: Int)
-    /// No rise over at least `stallDays`, within `stallWithinPoints` of his best: his ability and the baseline's day.
-    case flat(ability: Int, since: Day)
+    /// No rise over at least `stallDays`, within `stallWithinPoints` of his best: his ability, the baseline's, which
+    /// may be a point or two higher, and the baseline's day.
+    case flat(ability: Int, was: Int, since: Day)
 
     /// The figures are FMRTE's readings of the game; calling a record flat, falling or too short rests on this tool's
     /// six months and two points.
@@ -134,7 +135,7 @@ public enum Growth {
         if best - ability > rules.stallWithinPoints, let first = since.first(where: { $0.ability == best }) {
             return .falling(best: best, bestDay: first.day, below: best - ability)
         }
-        return .flat(ability: ability, since: baseline.day)
+        return .flat(ability: ability, was: baselineAbility, since: baseline.day)
     }
 
     /// A trend for every player handed in, a player with no readings getting `.unknown`.

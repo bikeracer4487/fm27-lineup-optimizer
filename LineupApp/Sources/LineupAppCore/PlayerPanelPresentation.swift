@@ -108,6 +108,13 @@ extension AppModel {
         navigation.squadSelection.flatMap(playerPanel(for:))
     }
 
+    /// Whether the panel is open: a player is chosen and is in a squad held. Cheap, so the Squad screen can decide its
+    /// table's width without building the panel, which the panel's own view does.
+    public func panelIsOpen(_ navigation: Navigation) -> Bool {
+        guard let chosen = navigation.squadSelection else { return false }
+        return squad.book.allPlayers.contains { $0.id == chosen }
+    }
+
     /// Follows a panel link with the Player Removal rows it may open one of.
     public func follow(_ link: PanelLink, in navigation: Navigation) {
         let rows = AdvicePresentation.report(adviceState).map { removalSheet($0).rows } ?? []
@@ -161,7 +168,9 @@ extension AppModel {
                                 note: AdvisorText.note(for: found.basis).map { "(\($0))" }, link: nil)
         }
         guard let young = removal?.young.first(where: { $0.id == player.id }) else { return [record] }
-        return [record, PanelBlock(id: "young", title: Self.title(young.actionText, unless: young.stamp),
+        // The young block's working already ends with the stall line, so it is not said twice.
+        let stalled = if case .stalled? = growthContext.trends[player.id] { true } else { false }
+        return (stalled ? [] : [record]) + [PanelBlock(id: "young", title: Self.title(young.actionText, unless: young.stamp),
                                    stamp: young.stamp, lines: young.lines, note: nil,
                                    link: PanelLink(.removal, opensRemovalRow: true))]
     }
@@ -346,15 +355,22 @@ extension AppModel {
             }
             var depthLines: [String] = []
             var firstSlot: SlotID?
+            // Ranked among the options as the Depth screen lists them; one out on loan is under its own heading there.
             for slot in depth.slots.map(\.slot) {
                 guard let detail = depthDetail(for: slot, in: depth) else { continue }
-                let options = detail.options + detail.onLoan
-                guard let index = options.firstIndex(where: { $0.player == player }) else { continue }
-                let option = options[index]
+                let place: String, option: DepthOptionRow
+                if let index = detail.options.firstIndex(where: { $0.player == player }) {
+                    place = "\(index + 1) of \(detail.options.count)"
+                    option = detail.options[index]
+                } else if let loaned = detail.onLoan.first(where: { $0.player == player }) {
+                    place = ElevensPresentation.onLoanHeading
+                    option = loaned
+                } else {
+                    continue
+                }
                 if firstSlot == nil { firstSlot = slot }
-                depthLines.append(["\(detail.title): \(index + 1) of \(options.count), \(option.ratingText)",
-                                   option.belowShare, option.unavailable, option.alsoNeeded]
-                    .compactMap { $0 }.joined(separator: " · "))
+                depthLines.append(["\(detail.title): \(place), \(option.ratingText)", option.belowShare,
+                                   option.unavailable, option.alsoNeeded].compactMap { $0 }.joined(separator: " · "))
             }
             if let firstSlot {
                 blocks.append(PanelBlock(id: "depth", title: PlayerPanelPresentation.depthTitle, stamp: nil,
@@ -364,9 +380,10 @@ extension AppModel {
         if let row = restRows(report).first(where: { $0.id == player }) {
             let lines = [row.jadednessText] + [row.limitNotesText, row.clearText].compactMap { $0 }
                 + row.reasons.map(\.text) + [row.planText].compactMap { $0 } + row.trendLines
+                + [row.trendNoteText].compactMap { $0 }
             blocks.append(PanelBlock(id: "rest", title: Self.title(PlayerPanelPresentation.restTitle, unless: row.stamp),
                                      stamp: row.stamp, lines: lines,
-                                     note: row.trendNoteText ?? row.noteText, link: PanelLink(.rest)))
+                                     note: row.noteText, link: PanelLink(.rest)))
         }
         if let line = holidayLines[player] {
             blocks.append(PanelBlock(id: "holiday", title: PlayerPanelPresentation.holidayTitle, stamp: nil,

@@ -28,7 +28,7 @@ import Testing
     }
 
     @Test func levelWithTheBaselineIsNotRising() {
-        #expect(record(player(current: 120), [reading(may, 120), reading(today, 120)]) == .flat(ability: 120, since: may))
+        #expect(record(player(current: 120), [reading(may, 120), reading(today, 120)]) == .flat(ability: 120, was: 120, since: may))
     }
 
     @Test func lastRiseIsTheLatestStepUp() {
@@ -47,12 +47,12 @@ import Testing
     @Test func oneHundredEightyThreeIsJudged() {
         let start = today.adding(days: -183)
         #expect(record(player(current: 120), [reading(start, 120), reading(today, 120)])
-                == .flat(ability: 120, since: start))
+                == .flat(ability: 120, was: 120, since: start))
     }
 
     @Test func twoBelowHisBestIsFlat() {
         let history = [reading(may, 125), reading(day(2026, 7, 1), 127)]
-        #expect(record(player(current: 125), history + [reading(today, 125)]) == .flat(ability: 125, since: may))
+        #expect(record(player(current: 125), history + [reading(today, 125)]) == .flat(ability: 125, was: 125, since: may))
     }
 
     @Test func threeBelowIsFalling() {
@@ -71,7 +71,7 @@ import Testing
         #expect(record(player(current: 120), [reading(today.adding(days: -90), 120), reading(today, 120)])
                 == .tooShort(days: 90))
         #expect(record(player(current: 120), [reading(today.adding(days: -200), 120), reading(today, 120)])
-                == .flat(ability: 120, since: today.adding(days: -200)))
+                == .flat(ability: 120, was: 120, since: today.adding(days: -200)))
     }
 
     @Test func atHisPotential() {
@@ -93,7 +93,7 @@ import Testing
     @Test func readingsAfterAsOfAreIgnored() {
         let later = reading(today.adding(days: 30), 110)
         #expect(record(player(current: 120), [reading(may, 120), reading(today, 120), later])
-                == .flat(ability: 120, since: may))
+                == .flat(ability: 120, was: 120, since: may))
     }
 
     @Test func risingExactlyWhenTheTrendIsGrowing() {
@@ -123,5 +123,10 @@ import Testing
                 break
             }
         }
+    }
+
+    @Test func aSmallDipFromTheBaselineIsFlatWithBothFigures() {
+        #expect(record(player(current: 121), [reading(may, 123), reading(today, 121)])
+                == .flat(ability: 121, was: 123, since: may))
     }
 }
