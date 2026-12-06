@@ -51,8 +51,9 @@ extension AppModel {
     }
 
     /// Everything an import does once the rows and FMRTE's layouts are in hand. A caller that imports several squads
-    /// passes `replanning: false` and plans once after the last.
-    func importSquad(text: String, config: Data, as target: Squad, replanning: Bool) -> ImportOutcome {
+    /// passes `replanning: false` and plans once after the last, and `settling: false` and settles the individual
+    /// training once after the last (`settleIndividualTraining`).
+    func importSquad(text: String, config: Data, as target: Squad, replanning: Bool, settling: Bool = true) -> ImportOutcome {
         let result: ImportResult
         do {
             result = try Importer.importPlayers(clipboard: text, fmrteConfig: config, squad: target)
@@ -81,7 +82,7 @@ extension AppModel {
         recordPersonality(after: target, on: date)
         dropSpentMarks(imported: target)
         recordIndividualReadings(after: target, on: date)
-        dropSpentIndividualTrainingMarks()
+        if settling { settleIndividualTraining() }
         dropSpentContractEntries(imported: target)
         recordLoans(of: target, on: date, previous: heldBefore, squadWasHeld: squadWasHeld)
         if replanning { replan() }

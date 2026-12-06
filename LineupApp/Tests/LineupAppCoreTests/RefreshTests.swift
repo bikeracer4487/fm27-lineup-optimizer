@@ -326,6 +326,63 @@ import LineupEngine
         #expect(!fmrte.tabSelections.contains(2) && !fmrte.tabSelections.contains(3))
     }
 
+    // MARK: Individual training across a refresh
+
+    /// The U21 capture with `name`'s row moved to the end of the U18 copy, the sample's last two U21 rows: a player
+    /// moved down, whose new squad is copied after his old one.
+    private func movedDown(_ name: String) throws -> (u21: String, u18: String) {
+        let rows = try Captures.u21.components(separatedBy: "\r\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        let row = try #require(rows.first { $0.contains("\"\(name)\"") })
+        let u21 = rows.filter { $0 != row }.joined(separator: "\r\n") + "\r\n"
+        let u18 = (rows.suffix(2) + [row]).joined(separator: "\r\n") + "\r\n"
+        return (u21, u18)
+    }
+
+    /// A first-team and U21 squad with a U21 player who is set and has a focus moved on from; the player.
+    private func setU21Player(_ t: TestModel) throws -> Player {
+        try t.importU21()
+        t.model.addTactic(named: "4-2-3-1")
+        guard case .ready(let report) = t.model.individualTraining else {
+            Issue.record("expected individual training advice")
+            throw CancellationError()
+        }
+        let lastTwo = Set((t.model.squad.book.current[.u21] ?? []).suffix(2).map(\.id))
+        let player = try #require(t.model.squad.book.current[.u21]?.first { player in
+            !lastTwo.contains(player.id) && report.advice.contains { $0.player == player.id }
+        })
+        t.model.markIndividualTrainingSet(player.id)
+        t.model.changeTraining(replanning: false) {
+            $0.individualFocusesMovedOn[player.id] = [SpentFocus(focus: "Quickness", on: TestModel.today,
+                                                                 values: [.acceleration: 1, .pace: 1])]
+        }
+        return player
+    }
+
+    @Test func aPlayerMovedDownInARefreshKeepsHisSettingAndHisSpentFocuses() throws {
+        let (t, _, _) = try model()
+        let player = try setU21Player(t)
+        let copies = try movedDown(player.name)
+        _ = t.model.applyRefresh(RefreshCopies(texts: [.u21: copies.u21, .u18: copies.u18]),
+                             request: RefreshRequest(club: club, leagueTab: nil, opponent: .skip(reason: "none"),
+                                                     leagueTeams: { _ in nil }),
+                             config: try sampleConfig(), editing: nil)
+        #expect(t.model.squad.book.current[.u18]?.contains { $0.id == player.id } == true)
+        #expect(t.model.training.individualSet[player.id] != nil)
+        #expect(t.model.training.individualFocusesMovedOn[player.id]?.count == 1)
+    }
+
+    @Test func aPlayerMovedDownAcrossTwoPastesIsLostBetweenThem() throws {
+        // The limit the refresh avoids: pasted one at a time, he is in no squad after the first.
+        let (t, _, _) = try model()
+        let player = try setU21Player(t)
+        let copies = try movedDown(player.name)
+        t.importSquad(.u21, paste: copies.u21, grids: try Captures.u21Grids)
+        t.importSquad(.u18, paste: copies.u18, grids: try Captures.u21Grids)
+        #expect(t.model.squad.book.current[.u18]?.contains { $0.id == player.id } == true)
+        #expect(t.model.training.individualSet[player.id] == nil)
+        #expect(t.model.training.individualFocusesMovedOn[player.id] == nil)
+    }
+
     // MARK: The app changing during the run (Review Focus 5)
 
     private func opponentCopies() throws -> RefreshCopies {

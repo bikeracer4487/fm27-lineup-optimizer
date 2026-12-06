@@ -64,9 +64,11 @@ extension AppModel {
     }
 
     /// Records that the player's individual training is set in the game as the advice has it now, which hides him on
-    /// the Individual tab until the advice for him changes, he moves squad or an import finds him out on loan. With it
-    /// go the game's date, his name and his attributes as his squad's last import had them, from which his growth
-    /// under the setting is measured; an earlier setting of his ends and is kept as past. Does not plan again: the
+    /// the Individual tab until the advice for him changes, an import finds him out on loan or his loan standing
+    /// changes (the game clears his training then); a move between squads keeps it. With it go the game's date, his
+    /// name, whether he is the club's own or on loan to it, and his attributes as his squad's last import had them, from
+    /// which his growth under the setting is measured; an earlier setting of his ends and is kept as past, and the note
+    /// on a focus offered again to him goes. Does not plan again: the
     /// plan does not use it. Nothing happens for a player with no advice, or within `trainingActionInterval` of the
     /// last training action: his row goes at once, so the next row's button moves under the pointer.
     public func markIndividualTrainingSet(_ player: PlayerID) {
@@ -76,36 +78,42 @@ extension AppModel {
                   let held = squad.book.allPlayers.first(where: { $0.id == player }) else { return }
             let today = settings.currentDate
             let readOn = squad.importedOn[held.squad] ?? today
+            let standing = LoanStanding(LoanStatus.of(held, ownClub: ownClub))
             changeTraining(replanning: false) { state in
                 state.endIndividualTraining(of: player, on: today, player: held, readOn: readOn)
                 state.individualSet[player] = IndividualTrainingMark(
                     setting: advice.setting, squad: advice.squad, setOn: today, name: held.name,
-                    readings: [AttributeReading(held, on: readOn)])
+                    readings: [AttributeReading(held, on: readOn)], standing: standing)
+                state.individualFocusesOfferedAgain[player] = nil
             }
         }
     }
 
     /// Says the game reports that the focus set for the player is making no difference: it is not advised for him
     /// again, so the advice moves to the next best focus, or to none, and he is listed again to be set. Kept with the
-    /// game's date. Nothing happens for a player who is not set or is set to no focus, for a focus already moved on
+    /// game's date and the focus's attributes as the squads hold him, from which a fall is measured. Nothing happens for a player who is not set or is set to no focus, for a focus already moved on
     /// from, or within `trainingActionInterval` of the last training action.
     public func changeIndividualFocus(_ player: PlayerID) {
         trainingAction {
             guard let focus = training.individualSet[player]?.setting.focus, focus != TrainingCatalog.noFocus,
                   training.individualFocusesMovedOn[player]?.contains(where: { $0.focus == focus }) != true else { return }
             let today = settings.currentDate
+            let values = squad.book.allPlayers.first { $0.id == player }.map { focusValues(focus, of: $0.attributes) }
             changeTraining(replanning: false) {
-                $0.individualFocusesMovedOn[player, default: []].append(SpentFocus(focus: focus, on: today))
+                $0.individualFocusesMovedOn[player, default: []].append(SpentFocus(focus: focus, on: today, values: values))
             }
             adviceCache?.individualTraining = nil
         }
     }
 
-    /// Lets every focus be advised for the player again; nothing within `trainingActionInterval` of the last training
-    /// action.
+    /// Lets every focus be advised for the player again, and drops the note on any offered again to him; nothing within
+    /// `trainingActionInterval` of the last training action.
     public func offerFocusesAgain(_ player: PlayerID) {
         trainingAction {
-            changeTraining(replanning: false) { $0.individualFocusesMovedOn[player] = nil }
+            changeTraining(replanning: false) {
+                $0.individualFocusesMovedOn[player] = nil
+                $0.individualFocusesOfferedAgain[player] = nil
+            }
             adviceCache?.individualTraining = nil
         }
     }
@@ -118,33 +126,60 @@ extension AppModel {
         }
     }
 
-    /// Forgets every player set in the game, so the Individual tab lists everyone again, and keeps each setting as
-    /// past; nothing within `trainingActionInterval` of the last training action.
+    /// Forgets every player set in the game, so the Individual tab lists everyone again, keeps each setting as past
+    /// and drops the notes on focuses offered again; nothing within `trainingActionInterval` of the last training action.
     public func showAllIndividualTraining() {
         trainingAction {
             endIndividualTraining { _, _, _ in true }
+            changeTraining(replanning: false) { $0.individualFocusesOfferedAgain = [:] }
         }
     }
 
-    /// Ends the settings of which it can no longer be said that the game holds them: of a player in another squad than
-    /// when he was set, of one out on loan (so he is listed the day he comes back, if an import has seen him away),
-    /// and of one in no squad. Called after a squad is imported and when the club's name changes, which decides who is
-    /// on loan.
-    func dropSpentIndividualTrainingMarks() {
+    /// Ends the settings of which it can no longer be said that the game holds them, and offers again the focuses whose
+    /// attributes have fallen. A setting ends for a player in no squad, one out on loan (so he is listed the day he
+    /// comes back, if an import has seen him away), and one whose loan standing is not what it was when he was set,
+    /// since the game clears his training then; a move between squads keeps it. A mark from before the standing was
+    /// kept ends if he is loaned in now, and otherwise takes his standing now. The focuses moved on from and the notes
+    /// on those offered again are a player's own, and go once he is in no squad. Called after an import (after the last
+    /// squad of a refresh, since a player moved to a squad copied later is in none between the two) and when the club's
+    /// name changes, which decides who is on loan.
+    func settleIndividualTraining() {
         let club = ownClub
+        func standing(_ player: Player) -> LoanStanding? { LoanStanding(LoanStatus.of(player, ownClub: club)) }
         endIndividualTraining { _, mark, player in
-            guard let player, player.squad == mark.squad else { return true }
-            if case .loanedOut = LoanStatus.of(player, ownClub: club) { return true }
-            return false
+            guard let player, let now = standing(player) else { return true }
+            if let was = mark.standing { return !was.isSame(as: now) }
+            return now != .own
         }
-        // The focuses moved on from are a player's own, and go once he is in no squad.
-        let held = Set(squad.book.allPlayers.map(\.id))
-        if training.individualFocusesMovedOn.keys.contains(where: { !held.contains($0) }) {
-            changeTraining(replanning: false) { state in
-                state.individualFocusesMovedOn = state.individualFocusesMovedOn.filter { held.contains($0.key) }
+        let players = Dictionary(squad.book.allPlayers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let catalog = trainingCatalog
+        let parameters = planParameters
+        var adviceChanged = false
+        changeTraining(replanning: false) { state in
+            for (id, mark) in state.individualSet where mark.standing == nil {
+                state.individualSet[id]?.standing = players[id].flatMap(standing)
             }
-            adviceCache?.individualTraining = nil
+            state.individualFocusesMovedOn = state.individualFocusesMovedOn.filter { players[$0.key] != nil }
+            state.individualFocusesOfferedAgain = state.individualFocusesOfferedAgain.filter { players[$0.key] != nil }
+            for (id, spent) in state.individualFocusesMovedOn.sorted(by: { $0.key.key < $1.key.key }) {
+                guard let player = players[id] else { continue }
+                let measured = spent.compactMap { focus in focus.values.map { SpentFocusValues(focus: focus.focus, values: $0) } }
+                let found = IndividualTraining.offeredAgain(player, spent: measured, training: catalog, parameters: parameters)
+                guard !found.isEmpty else { continue }
+                let back = Set(found.map(\.focus))
+                let left = spent.filter { !back.contains($0.focus) }
+                state.individualFocusesMovedOn[id] = left.isEmpty ? nil : left
+                state.individualFocusesOfferedAgain[id, default: []].append(contentsOf: found)
+                adviceChanged = true
+            }
         }
+        if adviceChanged { adviceCache?.individualTraining = nil }
+    }
+
+    /// The values of `focus`'s attributes among `attributes`.
+    private func focusValues(_ focus: String, of attributes: [Attribute: Int]) -> [Attribute: Int] {
+        let wanted = trainingCatalog.focuses.first { $0.name == focus }?.attributes ?? []
+        return attributes.filter { wanted.contains($0.key) }
     }
 
     /// Ends each setting `isOver` says is over, given its player as the squads hold him now (nil when they do not),
@@ -183,6 +218,26 @@ extension AppModel {
                 state.individualSet[id]?.name = player.name
                 if mark.readings.isEmpty {
                     state.individualSet[id]?.readings = [AttributeReading(player, on: imported[player.squad] ?? today)]
+                }
+            }
+        }
+    }
+
+    /// For focuses moved on from before their values were kept: each takes the focus's attributes from the last reading
+    /// of the setting of that focus that ended the day it was moved on from, or failing that from the player as the
+    /// squads hold him. One whose player is in no squad is left until he goes.
+    func fillSpentFocusValues() {
+        guard training.individualFocusesMovedOn.values.contains(where: { $0.contains { $0.values == nil } }) else { return }
+        let players = Dictionary(squad.book.allPlayers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        changeTraining(replanning: false) { state in
+            for (id, spent) in state.individualFocusesMovedOn {
+                for index in spent.indices where spent[index].values == nil {
+                    let focus = spent[index]
+                    let past = state.individualPast.last {
+                        $0.player == id && $0.setting.focus == focus.focus && $0.endedOn == focus.on
+                    }?.readings.last?.attributes
+                    guard let attributes = past ?? players[id]?.attributes else { continue }
+                    state.individualFocusesMovedOn[id]?[index].values = focusValues(focus.focus, of: attributes)
                 }
             }
         }

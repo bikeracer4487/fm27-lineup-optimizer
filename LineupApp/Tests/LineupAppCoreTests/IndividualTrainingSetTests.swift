@@ -140,7 +140,7 @@ import LineupEngine
 
     // MARK: Who comes back after an import
 
-    @Test func aSetPlayerComesBackWhenHeMovesSquadGoesOnLoanOrLeaves() throws {
+    @Test func aSetPlayerStaysHiddenWhenHeMovesSquadAndComesBackWhenHeGoesOnLoanOrLeaves() throws {
         let t = try TestModel()
         let model = try squad(t)
         let advice = try report(model).advice
@@ -157,10 +157,10 @@ import LineupEngine
             state.individualSet[PlayerID(key: "gone")] = IndividualTrainingMark(setting: stays.setting, squad: .firstTeam)
         }
         #expect(moved.squad == .firstTeam)
-        // Importing a squad again looks at who is still where he was.
+        // Importing a squad again ends the settings of who went on loan or left; a move between squads keeps his.
         try t.importFirstTeam()
-        #expect(Set(model.training.individualSet.keys) == [stays.player])
-        #expect(try list(model).hiddenCount == 1)
+        #expect(Set(model.training.individualSet.keys) == [stays.player, moved.player])
+        #expect(try list(model).hiddenCount == 2)
     }
 
     @Test func aChangeOfTheClubsNameDropsWhoNowReadsAsOutOnLoan() throws {
@@ -230,16 +230,15 @@ import LineupEngine
         #expect(try bytes(marks) == bytes(marks.reversed()))
     }
 
-    @Test func aMarkFromAnotherSquadDoesNotHideHimEvenBeforeAnImport() throws {
+    @Test func aMarkFromAnotherSquadStillHidesHim() throws {
         let t = try TestModel()
         let model = try squad(t)
         let advice = try report(model)
         let first = try #require(advice.advice.first)
+        // The game keeps a player's training when he moves between squads.
         let shown = IndividualTrainingPresentation.list(
             advice, set: [first.player: IndividualTrainingMark(setting: first.setting, squad: .u21)])
-        #expect(shown.hiddenCount == 0)
-        // He moved squad, so nothing is known of what is set for him now: no line about a change.
-        #expect(shown.groups.flatMap(\.rows).first { $0.id == first.player }?.changed == nil)
+        #expect(shown.hiddenCount == 1)
     }
 
     // MARK: The hidden players, and moving on from a focus
@@ -268,8 +267,8 @@ import LineupEngine
         later(t)
         // The game says his focus is making no difference.
         model.changeIndividualFocus(winger.player)
-        #expect(model.training.individualFocusesMovedOn[winger.player]
-            == [SpentFocus(focus: "Quickness", on: model.settings.currentDate)])
+        #expect(model.training.individualFocusesMovedOn[winger.player]?.map(\.focus) == ["Quickness"])
+        #expect(model.training.individualFocusesMovedOn[winger.player]?.map(\.on) == [model.settings.currentDate])
         let now = try list(model)
         #expect(now.hiddenCount == 0)
         let row = try #require(now.groups.flatMap(\.rows).first { $0.id == winger.player })
@@ -452,8 +451,10 @@ import LineupEngine
         let model = try squad(t)
         let advice = try report(model).advice
         model.markIndividualTrainingSet(advice[1].player)
-        // He is recorded as set in the U21s; he is in the first team.
-        model.changeTraining(replanning: false) { $0.individualSet[advice[1].player]?.squad = .u21 }
+        // He is recorded as set while on loan here; he is the club's own now.
+        model.changeTraining(replanning: false) {
+            $0.individualSet[advice[1].player]?.standing = .loanedIn(from: "Elsewhere")
+        }
         try t.importFirstTeam()
         #expect(model.training.individualSet.isEmpty)
         #expect(model.training.individualPast.map(\.player) == [advice[1].player])
@@ -482,6 +483,219 @@ import LineupEngine
         let mark = try JSONDecoder().decode(IndividualTrainingMark.self, from: old)
         #expect(mark.setOn == nil && mark.name == nil && mark.readings.isEmpty)
         #expect(mark.setting == TrainingSetting(focus: "Quickness", ipRolePosition: .defenderLeft, ipRole: nil, oopRole: "Full-Back"))
+    }
+
+    // MARK: Loan standing, and spent focuses coming back
+
+    /// The first own player of the advice other than `except`.
+    private func ownPlayer(_ model: AppModel, except: Set<PlayerID> = []) throws -> Player {
+        try #require(model.squad.book.allPlayers.first { player in
+            !except.contains(player.id) && model.squad.book.loanStatus(of: player, override: model.settings.clubOverride) == .own
+                && (try? report(model).advice.contains { $0.player == player.id }) == true
+        })
+    }
+
+    /// A spent Resistance for `player` whose kept values are his own plus `above`.
+    private func spentResistance(_ player: Player, above: Int, on day: Day = TestModel.today) -> SpentFocus {
+        SpentFocus(focus: "Resistance", on: day,
+                   values: [.jumpingReach: (player.attributes[.jumpingReach] ?? 0), .strength: (player.attributes[.strength] ?? 0) + above])
+    }
+
+    @Test func aSetPlayerComesBackWhenHisLoanStandingChanges() throws {
+        let t = try TestModel()
+        let model = try squad(t)
+        let changed = try ownPlayer(model)
+        let same = try ownPlayer(model, except: [changed.id])
+        let advice = try report(model).advice
+        let setting = { (id: PlayerID) in try #require(advice.first { $0.player == id }).setting }
+        model.changeTraining(replanning: false) { state in
+            // Set while he was on loan here; he is the club's own now.
+            state.individualSet[changed.id] = IndividualTrainingMark(setting: try! setting(changed.id), squad: changed.squad,
+                                                                    standing: .loanedIn(from: "Elsewhere"))
+            state.individualSet[same.id] = IndividualTrainingMark(setting: try! setting(same.id), squad: same.squad, standing: .own)
+        }
+        try t.importFirstTeam()
+        #expect(Set(model.training.individualSet.keys) == [same.id])
+    }
+
+    @Test func settingAPlayerKeepsHisLoanStanding() throws {
+        let t = try TestModel()
+        let model = try squad(t)
+        let player = try ownPlayer(model)
+        model.markIndividualTrainingSet(player.id)
+        #expect(model.training.individualSet[player.id]?.standing == .own)
+    }
+
+    @Test func anOldMarkOfAnOwnPlayerStaysAndTakesHisStanding() throws {
+        let t = try TestModel()
+        let model = try squad(t)
+        let player = try ownPlayer(model)
+        let setting = try #require(try report(model).advice.first { $0.player == player.id }).setting
+        model.changeTraining(replanning: false) {
+            $0.individualSet[player.id] = IndividualTrainingMark(setting: setting, squad: player.squad)
+        }
+        try t.importFirstTeam()
+        #expect(model.training.individualSet[player.id]?.standing == .own)
+    }
+
+    @Test func anOldMarkOfAPlayerNowLoanedInIsDropped() throws {
+        let t = try TestModel()
+        let model = try squad(t)
+        let away = try #require(model.squad.book.allPlayers.first {
+            if case .loanedOut = LoanStatus.of($0, ownClub: model.ownClub) { true } else { false }
+        })
+        // Named as the club he is on loan to, the app reads him as loaned in here.
+        var settings = model.settings
+        settings.clubName = away.loanedTo
+        model.update(settings)
+        let setting = try #require(try report(model).advice.first { $0.player == away.id }).setting
+        let own = try ownPlayer(model, except: [away.id])
+        let ownSetting = try #require(try report(model).advice.first { $0.player == own.id }).setting
+        model.changeTraining(replanning: false) {
+            $0.individualSet[away.id] = IndividualTrainingMark(setting: setting, squad: away.squad)
+            $0.individualSet[own.id] = IndividualTrainingMark(setting: ownSetting, squad: own.squad)
+        }
+        try t.importFirstTeam()
+        try t.importU21()
+        #expect(Set(model.training.individualSet.keys) == [own.id])
+    }
+
+    @Test func aChangeOfTheClubsNameEndsTheSettingOfWhoNowReadsAsLoanedIn() throws {
+        let t = try TestModel()
+        let model = try squad(t)
+        let away = try #require(model.squad.book.allPlayers.first {
+            if case .loanedOut = LoanStatus.of($0, ownClub: model.ownClub) { true } else { false }
+        })
+        var settings = model.settings
+        settings.clubName = away.loanedTo
+        model.update(settings)
+        model.markIndividualTrainingSet(away.id)
+        #expect(model.training.individualSet[away.id]?.standing == .loanedIn(from: away.club))
+        // Another name for the club, under which he reads as out on loan, ends it; one under which a set own player
+        // still reads as own keeps his.
+        later(t)
+        let own = try ownPlayer(model, except: [away.id])
+        model.markIndividualTrainingSet(own.id)
+        settings.clubName = "Oxford City"
+        model.update(settings)
+        #expect(Set(model.training.individualSet.keys) == [own.id])
+    }
+
+    @Test func ruleOutKeepsTheFocusesValues() throws {
+        let t = try TestModel()
+        let model = try squad(t)
+        let winger = try #require(try report(model).advice.first { $0.slot == .AM_L })
+        let player = try #require(model.squad.book.allPlayers.first { $0.id == winger.player })
+        model.markIndividualTrainingSet(winger.player)
+        later(t)
+        model.changeIndividualFocus(winger.player)
+        #expect(model.training.individualFocusesMovedOn[winger.player]?.last?.values
+            == [.acceleration: player.attributes[.acceleration] ?? -1, .pace: player.attributes[.pace] ?? -1])
+    }
+
+    @Test func aSpentFocusComesBackAfterADropOfTwoAndTheNoteIsKept() throws {
+        let t = try TestModel()
+        let model = try squad(t)
+        let back = try ownPlayer(model)
+        let stays = try ownPlayer(model, except: [back.id])
+        model.changeTraining(replanning: false) {
+            $0.individualFocusesMovedOn[back.id] = [self.spentResistance(back, above: 2)]
+            $0.individualFocusesMovedOn[stays.id] = [self.spentResistance(stays, above: 1)]
+        }
+        try t.importFirstTeam()
+        try t.importU21()
+        #expect(model.training.individualFocusesMovedOn[back.id] == nil || model.training.individualFocusesMovedOn[back.id] == [])
+        let strength = back.attributes[.strength] ?? 0
+        #expect(model.training.individualFocusesOfferedAgain[back.id]
+            == [FocusOfferedAgain(focus: "Resistance", attribute: .strength, was: strength + 2, now: strength)])
+        #expect(model.training.individualFocusesMovedOn[stays.id]?.count == 1)
+        #expect(model.training.individualFocusesOfferedAgain[stays.id] == nil)
+    }
+
+    @Test func aFocusOfferedAgainCanBeRuledOutAgainWithNewValues() throws {
+        let t = try TestModel()
+        let model = try squad(t)
+        let winger = try #require(try report(model).advice.first { $0.slot == .AM_L })
+        let player = try #require(model.squad.book.allPlayers.first { $0.id == winger.player })
+        model.markIndividualTrainingSet(winger.player)
+        later(t)
+        model.changeIndividualFocus(winger.player)
+        // His Quickness was kept two points above where he stands, as before a long injury.
+        model.changeTraining(replanning: false) {
+            $0.individualFocusesMovedOn[winger.player]?[0].values?[.pace] = (player.attributes[.pace] ?? 0) + 2
+        }
+        try t.importFirstTeam()
+        try t.importU21()
+        #expect(model.training.individualFocusesMovedOn[winger.player]?.contains { $0.focus == "Quickness" } != true)
+        // Quickness is advised again; set as advised, the staff can rule it out once more, with today's values.
+        later(t)
+        model.markIndividualTrainingSet(winger.player)
+        #expect(model.training.individualSet[winger.player]?.setting.focus == "Quickness")
+        later(t)
+        model.changeIndividualFocus(winger.player)
+        #expect(model.training.individualFocusesMovedOn[winger.player]?.last?.values?[.pace] == player.attributes[.pace])
+    }
+
+    @Test func aSpentFocusWithNoValuesIsLeftAlone() throws {
+        let t = try TestModel()
+        let model = try squad(t)
+        let player = try ownPlayer(model)
+        model.changeTraining(replanning: false) {
+            $0.individualFocusesMovedOn[player.id] = [SpentFocus(focus: "Quickness", on: TestModel.today),
+                                                      self.spentResistance(player, above: 3)]
+        }
+        try t.importFirstTeam()
+        try t.importU21()
+        #expect(model.training.individualFocusesMovedOn[player.id]?.map(\.focus) == ["Quickness"])
+        #expect(model.training.individualFocusesOfferedAgain[player.id]?.map(\.focus) == ["Resistance"])
+    }
+
+    @Test func aSpentFocusFromBeforeTakesItsValuesFromThePastSettingThatEndedThatDay() throws {
+        let t = try TestModel()
+        let model = try squad(t)
+        let fromPast = try ownPlayer(model)
+        let fromNow = try ownPlayer(model, except: [fromPast.id])
+        var earlier = fromPast
+        earlier.attributes[.strength] = 7
+        earlier.attributes[.jumpingReach] = 6
+        let day = TestModel.today
+        let setting = TrainingSetting(focus: "Resistance", ipRolePosition: .defenderCentral, ipRole: nil, oopRole: "Centre-Back")
+        model.changeTraining(replanning: false) {
+            $0.individualPast.append(PastIndividualTraining(
+                player: fromPast.id, name: fromPast.name, setting: setting, squad: fromPast.squad, setOn: day.adding(days: -30),
+                endedOn: day, readings: [AttributeReading(fromPast, on: day.adding(days: -30)), AttributeReading(earlier, on: day)]))
+            $0.individualFocusesMovedOn[fromPast.id] = [SpentFocus(focus: "Resistance", on: day)]
+            $0.individualFocusesMovedOn[fromNow.id] = [SpentFocus(focus: "Resistance", on: day)]
+        }
+        model.fillSpentFocusValues()
+        #expect(model.training.individualFocusesMovedOn[fromPast.id]?.first?.values == [.jumpingReach: 6, .strength: 7])
+        #expect(model.training.individualFocusesMovedOn[fromNow.id]?.first?.values
+            == [.jumpingReach: fromNow.attributes[.jumpingReach] ?? -1, .strength: fromNow.attributes[.strength] ?? -1])
+    }
+
+    @Test func settingAPlayerAgainClearsHisNote() throws {
+        let t = try TestModel()
+        let model = try squad(t)
+        let advice = try report(model).advice
+        let note = FocusOfferedAgain(focus: "Resistance", attribute: .strength, was: 12, now: 9)
+        model.changeTraining(replanning: false) {
+            $0.individualFocusesOfferedAgain[advice[0].player] = [note]
+            $0.individualFocusesOfferedAgain[advice[1].player] = [note]
+        }
+        model.markIndividualTrainingSet(advice[0].player)
+        #expect(Set(model.training.individualFocusesOfferedAgain.keys) == [advice[1].player])
+    }
+
+    @Test func showAllClearsTheNotes() throws {
+        let t = try TestModel()
+        let model = try squad(t)
+        let advice = try report(model).advice
+        model.changeTraining(replanning: false) {
+            $0.individualFocusesOfferedAgain[advice[0].player] = [FocusOfferedAgain(focus: "Resistance", attribute: .strength,
+                                                                                     was: 12, now: 9)]
+        }
+        model.showAllIndividualTraining()
+        #expect(model.training.individualFocusesOfferedAgain.isEmpty)
     }
 
     // MARK: Saving

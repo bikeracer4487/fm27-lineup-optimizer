@@ -126,6 +126,7 @@ extension AppModel {
         var notFetched: [String] = []
         var warnings: [String] = []
         var changed = false
+        var squadImported = false
         /// The highest order among the snapshots this run's imports kept: above 1 when the date was used before.
         var refreshOfDate = 1
         func addNotFetched(_ sentence: String) {
@@ -142,9 +143,10 @@ extension AppModel {
                 notCopied(part)
                 continue
             }
-            switch importSquad(text: text, config: config, as: squad, replanning: false) {
+            switch importSquad(text: text, config: config, as: squad, replanning: false, settling: false) {
             case .imported(let summary):
                 changed = true
+                squadImported = true
                 refreshOfDate = max(refreshOfDate, summary.snapshotOrder ?? 1)
                 fetched.append(RefreshText.fetchedSquad(part, players: summary.playerCount, onLoan: summary.onLoan.count))
                 for warning in summary.warnings where !warnings.contains(warning) { warnings.append(warning) }
@@ -152,6 +154,9 @@ extension AppModel {
                 addNotFetched(RefreshText.notReadable(part, reason: reason))
             }
         }
+
+        // Once for the squads together: a player moved to a squad copied later is in none between the two.
+        if squadImported { settleIndividualTraining() }
 
         var leagueRead = false
         if let text = copies.texts[.leagueTable] {

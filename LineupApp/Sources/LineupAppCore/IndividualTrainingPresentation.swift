@@ -134,10 +134,9 @@ public enum IndividualTrainingPresentation {
         list(report, set: [:]).groups
     }
 
-    /// The rows to show and the count of those hidden. A player is hidden while he is set (`set`), in the squad he was
-    /// set in, and the advice for him is what he was set to. One the advice has changed for is shown with the engine's
-    /// sentence on what changed; one set in another squad is shown as if never set, since nothing is known of what
-    /// the game holds for him now.
+    /// The rows to show and the count of those hidden. A player is hidden while he is set (`set`) and the advice for him
+    /// is what he was set to, in whichever squad: the game keeps his training when he moves between squads. One the
+    /// advice has changed for is shown with the engine's sentence on what changed.
     public static func list(_ report: IndividualTrainingReport, set: [PlayerID: IndividualTrainingMark],
                             movedOn: [PlayerID: [SpentFocus]] = [:]) -> IndividualTrainingList {
         var groups: [IndividualTrainingGroup] = []
@@ -146,7 +145,7 @@ public enum IndividualTrainingPresentation {
         for squad in Squad.allCases {
             var rows: [IndividualTrainingRow] = []
             for advice in report.advice where advice.squad == squad {
-                let mark = set[advice.player].flatMap { $0.squad == advice.squad ? $0 : nil }
+                let mark = set[advice.player]
                 if let mark, mark.setting == advice.setting {
                     hidden.append(IndividualTrainingHiddenRow(
                         id: advice.player, name: advice.name, position: advice.ipRolePosition,

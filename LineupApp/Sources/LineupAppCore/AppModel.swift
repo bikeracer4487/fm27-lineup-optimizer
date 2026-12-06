@@ -298,6 +298,7 @@ public struct AppEnvironment: Sendable {
             recordFirstFitness()
         }
         dateUndatedIndividualTrainingMarks()
+        fillSpentFocusValues()
         replan()
     }
 
