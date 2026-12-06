@@ -36,7 +36,8 @@ struct IndividualTrainingTab: View {
                 .frame(maxWidth: Theme.Layout.readingWidth, alignment: .leading)
             case .ready(let report):
                 let list = IndividualTrainingPresentation.list(report, set: model.training.individualSet,
-                                                               movedOn: model.training.individualFocusesMovedOn)
+                                                               movedOn: model.training.individualFocusesMovedOn,
+                                                               offeredAgain: model.training.individualFocusesOfferedAgain)
                 if report.advice.isEmpty {
                     Text(IndividualTrainingPresentation.nobody)
                         .font(Theme.Typeface.text(Theme.TypeSize.body))
@@ -317,6 +318,7 @@ private struct IndividualTrainingRowView: View {
         if let changed = row.changed {
             CautionLine(changed)
         }
+        ForEach(row.offeredAgain, id: \.self) { CautionLine($0) }
         if let worthMost = row.worthMost {
             Text(worthMost)
                 .font(Theme.Typeface.text(Theme.TypeSize.small))

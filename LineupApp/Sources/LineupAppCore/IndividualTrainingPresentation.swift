@@ -23,6 +23,8 @@ public struct IndividualTrainingRow: Identifiable, Equatable, Sendable {
     public let judgedAt: String?
     /// The engine's sentence for what the advice changes in a player the owner had set; nil for one he has not set.
     public let changed: String?
+    /// The engine's sentence for each focus moved on from that is offered again because an attribute fell.
+    public let offeredAgain: [String]
 
     /// The row as said to assistive technology.
     public var spokenText: String {
@@ -33,11 +35,12 @@ public struct IndividualTrainingRow: Identifiable, Equatable, Sendable {
             "\(IndividualTrainingPresentation.oopLabel) \(oopRole)",
             worthMost, judgedAt, changed,
         ]
-        return parts.compactMap { $0 }.joined(separator: ", ")
+        return (parts.compactMap { $0 } + offeredAgain).joined(separator: ", ")
     }
 
-    init(_ advice: IndividualTrainingAdvice, was: TrainingSetting? = nil) {
+    init(_ advice: IndividualTrainingAdvice, was: TrainingSetting? = nil, offeredAgain: [FocusOfferedAgain] = []) {
         changed = was.flatMap { AdvisorText.changedSinceSet(advice, was: $0) }
+        self.offeredAgain = offeredAgain.map(AdvisorText.focusOfferedAgain)
         id = advice.player
         name = advice.name
         ageText = "Age \(advice.age)"
@@ -138,7 +141,8 @@ public enum IndividualTrainingPresentation {
     /// is what he was set to, in whichever squad: the game keeps his training when he moves between squads. One the
     /// advice has changed for is shown with the engine's sentence on what changed.
     public static func list(_ report: IndividualTrainingReport, set: [PlayerID: IndividualTrainingMark],
-                            movedOn: [PlayerID: [SpentFocus]] = [:]) -> IndividualTrainingList {
+                            movedOn: [PlayerID: [SpentFocus]] = [:],
+                            offeredAgain: [PlayerID: [FocusOfferedAgain]] = [:]) -> IndividualTrainingList {
         var groups: [IndividualTrainingGroup] = []
         var hidden: [IndividualTrainingHiddenRow] = []
         var spent: [IndividualTrainingMovedOnRow] = []
@@ -155,7 +159,7 @@ public enum IndividualTrainingPresentation {
                         setOnText: mark.setOn.map { "Set \(DayText.short($0))" },
                         canChangeFocus: mark.setting.focus != TrainingCatalog.noFocus))
                 } else {
-                    rows.append(IndividualTrainingRow(advice, was: mark?.setting))
+                    rows.append(IndividualTrainingRow(advice, was: mark?.setting, offeredAgain: offeredAgain[advice.player] ?? []))
                 }
                 if let text = AdvisorText.movedOnFrom((movedOn[advice.player] ?? []).map(\.focus)) {
                     spent.append(IndividualTrainingMovedOnRow(id: advice.player, name: advice.name, text: text))

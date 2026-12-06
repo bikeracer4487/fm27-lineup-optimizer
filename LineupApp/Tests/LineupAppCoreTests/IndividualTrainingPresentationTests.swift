@@ -115,4 +115,17 @@ import LineupEngine
         #expect(IndividualTrainingPresentation.withoutSlot([]) == nil)
         #expect(TrainingView.individual.title == "Individual")
     }
+
+    @Test func aRowShowsWhyAFocusIsOfferedAgain() throws {
+        let model = try sample()
+        let ours = try #require(report(model))
+        let first = try #require(ours.advice.first)
+        let note = FocusOfferedAgain(focus: "Resistance", attribute: .strength, was: 12, now: 9)
+        let list = IndividualTrainingPresentation.list(ours, set: [:], offeredAgain: [first.player: [note]])
+        let row = try #require(list.groups.flatMap(\.rows).first { $0.id == first.player })
+        #expect(row.offeredAgain == ["Strength fell from 12 to 9 since Resistance was ended: it is offered again."])
+        #expect(row.spokenText.contains("Strength fell from 12 to 9"))
+        let other = try #require(list.groups.flatMap(\.rows).first { $0.id != first.player })
+        #expect(other.offeredAgain.isEmpty)
+    }
 }

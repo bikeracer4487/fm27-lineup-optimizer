@@ -63,6 +63,7 @@ Design and plans (`docs/superpowers/`), in the order built:
 - The save study's figures in the engine, training by condition band, the lab's Studies 44 and 45, and a holiday note (designed, built and installed on 3 and 4 December 2026, Tasks 1 to 10; the owner approved P26 to P31, asked for a highlighted note on the Squad screen when a player needs a week's holiday, chose the Rest screen's line and a note with a row tag, saw the comparison on his own squad before the install, and chose that Rest counts a jaded player's days with no training; the plan's closing sections list what changed and what is left): `plans/2026-12-03-fm27-save-study-changes-and-holiday-note.md`, `specs/2026-12-03-fm27-save-study-changes-and-holiday-note-design.md`
 - Fetch the next five or ten opponents: two buttons on the Squad screen that copy the squads of the next five or ten opponents from their tabs open in FMRTE and read them onto their fixtures, keeping importances set by hand (designed and built on 4 December 2026, Tasks 1 to 5; the owner chose to open the tabs himself over the app typing in FMRTE's search box; the plan's closing sections list what changed and what is left): `plans/2026-12-04-fm27-fetch-next-opponents.md`, `specs/2026-12-04-fm27-fetch-next-opponents-design.md`
 - A Loans tab under Transfers: whom to loan out, to which tier of league and with what playing time, from the FM24 match-points code against staying (the youth credit, the owner's measured 6.3 full games), and Player Removal's "Loan for matches" from the same rule (designed and built on 4 December 2026, Tasks 1 to 9, from two research documents, `docs/Research/fm27-loan-playing-time.md` and `docs/Research/fm27-league-level-minutes-and-development.md`; the owner chose England only for a likely first-eleven player not yet home-grown, and the install before the unoptimized run; the plan's closing sections list what changed and what is left): `plans/2026-12-04-fm27-loans-tab.md`, `specs/2026-12-04-fm27-loans-tab-design.md`
+- Individual training's squad moves, loan changes and spent focuses: a move between squads keeps a setting, a change of loan standing ends it, a ruled-out focus comes back after one of its attributes falls by 2, and Refresh settles once after its last squad (designed and built on 5 December 2026, Tasks 1 to 4, with research on the staff's end-of-focus messages in `docs/Research/fm27-individual-training-focuses-and-roles.md`; the owner chose the fall over keeping focuses out for good or a set time, and one-click Change focus; the plan's closing sections list what changed and what is left): `plans/2026-12-05-fm27-individual-training-moves-loans-and-spent-focuses.md`, `specs/2026-12-05-fm27-individual-training-moves-loans-and-spent-focuses-design.md`
 
 ## The engine: `LineupEngine/`
 
@@ -72,7 +73,7 @@ Test it with:
 
     cd LineupEngine && swift test
 
-Run one suite or test with `swift test --filter <name>`. Test output must be clean: no build warnings. The suite has 2,273 tests and takes about three minutes.
+Run one suite or test with `swift test --filter <name>`. Test output must be clean: no build warnings. The suite has 2,280 tests and takes about three minutes.
 
 Try it on the captured squad. `select` prints the lineup with reasons; `--profile` picks the rating profile: `fm27` the standard (the four-tactic profile since 30 November 2026; `four-tactic` names the same one), `carried-over`, and, for `select` only, `both` (the standard and carried-over, compared, with the ratings that move most):
 
@@ -145,7 +146,7 @@ Build and test it with:
     tools/test_app.sh                           # from the repository root: every test, in about two minutes
     tools/test_app.sh --filter ScoutingTests    # one suite or test
 
-`tools/test_app.sh` runs the tests from an optimized build kept in `LineupApp/.build/tests`; use it while working (1,464 tests). `cd LineupApp && swift test` is the unoptimized run, with the assertions an optimized build leaves out. It takes about eight to twelve minutes, longer than a foreground command is given, so run it in the background, and run it once before work is called finished.
+`tools/test_app.sh` runs the tests from an optimized build kept in `LineupApp/.build/tests`; use it while working (1,483 tests). `cd LineupApp && swift test` is the unoptimized run, with the assertions an optimized build leaves out. It takes about eight to twelve minutes, longer than a foreground command is given, so run it in the background, and run it once before work is called finished.
 
 Run it:
 

@@ -170,3 +170,18 @@ Expected: every test passes, no warnings, the `MemoryLayout<EngineParameters>` t
 - [ ] **Step 6: Commit**: "Show why a focus is offered again, and record the change in the notes".
 - [ ] **Step 7: Ask the owner before installing** with `tools/build_app.sh`. After the install, the next Refresh should list Billie Tourle again; say so.
 - [ ] **Step 8: Push and move `main` forward,** after checking every unpushed commit for the owner's data (`git log origin/fm27-native..` with `--stat`): `git push origin fm27-native && git fetch . fm27-native:main && git push origin main`.
+
+## What changed during the build
+
+- **`EngineParameters` crossed 1 KB** with the new field. The planner's three retraining lines (`retrainingFromFamiliarity`, `retrainingFromFamiliarityMedium`, `retrainingUntilFamiliarity`), which share one source and label, became one parameter, `retrainingLines` (`RetrainingLines`), with the same values.
+- **The list's squad comparison** came out in Task 3, not Task 4, since the test that pins it is Task 3's.
+- **The Refresh test** moves a U21 player down to the U18 copy, which shares the U21 layout, in place of re-laying a first-team row into the U21 layout. It is the same order fault, with no row conversion.
+- **A loaned-in player's standing names his parent club** (`player.club`), so a test's expectation of `nil` was corrected.
+- **`aSetPlayerDroppedAtAnImportIsKeptAsPast`** now ends a setting by a loan change, since a squad move no longer ends one.
+
+## Limits and small faults left
+
+- **A single pasted squad still settles at once.** Pasting the squad a player left before the one he joined loses his setting and spent focuses (pinned by `aPlayerMovedDownAcrossTwoPastesIsLostBetweenThem`). Refresh does not.
+- **The note stays only on a shown row.** If a focus comes back but the advice for the player does not change, he stays hidden and the note is kept until he is set again, with nothing on screen.
+- **The dark pictures came out light** in this run for every screen, Contracts too. That is a fault of the picture run, not of this change, and is left for later.
+- **Not checked in the running app.**
