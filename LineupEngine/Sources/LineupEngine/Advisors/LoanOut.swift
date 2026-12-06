@@ -139,7 +139,9 @@ public struct LoanOutAdvice: Equatable, Sendable {
 }
 
 public enum NotConsideredReason: Equatable, Sendable {
-    case tooOld, youthContract, firstChoice(SlotID), neededAsCover(SlotID), gettingMatches
+    case tooOld, firstChoice(SlotID), neededAsCover(SlotID), gettingMatches
+    /// On a youth contract and younger than the age given, from which one can be loaned out (`Removal.youthContractLoanBar`).
+    case youthContract(loanFromAge: Int)
     /// Player Removal advises moving him on.
     case advisedToLeave
 }
@@ -213,11 +215,12 @@ public enum LoanOut {
     /// Where a player of the club's own, here and not on loan, stands. Throws `RatingError.missingAttribute` for a
     /// considered player without Professionalism.
     public static func placement(for player: Player, prospect: LoanOutProspect, gettingMatches: Bool,
-                                 firstChoiceAt: SlotID?, neededAt: SlotID?, onYouthContract: Bool,
-                                 inputs: LoanOutInputs, asOf: Day, rules: LoanOutRules,
+                                 firstChoiceAt: SlotID?, neededAt: SlotID?, inputs: LoanOutInputs, asOf: Day, rules: LoanOutRules,
                                  renewAtMonthsOrFewer: Int) throws -> LoanOutPlacement {
         if player.age > rules.considerToAge.value { return .notConsidered(.tooOld) }
-        if onYouthContract { return .notConsidered(.youthContract) }
+        if let fromAge = Removal.youthContractLoanBar(player, rules: rules) {
+            return .notConsidered(.youthContract(loanFromAge: fromAge))
+        }
         if let firstChoiceAt { return .notConsidered(.firstChoice(firstChoiceAt)) }
         if let neededAt { return .notConsidered(.neededAsCover(neededAt)) }
         if gettingMatches { return .notConsidered(.gettingMatches) }

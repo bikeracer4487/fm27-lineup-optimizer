@@ -308,14 +308,14 @@ public enum ImportanceRules {
         guard let mark = context.marks[player.id], factor != 1 else { return [] }
         // A mark made before he became a loanee must not favour another club's player.
         if case .loanedIn = LoanStatus.of(player, ownClub: context.ownClub) { return [] }
-        // A player on a youth contract can be sold and cannot be loaned out (the owner's correction of 22 November
-        // 2026), so a mark to sell favours him as it does anyone, and a mark to loan out held from a file means nothing.
-        // Read as Player Removal reads it: one with 0 months left is no contract.
+        // A player on a youth contract can be sold, and loaned out only from 17 (the owner's correction of 5 December
+        // 2026), so a mark to sell favours him as it does anyone, and a mark to loan out held from a file means nothing
+        // while he is younger. Read as Player Removal reads it: one with 0 months left is no contract.
         let words: String
         switch mark {
         case .toSell: words = "to sell"
         case .toLoanOut:
-            if Removal.isOnYouthContract(player) { return [] }
+            if Removal.youthContractLoanBar(player, rules: parameters.loanOutRules.value) != nil { return [] }
             words = "to loan out"
         }
         return [Adjustment(kind: .shopWindow, factor: factor,

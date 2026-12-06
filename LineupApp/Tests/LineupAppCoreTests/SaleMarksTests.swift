@@ -27,11 +27,16 @@ import LineupEngine
     /// The cells of the captured first team's contract type and months left, both quoted.
     private static let contractCell = 18
     private static let monthsLeftCell = 16
+    private static let ageCell = 7
 
-    /// The rows with the players on `indices` on youth contracts, their months left as captured (none is 0).
-    private func onYouthContracts(_ rows: [[String]], _ indices: [Int]) -> [[String]] {
+    /// The rows with the players on `indices` on youth contracts at `age` (16 by default, too young for a loan on one),
+    /// their months left as captured (none is 0).
+    private func onYouthContracts(_ rows: [[String]], _ indices: [Int], age: Int = 16) -> [[String]] {
         var rows = rows
-        for index in indices { rows[index][Self.contractCell] = "\"Youth\"" }
+        for index in indices {
+            rows[index][Self.contractCell] = "\"Youth\""
+            rows[index][Self.ageCell] = "\"\(age)\""
+        }
         return rows
     }
 
@@ -102,8 +107,9 @@ import LineupEngine
         #expect(t.model.marks.isEmpty)
     }
 
-    @Test func aYouthContractPlayerCanBeMarkedToSellAndNotToLoanOut() throws {
-        // A player on a youth contract can be sold and cannot be loaned out (the owner's correction of 22 November 2026).
+    @Test func aYouthContractPlayerUnder17CanBeMarkedToSellAndNotToLoanOut() throws {
+        // A player on a youth contract can be sold, and loaned out only from 17 (the owner's correction of 5 December
+        // 2026).
         let (t, _, _) = try ready()
         t.importSquad(.firstTeam, paste: paste(onYouthContracts(try rows(), [0])), grids: try Captures.firstTeamGrids)
         let youth = try player(onRow: 0, t.model)
@@ -120,6 +126,20 @@ import LineupEngine
         // A player on a full-time contract can still be marked either way.
         t.model.setMark(.toLoanOut, for: other)
         #expect(t.model.marks == [youth: .toSell, other: .toLoanOut])
+    }
+
+    @Test func aYouthContractPlayerOf17CanBeMarkedToLoanOutAndKeepsTheMark() throws {
+        let (t, _, _) = try ready()
+        t.importSquad(.firstTeam, paste: paste(onYouthContracts(try rows(), [0], age: 17)), grids: try Captures.firstTeamGrids)
+        let youth = try player(onRow: 0, t.model)
+        #expect(t.model.players.first { $0.id == youth }?.contractType == .youth)
+        t.model.setMark(.toLoanOut, for: youth)
+        #expect(t.model.marks == [youth: .toLoanOut])
+        // Imported again on the same contract, his mark stays; at 16 it would go.
+        t.importSquad(.firstTeam, paste: paste(onYouthContracts(try rows(), [0], age: 17)), grids: try Captures.firstTeamGrids)
+        #expect(t.model.marks == [youth: .toLoanOut])
+        t.importSquad(.firstTeam, paste: paste(onYouthContracts(try rows(), [0])), grids: try Captures.firstTeamGrids)
+        #expect(t.model.marks.isEmpty)
     }
 
     @Test func aYouthContractPlayerMarkedToSellIsFavouredInTheLowFixture() throws {

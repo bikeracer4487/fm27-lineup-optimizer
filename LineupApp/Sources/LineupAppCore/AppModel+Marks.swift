@@ -3,8 +3,8 @@ import LineupEngine
 extension AppModel {
     /// Marks `player` to sell or to loan out, or with nil takes his mark off, then plans again: the planner favours a
     /// marked player slightly in low-importance and sharpness fixtures. Only a player in the squads who is not on loan
-    /// here can be marked, and a player on a youth contract (as the engine reads one: `Removal.isOnYouthContract`) only
-    /// to sell, since he cannot be loaned out (the owner's correction of 22 November 2026); for anything else nothing
+    /// here can be marked, and a player whose youth contract bars a loan (under 17, as the engine reads it:
+    /// `Removal.youthContractLoanBar`) only to sell (the owner's correction of 5 December 2026); for anything else nothing
     /// happens. A mark can be taken off whoever holds it. A change of mark (to the other mark or to none) clears his
     /// saved choice of terms on Offers, so his block opens on his new mark's kind; his value, his loan's purpose and his
     /// record stay. The offers file is saved only when that clears something.
@@ -12,7 +12,7 @@ extension AppModel {
         if mark != nil {
             guard let held = squad.book.allPlayers.first(where: { $0.id == player }) else { return }
             if case .loanedIn = squad.book.loanStatus(of: held, override: settings.clubOverride) { return }
-            if mark == .toLoanOut, Removal.isOnYouthContract(held) { return }
+            if mark == .toLoanOut, loanBarredByYouthContract(held) { return }
         }
         guard marks[player] != mark else { return }
         marks[player] = mark
@@ -29,7 +29,7 @@ extension AppModel {
     /// nil when the club's name changes. A mark goes when its player:
     /// - is on loan here (he was sold and loaned back, or the club's name now reads him so);
     /// - was marked to loan out and is now out on loan, so he is not favoured again the day he comes back;
-    /// - was marked to loan out and is on a youth contract, which cannot be loaned out (a mark to sell stays);
+    /// - was marked to loan out and is on a youth contract that bars a loan, under 17 (a mark to sell stays);
     /// - is in no squad, once every squad held has been imported without him.
     /// The caller plans again.
     func dropSpentMarks(imported target: Squad? = nil) {
@@ -46,7 +46,7 @@ extension AppModel {
                 continue
             }
             marksAbsentFrom[id] = nil
-            if mark == .toLoanOut, Removal.isOnYouthContract(player) {
+            if mark == .toLoanOut, loanBarredByYouthContract(player) {
                 kept[id] = nil
                 continue
             }
@@ -58,5 +58,10 @@ extension AppModel {
         guard kept != marks else { return }
         marks = kept
         save(.marks)
+    }
+
+    /// Whether `player`'s youth contract bars a loan now, as the engine reads it (`Removal.youthContractLoanBar`).
+    func loanBarredByYouthContract(_ player: Player) -> Bool {
+        Removal.youthContractLoanBar(player, rules: planParameters.loanOutRules.value) != nil
     }
 }

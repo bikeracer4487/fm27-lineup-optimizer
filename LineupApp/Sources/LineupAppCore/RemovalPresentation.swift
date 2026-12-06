@@ -140,11 +140,11 @@ public struct RemovalRow: Identifiable, Equatable, Sendable {
     public let mark: SaleMark?
     /// The mark in the engine's words: "To sell"; nil when he has none.
     public let markText: String?
-    /// The mark control's choices: "No mark" and the mark to sell for a player on a youth contract as his advice reads
-    /// it, who cannot be loaned out; "No mark" and both marks for anyone else.
+    /// The mark control's choices: "No mark" and the mark to sell for a player whose youth contract bars a loan as his
+    /// advice reads it (under 17); "No mark" and both marks for anyone else.
     public let markChoices: [MarkChoice]
-    /// The engine's sentence shown under the mark control, saying a player on a youth contract cannot be loaned out;
-    /// nil for anyone else.
+    /// The engine's sentence shown under the mark control, saying a player on a youth contract can be loaned out only
+    /// from 17, for one younger; nil for anyone else.
     public let markNote: String?
     /// His abilities, salary and contract end; nil when he is not in the squad book.
     public let facts: PlayerFacts?
@@ -184,9 +184,9 @@ public struct RemovalRow: Identifiable, Equatable, Sendable {
         noteText = AdvisorText.note(for: advice.basis).map { "(\($0))" }
         self.mark = mark
         markText = mark.map(AdvisorText.name)
-        markChoices = advice.onYouthContract
+        markChoices = advice.youthContractLoanFromAge != nil
             ? RemovalPresentation.markChoices.filter { $0.mark != .toLoanOut } : RemovalPresentation.markChoices
-        markNote = advice.onYouthContract ? AdvisorText.youthContractNotLoaned : nil
+        markNote = advice.youthContractLoanFromAge.map(AdvisorText.youthContractNotLoaned(fromAge:))
         replaceFirstText = advice.replaceBeforeGoing.map(AdvisorText.replaceFirst)
     }
 }

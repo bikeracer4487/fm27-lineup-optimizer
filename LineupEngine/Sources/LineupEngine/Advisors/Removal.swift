@@ -29,7 +29,7 @@ public enum WatchReason: String, CaseIterable, Sendable {
 public enum KeepReason: String, CaseIterable, Sendable {
     /// The Loans advice finds no league where he would start that beats staying (`LoanOut`).
     case stayingBetter
-    /// A youth contract cannot be loaned out.
+    /// On a youth contract and younger than he can be loaned out on one (`youthContractLoanBar`).
     case youthContract
     /// `loanForMatchesMonthsAbove` months or fewer left, or unknown: renew the contract before a loan.
     case shortContract
@@ -90,9 +90,12 @@ public struct RemovalAdvice: Equatable, Sendable {
     public let watchReason: WatchReason?
     /// He is not worth developing here, and the Loans advice is to loan him out to raise his value.
     public let loanForValue: Bool
-    /// He is on a youth contract that has not run out (one with 0 months left is read as no contract), so he can be
-    /// sold or released and cannot be loaned out.
+    /// He is on a youth contract that has not run out (one with 0 months left is read as no contract): where a
+    /// full-time contract would be terminated, he is released.
     public let onYouthContract: Bool
+    /// The age from which he can be loaned out, when his youth contract bars a loan now (`youthContractLoanBar`); nil
+    /// when it does not.
+    public let youthContractLoanFromAge: Int?
     public let isFalseProspect: Bool
     public let isMentor: Bool
     /// Wages left on the contract, in whole units of the squads' currency: 0 for a player out of contract, or on a
@@ -157,13 +160,22 @@ public enum Removal {
     private static let roundingNoise = 1e-9
 
     /// Whether `player` is on a youth contract that has not run out: one with 0 months left is read as no contract; one
-    /// with months left unknown is still a youth contract. Such a player can be sold or released and cannot be loaned
-    /// out (the owner's correction of 22 November 2026 to his earlier statement; FM27 observation), so he can be marked
-    /// to sell and never to loan out. The one reading of a youth contract: his advice's `onYouthContract`, the planner's
-    /// mark rule and the app's marks and offers all take it from here.
+    /// with months left unknown is still a youth contract. The one reading of a youth contract: his advice's
+    /// `onYouthContract` and `youthContractLoanBar` take it from here.
     public static func isOnYouthContract(_ player: Player) -> Bool {
         if case .youth = player.contractType { return player.monthsLeft != 0 }
         return false
+    }
+
+    /// The age from which `player` can be loaned out, when he is on a youth contract (`isOnYouthContract`) and younger
+    /// than `rules.youthContractLoanFromAge`; nil when his contract bars no loan. Such a player can be sold or released
+    /// and not loaned out: marked to sell and never to loan out (the owner's correction of 5 December 2026, FM27
+    /// observation: a youth contract can be loaned out from 17; from 22 November it had read as never). The one reading
+    /// of the bar: the Loans advice, his advice's `youthContractLoanFromAge`, the planner's mark rule and the app's
+    /// marks and offers all take it from here.
+    public static func youthContractLoanBar(_ player: Player, rules: LoanOutRules) -> Int? {
+        let fromAge = rules.youthContractLoanFromAge.value
+        return isOnYouthContract(player) && player.age < fromAge ? fromAge : nil
     }
 
     /// Advice for every player of the club's own and a review of every player on loan at the club; players out on loan
@@ -250,7 +262,7 @@ public enum Removal {
             let placement = try LoanOut.placement(
                 for: player, prospect: LoanOutProspect(outlook: outlook), gettingMatches: matchesHere?.isEnough ?? false,
                 firstChoiceAt: firstChoiceAt, neededAt: squad.need(of: player.id, tier: tier)?.slot,
-                onYouthContract: isOnYouthContract(player), inputs: loans, asOf: asOf,
+                inputs: loans, asOf: asOf,
                 rules: parameters.loanOutRules.value, renewAtMonthsOrFewer: parameters.loanForMatchesMonthsAbove.value)
             var loan: LoanOutAdvice?
             if case .advice(let found) = placement { loan = found }
@@ -345,6 +357,7 @@ public enum Removal {
         let outOfContract: Bool
         let costsKnown: Bool
         let onYouthContract = isOnYouthContract(player)
+        let loanBar = youthContractLoanBar(player, rules: parameters.loanOutRules.value)
         switch player.contractType {
         case .fullTime where player.monthsLeft == 0, .youth where player.monthsLeft == 0:
             (outOfContract, costsKnown) = (true, true)
@@ -489,8 +502,8 @@ public enum Removal {
             evidence.append(parameters.contractMonthsAllowance.evidence)
         }
 
-        // A player on a youth contract can be sold or released and cannot be loaned out, at any age (the owner's
-        // correction of 22 November 2026 to his earlier statement; FM27 observation). He follows the full-time
+        // A player on a youth contract can be sold or released, and loaned out only from 17 (the owner's correction of 5
+        // December 2026; FM27 observation). He follows the full-time
         // contract's rules, except that where a full-time contract would be terminated he is released: nothing is known
         // about ending a youth contract by agreement. A young false prospect is sold, not terminated: buyers still pay
         // for his potential.
@@ -513,7 +526,7 @@ public enum Removal {
         case .medium, .keep:
             if let outlook, let matchesHere {
                 let young = youngAction(player, outlook: outlook, matchesHere: matchesHere, inEither: inEither,
-                                        thinCover: neededAt != nil, onYouthContract: onYouthContract, loan: loan,
+                                        thinCover: neededAt != nil, youthContractBarsLoan: loanBar != nil, loan: loan,
                                         parameters: parameters)
                 (action, keepReason, watchReason) = (young.action, young.keepReason, young.watchReason)
                 loanForValue = !isWorthDeveloping(outlook) && loan?.loanHimOut == true
@@ -539,7 +552,8 @@ public enum Removal {
                              reasons: reasons.list, tier: tier, neededAt: neededAt, worth: worth, outlook: outlook,
                              matchesHere: matchesHere,
                              keepReason: keepReason, watchReason: watchReason, loanForValue: loanForValue,
-                             onYouthContract: onYouthContract, isFalseProspect: isFalseProspect,
+                             onYouthContract: onYouthContract, youthContractLoanFromAge: loanBar,
+                             isFalseProspect: isFalseProspect,
                              isMentor: isMentor, releaseCost: releaseCost, mutualCost: mutualCost,
                              basis: Evidence.weakest(evidence)!)
     }
@@ -548,12 +562,12 @@ public enum Removal {
     /// One not worth developing (`isWorthDeveloping` false: first choice nowhere and his reach no more than cover) is
     /// never kept to develop or loaned for matches: in either eleven and getting his matches here he is kept to play;
     /// otherwise he is watched, as needed for cover when he is, and as not worth developing when not. For anyone else:
-    /// one getting his matches here is kept to play; one needed for cover is watched; a youth contract cannot be loaned,
-    /// so he is kept to develop; one whom the Loans advice (`loan`) does not loan out is kept to develop, staying being
+    /// one getting his matches here is kept to play; one needed for cover is watched; one whose youth contract bars a
+    /// loan (`youthContractLoanBar`) is kept to develop; one whom the Loans advice (`loan`) does not loan out is kept to develop, staying being
     /// better; a contract with `loanForMatchesMonthsAbove` months or fewer left (or unknown) is renewed first, so he is
     /// kept to develop; otherwise he is loaned for matches. With the evidence of the parameters the rules read.
     private static func youngAction(_ player: Player, outlook: Outlook, matchesHere: MatchesHere, inEither: Bool,
-                                    thinCover: Bool, onYouthContract: Bool, loan: LoanOutAdvice?,
+                                    thinCover: Bool, youthContractBarsLoan: Bool, loan: LoanOutAdvice?,
                                     parameters: EngineParameters)
         -> (action: RemovalAction, keepReason: KeepReason?, watchReason: WatchReason?, evidence: [Evidence]) {
         let matchesEvidence = [parameters.matchesHereShare.evidence, parameters.matchesHereWindowDays.evidence,
@@ -568,7 +582,10 @@ public enum Removal {
         var evidence = matchesEvidence
         if matchesHere.isEnough { return (.play, nil, nil, evidence) }
         if thinCover { return (.monitor, nil, .neededForCover, evidence) }
-        if onYouthContract { return (.develop, .youthContract, nil, evidence) }
+        if youthContractBarsLoan {
+            evidence.append(parameters.loanOutRules.value.youthContractLoanFromAge.evidence)
+            return (.develop, .youthContract, nil, evidence)
+        }
         if let loan { evidence.append(loan.basis) }
         guard loan?.loanHimOut == true else { return (.develop, .stayingBetter, nil, evidence) }
         let monthsAbove = parameters.loanForMatchesMonthsAbove

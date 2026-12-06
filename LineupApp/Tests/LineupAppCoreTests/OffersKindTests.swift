@@ -164,10 +164,10 @@ import LineupEngine
 
     // MARK: Who cannot be loaned
 
-    @Test func aPlayerOnAYouthContractIsOfferedOnlySaleTerms() throws {
+    @Test func aPlayerOnAYouthContractUnder17IsOfferedOnlySaleTerms() throws {
         let s = try ready()
-        try edit(s, s.seller) { $0.contractType = .youth; $0.monthsLeft = 24 }
-        #expect(s.model.loanRefusal(for: s.seller) == AdvisorText.youthContractNotLoaned)
+        try edit(s, s.seller) { $0.contractType = .youth; $0.monthsLeft = 24; $0.age = 16 }
+        #expect(s.model.loanRefusal(for: s.seller) == AdvisorText.youthContractNotLoaned(fromAge: 17))
         s.model.setOfferKind(.loan, for: s.seller)
         #expect(s.model.offers.players[s.seller]?.kind == nil)
         // A loan choice saved before is not followed.
@@ -175,19 +175,24 @@ import LineupEngine
         #expect(s.model.offerKind(for: s.seller) == .sale)
         let seller = try block(sheet(s.t), s.seller)
         #expect(seller.kindChoices.map(\.title) == ["Sale terms"])
-        #expect(seller.kindNote == "A player on a youth contract cannot be loaned out; he can be sold or released.")
+        #expect(seller.kindNote == "A player on a youth contract can be loaned out only from 17; he can be sold or released.")
         #expect(seller.kind == .sale && seller.purpose == nil)
         guard case .sale? = seller.general?.terms else { Issue.record("no sale terms"); return }
         // A loan ask or round for him is refused with the sentence, and nothing is saved.
         let files = try ScoutingSetup.storeFiles(s.t)
-        #expect(s.model.recordAsk(for: s.seller, terms: Self.loan, kind: .loan) == AdvisorText.youthContractNotLoaned)
+        #expect(s.model.recordAsk(for: s.seller, terms: Self.loan, kind: .loan)
+                == AdvisorText.youthContractNotLoaned(fromAge: 17))
         advance(s.t)
         #expect(s.model.recordRound(for: s.seller, club: "Barnet", by: .club, terms: Self.loan, kind: .loan)
-                == AdvisorText.youthContractNotLoaned)
+                == AdvisorText.youthContractNotLoaned(fromAge: 17))
         #expect(s.model.offers.asks.isEmpty && s.model.offers.deals.isEmpty)
         #expect(try ScoutingSetup.storeFiles(s.t) == files)
         // A youth contract with 0 months left is no contract: both kinds.
         try edit(s, s.seller) { $0.monthsLeft = 0 }
+        #expect(s.model.loanRefusal(for: s.seller) == nil)
+        #expect(try block(sheet(s.t), s.seller).kindChoices.count == 2)
+        // At 17 a youth contract can be loaned out (the owner's correction of 5 December 2026): both kinds.
+        try edit(s, s.seller) { $0.monthsLeft = 24; $0.age = 17 }
         #expect(s.model.loanRefusal(for: s.seller) == nil)
         #expect(try block(sheet(s.t), s.seller).kindChoices.count == 2)
     }
@@ -368,7 +373,7 @@ import LineupEngine
     @Test func pressingSaleTermsClearsASavedLoanWhileALoanIsRefused() throws {
         let s = try ready()
         s.model.setOfferKind(.loan, for: s.seller)
-        try edit(s, s.seller) { $0.contractType = .youth; $0.monthsLeft = 24 }
+        try edit(s, s.seller) { $0.contractType = .youth; $0.monthsLeft = 24; $0.age = 16 }
         #expect(s.model.offerKind(for: s.seller) == .sale)                               // sale already shown
         #expect(s.model.offers.players[s.seller]?.kind == .loan)
         s.model.setOfferKind(.sale, for: s.seller)

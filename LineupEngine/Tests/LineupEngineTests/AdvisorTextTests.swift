@@ -112,7 +112,7 @@ import Testing
                  onYouthContract: Bool = false) -> RemovalAdvice {
         RemovalAdvice(player: PlayerID(key: "p"), name: "P", level: .high, action: action, score: 10, reasons: [],
                       tier: nil, neededAt: nil, worth: nil, outlook: nil, matchesHere: matchesHere, keepReason: keepReason, watchReason: watchReason,
-                      loanForValue: loanForValue, onYouthContract: onYouthContract, isFalseProspect: false,
+                      loanForValue: loanForValue, onYouthContract: onYouthContract, youthContractLoanFromAge: nil, isFalseProspect: false,
                       isMentor: false, releaseCost: release, mutualCost: mutual, basis: .derived)
     }
 
@@ -159,7 +159,7 @@ import Testing
         }
         #expect(why(.develop, .stayingBetter) == "Staying is better for his growth: see Loans.")
         #expect(why(.develop, .youthContract)
-                == "He is not getting matches here, and a loan needs a full-time contract.")
+                == "He is not getting matches here, and is too young to be loaned out on a youth contract.")
         #expect(why(.develop, .shortContract) == "He is not getting matches here: renew his contract before a loan.")
         #expect(why(.develop) == "He is worth developing here.")
         func play(_ basis: MatchesHereBasis) -> String {
@@ -181,8 +181,8 @@ import Testing
         }
         // Too few matches confirmed: his starts were not counted.
         #expect(why(.develop, .youthContract, .tooFewConfirmed)
-                == "He has no solid place in the first or second eleven, and a loan needs a full-time contract. "
-                    + "Too few matches are confirmed to count his starts.")
+                == "He has no solid place in the first or second eleven, and is too young to be loaned out on a "
+                    + "youth contract. Too few matches are confirmed to count his starts.")
         #expect(why(.develop, .shortContract, .tooFewConfirmed)
                 == "He has no solid place in the first or second eleven: renew his contract before a loan. "
                     + "Too few matches are confirmed to count his starts.")
@@ -191,7 +191,7 @@ import Testing
                     + "matches. Too few matches are confirmed to count his starts. See Loans for where and on what terms.")
         // Counted, and he started too few: today's sentences.
         #expect(why(.develop, .youthContract, .startedTooFew)
-                == "He is not getting matches here, and a loan needs a full-time contract.")
+                == "He is not getting matches here, and is too young to be loaned out on a youth contract.")
         #expect(why(.develop, .shortContract, .startedTooFew)
                 == "He is not getting matches here: renew his contract before a loan.")
         #expect(why(.loanForMatches, nil, .startedTooFew)
@@ -213,7 +213,7 @@ import Testing
         let watched = RemovalAdvice(
             player: PlayerID(key: "young"), name: "Young", level: .keep, action: .monitor, score: 0, reasons: [],
             tier: nil, neededAt: nil, worth: nil, outlook: outlook(level, at: slot), matchesHere: MatchesHere(starts: 0, matches: 6, basis: .startedTooFew),
-            keepReason: nil, watchReason: reason, loanForValue: false, onYouthContract: false,
+            keepReason: nil, watchReason: reason, loanForValue: false, onYouthContract: false, youthContractLoanFromAge: nil,
             isFalseProspect: false, isMentor: false, releaseCost: nil, mutualCost: nil, basis: .derived)
         return AdvisorText.why(.monitor, for: watched)
     }
@@ -223,7 +223,7 @@ import Testing
             let playing = RemovalAdvice(
                 player: PlayerID(key: "young"), name: "Young", level: .keep, action: .play, score: 0, reasons: [],
                 tier: nil, neededAt: nil, worth: nil, outlook: outlook(level), matchesHere: MatchesHere(starts: 3, matches: 6, basis: basis),
-                keepReason: nil, watchReason: nil, loanForValue: false, onYouthContract: false,
+                keepReason: nil, watchReason: nil, loanForValue: false, onYouthContract: false, youthContractLoanFromAge: nil,
                 isFalseProspect: false, isMentor: false, releaseCost: nil, mutualCost: nil, basis: .derived)
             return AdvisorText.why(.play, for: playing)
         }
@@ -274,7 +274,8 @@ import Testing
     }
 
     @Test func aYouthContractCannotBeLoaned() {
-        #expect(AdvisorText.youthContractNotLoaned == "A player on a youth contract cannot be loaned out; he can be sold or released.")
+        #expect(AdvisorText.youthContractNotLoaned(fromAge: 17)
+                == "A player on a youth contract can be loaned out only from 17; he can be sold or released.")
     }
 
     // MARK: Development
@@ -582,7 +583,7 @@ import Testing
         RemovalAdvice(player: PlayerID(key: "young"), name: "Young", level: .keep, action: action, score: 0, reasons: [],
                       tier: nil, neededAt: nil, worth: nil, outlook: standingOutlook(smith: rival),
                       matchesHere: basis.map { MatchesHere(starts: 1, matches: 9, basis: $0) }, keepReason: keepReason,
-                      watchReason: nil, loanForValue: false, onYouthContract: false, isFalseProspect: false,
+                      watchReason: nil, loanForValue: false, onYouthContract: false, youthContractLoanFromAge: nil, isFalseProspect: false,
                       isMentor: false, releaseCost: nil, mutualCost: nil, basis: .derived)
     }
 

@@ -72,7 +72,8 @@ import Testing
     @Test func eachReasonNotConsideredHasASentence() {
         #expect(AdvisorText.loanNotConsidered(.tooOld)
             == "24 or over: a loan adds little growth; loan him for fitness, value or squad space, not development.")
-        #expect(AdvisorText.loanNotConsidered(.youthContract) == "On a youth contract, which cannot be loaned out.")
+        #expect(AdvisorText.loanNotConsidered(.youthContract(loanFromAge: 17))
+                == "On a youth contract, which can be loaned out only from 17; he can be sold or released.")
         #expect(AdvisorText.loanNotConsidered(.firstChoice(.D_L)) == "First choice at left back.")
         #expect(AdvisorText.loanNotConsidered(.neededAsCover(.D_L)) == "Needed as cover at left back.")
         #expect(AdvisorText.loanNotConsidered(.gettingMatches) == "Getting his matches here.")
@@ -124,7 +125,7 @@ import Testing
                                    clubLeague: "Sky Bet League One")
         guard case .advice(let advice) = try LoanOut.placement(
             for: player, prospect: prospect, gettingMatches: false, firstChoiceAt: nil, neededAt: nil,
-            onYouthContract: false, inputs: inputs, asOf: Day(year: 2030, month: 12, day: 1)!, rules: .fm27,
+            inputs: inputs, asOf: Day(year: 2030, month: 12, day: 1)!, rules: .fm27,
             renewAtMonthsOrFewer: 12) else { throw CancellationError() }
         return advice
     }

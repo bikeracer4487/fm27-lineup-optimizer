@@ -12,7 +12,7 @@ import Testing
                         neededAt: RemovalNeed? = nil) -> RemovalAdvice {
         RemovalAdvice(player: PlayerID(key: key), name: name, level: level, action: action, score: score, reasons: reasons,
                       tier: nil, neededAt: neededAt, worth: nil, outlook: nil, matchesHere: nil, keepReason: nil, watchReason: nil,
-                      loanForValue: false, onYouthContract: false,
+                      loanForValue: false, onYouthContract: false, youthContractLoanFromAge: nil,
                       isFalseProspect: false, isMentor: false, releaseCost: release, mutualCost: mutual, basis: basis)
     }
 
@@ -521,10 +521,11 @@ import Testing
     // MARK: Young players
 
     /// A young player's advice: aged `age`, best at `slot` behind Smith (no slot when nil), his matches here on
-    /// `basis`, with `action`, `keepReason` and whether he is on a youth contract.
+    /// `basis`, with `action`, `keepReason`, whether he is on a youth contract and the age it bars a loan to.
     private func young(_ key: String, name: String, age: Int, action: RemovalAction = .play, slot: SlotID? = .ST_C,
                        basis: MatchesHereBasis = .startedTooFew, keepReason: KeepReason? = nil,
-                       onYouthContract: Bool = false, score: Int = -20, firstAt: [SlotID] = [],
+                       onYouthContract: Bool = false, loanFromAge: Int? = nil, score: Int = -20,
+                       firstAt: [SlotID] = [],
                        tier: SquadTier? = nil, level: RemovalLevel = .keep) -> RemovalAdvice {
         let estimate = ReachEstimate(age: age, current: 55, potential: 140, professionalism: 15, ambition: 10,
                                      determination: 10, seasonGrowth: 13.3, bySeason: [55, 68, 140],
@@ -548,7 +549,7 @@ import Testing
                              reasons: [], tier: tier, neededAt: nil, worth: nil, outlook: outlook,
                              matchesHere: MatchesHere(starts: 1, matches: 9, basis: basis), keepReason: keepReason,
                              watchReason: nil, loanForValue: false, onYouthContract: onYouthContract,
-                             isFalseProspect: false, isMentor: false, releaseCost: nil, mutualCost: nil, basis: .derived)
+                             youthContractLoanFromAge: loanFromAge, isFalseProspect: false, isMentor: false, releaseCost: nil, mutualCost: nil, basis: .derived)
     }
 
     /// Positions in sentences, as the engine names them in Player Removal's reasons.
@@ -587,7 +588,7 @@ import Testing
         let cases = [young("p", name: "Tom Reed", age: 20, action: .play, basis: .firstChoice),
                      young("l", name: "Lee", age: 19, action: .loanForMatches),
                      young("d", name: "Dev", age: 16, action: .develop, keepReason: .stayingBetter),
-                     young("r", name: "Rex", age: 16, action: .release, onYouthContract: true),
+                     young("r", name: "Rex", age: 16, action: .release, onYouthContract: true, loanFromAge: 17),
                      young("n", name: "Nob", age: 18, action: .play, slot: nil, basis: .solidSecondChoice)]
         let sheet = RemovalPresentation.sheet(report(cases), squads: [:], ages: [:])
         for given in cases {
@@ -694,17 +695,19 @@ import Testing
         #expect(sheet.rows.map(\.whyText) == given.map { AdvisorText.why($0.action, for: $0) })
     }
 
-    @Test func aYouthContractRowOffersOnlyTheMarkToSellWithTheNote() throws {
-        let given = [young("y", name: "Youth Deal", age: 16, action: .release, onYouthContract: true),
+    @Test func aYouthContractRowUnder17OffersOnlyTheMarkToSellWithTheNote() throws {
+        let given = [young("y", name: "Youth Deal", age: 16, action: .release, onYouthContract: true, loanFromAge: 17),
+                     young("s", name: "Seventeen", age: 17, action: .loanForMatches, onYouthContract: true),
                      young("f", name: "Full Time", age: 19, action: .loanForMatches),
                      advice("o", name: "Older One")]
         let sheet = RemovalPresentation.sheet(report(given), squads: [:], ages: [:])
         func row(_ key: String) throws -> RemovalRow { try #require(sheet.rows.first { $0.id.key == key }) }
         #expect(try row("y").markChoices.map(\.title) == ["No mark", "To sell"])
         #expect(try row("y").markChoices.map(\.mark) == [nil, .toSell])
-        #expect(try row("y").markNote == AdvisorText.youthContractNotLoaned)
-        #expect(try row("y").markNote == "A player on a youth contract cannot be loaned out; he can be sold or released.")
-        for key in ["f", "o"] {
+        #expect(try row("y").markNote == AdvisorText.youthContractNotLoaned(fromAge: 17))
+        #expect(try row("y").markNote == "A player on a youth contract can be loaned out only from 17; he can be sold or released.")
+        // From 17 a youth contract can be loaned out (the owner's correction of 5 December 2026).
+        for key in ["s", "f", "o"] {
             #expect(try row(key).markChoices.map(\.title) == ["No mark", "To sell", "To loan out"], "\(key)")
             #expect(try row(key).markChoices == RemovalPresentation.markChoices, "\(key)")
             #expect(try row(key).markNote == nil, "\(key)")
@@ -726,6 +729,7 @@ import Testing
         }
         let develop = try advice(SampleData.youngToDevelopName)
         #expect(develop.action == .develop && develop.onYouthContract && develop.outlook?.estimate.age == 16)
+        #expect(develop.keepReason == .youthContract && develop.youthContractLoanFromAge == 17)
         let release = try advice(SampleData.youngToReleaseName)
         #expect(release.action == .release && release.onYouthContract && release.outlook?.estimate.age == 16)
         // On a youth contract nearly up, where a full-time contract would be terminated: released.

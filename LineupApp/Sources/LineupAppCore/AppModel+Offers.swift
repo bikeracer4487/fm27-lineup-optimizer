@@ -22,12 +22,14 @@ extension AppModel {
         return offers.players[player]?.kind ?? mark
     }
 
-    /// The engine's sentence on why loan terms cannot be worked out for him: he is on a youth contract
-    /// (`Removal.isOnYouthContract`), or he is out on loan already (as the squad book reads his loan with the club's
+    /// The engine's sentence on why loan terms cannot be worked out for him: his youth contract bars a loan, under 17
+    /// (`Removal.youthContractLoanBar`), or he is out on loan already (as the squad book reads his loan with the club's
     /// name); nil when they can, and for a player not in the squads.
     public func loanRefusal(for player: PlayerID) -> String? {
         guard let held = heldPlayer(player) else { return nil }
-        if Removal.isOnYouthContract(held) { return AdvisorText.youthContractNotLoaned }
+        if let fromAge = Removal.youthContractLoanBar(held, rules: planParameters.loanOutRules.value) {
+            return AdvisorText.youthContractNotLoaned(fromAge: fromAge)
+        }
         switch squad.book.loanStatus(of: held, override: settings.clubOverride) {
         case .loanedOut: return AdvisorText.outOnLoanAlready
         case .own, .loanedIn: return nil

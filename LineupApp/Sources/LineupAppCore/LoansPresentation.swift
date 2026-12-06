@@ -141,7 +141,7 @@ enum NotConsideredGroup: String, CaseIterable {
     var label: String {
         switch self {
         case .tooOld: "24 or over"
-        case .youthContract: "On a youth contract"
+        case .youthContract: "On a youth contract, under 17"
         case .firstChoice: "First choice at a slot"
         case .neededAsCover: "Needed as cover"
         case .gettingMatches: "Getting his matches here"

@@ -1275,7 +1275,8 @@ public struct EngineParameters: Sendable {
                 LoanOutRules.fm27, .derived,
                 source: "the Loans design, docs/superpowers/specs/2026-12-04-fm27-loans-tab-design.md; each rule carries "
                     + "its own label (LoanOutRules.all): the FM24 match-points code carried over, the owner's save's "
-                    + "full games measured, the tiers and a regular starter's share derived"),
+                    + "full games measured, the tiers and a regular starter's share derived, the age a youth contract "
+                    + "can be loaned out at observed"),
             loanForMatchesMonthsAbove: Parameter(
                 12, .derived,
                 source: "the young players' development design, 7.3: a loan for matches needs more than 12 months left, so the "

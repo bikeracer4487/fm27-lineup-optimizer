@@ -1328,12 +1328,23 @@ import Testing
         #expect(b.action == .loanForMatches && b.watchReason == nil)
     }
 
-    @Test func aYouthContractIsSoldOrReleasedAndNeverLoaned() throws {
-        // Below the high level, worth developing, not getting matches, with 24 months left: kept to develop, where a
-        // full-time contract is loaned for matches.
-        let youth = try advice(try prospect(age: 19, months: 24) { $0.contractType = .youth })
+    @Test func aYouthContractIsSoldOrReleasedAndLoanedOnlyFrom17() throws {
+        // Below the high level, worth developing, not getting matches, with 24 months left: at 16 kept to develop, where
+        // a full-time contract is loaned for matches (the owner's correction of 5 December 2026).
+        let youth = try advice(try prospect(age: 16, months: 24) { $0.contractType = .youth })
         #expect(youth.action == .develop && youth.keepReason == .youthContract)
-        #expect(try advice(try prospect(age: 19, months: 24)).action == .loanForMatches)
+        #expect(youth.youthContractLoanFromAge == 17)
+        #expect(AdvisorText.why(youth.action, for: youth).contains("too young to be loaned out on a youth contract"))
+        let fullTime16 = try advice(try prospect(age: 16, months: 24))
+        #expect(fullTime16.youthContractLoanFromAge == nil && fullTime16.keepReason != .youthContract)
+        // From 17 the youth contract is advised as a full-time one is.
+        for age in [17, 19] {
+            let older = try advice(try prospect(age: age, months: 24) { $0.contractType = .youth })
+            let fullTime = try advice(try prospect(age: age, months: 24))
+            #expect(older.onYouthContract && older.youthContractLoanFromAge == nil, "\(age)")
+            #expect(older.action == fullTime.action && older.keepReason == fullTime.keepReason, "\(age)")
+        }
+        #expect(try advice(try prospect(age: 19, months: 24) { $0.contractType = .youth }).action == .loanForMatches)
         // At the high level (markedly lower, +70): sold, as a full-time contract is (the owner's correction of
         // 22 November 2026).
         func lower(_ contract: ContractType, months: Int?) -> Player {
@@ -1373,6 +1384,13 @@ import Testing
             let player = target(age: 17) { $0.contractType = contract; $0.monthsLeft = months }
             #expect(Removal.isOnYouthContract(player) == expected, "\(contract) \(String(describing: months))")
             #expect(try advice(player).onYouthContract == expected, "\(contract) \(String(describing: months))")
+            // At 17 no contract bars a loan; at 16 a youth contract does, from the age a loan opens.
+            let rules = parameters.loanOutRules.value
+            #expect(Removal.youthContractLoanBar(player, rules: rules) == nil)
+            var younger = player
+            younger.age = 16
+            #expect(Removal.youthContractLoanBar(younger, rules: rules) == (expected ? 17 : nil),
+                    "\(contract) \(String(describing: months))")
         }
     }
 
@@ -1640,9 +1658,10 @@ import Testing
             try #require(a.outlook?.level == .markedlyLower && a.tier == .second(.D_L), "\(label)")
             try #require(a.level == .keep || a.level == .medium, "\(label)")
             #expect(a.action == .monitor && a.watchReason == .notWorthDeveloping && a.keepReason == nil, "\(label)")
-            // Worth developing, the same contracts keep him to develop.
-            let worth = try weakSecondPotential(reaching: parameters.markedlyLowerShare.value, age: 19)
-            let (twinPlayers, twinID) = try weakSecond(age: 19, potential: worth, months: months, contract: contract)
+            // Worth developing, the same contracts keep him to develop: a youth contract at 16, too young for a loan.
+            let twinAge = contract == .youth ? 16 : 19
+            let worth = try weakSecondPotential(reaching: parameters.markedlyLowerShare.value, age: twinAge)
+            let (twinPlayers, twinID) = try weakSecond(age: twinAge, potential: worth, months: months, contract: contract)
             let twin = try #require(try report(twinPlayers, history: sixMatches(starting: twinID, starts: 0)).advice
                 .first { $0.player == twinID })
             #expect(twin.action == .develop, "\(label)")
@@ -1775,6 +1794,7 @@ import Testing
         relabel(&loans.seasonMonths, "loanOutRules")
         relabel(&loans.homeGrown, "loanOutRules")
         relabel(&loans.considerToAge, "loanOutRules")
+        relabel(&loans.youthContractLoanFromAge, "loanOutRules")
         q.loanOutRules = Parameter(loans, q.loanOutRules.evidence, source: q.loanOutRules.source)
         relabel(&q.loanForMatchesMonthsAbove, "loanForMatchesMonthsAbove")
         relabel(&q.matchesHereShare, "matchesHereShare")

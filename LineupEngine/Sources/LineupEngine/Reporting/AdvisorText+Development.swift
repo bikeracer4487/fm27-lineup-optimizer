@@ -50,9 +50,12 @@ extension AdvisorText {
         return "\(passing) \(rival) at \(position): favoured for matches there (×\(Display.twoDecimals(factor)))"
     }
 
-    /// Said where a player on a youth contract would be marked to loan out, or have loan terms worked out: he can be
-    /// sold or released and cannot be loaned out (the owner's correction of 22 November 2026; FM27 observation).
-    public static let youthContractNotLoaned = "A player on a youth contract cannot be loaned out; he can be sold or released."
+    /// Said where a player on a youth contract younger than `fromAge` would be marked to loan out, or have loan terms
+    /// worked out: he can be sold or released, and loaned out only from that age (the owner's correction of 5 December
+    /// 2026; FM27 observation).
+    public static func youthContractNotLoaned(fromAge: Int) -> String {
+        "A player on a youth contract can be loaned out only from \(fromAge); he can be sold or released."
+    }
 
     /// How his reach was worked out, as a reach figure is never shown without it: "Ability 55, potential 140. At 16 with
     /// Professionalism 15 this tool expects about 13 points a season now, fewer later: could reach his potential."
@@ -263,9 +266,9 @@ extension AdvisorText {
         case .stayingBetter?: return "Staying is better for his growth: see Loans."
         case .youthContract?:
             return uncounted
-                ? "He has no solid place in the first or second eleven, and a loan needs a full-time contract. "
-                    + tooFewToCount
-                : "He is not getting matches here, and a loan needs a full-time contract."
+                ? "He has no solid place in the first or second eleven, and is too young to be loaned out on a youth "
+                    + "contract. " + tooFewToCount
+                : "He is not getting matches here, and is too young to be loaned out on a youth contract."
         case .shortContract?:
             return uncounted
                 ? "He has no solid place in the first or second eleven: renew his contract before a loan. " + tooFewToCount

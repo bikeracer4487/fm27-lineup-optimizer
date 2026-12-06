@@ -25,12 +25,11 @@ import Testing
     let developing = LoanOutProspect(worthDeveloping: true, couldPassFirstAt: nil)
 
     func place(_ player: Player, prospect: LoanOutProspect? = nil, gettingMatches: Bool = false,
-               firstChoiceAt: SlotID? = nil, neededAt: SlotID? = nil, onYouthContract: Bool = false,
+               firstChoiceAt: SlotID? = nil, neededAt: SlotID? = nil,
                entries: [PlayerID: LoanOutEntry] = [:], leagues: LoanLeagueCatalog? = nil,
                rules: LoanOutRules? = nil) throws -> LoanOutPlacement {
         try LoanOut.placement(for: player, prospect: prospect ?? developing, gettingMatches: gettingMatches,
-                              firstChoiceAt: firstChoiceAt, neededAt: neededAt, onYouthContract: onYouthContract,
-                              inputs: try inputs(entries, leagues: leagues), asOf: asOf, rules: rules ?? self.rules,
+                              firstChoiceAt: firstChoiceAt, neededAt: neededAt, inputs: try inputs(entries, leagues: leagues), asOf: asOf, rules: rules ?? self.rules,
                               renewAtMonthsOrFewer: 12)
     }
 
@@ -48,10 +47,27 @@ import Testing
 
     @Test func playersOutsideTheAdviceAreNotConsidered() throws {
         #expect(try place(lad(age: 24)) == .notConsidered(.tooOld))
-        #expect(try place(lad(), onYouthContract: true) == .notConsidered(.youthContract))
+        #expect(try place(youth(age: 16)) == .notConsidered(.youthContract(loanFromAge: 17)))
         #expect(try place(lad(), firstChoiceAt: .D_L) == .notConsidered(.firstChoice(.D_L)))
         #expect(try place(lad(), neededAt: .M_C) == .notConsidered(.neededAsCover(.M_C)))
         #expect(try place(lad(), gettingMatches: true) == .notConsidered(.gettingMatches))
+    }
+
+    func youth(age: Int, monthsLeft: Int? = 24) -> Player {
+        var player = lad(age: age, monthsLeft: monthsLeft)
+        player.contractType = .youth
+        return player
+    }
+
+    /// A youth contract bars a loan under 17 only (the owner's correction of 5 December 2026); one with 0 months left
+    /// is no contract, and a full-time contract at 16 is considered.
+    @Test func aYouthContractIsConsideredFrom17() throws {
+        guard case .advice = try place(youth(age: 17)) else { Issue.record("not considered at 17"); return }
+        guard case .advice = try place(youth(age: 16, monthsLeft: 0)) else { Issue.record("an ended contract"); return }
+        guard case .advice = try place(lad(age: 16)) else { Issue.record("full-time at 16"); return }
+        var later = rules
+        later.youthContractLoanFromAge = Parameter(18, .derived, source: "test")
+        #expect(try place(youth(age: 17), rules: later) == .notConsidered(.youthContract(loanFromAge: 18)))
     }
 
     @Test func aPlayerOf23IsConsidered() throws {

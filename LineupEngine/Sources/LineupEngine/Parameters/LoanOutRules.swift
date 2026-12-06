@@ -133,11 +133,13 @@ public struct LoanOutRules: Sendable {
     public var homeGrown: Parameter<HomeGrownRule>
     /// The oldest age the advice considers.
     public var considerToAge: Parameter<Int>
+    /// The youngest age at which a player on a youth contract can be loaned out; younger, he can be sold or released.
+    public var youthContractLoanFromAge: Parameter<Int>
 
     public init(matchPoints: Parameter<MatchPointsRules>, youthFloor: Parameter<YouthFloorRules>,
                 youthGamePoints: Parameter<Int>, stayingFullGames: Parameter<Double>, tiers: Parameter<LoanTierRules>,
                 regularStarterShare: Parameter<Double>, seasonMonths: Parameter<Int>, homeGrown: Parameter<HomeGrownRule>,
-                considerToAge: Parameter<Int>) {
+                considerToAge: Parameter<Int>, youthContractLoanFromAge: Parameter<Int>) {
         self.matchPoints = matchPoints
         self.youthFloor = youthFloor
         self.youthGamePoints = youthGamePoints
@@ -147,6 +149,7 @@ public struct LoanOutRules: Sendable {
         self.seasonMonths = seasonMonths
         self.homeGrown = homeGrown
         self.considerToAge = considerToAge
+        self.youthContractLoanFromAge = youthContractLoanFromAge
     }
 
     /// Each rule's name, evidence and source, in a fixed order.
@@ -159,7 +162,8 @@ public struct LoanOutRules: Sendable {
          ("regularStarterShare", regularStarterShare.evidence, regularStarterShare.source),
          ("seasonMonths", seasonMonths.evidence, seasonMonths.source),
          ("homeGrown", homeGrown.evidence, homeGrown.source),
-         ("considerToAge", considerToAge.evidence, considerToAge.source)]
+         ("considerToAge", considerToAge.evidence, considerToAge.source),
+         ("youthContractLoanFromAge", youthContractLoanFromAge.evidence, youthContractLoanFromAge.source)]
     }
 
     private static let research = "docs/Research/fm27-league-level-minutes-and-development.md"
@@ -218,5 +222,9 @@ public struct LoanOutRules: Sendable {
         considerToAge: Parameter(
             23, .carriedOverFM26,
             source: "\(research) Part 3: from 24 a loan adds little growth, at most about +1 CA a month at the top "
-                + "band (E1, FM24)"))
+                + "band (E1, FM24)"),
+        youthContractLoanFromAge: Parameter(
+            17, .fm27Observation,
+            source: "the owner's FM27 save, his correction of 5 December 2026: a player on a youth contract can be "
+                + "loaned out from 17 (it had read as never, from his correction of 22 November 2026)"))
 }

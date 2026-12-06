@@ -918,9 +918,10 @@ import Testing
         #expect(order.firstIndex(of: .development)! < order.firstIndex(of: .shopWindow)!)
     }
 
-    @Test func aMarkToSellCountsOnAYouthContractAndAMarkToLoanOutDoesNot() {
-        // A player on a youth contract can be sold and cannot be loaned out (the owner's correction of 22 November 2026).
-        var p = Player.fixture(age: 18, currentAbility: 100, potentialAbility: 100)
+    @Test func aMarkToSellCountsOnAYouthContractAndAMarkToLoanOutDoesNotUnder17() {
+        // A player on a youth contract can be sold, and loaned out only from 17 (the owner's correction of 5 December
+        // 2026).
+        var p = Player.fixture(age: 16, currentAbility: 100, potentialAbility: 100)
         #expect(every(run(p, .sharpness, marks: [p.id: .toLoanOut]), .shopWindow)?.factor == 1.03)
         p.contractType = .youth
         #expect(every(run(p, .low, marks: [p.id: .toSell]), .shopWindow)?.factor == 1.03)
@@ -929,11 +930,15 @@ import Testing
         #expect(every(run(p, .sharpness, marks: [p.id: .toLoanOut]), .shopWindow) == nil)
         // Only in the fixtures where any mark counts.
         #expect(every(run(p, .medium, marks: [p.id: .toSell]), .shopWindow) == nil)
+        // From 17 a mark to loan out counts on a youth contract too.
+        p.age = 17
+        #expect(every(run(p, .low, marks: [p.id: .toLoanOut]), .shopWindow)?.factor == 1.03)
+        #expect(every(run(p, .sharpness, marks: [p.id: .toLoanOut]), .shopWindow)?.factor == 1.03)
     }
 
     @Test func aMarkToLoanOutCountsOnAYouthContractWithNoMonthsLeftAndNotOnOneWithMonthsLeft() {
-        // A youth contract with 0 months left is no contract, as Player Removal reads it: both marks count.
-        var p = Player.fixture(age: 18, currentAbility: 100, potentialAbility: 100)
+        // A youth contract with 0 months left is no contract, as Player Removal reads it: both marks count, at 16 too.
+        var p = Player.fixture(age: 16, currentAbility: 100, potentialAbility: 100)
         p.contractType = .youth
         p.monthsLeft = 0
         #expect(every(run(p, .low, marks: [p.id: .toSell]), .shopWindow)?.factor == 1.03)

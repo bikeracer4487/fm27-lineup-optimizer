@@ -63,7 +63,7 @@ extension AdvisorTextTests {
         let advice = RemovalAdvice(player: base.player, name: base.name, level: base.level, action: base.action, score: 0,
                                    reasons: [], tier: nil, neededAt: nil, worth: nil, outlook: stalled,
                                    matchesHere: base.matchesHere, keepReason: nil, watchReason: nil, loanForValue: false,
-                                   onYouthContract: false, isFalseProspect: false, isMentor: false, releaseCost: nil,
+                                   onYouthContract: false, youthContractLoanFromAge: nil, isFalseProspect: false, isMentor: false, releaseCost: nil,
                                    mutualCost: nil, basis: .derived)
         let lines = AdvisorText.youngLines(advice, names: { PositionText.plain($0.position) })
         #expect(lines.filter { $0.contains("His growth seems to have stopped") }.count == 1)
