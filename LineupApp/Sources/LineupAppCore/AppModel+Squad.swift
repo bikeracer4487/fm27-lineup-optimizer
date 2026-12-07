@@ -56,7 +56,8 @@ extension AppModel {
     func importSquad(text: String, config: Data, as target: Squad, replanning: Bool, settling: Bool = true) -> ImportOutcome {
         let result: ImportResult
         do {
-            result = try Importer.importPlayers(clipboard: text, fmrteConfig: config, squad: target)
+            result = try Importer.importPlayers(clipboard: text, fmrteConfig: config, squad: target,
+                                                currency: squad.book.money?.symbol)
         } catch {
             return .failed(target, reason: ErrorDescriptions.describe(error))
         }

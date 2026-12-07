@@ -316,6 +316,42 @@ import LineupEngine
         #expect(t.model.lastImport == .failed(.u18, reason: problem))
     }
 
+    /// FMRTE's youth candidates, from the team grid with nobody under contract: no wage and no asking price says what the
+    /// currency is, so the squads' own is used (found on the owner's intake of 7 December 2026, refused until then).
+    static func youthCandidates() throws -> String {
+        let grids = try JSONSerialization.jsonObject(with: Captures.u21TeamGridGrids) as? [String: Any]
+        let items = try #require((grids?["ColumnsSettings"] as? [String: Any])?["Items"] as? [[String: Any]])
+        let team = try #require(items.first { $0["SettingsKey"] as? String == "TeamPlayersColumns" })
+        let paths = try #require(team["Columns"] as? [[String: Any]]).compactMap { $0["Path"] as? String }
+        let cells = try ["Contract.ContractType", "Contract.MonthsLeft", "Contract.WagePerWeek"].map { path in
+            try #require(paths.firstIndex(of: path))
+        }
+        return try Captures.u21TeamGrid.components(separatedBy: "\r\n").map { line in
+            guard !line.isEmpty else { return line }
+            var row = line.components(separatedBy: "\t")
+            for cell in cells { row[cell] = "\"\"" }
+            return row.joined(separator: "\t")
+        }.joined(separator: "\r\n")
+    }
+
+    @Test func youthCandidatesWithNoContractAreReadInTheSquadsCurrency() throws {
+        let t = try ScoutingSetup.ready()
+        let money = try #require(t.model.squad.book.money)
+        try ScoutingSetup.paste(t, paste: try Self.youthCandidates(), grids: try Captures.u21TeamGridGrids)
+        #expect(t.model.scoutingPasteProblem == nil)
+        let paste = try #require(t.model.scoutingPaste)
+        #expect(paste.money.symbol == money.symbol)
+        #expect(paste.players.count == 6 && paste.players.allSatisfy { $0.contractType == .outOfContract })
+    }
+
+    @Test func youthCandidatesBeforeAnySquadIsImportedAreRefused() throws {
+        let t = try TestModel()
+        try ScoutingSetup.paste(t, paste: try Self.youthCandidates(), grids: try Captures.u21TeamGridGrids)
+        #expect(t.model.scoutingPaste == nil)
+        #expect(t.model.scoutingPasteProblem == ErrorDescriptions.describe(
+            ImportError.invalidValue(player: "Max Treml", column: "Contract.WagePerWeek", value: "")))
+    }
+
     @Test func aGoodPasteClearsTheProblem() throws {
         let t = try ScoutingSetup.ready()
         try ScoutingSetup.paste(t, paste: "")

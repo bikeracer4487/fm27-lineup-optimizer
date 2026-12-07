@@ -45,13 +45,15 @@ private func quoted(_ value: String) -> String { "\"\(value)\"" }
 
 /// The first-team team-grid paste taken with FMRTE's `Id` column, with `change` applied to its
 /// rows, imported against the snapshot taken with it.
-private func importFirstTeamWithIDs(changingRows change: ([[String]]) -> [[String]] = { $0 }) throws -> ImportResult {
+private func importFirstTeamWithIDs(currency: String? = nil,
+                                    changingRows change: ([[String]]) -> [[String]] = { $0 }) throws -> ImportResult {
     let rows = try Fixtures.text("captures/first-team-with-id.tsv")
         .components(separatedBy: "\r\n").filter { !$0.isEmpty }
         .map { $0.components(separatedBy: "\t") }
     let text = change(rows).map { $0.joined(separator: "\t") }.joined(separator: "\r\n") + "\r\n"
     return try Importer.importPlayers(clipboard: text,
-                                      fmrteConfig: Fixtures.data("captures/first-team-with-id.grids.json"), squad: .firstTeam)
+                                      fmrteConfig: Fixtures.data("captures/first-team-with-id.grids.json"), squad: .firstTeam,
+                                      currency: currency)
 }
 
 /// Where a column sits in the team grid that has the `Id` column.
@@ -635,6 +637,44 @@ private func isNameWarning(_ warning: ImportWarning) -> Bool {
                 }
             }
         }
+    }
+
+    /// The team grid pasted with nobody under contract, as FMRTE shows a youth intake before anyone signs (found on
+    /// the owner's intake of 7 December 2026, pasted into Scouting): the currency the caller knows is the one used.
+    @Test func withNoWageAndNoAskingPriceTheCurrencyTheCallerKnowsIsUsed() throws {
+        let cells = try contractPaths.map(teamColumn)
+        let r = try importFirstTeamWithIDs(currency: "$") { rows in
+            rows.map { row in
+                var row = row
+                for cell in cells { row[cell] = quoted("") }
+                return row
+            }
+        }
+        #expect(r.money == MoneyStyle(symbol: "$", period: .weekly))
+        #expect(!r.players.isEmpty && r.players.allSatisfy { $0.contractType == .outOfContract && $0.wagePerWeek == 0 })
+    }
+
+    /// The currency the caller knows is only for a paste that says nothing: a wage or an asking price on the paste wins.
+    @Test func theCurrencyThePasteShowsWinsOverTheOneTheCallerKnows() throws {
+        let withWages = try importFirstTeamWithIDs(currency: "$")
+        #expect(withWages.money == .weeklyPounds)
+        let u21 = try Importer.importPlayers(clipboard: Fixtures.text("captures/u21.tsv"),
+                                             fmrteConfig: Fixtures.data("captures/u21.grids.json"), squad: .u21,
+                                             currency: "$")
+        #expect(u21.money == .weeklyPounds)
+        let cells = try (contractPaths + ["Contract.Club"]).map(column)
+        let rows = try Fixtures.text("captures/u21.tsv")
+            .components(separatedBy: "\r\n").filter { !$0.isEmpty }
+            .map { $0.components(separatedBy: "\t") }
+            .map { row in
+                var row = row
+                for cell in cells { row[cell] = quoted("") }
+                return row
+            }
+        let askingOnly = try Importer.importPlayers(
+            clipboard: rows.map { $0.joined(separator: "\t") }.joined(separator: "\r\n") + "\r\n",
+            fmrteConfig: Fixtures.data("captures/u21.grids.json"), squad: .u21, currency: "$")
+        #expect(askingOnly.money == .weeklyPounds)
     }
 
     @Test func aWageInAnotherCurrencyIsStillCaughtAfterAPlayerWithNoContract() throws {

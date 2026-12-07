@@ -85,14 +85,19 @@ public enum Importer {
     /// left and no wage; one blank beside one filled is a fault in the paste. In the order a fault is named.
     private static let contractColumns = ["Contract.ContractType", "Contract.MonthsLeft", wagePath]
 
-    public static func importPlayers(clipboard: String, fmrteConfig: Data, squad: Squad) throws -> ImportResult {
+    /// `currency` is the symbol to use when nothing on the paste says what the currency is: no row has a wage (nobody
+    /// is under contract, as in a youth intake before anyone signs) and the grid has no asking price. The caller passes
+    /// the one the owner's squads were imported in; with none, such a paste is refused, naming the first row's blank
+    /// wage. A wage or an asking price on the paste always wins over it.
+    public static func importPlayers(clipboard: String, fmrteConfig: Data, squad: Squad,
+                                     currency known: String? = nil) throws -> ImportResult {
         let rows = try ClipboardText.rows(clipboard)
         let grids = try FMRTEConfig.playerGrids(from: fmrteConfig)
         guard !grids.isEmpty else { throw ImportError.noPlayerGrids }
         let period = try FMRTEConfig.wagePeriod(from: fmrteConfig)
 
         let layout = try chooseLayout(rows: rows, grids: grids)
-        return try parse(rows: rows, layout: layout, squad: squad, period: period)
+        return try parse(rows: rows, layout: layout, squad: squad, period: period, known: known)
     }
 
     /// The detected grid; or, when none fits, the single closest grid if the misfit is small
@@ -115,7 +120,8 @@ public enum Importer {
     }
 
     /// Every wage must carry the first row's currency symbol, and is kept per week from FMRTE's `period`.
-    private static func parse(rows: [[String]], layout: GridLayout, squad: Squad, period: WagePeriod) throws -> ImportResult {
+    private static func parse(rows: [[String]], layout: GridLayout, squad: Squad, period: WagePeriod,
+                              known: String?) throws -> ImportResult {
         let index = Dictionary(layout.columns.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
         // With FMRTE's Id column every player is keyed by it; without, by name, which the warning says.
         let idColumn = index[GridDetector.idPath]
@@ -246,9 +252,10 @@ public enum Importer {
         // FMRTE's ids already tell every player apart; only name keys need the namesake handling.
         if idColumn == nil { warnings += disambiguateDuplicates(&players) }
         // With no wage on any row (a paste of players with no contract), the asking price says what the currency is;
-        // with neither, nothing does, and the first row's blank wage is named.
+        // with neither, the currency the caller knows; with none of the three, nothing does, and the first row's blank
+        // wage is named.
         let askingSymbol = index["AskingPrice"].flatMap { rows.first?[$0].first }.map(String.init)
-        guard let currency = currency ?? askingSymbol else {
+        guard let currency = currency ?? askingSymbol ?? known else {
             let name = rows.first.map { $0[index["DisplayedName"]!].trimmingCharacters(in: .whitespaces) } ?? ""
             throw ImportError.invalidValue(player: name, column: wagePath, value: "")
         }

@@ -71,8 +71,11 @@ extension AppModel {
         }
         let result: ImportResult
         do {
-            // The importer needs a squad to read for; the pasted players join none.
-            result = try Importer.importPlayers(clipboard: text, fmrteConfig: config, squad: .firstTeam)
+            // The importer needs a squad to read for; the pasted players join none. A paste that shows no currency,
+            // such as FMRTE's youth candidates (nobody under contract, and the team grid has no asking price), is read in
+            // the squads' own.
+            result = try Importer.importPlayers(clipboard: text, fmrteConfig: config, squad: .firstTeam,
+                                                currency: squad.book.money?.symbol)
         } catch {
             scoutingPasteProblem = ErrorDescriptions.describe(error)
             return

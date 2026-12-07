@@ -26,7 +26,8 @@ extension AppModel {
     func readOpponentSquad(text: String, config: Data, into draft: inout FixtureDraft, keepingImportance: Bool = false) {
         do {
             // The importer needs a squad to read for; the opponent's rows are only the first team's shape.
-            let result = try Importer.importPlayers(clipboard: text, fmrteConfig: config, squad: .firstTeam)
+            let result = try Importer.importPlayers(clipboard: text, fmrteConfig: config, squad: .firstTeam,
+                                                    currency: squad.book.money?.symbol)
             let reading = try OpponentAdvisor.read(
                 theirs: result.players, named: draft.opponent, own: squad.book.allPlayers, ownClub: ownClub,
                 on: settings.currentDate, parameters: planParameters)
