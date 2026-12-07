@@ -162,6 +162,28 @@ import LineupEngine
         #expect(cells[0].importance == .low)
     }
 
+    private func at(_ venue: Venue?, _ fixture: StoredFixture) -> StoredFixture {
+        var fixture = fixture
+        fixture.venue = venue
+        return fixture
+    }
+
+    /// An away match reads "@ Opponent"; a home match, or one whose venue is not set, keeps "v Opponent".
+    @Test func anAwayMatchIsWrittenWithAnAt() {
+        let away = planned(at(.away, fixture("a", "2026-11-14", "Opponent A")))
+        let home = planned(at(.home, fixture("h", "2026-11-17", "Opponent H")))
+        let unset = planned(at(nil, fixture("u", "2026-11-21", "Opponent U")))
+        #expect([away, home, unset].map { FixtureCell($0).opponentText } == ["@ Opponent A", "v Opponent H", "v Opponent U"])
+        #expect(MatchPresentation.heading(away) == "@ Opponent A, Saturday 14 November 2026")
+        #expect(MatchPresentation.heading(home) == "v Opponent H, Tuesday 17 November 2026")
+    }
+
+    @Test func theStartsGridWritesAnAwayMatchWithAnAt() {
+        let plans = [confirmed(at(.away, fixture("c", "2026-11-12", "Opponent C")), [.GK: "k"]),
+                     confirmed(at(.home, fixture("d", "2026-11-14", "Opponent D")), [.GK: "k"])]
+        #expect(StartsGrid(plans: plans).columns.map(\.opponentText) == ["@ Opponent C", "v Opponent D"])
+    }
+
     @Test func theHeadingNamesTheMatchAndItsTactic() {
         let plan = planned(fixture("p", "2026-11-14", "Opponent A"))
         #expect(MatchPresentation.heading(plan) == "v Opponent A, Saturday 14 November 2026")

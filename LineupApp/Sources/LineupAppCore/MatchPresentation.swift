@@ -328,7 +328,7 @@ public struct FixtureCell: Identifiable, Equatable, Sendable {
     public init(_ plan: FixturePlan) {
         id = plan.id
         dateText = DayText.short(plan.fixture.date)
-        opponentText = "v \(plan.fixture.opponent)"
+        opponentText = MatchPresentation.opponent(plan.fixture)
         importance = plan.fixture.importance
         switch plan.body {
         case .planned: state = .planned; stateText = nil
@@ -443,7 +443,7 @@ public struct StartsGrid: Equatable, Sendable {
                 continue
             }
             columns.append(Column(id: plan.id, dateText: DayText.short(plan.fixture.date),
-                                  opponentText: "v \(plan.fixture.opponent)", isConfirmed: plan.body.isConfirmed))
+                                  opponentText: MatchPresentation.opponent(plan.fixture), isConfirmed: plan.body.isConfirmed))
             lineups.append(starters)
         }
 
@@ -533,9 +533,17 @@ public enum MatchPresentation {
         plans.first { $0.id == id } ?? plans.first { $0.id == initialFixture(in: plans) }
     }
 
-    /// "v Opponent A, Saturday 14 November 2026".
+    /// "v Opponent A" at home, "@ Opponent A" away; "v" too while the venue is not set.
+    public static func opponent(_ fixture: StoredFixture) -> String {
+        switch fixture.venue {
+        case .away: "@ \(fixture.opponent)"
+        case .home, nil: "v \(fixture.opponent)"
+        }
+    }
+
+    /// "v Opponent A, Saturday 14 November 2026", or "@ Opponent A, …" away.
     public static func heading(_ plan: FixturePlan) -> String {
-        "v \(plan.fixture.opponent), \(DayText.long(plan.fixture.date))"
+        "\(opponent(plan.fixture)), \(DayText.long(plan.fixture.date))"
     }
 
     /// "Tactic: <name>", or nil when the fixture has none.

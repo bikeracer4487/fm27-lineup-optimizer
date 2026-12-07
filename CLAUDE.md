@@ -52,7 +52,7 @@ Build and test it with:
     tools/test_app.sh                           # from the repository root: every test, in about two minutes
     tools/test_app.sh --filter ScoutingTests    # one suite or test
 
-`tools/test_app.sh` runs the tests from an optimized build kept in `LineupApp/.build/tests`; use it while working (1,529 tests). `cd LineupApp && swift test` is the unoptimized run, with the assertions an optimized build leaves out. It takes about 25 minutes (1,524 seconds on 5 December 2026, every suite running on the main actor, one test at a time), longer than a foreground command is given, so run it in the background. Run it only for the largest changes to the app (the owner's rule of 5 December 2026); for the rest, the optimized run is the last test run.
+`tools/test_app.sh` runs the tests from an optimized build kept in `LineupApp/.build/tests`; use it while working (1,531 tests). `cd LineupApp && swift test` is the unoptimized run, with the assertions an optimized build leaves out. It takes about 25 minutes (1,524 seconds on 5 December 2026, every suite running on the main actor, one test at a time), longer than a foreground command is given, so run it in the background. Run it only for the largest changes to the app (the owner's rule of 5 December 2026); for the rest, the optimized run is the last test run.
 
 The order at the end of a change to the app, whatever its size (the owner's rule of 5 December 2026): once the optimized tests pass and the pictures have been looked at, offer to install the app (`tools/build_app.sh`) before any unoptimized run, so the owner can use it while that runs; commit and push only after the unoptimized run passes, or straight after the optimized run when there is none.
 
