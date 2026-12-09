@@ -14,14 +14,28 @@ extension AppModel {
     var currentSeason: Season { Season(containing: settings.currentDate) }
 
     /// The entries with each loan's league filled in from the club leagues: his loan club's for the current season,
-    /// none when that is not set. The Loans advice and the Loans tab's menus read these.
+    /// none when that is not set. A player out on loan with no entry, or one not naming his club (a loans file read
+    /// fresh, squads held from before the Loans tab), gets one holding his club's league. The Loans advice and the
+    /// Loans tab's menus read these.
     var loanEntries: [PlayerID: LoanOutEntry] {
         let season = currentSeason
-        return loans.entries.mapValues { entry in
-            var entry = entry
-            entry.loanLeague = entry.loanClub.flatMap { loans.clubLeagues[ClubSeason(club: $0, season: season)] }
-            return entry
+        let clubs = loanClubs
+        var entries = loans.entries
+        for id in Set(entries.keys).union(clubs.keys) {
+            var entry = entries[id] ?? LoanOutEntry()
+            entry.loanLeague = (clubs[id] ?? entry.loanClub).flatMap { loans.clubLeagues[ClubSeason(club: $0, season: season)] }
+            entries[id] = entry
         }
+        return entries
+    }
+
+    /// Each player the squads show out on loan, with his club: the club the engine's check measures and his row names.
+    var loanClubs: [PlayerID: String] {
+        var clubs: [PlayerID: String] = [:]
+        for player in squad.book.allPlayers where clubs[player.id] == nil {
+            if case .loanedOut(let club) = LoanStatus.of(player, ownClub: ownClub) { clubs[player.id] = club }
+        }
+        return clubs
     }
 
     /// Keeps a player's competitive full games a season at the club, typed as a number from 0 to 60 with at most one
@@ -45,10 +59,10 @@ extension AppModel {
         store(entry, for: player)
     }
 
-    /// The league of his loan club this season, which is that club's league for every loan there; nil: not set. Nothing
-    /// is set for a player not on loan.
+    /// The league of his loan club this season (the club the squads show him at, else his entry's), which is that
+    /// club's league for every loan there; nil: not set. Nothing is set for a player not on loan.
     public func setLoanLeague(_ name: String?, for player: PlayerID) {
-        guard let club = loans.entries[player]?.loanClub else { return }
+        guard let club = loanClubs[player] ?? loans.entries[player]?.loanClub else { return }
         setClubLeague(name, for: ClubSeason(club: club, season: currentSeason))
     }
 

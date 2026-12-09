@@ -152,6 +152,20 @@ import LineupEngine
         #expect(reopened.loans.entries[treml] == LoanOutEntry(loanClub: "Wallingford"))
     }
 
+    @Test func anUnreadableLoansFileIsNotWrittenOverByTheMove() throws {
+        let t = try listing()
+        let fm = FileManager.default
+        let url = t.directory.appendingPathComponent("loans.json")
+        let unreadable = Data("not json".utf8)
+        try unreadable.write(to: url)
+        // A folder the app cannot change: the file can be neither read nor moved aside, so it is left unread.
+        try fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: t.directory.path)
+        defer { try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: t.directory.path) }
+        let reopened = t.reopened()
+        #expect(reopened.loans == LoansState())
+        #expect(try Data(contentsOf: url) == unreadable)
+    }
+
     @Test func aFileWithNothingToMoveIsNotWritten() throws {
         let t = try listing()
         t.model.setClubLeague("Sky Bet League One", for: at("Barnet", 2030))

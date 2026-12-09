@@ -140,6 +140,22 @@ import LineupEngine
         #expect(t.model.loans.clubLeagues[wallingford] == nil)
     }
 
+    /// A running loan whose entry does not name his club (a loans file read fresh, or squads held from before the Loans
+    /// tab): the menu still sets and shows the league of the club the row names.
+    @Test func aRunningLoanWithNoClubInItsEntryUsesTheSquadsClub() throws {
+        let t = try listing()
+        let treml = try #require(t.model.players.first { $0.name == "Max Treml" }).id
+        let wallingford = ClubSeason(club: "Wallingford", season: Season(startYear: 2026))
+        t.model.loans.entries[treml] = nil
+        t.model.chooseLoanLeague("Sky Bet League Two", for: treml)
+        #expect(t.model.loans.clubLeagues[wallingford] == "Sky Bet League Two")
+        let report = try report(t.model)
+        #expect(report.removal.loanOut.outOnLoan.first { $0.player == treml }?.league?.name == "Sky Bet League Two")
+        let row = try #require(t.model.loansSheet(report).sections[1].rows.first { $0.player == treml })
+        #expect(row.title.hasSuffix("at Wallingford"))
+        #expect(row.loanLeague?.selected == "Sky Bet League Two")
+    }
+
     @Test func theTabSitsBetweenPlayerRemovalAndContracts() {
         let navigation = Navigation()
         navigation.show(AreaTab.loans)
