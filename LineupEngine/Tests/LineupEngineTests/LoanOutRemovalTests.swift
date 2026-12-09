@@ -11,11 +11,13 @@ import Testing
     let asOf = Day(year: 2026, month: 11, day: 14)!
 
     func report(_ players: [Player], entries: [PlayerID: LoanOutEntry] = [:],
-                clubLeague: String? = "Sky Bet League One", history: StartHistory = StartHistory([])) throws -> RemovalReport {
+                clubLeague: String? = "Sky Bet League One", history: StartHistory = StartHistory([]),
+                growth: GrowthContext = .unknown) throws -> RemovalReport {
         let loans = LoanOutInputs(entries: entries, leagues: try LoanLeagueCatalog.bundled(), clubLeague: clubLeague)
         return try Removal.report(tactic: tactic, players: try PlannerFixture.squad() + players, ownClub: "Oxford City",
                                   money: .weeklyPounds, history: history, asOf: asOf, retraining: [],
-                                  catalog: catalog, profile: profile, parameters: parameters, loans: loans)
+                                  catalog: catalog, profile: profile, parameters: parameters, loans: loans,
+                                  growth: growth)
     }
 
     /// A young left back of the club's own, in neither eleven, with 24 months left.
@@ -90,6 +92,48 @@ import Testing
         let report = try report([away])
         #expect(report.loanOut.outOnLoan.map(\.player) == [away.id])
         #expect(!report.advice.contains { $0.player == away.id })
+        let estimate = try Reach.estimate(for: away, parameters: parameters)
+        #expect(report.loanOut.outOnLoan.first?.judgement == .matchPoints(growth: estimate.nextSeasonGrowth))
+    }
+
+    @Test func aLoaneeWithLittleRoomIsCheckedOnPlayingTime() throws {
+        let away = young("Away", age: 19, ability: 100, potential: 102, loanedTo: "Barnet")
+        let report = try report([away])
+        #expect(report.loanOut.outOnLoan.first?.judgement == .playingTime(growth: 2))
+    }
+
+    // MARK: Judged by growth (the owner's rule of 8 December 2026)
+
+    @Test func aPlayerOf24WithLittleRoomIsLoanedForPlayingTime() throws {
+        let player = young("Room", age: 24, ability: 100, potential: 102)
+        let report = try report([player], entries: [player.id: LoanOutEntry(establishedLeague: "Sky Bet League One")])
+        let loan = try #require(report.loanOut.loanOut.first { $0.player == player.id })
+        #expect(loan.judgement == .playingTime(growth: 2))
+    }
+
+    @Test func aYoungPlayerStillGrowingKeepsThePointsRule() throws {
+        let player = young("Growing", age: 19, ability: 100, potential: 170)
+        let report = try report([player], entries: [player.id: LoanOutEntry(establishedLeague: "Sky Bet League One")])
+        let stays = try #require(report.loanOut.betterStaying.first { $0.player == player.id })
+        guard case .matchPoints = stays.judgement else { Issue.record("judged on playing time"); return }
+        #expect(stays.stayReason == .belowEstablished)
+    }
+
+    @Test func aStalledYoungPlayerIsLoanedForPlayingTime() throws {
+        let player = young("Stalled", age: 19, ability: 100, potential: 170)
+        let stall = GrowthStall(capShare: 0.6, isAtCap: true, since: Day(year: 2026, month: 5, day: 1)!)
+        let report = try report([player], entries: [player.id: LoanOutEntry(establishedLeague: "Sky Bet League One")],
+                                growth: GrowthContext(trainingFacilities: nil, trends: [player.id: .stalled(stall)]))
+        let loan = try #require(report.loanOut.loanOut.first { $0.player == player.id })
+        #expect(loan.judgement == .playingTime(growth: 0))
+    }
+
+    @Test func aConsideredPlayerWithoutAmbitionNamesHim() throws {
+        var player = young("NoAmbition", age: 24, ability: 100, potential: 150)
+        player.attributes[.ambition] = nil
+        #expect(throws: RatingError.missingAttribute(player: "NoAmbition", attribute: .ambition)) {
+            try report([player])
+        }
     }
 
     /// Twelve confirmed matches three days apart up to the day of the plan; he started every third, a third of them.

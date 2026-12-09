@@ -266,8 +266,14 @@ public enum Removal {
                     ? Development.matchesHere(for: player, assignments: assignments, tiers: tiers, history: history,
                                               asOf: asOf, parameters: parameters)
                     : nil)
+            // Whether a loan is judged on match points or playing time reads his reach estimate: his outlook's, or for
+            // one past the ages it covers, worked out here. A player too old to be considered is turned away before
+            // his growth is read, so none is worked out for him.
+            let considered = player.age <= parameters.loanOutRules.value.considerToAge.value
+            let nextSeasonGrowth = try outlook?.estimate.nextSeasonGrowth
+                ?? (considered ? Reach.estimate(for: player, parameters: parameters, growth: growth).nextSeasonGrowth : 0)
             let placement = try LoanOut.placement(
-                for: player, prospect: LoanOutProspect(outlook: outlook, nextSeasonGrowth: outlook?.estimate.nextSeasonGrowth ?? 0), gettingMatches: startsForLoan?.isEnough ?? false,
+                for: player, prospect: LoanOutProspect(outlook: outlook, nextSeasonGrowth: nextSeasonGrowth), gettingMatches: startsForLoan?.isEnough ?? false,
                 firstChoiceAt: firstChoiceAt, neededAt: squad.need(of: player.id, tier: tier)?.slot,
                 inputs: loans, asOf: asOf,
                 rules: parameters.loanOutRules.value, renewAtMonthsOrFewer: parameters.loanForMatchesMonthsAbove.value)
@@ -292,8 +298,11 @@ public enum Removal {
         }
         let loanReport = LoanOutReport(
             loanOut: loanOut.sorted(by: byAge), betterStaying: betterStaying.sorted(by: byAge),
-            outOnLoan: loanedOut.map { LoanOut.check(for: $0, inputs: loans, asOf: asOf, rules: parameters.loanOutRules.value,
-                                                      nextSeasonGrowth: 10) /* Task 3 */ },
+            outOnLoan: try loanedOut.map {
+                LoanOut.check(for: $0, inputs: loans, asOf: asOf, rules: parameters.loanOutRules.value,
+                              nextSeasonGrowth: try Reach.estimate(for: $0, parameters: parameters, growth: growth)
+                                  .nextSeasonGrowth)
+            },
             notConsidered: notConsidered,
             clubLeague: loans.clubLeague.flatMap { loans.leagues.league(named: $0) }, clubLeagueName: loans.clubLeague)
         let loans = loanedIn.map { review(of: $0, traits: traits[$0.id]!, squad: squad, parameters: parameters) }
