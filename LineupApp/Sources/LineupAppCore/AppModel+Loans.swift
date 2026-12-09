@@ -110,9 +110,10 @@ extension AppModel {
     }
 
     /// When the app starts: each entry's own loan league, from a file written before the club leagues, becomes its
-    /// club's for the current season (unless that is set) and leaves the entry. Saved only when something moved.
+    /// club's for the current season (unless that is set) and leaves the entry; his club is the one the squads show
+    /// him at, else his entry's, and with neither the entry keeps its league. Saved only when something moved.
     func moveLoanLeaguesToClubs() {
-        guard !store.isLeftUnread(.loans), loans.moveLoanLeagues(to: currentSeason) else { return }
+        guard !store.isLeftUnread(.loans), loans.moveLoanLeagues(to: currentSeason, clubs: loanClubs) else { return }
         save(.loans)
     }
 

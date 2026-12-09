@@ -140,6 +140,34 @@ import LineupEngine
         #expect(try check(reopened).league?.name == "Sky Bet League Two")
     }
 
+    /// An entry with a league and no club of its own: the club the squads show him at takes the league.
+    @Test func anOldLoanLeagueWithNoClubInItsEntryGoesToTheSquadsClub() throws {
+        let t = try listing()
+        let treml = try treml(t.model)
+        var state = t.model.loans
+        state.entries[treml] = LoanOutEntry(loanLeague: "Sky Bet League Two")
+        try writeLoansFile(t, state, old: true)
+        let reopened = t.reopened()
+        #expect(reopened.loans.clubLeagues == [at("Wallingford", 2026): "Sky Bet League Two"])
+        #expect(reopened.loans.entries[treml] == nil)
+        #expect(try check(reopened).league?.name == "Sky Bet League Two")
+    }
+
+    /// An entry with a league whose club is known nowhere keeps it, unsaved, until a squad shows his club: the
+    /// owner's choice is never dropped.
+    @Test func anOldLoanLeagueWithNoClubKnownIsKept() throws {
+        let t = try listing()
+        let nobody = PlayerID(key: "someone in no squad")
+        var state = t.model.loans
+        state.entries[nobody] = LoanOutEntry(loanLeague: "Sky Bet League One")
+        try writeLoansFile(t, state, old: true)
+        let reopened = t.reopened()
+        #expect(reopened.loans.clubLeagues.isEmpty)
+        #expect(reopened.loans.entries[nobody] == LoanOutEntry(loanLeague: "Sky Bet League One"))
+        let onDisk = Store(directory: t.directory).load(.loans, as: LoansState.self, otherwise: LoansState())
+        #expect(onDisk.value.entries[nobody] == LoanOutEntry(loanLeague: "Sky Bet League One"))
+    }
+
     @Test func aClubLeagueSetIsNotWrittenOverByAnEntrysLeague() throws {
         let t = try listing()
         let treml = try treml(t.model)

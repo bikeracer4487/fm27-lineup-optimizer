@@ -37,15 +37,16 @@ public struct LoansState: Equatable, Codable, Sendable {
     }
 
     /// Moves each entry's own loan league (files from before the club leagues) to its club's league for `season`,
-    /// unless that is already set, and clears it from the entry. Whether anything changed.
-    mutating func moveLoanLeagues(to season: Season) -> Bool {
+    /// unless that is already set, and clears it from the entry. His club is the one the squads show him at (`clubs`),
+    /// else his entry's; an entry whose club is known in neither keeps its league, so the owner's choice is not lost,
+    /// and it moves at a later start when a squad shows his club. Whether anything changed.
+    mutating func moveLoanLeagues(to season: Season, clubs: [PlayerID: String]) -> Bool {
         var changed = false
         for id in entries.keys.sorted(by: { $0.key < $1.key }) {
-            guard var entry = entries[id], let league = entry.loanLeague else { continue }
-            if let club = entry.loanClub {
-                let key = ClubSeason(club: club, season: season)
-                if clubLeagues[key] == nil { clubLeagues[key] = league }
-            }
+            guard var entry = entries[id], let league = entry.loanLeague,
+                  let club = clubs[id] ?? entry.loanClub else { continue }
+            let key = ClubSeason(club: club, season: season)
+            if clubLeagues[key] == nil { clubLeagues[key] = league }
             entry.loanLeague = nil
             entries[id] = entry == LoanOutEntry() ? nil : entry
             changed = true
