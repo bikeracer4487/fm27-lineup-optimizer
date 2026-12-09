@@ -46,6 +46,33 @@
       "source": "FM26 database (fmplayer.net, sortitoutsi), via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
     },
     {
+      "name": "Enterprise National League North",
+      "nation": "England",
+      "reputation": 60,
+      "gamesPerSeason": 46,
+      "monthsPerSeason": 10,
+      "evidence": "derived",
+      "source": "no FM26 or FM27 figure found (docs/Research/fm27-league-level-minutes-and-development.md); 60 as the Tier 7 entry that stands for them"
+    },
+    {
+      "name": "Enterprise National League South",
+      "nation": "England",
+      "reputation": 60,
+      "gamesPerSeason": 46,
+      "monthsPerSeason": 10,
+      "evidence": "derived",
+      "source": "no FM26 or FM27 figure found (docs/Research/fm27-league-level-minutes-and-development.md); 60 as the Tier 7 entry that stands for them"
+    },
+    {
+      "name": "below the National League North and South",
+      "nation": "England",
+      "reputation": 50,
+      "gamesPerSeason": 46,
+      "monthsPerSeason": 10,
+      "evidence": "derived",
+      "source": "no FM26 or FM27 figure found (docs/Research/fm27-league-level-minutes-and-development.md); one step below the North and South"
+    },
+    {
       "name": "Serie A",
       "nation": "Italy",
       "reputation": 180,

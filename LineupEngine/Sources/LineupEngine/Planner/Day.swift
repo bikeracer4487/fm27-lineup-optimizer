@@ -42,6 +42,9 @@ public struct Day: Hashable, Comparable, Codable, Sendable {
         return "\(pad(y, 4))-\(pad(m, 2))-\(pad(d, 2))"
     }
 
+    public var year: Int { Day.civil(fromDays: epochDays).year }
+    public var month: Int { Day.civil(fromDays: epochDays).month }
+
     /// Whole days from this day to `later`; negative when `later` is earlier.
     public func days(to later: Day) -> Int { later.epochDays - epochDays }
 

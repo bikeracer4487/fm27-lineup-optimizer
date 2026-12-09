@@ -460,15 +460,7 @@ public enum LoanOut {
     }
 
     /// 1 August of the season `day` is in: this year's from July, last year's before.
-    static func seasonStart(of day: Day) -> Day {
-        let (year, month, _) = parts(day)
-        return Day(year: month >= 7 ? year : year - 1, month: 8, day: 1)!
-    }
-
-    private static func parts(_ day: Day) -> (Int, Int, Int) {
-        let numbers = day.iso.split(separator: "-").compactMap { Int($0) }
-        return (numbers[0], numbers[1], numbers[2])
-    }
+    static func seasonStart(of day: Day) -> Day { Season(containing: day).start }
 
     /// Whether he is home-grown at the club: `rule.seasons` whole years there before `rule.beforeAge`, from FMRTE's
     /// join date (month/day/year) and his age today; unknown when the date is missing or does not read.

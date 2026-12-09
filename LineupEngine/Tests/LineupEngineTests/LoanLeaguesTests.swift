@@ -14,12 +14,20 @@ import Testing
 
     @Test func theBundledFileReads() throws {
         let catalog = try LoanLeagueCatalog.bundled()
-        #expect(catalog.leagues.count == 27)
+        #expect(catalog.leagues.count == 30)
         #expect(catalog.league(named: "Sky Bet League One")?.level == 10)
         #expect(catalog.league(named: "Premier League")?.level == 18)
         #expect(catalog.league(named: "Enterprise National League")?.level == 7)
         #expect(catalog.leagues.allSatisfy { !$0.source.isEmpty })
         #expect(catalog.leagues.prefix(5).allSatisfy { $0.nation == "England" })
+    }
+
+    @Test func theNorthAndSouthAreInTierSeven() throws {
+        let table = try LoanLeagueCatalog.bundled()
+        let north = try #require(table.league(named: "Enterprise National League North"))
+        #expect(north.level == 6 && MatchPoints.tier(ofLevel: north.level, rules: LoanOutRules.fm27.tiers.value) == 7)
+        #expect(table.league(named: "below the National League North and South")?.level == 5)
+        #expect(table.leagues.count == 30)
     }
 
     @Test func levelIsReputationOverTenRoundedDown() throws {
