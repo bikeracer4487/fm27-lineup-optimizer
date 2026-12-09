@@ -52,8 +52,10 @@ extension AdvisorText {
     /// What the "League not set" row shows in place of its figures, which are out of the league figures.
     public static let loanRecordNotCounted = "(not counted)"
 
-    /// "Sep 2030 · Barnet (Sky Bet League One) · 4 starts · +1 ability · +3 attributes · at home +0.5 · reach +0.8"; a
-    /// home month "Sep 2030 · at home (U21s) · 2 starts · +1 ability · +3 attributes". A changed potential is said last.
+    /// "Sep 2030 · Barnet (Sky Bet League One) · 4 starts · +1 ability · +3 attributes · at home +0.5 ability · reach
+    /// +0.8 ability"; a home month "Sep 2030 · at home (U21s) · 2 starts · +1 ability · +3 attributes". The home
+    /// baseline and the reach are ability a month whichever measure is chosen, and say so, so neither is read as
+    /// attributes beside the attributes' change. A changed potential is said last.
     public static func loanRecordMonthLine(_ line: LoanRecordMonthLine) -> String {
         let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
         let month = line.month
@@ -66,8 +68,8 @@ extension AdvisorText {
         parts.append("\(change(month.abilityChange)) ability")
         parts.append("\(change(month.attributeChange)) \(month.attributeChange.magnitude == 1 ? "attribute" : "attributes")")
         if case .onLoan = month.situation {
-            parts.append("at home \(line.abilityBaseline.map(loanRecordFigure) ?? "not known")")
-            parts.append("reach \(loanRecordFigure(month.reachPerMonth))")
+            parts.append("at home \(line.abilityBaseline.map { "\(loanRecordFigure($0)) ability" } ?? "ability not known")")
+            parts.append("reach \(loanRecordFigure(month.reachPerMonth)) ability")
         }
         if month.potentialChanged { parts.append("potential changed") }
         return parts.joined(separator: " · ")

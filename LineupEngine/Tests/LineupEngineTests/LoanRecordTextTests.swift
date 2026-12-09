@@ -76,14 +76,15 @@ import Testing
 
     @Test func aLoanMonthIsOneLine() {
         #expect(AdvisorText.loanRecordMonthLine(line())
-            == "Sep 2030 · Barnet (Sky Bet League One) · 4 starts · +1 ability · +3 attributes · at home +0.5 · reach +0.8")
+            == "Sep 2030 · Barnet (Sky Bet League One) · 4 starts · +1 ability · +3 attributes · at home +0.5 ability · "
+            + "reach +0.8 ability")
         #expect(AdvisorText.loanRecordMonthLine(line(league: nil, starts: nil, ability: -2, attributes: 1,
                                                      potentialChanged: true, baseline: nil, reach: -0.04))
             == "Sep 2030 · Barnet (league not set) · starts not known · \u{2212}2 ability · +1 attribute · "
-            + "at home not known · reach 0.0 · potential changed")
+            + "at home ability not known · reach 0.0 ability · potential changed")
         #expect(AdvisorText.loanRecordMonthLine(line(starts: 1, ability: 0, attributes: 0, baseline: -0.25))
-            == "Sep 2030 · Barnet (Sky Bet League One) · 1 start · 0 ability · 0 attributes · at home \u{2212}0.3 · "
-            + "reach +0.8")
+            == "Sep 2030 · Barnet (Sky Bet League One) · 1 start · 0 ability · 0 attributes · at home \u{2212}0.3 ability · "
+            + "reach +0.8 ability")
     }
 
     @Test func aHomeMonthIsOneLine() {
