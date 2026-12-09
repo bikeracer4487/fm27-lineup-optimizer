@@ -837,6 +837,28 @@ public enum Theme {
         public static let menuWidth: CGFloat = 230
     }
 
+    // MARK: Loan record
+
+    /// The Loan record: its two tables of figures, the club leagues and the players' months.
+    public enum LoanRecord {
+        /// The space between the screen's parts: the heading, each table, the club leagues and the players.
+        public static let partGap: CGFloat = Offers.partGap
+        /// The screen is no wider than this, so a row's figures stay near its name on a wide window.
+        public static let columnMaximumWidth: CGFloat = Offers.columnMaximumWidth
+        /// The tables' columns: the row's name takes what is left, at least this; the counts of months and players;
+        /// the change, the baseline and the difference, room for "+12.3" and a two-line heading; the months compared.
+        /// Together they fit the smallest window's board.
+        public static let nameMinimum: CGFloat = 150
+        public static let countColumn: CGFloat = 64
+        public static let figureColumn: CGFloat = 92
+        public static let comparedColumn: CGFloat = 76
+        /// How far a row's notes and a player's months sit in from his name, so they read as his.
+        public static let rowIndent: CGFloat = Offers.partIndent
+        /// A club-season's name beside its league menu: the club list is no wider than a block of sentences.
+        public static let clubListWidth: CGFloat = Layout.readingWidth
+        public static let menuWidth: CGFloat = Loans.menuWidth
+    }
+
     // MARK: The player panel
 
     /// The panel beside the squad table with one player's advice.

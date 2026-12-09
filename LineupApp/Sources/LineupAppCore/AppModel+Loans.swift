@@ -92,6 +92,23 @@ extension AppModel {
         notice(AdvisorText.clubLeaguesRead(read.count))
     }
 
+    /// Reads the sheet in the file the owner chose (the Loan record's "Read leagues from a sheet…"): as UTF-8, without
+    /// the byte-order mark a spreadsheet's "CSV UTF-8" puts first, then as `readClubLeagueSheet(text:)`. A file that
+    /// cannot be opened, or is not UTF-8, changes nothing, and the notice says so.
+    public func readClubLeagueSheet(file url: URL) {
+        let accessing = url.startAccessingSecurityScopedResource()
+        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+        let name = url.lastPathComponent
+        guard let data = try? Data(contentsOf: url) else {
+            return notice(ErrorDescriptions.describe(ClubLeagueSheetError.couldNotOpen(name)))
+        }
+        guard var text = String(data: data, encoding: .utf8) else {
+            return notice(ErrorDescriptions.describe(ClubLeagueSheetError.notText(name)))
+        }
+        if text.hasPrefix("\u{FEFF}") { text.removeFirst() }
+        readClubLeagueSheet(text: text)
+    }
+
     /// When the app starts: each entry's own loan league, from a file written before the club leagues, becomes its
     /// club's for the current season (unless that is set) and leaves the entry. Saved only when something moved.
     func moveLoanLeaguesToClubs() {

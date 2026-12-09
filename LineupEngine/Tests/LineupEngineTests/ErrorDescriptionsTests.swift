@@ -386,6 +386,10 @@ import Testing
         #expect(ErrorDescriptions.describe(ClubLeagueSheetError.missingColumn("league"))
             == "The sheet has no \"league\" column; nothing was read.")
         #expect(ErrorDescriptions.describe(ClubLeagueSheetError.empty) == "The sheet has no rows; nothing was read.")
+        #expect(ErrorDescriptions.describe(ClubLeagueSheetError.couldNotOpen("leagues.csv"))
+            == "The sheet leagues.csv could not be opened; nothing was read.")
+        #expect(ErrorDescriptions.describe(ClubLeagueSheetError.notText("leagues.xlsx"))
+            == "The sheet leagues.xlsx is not text in UTF-8: save it from the spreadsheet as CSV UTF-8. Nothing was read.")
         let viaAny: Error = ClubLeagueSheetError.empty
         #expect(ErrorDescriptions.describe(viaAny) == "The sheet has no rows; nothing was read.")
     }

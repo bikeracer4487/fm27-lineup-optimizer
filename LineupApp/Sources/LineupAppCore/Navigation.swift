@@ -81,6 +81,11 @@ public enum MentoringEditing: Identifiable, Equatable, Sendable {
     public var scoutingRestOpen = false
     public var scoutingMoreOpen: Set<String> = []
     public var scoutingHiddenOpen = false
+    /// The Loan record's measure (ability, or the sum of the attributes), the players whose months are open, and the
+    /// player it scrolls to when next shown (the panel's link sets him). In memory only: closed at every launch.
+    public var loanRecordMeasure: LoanRecordMeasure = .ability
+    public var loanRecordOpen: Set<PlayerID> = []
+    public var loanRecordFocus: PlayerID?
     /// Whether the Contracts screen's "Not renewing" part is open. In memory only: closed at every launch.
     public var contractsDismissedOpen = false
     /// Whether the Contracts screen's "Not recommended for renewal" part is open. In memory only: closed at every
@@ -114,8 +119,8 @@ public enum MentoringEditing: Identifiable, Equatable, Sendable {
         case .retraining: trainingView = .retraining
         case .mentoring: trainingView = .mentoring
         case .individual: trainingView = .individual
-        case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .scouting, .removal, .loans, .contracts,
-             .offers:
+        case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .scouting, .removal, .loans, .loanRecord,
+             .contracts, .offers:
             break
         }
         screen = tab.screen
@@ -132,7 +137,8 @@ public enum MentoringEditing: Identifiable, Equatable, Sendable {
 
     /// Follows a link of the player panel: sets what the screen needs to open on him (his squad on Mentoring, the
     /// eleven he is in and the primary tactic on Elevens, his slot on Depth, every level and his row open on Player
-    /// Removal, `rows` being the removal sheet's), then shows the tab.
+    /// Removal, `rows` being the removal sheet's, his months open and scrolled to on the Loan record), then shows the
+    /// tab.
     public func follow(_ link: PanelLink, rows: [RemovalRow]) {
         if let squad = link.squad { mentoringSquad = squad }
         switch link.tab {
@@ -146,6 +152,11 @@ public enum MentoringEditing: Identifiable, Equatable, Sendable {
             removalFilter = .all
             if let player = squadSelection, let row = rows.first(where: { $0.id == player }) {
                 removalDisclosure.open(row)
+            }
+        case .loanRecord:
+            if let player = squadSelection {
+                loanRecordOpen.insert(player)
+                loanRecordFocus = player
             }
         case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .retraining, .mentoring, .individual,
              .scouting, .removal, .loans, .contracts, .offers:
@@ -163,6 +174,11 @@ public enum MentoringEditing: Identifiable, Equatable, Sendable {
     private func remember() {
         if screen == .elevens, elevensView != .depth { lastEleven = elevensView }
         if let tab { lastTab[tab.area] = tab }
+    }
+
+    /// Opens the player's months on the Loan record, or closes them when open.
+    public func toggleLoanRecordRow(_ id: PlayerID) {
+        if loanRecordOpen.contains(id) { loanRecordOpen.remove(id) } else { loanRecordOpen.insert(id) }
     }
 
     /// Opens the candidate's row, or closes it when open.

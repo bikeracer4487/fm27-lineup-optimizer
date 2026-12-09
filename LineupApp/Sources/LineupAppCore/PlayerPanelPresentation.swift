@@ -161,13 +161,13 @@ extension AppModel {
         developmentRecordBlocks(player, removal: removal) + loanRecordBlocks(player.id)
     }
 
-    /// His line from the Loan record, once it has been read, when he has loan months in it.
+    /// His line from the Loan record, once it has been read, when he has loan months in it, linking to his months there.
     private func loanRecordBlocks(_ player: PlayerID) -> [PanelBlock] {
         guard case .ready(let report) = loanRecordState,
               let line = report.players.first(where: { $0.player == player }).flatMap(AdvisorText.loanRecordPanelLine)
         else { return [] }
         return [PanelBlock(id: "loanRecord", title: PlayerPanelPresentation.loanRecordTitle, stamp: nil, lines: [line],
-                           note: nil, link: nil)]
+                           note: nil, link: PanelLink(.loanRecord))]
     }
 
     private func developmentRecordBlocks(_ player: Player, removal: RemovalSheet?) -> [PanelBlock] {

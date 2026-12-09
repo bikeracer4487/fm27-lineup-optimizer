@@ -30,6 +30,9 @@ public enum ErrorDescriptions {
         case .unknownLeague(let row, let name):
             "Row \(row) of the sheet names the league \"\(name)\", which is not in the list of leagues; nothing was read."
         case .empty: "The sheet has no rows; nothing was read."
+        case .couldNotOpen(let file): "The sheet \(file) could not be opened; nothing was read."
+        case .notText(let file):
+            "The sheet \(file) is not text in UTF-8: save it from the spreadsheet as CSV UTF-8. Nothing was read."
         }
     }
 

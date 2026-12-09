@@ -6,6 +6,10 @@ public enum ClubLeagueSheetError: Error, Equatable, Sendable {
     case badSeason(row: Int, text: String)
     case unknownLeague(row: Int, name: String)
     case empty
+    /// The app could not open the file chosen, named by its file name.
+    case couldNotOpen(String)
+    /// The file chosen, named by its file name, is not text in UTF-8.
+    case notText(String)
 }
 
 /// The owner's sheet of which league each club played in each season (a CSV with the columns season, club and league;

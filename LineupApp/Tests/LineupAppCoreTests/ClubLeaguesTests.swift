@@ -178,4 +178,27 @@ import LineupEngine
         #expect(attributes[.modificationDate] as? Date == Date(timeIntervalSince1970: 0))
         #expect(try Data(contentsOf: url) == written)
     }
+
+    /// The sheet chosen with "Read leagues from a sheet…": read as UTF-8, a spreadsheet's byte-order mark dropped; a
+    /// file that cannot be opened, or is not text, changes nothing and says so.
+    @Test func aSheetIsReadFromItsFile() throws {
+        let t = try listing()
+        let folder = t.directory.appendingPathComponent("chosen")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent("leagues.csv")
+        try (Data([0xEF, 0xBB, 0xBF]) + Data(sheet.utf8)).write(to: file)
+        t.model.readClubLeagueSheet(file: file)
+        #expect(t.model.loans.clubLeagues[at("Barnet", 2030)] == "Sky Bet League Two")
+        #expect(t.model.notices.last?.text == "Read 3 club leagues from the sheet.")
+
+        let binary = folder.appendingPathComponent("leagues.xlsx")
+        try Data([0x50, 0x4B, 0x03, 0x04, 0xFF, 0xFE, 0xC3]).write(to: binary)
+        let before = t.model.loans
+        t.model.readClubLeagueSheet(file: binary)
+        #expect(t.model.notices.last?.text
+            == "The sheet leagues.xlsx is not text in UTF-8: save it from the spreadsheet as CSV UTF-8. Nothing was read.")
+        t.model.readClubLeagueSheet(file: folder.appendingPathComponent("gone.csv"))
+        #expect(t.model.notices.last?.text == "The sheet gone.csv could not be opened; nothing was read.")
+        #expect(t.model.loans == before)
+    }
 }

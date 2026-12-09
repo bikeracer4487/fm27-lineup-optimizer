@@ -52,7 +52,9 @@
 //                                              "squad-holiday-narrow-…"),
 //                                              each run on a scripted FMRTE; the player panel open
 //                                              ("squad-panel-young-…", "-stalled-", "-growing-",
-//                                              "-older-", "-loanee-", "-no-tactic-", "-small-"); and the
+//                                              "-older-", "-loanee-", "-no-tactic-", "-small-", and
+//                                              "-loanrecord-" with the Loan record read, so Max Treml's
+//                                              line and its link show); and the
 //                                              Tactics screen
 //                                              empty and with a tactic that has a problem ("tactics-empty-…",
 //                                              "tactics-problem-…"). The Tactics editor is drawn with a slot
@@ -273,6 +275,15 @@
 //                                              player with no contract is listed on any day), with no squad
 //                                              ("contracts-notready-…") and
 //                                              in the smallest window ("contracts-small-…").
+//                                              The Loan record is drawn on the sample's kept imports from
+//                                              July, read before it is drawn ("loanRecord-…"), on the sum of
+//                                              the attributes ("loanRecord-attributes-…"), tall with every
+//                                              player's months open ("loanRecord-open-…"), narrow
+//                                              ("loanRecord-narrow-…"), in the smallest window
+//                                              ("loanRecord-small-…", and "…-small-open-…" tall with the
+//                                              months open), while its imports are read
+//                                              ("loanRecord-reading-…") and with no club known
+//                                              ("loanRecord-empty-…").
 //                                              Every screen is drawn again in a narrow window, 800 by 700
 //                                              ("<screen>-narrow-…"), and Match Selection, Tactics, Fixtures
 //                                              and the advisor screens in the smallest window
@@ -977,6 +988,7 @@ let narrowWindow = CGSize(width: 800, height: 700)
     let plain = sampleModel(root)
     let loanee = sampleModel(root, .loanee)
     let problem = sampleModel(root, .tacticProblem)
+    let record = readLoanRecord(sampleModel(root))
     guard let older = plain.players.first(where: { $0.age >= 29 })?.name else { fail("The sample has nobody of 29 or over.") }
     let tall = CGSize(width: size.width, height: size.height * 2)
     let pictures: [(String, AppModel, String, CGSize)] = [
@@ -987,11 +999,54 @@ let narrowWindow = CGSize(width: 800, height: 700)
         ("panel-loanee", loanee, SampleData.loaneeName, size),
         ("panel-no-tactic", problem, older, size),
         ("panel-small", plain, older, Theme.Layout.minimumWindow),
+        ("panel-loanrecord", record, "Max Treml", tall),
     ]
     for (variant, model, name, window) in pictures {
         try ScreenPictures.write(model: model, to: directory, size: window, variant: variant, screens: [.squad],
                                  squadSelection: samplePlayer(name, in: model))
     }
+}
+
+/// The model with its Loan record read: the read runs off the main actor, so the run loop is turned until it has ended,
+/// for at most 30 seconds.
+@MainActor func readLoanRecord(_ model: AppModel) -> AppModel {
+    func ended() -> Bool {
+        switch model.loanRecordState {
+        case .notRead, .reading: false
+        case .ready, .failed: true
+        }
+    }
+    Task { await model.readLoanRecord() }
+    let deadline = Date().addingTimeInterval(30)
+    while !ended() {
+        guard Date() < deadline else { fail("The sample's Loan record was not read in 30 seconds.") }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+    }
+    return model
+}
+
+/// The Loan record: see the usage at the top.
+@MainActor func drawLoanRecord(_ root: String, to directory: URL, size: CGSize) throws {
+    let url = URL(fileURLWithPath: root, isDirectory: true)
+    let record = readLoanRecord(sampleModel(root))
+    let tall = CGSize(width: size.width, height: size.height * 2)
+    let allOpen = LoanRecordStart(allOpen: true)
+    try ScreenPictures.write(model: record, to: directory, size: size, screens: [.loanRecord])
+    try ScreenPictures.write(model: record, to: directory, size: size, variant: "attributes", screens: [.loanRecord],
+                             loanRecordStart: LoanRecordStart(measure: .attributes))
+    try ScreenPictures.write(model: record, to: directory, size: tall, variant: "open", screens: [.loanRecord],
+                             loanRecordStart: allOpen)
+    try ScreenPictures.write(model: record, to: directory, size: narrowWindow, variant: "narrow", screens: [.loanRecord])
+    try ScreenPictures.write(model: record, to: directory, size: Theme.Layout.minimumWindow, variant: "small",
+                             screens: [.loanRecord])
+    try ScreenPictures.write(model: record, to: directory,
+                             size: CGSize(width: Theme.Layout.minimumWindow.width, height: Theme.Layout.minimumWindow.height * 3),
+                             variant: "small-open", screens: [.loanRecord], loanRecordStart: allOpen)
+    let reading: AppModel
+    do { reading = try SampleData.modelReadingLoanRecord(repositoryRoot: url) } catch { fail("\(error)") }
+    try ScreenPictures.write(model: reading, to: directory, size: size, variant: "reading", screens: [.loanRecord])
+    try ScreenPictures.write(model: readLoanRecord(SampleData.emptyModel()), to: directory, size: size, variant: "empty",
+                             screens: [.loanRecord])
 }
 
 /// The Contracts screen: see the usage at the top.
@@ -1057,7 +1112,9 @@ let narrowWindow = CGSize(width: 800, height: 700)
         if let root = sampleDataRoot {
             // The left back has the most reasons in the first fixture.
             try ScreenPictures.write(model: sampleModel(root), to: directory, size: size,
-                                     screens: Screen.allCases.filter { ![.tactics, .training, .fixtures, .scouting, .offers, .contracts].contains($0) },
+                                     screens: Screen.allCases.filter {
+                                         ![.tactics, .training, .fixtures, .scouting, .offers, .contracts, .loanRecord].contains($0)
+                                     },
                                      matchStart: MatchStart(slot: .D_L))
             // Scrolled into the table, so its headings are at the top of the list with the rows passing beneath them.
             try ScreenPictures.write(model: sampleModel(root), to: directory, size: size, variant: "scrolled",
@@ -1115,6 +1172,7 @@ let narrowWindow = CGSize(width: 800, height: 700)
             try drawLeague(root, to: directory, size: size)
             try drawOffers(root, to: directory, size: size)
             try drawContracts(root, to: directory, size: size)
+            try drawLoanRecord(root, to: directory, size: size)
         } else {
             try ScreenPictures.write(model: SampleData.emptyModel(), to: directory, size: size)
         }
@@ -1153,10 +1211,13 @@ let narrowWindow = CGSize(width: 800, height: 700)
     let league = sampleModel(root, .league)
     // Each screen on the plain sample, then the long lists: every row open, and the samples with the most rows.
     var cases: [(name: String, view: () -> RootView)] = []
+    // The Loan record read before it is shown, so its length does not change when the reading ends mid-check.
+    let record = readLoanRecord(sampleModel(root))
     for screen in Screen.allCases {
-        cases.append((screen.rawValue, { RootView(model: plain, showing: screen) }))
+        cases.append((screen.rawValue, { RootView(model: screen == .loanRecord ? record : plain, showing: screen) }))
     }
     cases += [
+        ("loanRecord-open", { RootView(model: record, showing: .loanRecord, loanRecordStart: LoanRecordStart(allOpen: true)) }),
         // Depth is a tab of its own, and the loop above opens the Elevens screen on First XI.
         ("elevens-depth", { RootView(model: plain, showing: .elevens, elevensStart: ElevensStart(view: .depth)) }),
         ("removal-open", { RootView(model: plain, showing: .removal, removalStart: RemovalStart(allOpen: true)) }),

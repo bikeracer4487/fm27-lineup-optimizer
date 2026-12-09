@@ -27,14 +27,14 @@ public enum ScreenPictures {
     /// "match-…". With a tactic slot, the Tactics editor is drawn with that slot selected; Match Selection is drawn
     /// as `matchStart` says, the Elevens screen as `elevensStart` says, Player Removal as `removalStart` says,
     /// Fixtures as `fixturesStart` says, Training as `trainingStart` says, Scouting as `scoutingStart` says, Offers
-    /// as `offersStart` says, and Contracts as `contractsStart` says.
+    /// as `offersStart` says, Contracts as `contractsStart` says, and the Loan record as `loanRecordStart` says.
     @MainActor public static func write(
         model: AppModel, to directory: URL, size: CGSize, variant: String? = nil, screens: [Screen] = Screen.allCases,
         tacticSlot: TacticSlot? = nil, matchStart: MatchStart = MatchStart(), elevensStart: ElevensStart = ElevensStart(),
         removalStart: RemovalStart = RemovalStart(), fixturesStart: FixturesStart = FixturesStart(),
         trainingStart: TrainingStart = TrainingStart(), scoutingStart: ScoutingStart = ScoutingStart(),
         offersStart: OffersStart = OffersStart(), contractsStart: ContractsStart = ContractsStart(),
-        squadSelection: PlayerID? = nil, scrolledTo: CGFloat = 0
+        loanRecordStart: LoanRecordStart = LoanRecordStart(), squadSelection: PlayerID? = nil, scrolledTo: CGFloat = 0
     ) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let appearances: [(suffix: String, name: NSAppearance.Name)] = [("light", .aqua), ("dark", .darkAqua)]
@@ -46,7 +46,8 @@ public enum ScreenPictures {
                                             elevensStart: elevensStart, removalStart: removalStart,
                                             fixturesStart: fixturesStart, trainingStart: trainingStart,
                                             scoutingStart: scoutingStart, offersStart: offersStart,
-                                            contractsStart: contractsStart, squadSelection: squadSelection),
+                                            contractsStart: contractsStart, loanRecordStart: loanRecordStart,
+                                            squadSelection: squadSelection),
                                    size: size, appearance: appearance.name, name: name, scrolledTo: scrolledTo)
                 do {
                     try png.write(to: directory.appendingPathComponent(name), options: .atomic)
@@ -162,8 +163,7 @@ public enum ScreenPictures {
         switch screen {
         case .matchSelection: "match"
         case .squad, .tactics, .fixtures, .league, .elevens, .rest, .training, .removal, .contracts, .scouting, .offers,
-             .loans,
-             .settings:
+             .loans, .loanRecord, .settings:
             screen.rawValue
         }
     }

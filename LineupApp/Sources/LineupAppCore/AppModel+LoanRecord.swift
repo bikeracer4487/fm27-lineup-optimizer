@@ -82,6 +82,11 @@ extension AppModel {
         }
     }
 
+    /// Whether the record is to be read: it has not been since the last import. The screen reads it when shown.
+    public var loanRecordIsUnread: Bool {
+        if case .notRead = loanRecordState { true } else { false }
+    }
+
     /// The record made from what was read, with the club leagues and the app's own rules as they are now.
     func loanRecordReport(_ held: LoanRecordReadings) -> LoanRecordReport {
         LoanRecord.report(readings: held.readings, imports: held.imports, clubLeagues: loans.clubLeagues,

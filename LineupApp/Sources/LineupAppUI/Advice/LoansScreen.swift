@@ -123,8 +123,8 @@ private struct FullGamesField: View {
     }
 }
 
-/// A menu of leagues.
-private struct LeagueMenu: View {
+/// A menu of leagues; the Loan record's club leagues use it too.
+struct LeagueMenu: View {
     let label: String
     let menu: LoansMenu
     let choose: @MainActor (String) -> Void

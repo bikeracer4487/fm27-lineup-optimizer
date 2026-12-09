@@ -123,3 +123,10 @@ public enum LoanRecordPresentation {
     /// "1,048".
     private static func count(_ value: Int) -> String { Display.money(value, symbol: "") }
 }
+
+extension AppModel {
+    /// A choice from a club-season's league menu on the Loan record: "Not set" clears it.
+    public func chooseClubLeague(_ choice: String, for clubSeason: ClubSeason) {
+        setClubLeague(choice == LoansPresentation.notSet ? nil : choice, for: clubSeason)
+    }
+}

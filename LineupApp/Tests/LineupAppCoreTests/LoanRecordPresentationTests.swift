@@ -101,6 +101,16 @@ import LineupEngine
         ])
     }
 
+    /// A choice from a club-season's menu sets its league; "Not set" clears it.
+    @Test func aClubSeasonsMenuSetsItsLeague() throws {
+        let t = try TestModel()
+        let club = ClubSeason(club: "Barnet", season: Season(startYear: 2030))
+        t.model.chooseClubLeague("Sky Bet League One", for: club)
+        #expect(t.model.loans.clubLeagues == [club: "Sky Bet League One"])
+        t.model.chooseClubLeague(LoansPresentation.notSet, for: club)
+        #expect(t.model.loans.clubLeagues.isEmpty)
+    }
+
     @Test func eachPlayerShowsHisMonths() throws {
         let player = try #require(try sheet().players.first)
         #expect(player.name == "Ade Bola")
@@ -137,7 +147,27 @@ import LineupEngine
         let shown = try #require(block(treml))
         #expect(shown.title == PlayerPanelPresentation.loanRecordTitle)
         #expect(shown.lines == ["On loan: 3 months, +1.0 ability a month against home (3 compared)."])
+        #expect(shown.link?.tab == .loanRecord && shown.link?.buttonTitle == "Loan record \u{203A}")
         // A player with no loan month has no line.
         #expect(block(other) == nil)
+    }
+
+    /// The panel's link shows the Loan record with his months open and scrolled to.
+    @Test func thePanelsLinkOpensHisMonths() async throws {
+        let t = try TestModel.withLoanMonths()
+        let treml = try #require(t.model.players.first { $0.name == "Max Treml" }).id
+        await t.model.readLoanRecord()
+        let link = try #require(t.model.playerPanel(for: treml)?.sections.flatMap(\.blocks)
+            .first { $0.id == "loanRecord" }?.link)
+        let navigation = Navigation()
+        navigation.select(treml)
+        navigation.follow(link, rows: [])
+        #expect(navigation.tab == .loanRecord && navigation.area == .transfers)
+        #expect(navigation.loanRecordOpen == [treml])
+        #expect(navigation.loanRecordFocus == treml)
+        navigation.toggleLoanRecordRow(treml)
+        #expect(navigation.loanRecordOpen.isEmpty)
+        navigation.toggleLoanRecordRow(treml)
+        #expect(navigation.loanRecordOpen == [treml])
     }
 }

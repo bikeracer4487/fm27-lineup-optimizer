@@ -240,8 +240,9 @@ struct RestToggle: View {
     }
 }
 
-/// The mark before something that opens: pointing right while closed, down while open.
-private struct Disclosure: View {
+/// The mark before something that opens: pointing right while closed, down while open. The Loan record's players use
+/// it too.
+struct Disclosure: View {
     let isOpen: Bool
 
     var body: some View {

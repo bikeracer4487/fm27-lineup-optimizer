@@ -1906,6 +1906,8 @@ public enum SampleData {
         model.setEstablishedLeague("Sky Bet League One", for: try sampleID("Ewan Clark"))
         model.setEstablishedLeague("Sky Bet League One", for: try sampleID("Brayden Daniel"))
         model.setLoanLeague("Sky Bet League Two", for: try sampleID("Max Treml"))
+        // Kept imports from July, so the Loan record has months to show, and its loan clubs' leagues.
+        try keepLoanRecordImports(in: model, directory: directory)
 
         // These matches have no saved fixture, so they cannot be confirmed: the history is saved directly, and the
         // models made from these files load it.

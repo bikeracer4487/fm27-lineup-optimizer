@@ -2,7 +2,7 @@
 /// (`AreaTab`), with Settings a pill of its own.
 public enum Screen: String, CaseIterable, Identifiable, Sendable {
     case squad, tactics, fixtures, league, matchSelection, elevens, rest, training, removal, contracts, scouting, offers,
-         loans, settings
+         loans, loanRecord, settings
 
     public var id: String { rawValue }
 
@@ -22,6 +22,7 @@ public enum Screen: String, CaseIterable, Identifiable, Sendable {
         case .scouting: "Scouting"
         case .offers: "Offers"
         case .loans: "Loans"
+        case .loanRecord: LoanRecordPresentation.title
         case .settings: "Settings"
         }
     }
