@@ -61,7 +61,7 @@ import LineupEngine
         #expect(Array(menu.choices.prefix(6)) == ["Youth only", "Premier League", "Sky Bet Championship",
                                                   "Sky Bet League One", "Sky Bet League Two",
                                                   "Enterprise National League"])
-        #expect(menu.choices.count == 31)
+        #expect(menu.choices.count == 33)
         let loan = try #require(sheet.sections[1].rows.first?.loanLeague)
         #expect(loan.selected == "Not set")
         #expect(loan.choices.first == "Not set")

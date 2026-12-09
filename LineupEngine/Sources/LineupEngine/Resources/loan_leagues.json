@@ -73,6 +73,24 @@
       "source": "no FM26 or FM27 figure found (docs/Research/fm27-league-level-minutes-and-development.md); one step below the North and South"
     },
     {
+      "name": "William Hill League One",
+      "nation": "Scotland",
+      "reputation": 60,
+      "gamesPerSeason": 36,
+      "monthsPerSeason": 9,
+      "evidence": "derived",
+      "source": "no FM26 or FM27 figure found; placed with the National League North and South, as the owner's loans to Scotland's third tier sit (the owner, 9 December 2026); games and months are the league's 2025/26 format"
+    },
+    {
+      "name": "William Hill League Two",
+      "nation": "Scotland",
+      "reputation": 50,
+      "gamesPerSeason": 36,
+      "monthsPerSeason": 9,
+      "evidence": "derived",
+      "source": "no FM26 or FM27 figure found; one step below William Hill League One (the owner, 9 December 2026); games and months are the league's 2025/26 format"
+    },
+    {
       "name": "Serie A",
       "nation": "Italy",
       "reputation": 180,
