@@ -70,8 +70,8 @@ public struct LoanRecordMonth: Equatable, Sendable {
 public enum LoanRecord {
     /// One reading of each player on each day the snapshots hold him: of several imports of one squad on one day, the
     /// highest `order` is the day's import of that squad; a player in two squads' imports on one day is read from the
-    /// later `takenAt`. A player on loan to `ownClub` (compared as `PlayerID.normalise` leaves them) is left out; one
-    /// with no `loanedTo` is at home in his import's squad. Sorted by player key, then day.
+    /// later `takenAt`. A player `LoanStatus.of` reads as loaned in against `ownClub` is left out; one loaned out is on
+    /// loan at his `loanedTo`, and one of the club's own is at home in his import's squad. Sorted by player key, then day.
     /// Throws `RatingError.missingAttribute` naming the player when he lacks any of the 62 attributes (Professionalism,
     /// Ambition and Determination first, as `Reach.estimate` reads them).
     public static func readings(from snapshots: [SquadSnapshot], ownClub: String,
@@ -86,16 +86,20 @@ public enum LoanRecord {
         }
 
         struct PlayerDay: Hashable { let player: PlayerID; let day: Day }
-        let own = PlayerID.normalise(ownClub)
         let squadRank = Dictionary(uniqueKeysWithValues: Squad.allCases.enumerated().map { ($1, $0) })
-        var chosen: [PlayerDay: (player: Player, snapshot: SquadSnapshot)] = [:]
+        var chosen: [PlayerDay: (player: Player, snapshot: SquadSnapshot, loanedTo: String?)] = [:]
         for snapshot in imports.values {
             for player in snapshot.players {
-                if let club = player.loanedTo, PlayerID.normalise(club) == own { continue }
+                let loanedTo: String?
+                switch LoanStatus.of(player, ownClub: ownClub) {
+                case .loanedIn: continue
+                case .loanedOut(let club): loanedTo = club
+                case .own: loanedTo = nil
+                }
                 let key = PlayerDay(player: player.id, day: snapshot.day)
                 if let held = chosen[key]?.snapshot,
                    (held.takenAt, squadRank[held.squad]!) >= (snapshot.takenAt, squadRank[snapshot.squad]!) { continue }
-                chosen[key] = (player, snapshot)
+                chosen[key] = (player, snapshot, loanedTo)
             }
         }
 
@@ -105,7 +109,7 @@ public enum LoanRecord {
         }
         var readings: [LoanRecordReading] = []
         readings.reserveCapacity(ordered.count)
-        for (player, snapshot) in ordered {
+        for (player, snapshot, loanedTo) in ordered {
             let growth = try Reach.estimate(for: player, parameters: parameters).seasonGrowth
             var sum = 0
             for attribute in Attribute.allCases {
@@ -116,7 +120,7 @@ public enum LoanRecord {
             }
             readings.append(LoanRecordReading(
                 player: player.id, name: player.name, day: snapshot.day, squad: snapshot.squad,
-                loanedTo: player.loanedTo, age: player.age, ability: player.currentAbility,
+                loanedTo: loanedTo, age: player.age, ability: player.currentAbility,
                 potential: player.potentialAbility, attributeSum: sum,
                 starts: statistic(player.extras["StatsContainer.OverallClub.Starts"]),
                 minutes: statistic(player.extras["StatsContainer.OverallClub.Minutes"]),
@@ -169,6 +173,7 @@ public enum LoanRecord {
                     potentialChanged: end.potential != start.potential,
                     starts: oneSeason ? rise(span.map(\.starts)) : nil,
                     minutes: oneSeason ? rise(span.map(\.minutes)) : nil,
+                    // The twelve calendar months of a year, not the club's season months (`seasonMonths`).
                     reachPerMonth: start.reachSeasonGrowth / 12))
             }
         }

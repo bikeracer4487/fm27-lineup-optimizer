@@ -176,6 +176,16 @@ import Testing
         #expect(readings.map(\.name) == ["Cal Dee"])
     }
 
+    @Test func aPlayerOfAnotherClubIsLeftOut() throws {
+        // No `loanedTo`, but his club is not the own club: loaned in, as `LoanStatus.of` reads him.
+        var other = player()
+        other.club = "Barnet"
+        let readings = try LoanRecord.readings(
+            from: [snapshot(day: day(2030, 9, 28), players: [other, player(name: "Cal Dee")])],
+            ownClub: ownClub, parameters: parameters)
+        #expect(readings.map(\.name) == ["Cal Dee"])
+    }
+
     @Test func readingsAndMonthsAreInPlayerThenTimeOrder() throws {
         let snapshots = [snapshot(day: day(2030, 10, 30), players: [player(name: "Zed Ay"), player(name: "Ade Bola")]),
                          snapshot(day: day(2030, 9, 28), players: [player(name: "Zed Ay"), player(name: "Ade Bola")]),
