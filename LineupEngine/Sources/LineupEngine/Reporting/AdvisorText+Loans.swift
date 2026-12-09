@@ -38,7 +38,7 @@ extension AdvisorText {
     /// decimal, rounded down, so a growth just under the threshold never reads as at it) against the threshold (no
     /// decimal when whole).
     public static func loanJudgementLine(_ judgement: LoanJudgement, threshold: Double) -> String {
-        let growth = String(format: "%.1f", (judgement.growth * 10 + 1e-9).rounded(.down) / 10)
+        let growth = String(format: "%.1f", (judgement.growth * 10 + LoanOut.growthNoise * 10).rounded(.down) / 10)
         let line = threshold == threshold.rounded() ? String(Int(threshold)) : oneDecimal(threshold)
         return switch judgement {
         case .matchPoints:

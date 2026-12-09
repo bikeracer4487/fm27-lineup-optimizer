@@ -198,6 +198,13 @@ import Testing
         #expect(advice.stayReason == .belowEstablished)
     }
 
+    /// The judgement and its line agree at the threshold: a growth of 5 with rounding noise below it is judged on match
+    /// points, as its line reads "5.0, 5 or more" (the final review of 9 December 2026).
+    @Test func roundingNoiseUnderFiveIsJudgedAsFive() {
+        #expect(LoanOut.judgement(growth: 5 - 1e-12, rules: rules) == .matchPoints(growth: 5 - 1e-12))
+        #expect(LoanOut.judgement(growth: 4.99, rules: rules) == .playingTime(growth: 4.99))
+    }
+
     @Test func underFiveIsJudgedOnPlayingTime() throws {
         let player = lad()   // CA 104: comfortable tier 6, minimum 7
         let entries = [player.id: LoanOutEntry(establishedLeague: "Sky Bet League One")]

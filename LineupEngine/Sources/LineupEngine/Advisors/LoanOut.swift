@@ -330,9 +330,14 @@ public enum LoanOut {
         return .advice(advice)
     }
 
+    /// Rounding noise in a growth figure (the ceiling is a product of fractions): the judgement and its line both allow
+    /// it, so a growth that reads "5.0" is never judged under 5.
+    static let growthNoise = 1e-9
+
     /// On match points when his growth over the next season reaches `developingGrowthFrom`, on playing time under it.
     public static func judgement(growth: Double, rules: LoanOutRules) -> LoanJudgement {
-        growth >= rules.developingGrowthFrom.value ? .matchPoints(growth: growth) : .playingTime(growth: growth)
+        growth + growthNoise >= rules.developingGrowthFrom.value
+            ? .matchPoints(growth: growth) : .playingTime(growth: growth)
     }
 
     /// The month's points if he stays: the floor on the youth path, else his full games.
