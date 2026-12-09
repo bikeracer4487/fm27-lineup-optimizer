@@ -82,9 +82,22 @@ extension AppModel {
         }
     }
 
-    /// Whether the record is to be read: it has not been since the last import. The screen reads it when shown.
+    /// Whether the record has not been read since the last import: the screen's task follows it, so an import while the
+    /// tab shows reads the record again (`loanRecordShown()`).
     public var loanRecordIsUnread: Bool {
         if case .notRead = loanRecordState { true } else { false }
+    }
+
+    /// The Loan record's tab is shown: opened, or its record dropped by an import while it shows. The kept imports are
+    /// read when the record has not been read since the last import, or when the last read failed, so opening the tab
+    /// again after setting a bad snapshot aside tries again. A failure is not tried again while the tab stays open
+    /// (the screen's task follows `loanRecordIsUnread`, which a failure leaves as it was). Nothing while it is ready
+    /// or being read.
+    public func loanRecordShown() async {
+        switch loanRecordState {
+        case .notRead, .failed: await readLoanRecord()
+        case .reading, .ready: return
+        }
     }
 
     /// The record made from what was read, with the club leagues and the app's own rules as they are now.

@@ -19,7 +19,8 @@ public struct LoanRecordStart: Sendable {
 /// the engine's heading; the choice of ability or the sum of the attributes; the figures by league and by playing time,
 /// each with its counts beside it; each club's league for each season, with "Read leagues from a sheet…"; and each
 /// player with loan months, his line and, opened, his months. The kept imports are read when the screen is first shown
-/// after an import, the line saying how many while they are; every sentence is the engine's.
+/// after an import, or opened again after a read that failed, the line saying how many while they are; every sentence
+/// is the engine's.
 public struct LoanRecordScreen: View {
     let model: AppModel
     @Bindable var navigation: Navigation
@@ -46,9 +47,8 @@ public struct LoanRecordScreen: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .task(id: model.loanRecordIsUnread) {
-            if model.loanRecordIsUnread { await model.readLoanRecord() }
-        }
+        // Run when the tab opens and again when an import drops the record while it shows; Core decides whether to read.
+        .task(id: model.loanRecordIsUnread) { await model.loanRecordShown() }
         .fileImporter(isPresented: $choosingSheet, allowedContentTypes: [.commaSeparatedText]) { result in
             if case .success(let url) = result { model.readClubLeagueSheet(file: url) }
         }

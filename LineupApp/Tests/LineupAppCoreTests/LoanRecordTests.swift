@@ -246,4 +246,31 @@ extension TestModel {
         }
         #expect(sentence.contains(players[0].name))
     }
+
+    /// The tab shown reads the record when it is unread, and again when the last read failed (the owner may have set
+    /// the bad snapshot aside since); not when it is ready.
+    @Test func showingTheTabAfterAFailureReadsAgain() async throws {
+        let t = try TestModel.withLoanMonths()
+        var players = t.model.squad.book.current[.u21] ?? []
+        players[0].attributes[.professionalism] = nil
+        let archive = SnapshotArchive(directory: t.snapshotsFolder)
+        let before = Set(archive.fileNames())
+        _ = try archive.keep(squad: .u21, day: Day(year: 2026, month: 7, day: 15)!, includes: [], players: players,
+                             takenAt: Date(timeIntervalSince1970: 1_770_000_000))
+        let bad = try #require(Set(archive.fileNames()).subtracting(before).first)
+        await t.model.loanRecordShown()
+        guard case .failed = t.model.loanRecordState else {
+            Issue.record("expected a failure, got \(t.model.loanRecordState)")
+            return
+        }
+        #expect(t.model.timesLoanRecordRead == 1)
+        // The owner sets the snapshot aside; the tab is opened again.
+        try FileManager.default.removeItem(at: t.snapshotsFolder.appendingPathComponent(bad))
+        await t.model.loanRecordShown()
+        #expect(t.model.timesLoanRecordRead == 2)
+        #expect(try report(t.model).imports == 4)
+        // Shown again when ready: nothing is read.
+        await t.model.loanRecordShown()
+        #expect(t.model.timesLoanRecordRead == 2)
+    }
 }
