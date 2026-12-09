@@ -37,7 +37,7 @@ import Testing
         let check = LoanOut.check(for: away, inputs: LoanOutInputs(entries: [away.id: entry],
                                                                    leagues: try LoanLeagueCatalog.bundled(),
                                                                    clubLeague: nil),
-                                  asOf: today, rules: .fm27)
+                                  asOf: today, rules: .fm27, nextSeasonGrowth: 10)
         #expect(check.beganAssumed)
     }
 

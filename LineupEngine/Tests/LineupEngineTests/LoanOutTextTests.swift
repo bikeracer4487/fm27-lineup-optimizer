@@ -84,7 +84,7 @@ import Testing
 
     func check(_ state: LoanCheckState, starts: Int?) -> LoanCheck {
         LoanCheck(player: PlayerID(key: "a"), name: "A", age: 19, club: "Barnet", league: nil, leagueUnlisted: nil,
-                  leagueAssumed: false, belowEstablished: false, starts: starts, needed: 4,
+                  leagueAssumed: false, belowEstablished: false, starts: starts, needed: 4, judgement: .matchPoints(growth: 10),
                   began: Day(year: 2030, month: 9, day: 1)!, beganAssumed: false, seasonMonths: 3, state: state)
     }
 

@@ -284,8 +284,39 @@ import Testing
 
     // MARK: Loans running
 
-    func check(_ player: Player, entry: LoanOutEntry? = nil) throws -> LoanCheck {
-        LoanOut.check(for: player, inputs: try inputs(entry.map { [player.id: $0] } ?? [:]), asOf: asOf, rules: rules)
+    func check(_ player: Player, entry: LoanOutEntry? = nil, growth: Double = 10) throws -> LoanCheck {
+        LoanOut.check(for: player, inputs: try inputs(entry.map { [player.id: $0] } ?? [:]), asOf: asOf, rules: rules,
+                      nextSeasonGrowth: growth)
+    }
+
+    @Test func aRunningLoanNotLikelyToDevelopNeedsARegularStartersStarts() throws {
+        // League Two: 0.8 × 46 ÷ 10 = 3.68 a month; 1 September to 1 December is 3 months: 12 by now.
+        let entry = LoanOutEntry(establishedLeague: "Sky Bet League One", loanClub: "Barnet",
+                                 loanSeen: Day(year: 2030, month: 9, day: 1), loanLeague: "Sky Bet League Two")
+        let behind = try check(lad(loanedTo: "Barnet", starts: "11"), entry: entry, growth: 2)
+        #expect(behind.judgement == .playingTime(growth: 2))
+        #expect(abs(behind.needed - 3.68) < 0.001)
+        #expect(behind.neededByNow == 12)
+        #expect(behind.state == .behind)
+        #expect(!behind.belowEstablished)
+        #expect(try check(lad(loanedTo: "Barnet", starts: "12"), entry: entry, growth: 2).state == .onCourse)
+    }
+
+    @Test func aRunningLoanStillGrowingIsMeasuredOnPoints() throws {
+        let entry = LoanOutEntry(establishedLeague: "Sky Bet League One", loanClub: "Barnet",
+                                 loanSeen: Day(year: 2030, month: 9, day: 1), loanLeague: "Sky Bet League Two")
+        let check = try check(lad(loanedTo: "Barnet", starts: "12"), entry: entry, growth: 5)
+        #expect(check.judgement == .matchPoints(growth: 5))
+        #expect(check.belowEstablished)
+        #expect(check.state == .behind)
+    }
+
+    @Test func aPlayingTimeLoanWithNoLeagueSetIsMeasuredAtTierSeven() throws {
+        let entry = LoanOutEntry(loanClub: "Barnet", loanSeen: Day(year: 2030, month: 9, day: 1))
+        let check = try check(lad(loanedTo: "Barnet", starts: "12"), entry: entry, growth: 2)
+        #expect(check.leagueAssumed)
+        #expect(abs(check.needed - 3.68) < 0.001)
+        #expect(check.state == .onCourse)
     }
 
     @Test func aLoanOnCourseAndOneBehind() throws {

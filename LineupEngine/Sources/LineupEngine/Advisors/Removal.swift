@@ -292,7 +292,8 @@ public enum Removal {
         }
         let loanReport = LoanOutReport(
             loanOut: loanOut.sorted(by: byAge), betterStaying: betterStaying.sorted(by: byAge),
-            outOnLoan: loanedOut.map { LoanOut.check(for: $0, inputs: loans, asOf: asOf, rules: parameters.loanOutRules.value) },
+            outOnLoan: loanedOut.map { LoanOut.check(for: $0, inputs: loans, asOf: asOf, rules: parameters.loanOutRules.value,
+                                                      nextSeasonGrowth: 10) /* Task 3 */ },
             notConsidered: notConsidered,
             clubLeague: loans.clubLeague.flatMap { loans.leagues.league(named: $0) }, clubLeagueName: loans.clubLeague)
         let loans = loanedIn.map { review(of: $0, traits: traits[$0.id]!, squad: squad, parameters: parameters) }

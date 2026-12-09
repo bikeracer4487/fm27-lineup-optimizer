@@ -190,10 +190,12 @@ public struct LoanCheck: Equatable, Sendable {
     /// No league set (or one no longer listed): measured against the lowest English level (Tier 7).
     public let leagueAssumed: Bool
     /// The loan club's league is below the level he is established at: a match there is costed at the ratio's floor.
+    /// Never on playing time.
     public let belowEstablished: Bool
     public let starts: Int?
-    /// Starts a month: the target over a match's points there.
+    /// Starts a month: on match points, the target over a match's points there; on playing time, a regular starter's.
     public let needed: Double
+    public let judgement: LoanJudgement
     public let began: Day
     /// The loan was running at the first import that showed it: counted from the season's start.
     public let beganAssumed: Bool
@@ -361,8 +363,9 @@ public enum LoanOut {
                             expectedStarts: expected, monthly: monthly)
     }
 
-    /// How a loan running is going.
-    public static func check(for player: Player, inputs: LoanOutInputs, asOf: Day, rules: LoanOutRules) -> LoanCheck {
+    /// How a loan running is going, judged as `judgement(growth:rules:)` says for his growth over the next season.
+    public static func check(for player: Player, inputs: LoanOutInputs, asOf: Day, rules: LoanOutRules,
+                             nextSeasonGrowth: Double) -> LoanCheck {
         let club = player.loanedTo ?? ""
         let entry = inputs.entries[player.id] ?? LoanOutEntry()
         var league: LoanLeague?
@@ -375,11 +378,20 @@ public enum LoanOut {
         let measured = league ?? rules.tiers.value.belowNationalLeague
         let tier = MatchPoints.tier(ofLevel: measured.level, rules: rules.tiers.value)
         let established = entry.establishedLeague.flatMap { inputs.leagues.league(named: $0) }?.level
-        let perMatch = MatchPoints.perFullMatch(level: measured.level, tier: tier, established: established,
-                                                leagueGames: measured.gamesPerSeason, rules: rules,
-                                                belowLevelAtFloor: true) ?? 0
-        let needed = MatchPoints.startsNeeded(perMatch: perMatch, points: rules.matchPoints.value.targetPoints)
-        let belowEstablished = league != nil && established.map { measured.level < $0 } == true
+        let judgement = judgement(growth: nextSeasonGrowth, rules: rules)
+        let needed: Double
+        let belowEstablished: Bool
+        switch judgement {
+        case .matchPoints:
+            let perMatch = MatchPoints.perFullMatch(level: measured.level, tier: tier, established: established,
+                                                    leagueGames: measured.gamesPerSeason, rules: rules,
+                                                    belowLevelAtFloor: true) ?? 0
+            needed = MatchPoints.startsNeeded(perMatch: perMatch, points: rules.matchPoints.value.targetPoints)
+            belowEstablished = league != nil && established.map { measured.level < $0 } == true
+        case .playingTime:
+            needed = MatchPoints.expectedStarts(league: measured, rules: rules)
+            belowEstablished = false
+        }
         let seasonStart = seasonStart(of: asOf)
         let seen = entry.loanClub == club ? entry.loanSeen : nil
         let began = max(seen ?? seasonStart, seasonStart)
@@ -393,7 +405,7 @@ public enum LoanOut {
             : starts! >= byNow ? .onCourse : .behind
         return LoanCheck(player: player.id, name: player.name, age: player.age, club: club, league: league,
                          leagueUnlisted: unlisted, leagueAssumed: league == nil, belowEstablished: belowEstablished,
-                         starts: starts, needed: needed, began: began, beganAssumed: seen == nil, seasonMonths: months,
+                         starts: starts, needed: needed, judgement: judgement, began: began, beganAssumed: seen == nil, seasonMonths: months,
                          state: state)
     }
 
