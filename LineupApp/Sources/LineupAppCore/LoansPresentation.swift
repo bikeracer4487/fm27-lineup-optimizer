@@ -160,7 +160,8 @@ extension AppModel {
     /// The Loans tab's sheet for `report`.
     public func loansSheet(_ report: AdvisorsReport) -> LoansSheet {
         let players = Dictionary(squad.book.allPlayers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return LoansPresentation.sheet(report.removal.loanOut, players: players, entries: loans.entries,
+        // The entries as the advice reads them: a running loan's menu shows his club's league for the current season.
+        return LoansPresentation.sheet(report.removal.loanOut, players: players, entries: loanEntries,
                                        leagues: loanLeagues, parameters: planParameters)
     }
 
@@ -169,7 +170,8 @@ extension AppModel {
         setEstablishedLeague(choice == LoansPresentation.youthOnly ? nil : choice, for: player)
     }
 
-    /// A choice from a running loan's league menu: "Not set" clears it.
+    /// A choice from a running loan's league menu, which sets his club's league for the current season: "Not set"
+    /// clears it.
     public func chooseLoanLeague(_ choice: String, for player: PlayerID) {
         setLoanLeague(choice == LoansPresentation.notSet ? nil : choice, for: player)
     }

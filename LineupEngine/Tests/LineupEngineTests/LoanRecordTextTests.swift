@@ -91,4 +91,10 @@ import Testing
                                                      potentialChanged: true, baseline: nil))
             == "Sep 2030 · at home (First team) · 0 starts · +1 ability · +3 attributes · potential changed")
     }
+
+    @Test func aReadSheetSaysHowManyLeagues() {
+        #expect(AdvisorText.clubLeaguesRead(1) == "Read 1 club league from the sheet.")
+        #expect(AdvisorText.clubLeaguesRead(42) == "Read 42 club leagues from the sheet.")
+        #expect(AdvisorText.clubLeaguesRead(1_200) == "Read 1,200 club leagues from the sheet.")
+    }
 }

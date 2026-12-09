@@ -5,8 +5,23 @@ import LineupEngine
 extension AppModel {
     /// What the Loans advice reads beyond the squads: the entries, the table of leagues and the club's league as Settings
     /// names it (FMRTE's league tab).
+    /// Each running loan's league is its club's for the current season (`loanEntries`).
     var loanInputs: LoanOutInputs {
-        LoanOutInputs(entries: loans.entries, leagues: loanLeagues, clubLeague: settings.fmrteLeagueTab)
+        LoanOutInputs(entries: loanEntries, leagues: loanLeagues, clubLeague: settings.fmrteLeagueTab)
+    }
+
+    /// The season of the game's current day.
+    var currentSeason: Season { Season(containing: settings.currentDate) }
+
+    /// The entries with each loan's league filled in from the club leagues: his loan club's for the current season,
+    /// none when that is not set. The Loans advice and the Loans tab's menus read these.
+    var loanEntries: [PlayerID: LoanOutEntry] {
+        let season = currentSeason
+        return loans.entries.mapValues { entry in
+            var entry = entry
+            entry.loanLeague = entry.loanClub.flatMap { loans.clubLeagues[ClubSeason(club: $0, season: season)] }
+            return entry
+        }
     }
 
     /// Keeps a player's competitive full games a season at the club, typed as a number from 0 to 60 with at most one
@@ -30,11 +45,44 @@ extension AppModel {
         store(entry, for: player)
     }
 
-    /// The league of his loan club; nil: not set.
+    /// The league of his loan club this season, which is that club's league for every loan there; nil: not set. Nothing
+    /// is set for a player not on loan.
     public func setLoanLeague(_ name: String?, for player: PlayerID) {
-        var entry = loans.entries[player] ?? LoanOutEntry()
-        entry.loanLeague = name
-        store(entry, for: player)
+        guard let club = loans.entries[player]?.loanClub else { return }
+        setClubLeague(name, for: ClubSeason(club: club, season: currentSeason))
+    }
+
+    /// A club's league for a season; nil: not set. Saved, and the advice worked out again.
+    public func setClubLeague(_ name: String?, for clubSeason: ClubSeason) {
+        guard loans.clubLeagues[clubSeason] != name else { return }
+        loans.clubLeagues[clubSeason] = name
+        storeClubLeagues()
+    }
+
+    /// Reads the owner's sheet of club leagues (`ClubLeagueSheet`): its leagues are merged in, each replacing the one
+    /// set for its club and season (a row with no league changes nothing), and a notice says how many were read. A
+    /// sheet that cannot be read changes nothing, and the notice says why.
+    public func readClubLeagueSheet(text: String) {
+        let read: [ClubSeason: String]
+        do {
+            read = try ClubLeagueSheet.read(text, leagues: loanLeagues)
+        } catch {
+            notice(ErrorDescriptions.describe(error))
+            return
+        }
+        let merged = loans.clubLeagues.merging(read) { _, sheet in sheet }
+        if merged != loans.clubLeagues {
+            loans.clubLeagues = merged
+            storeClubLeagues()
+        }
+        notice(AdvisorText.clubLeaguesRead(read.count))
+    }
+
+    /// When the app starts: each entry's own loan league, from a file written before the club leagues, becomes its
+    /// club's for the current season (unless that is set) and leaves the entry. Saved only when something moved.
+    func moveLoanLeaguesToClubs() {
+        guard !store.isLeftUnread(.loans), loans.moveLoanLeagues(to: currentSeason) else { return }
+        save(.loans)
     }
 
     /// After an import of `target` on `day`, against `previous` (every player held before it) and whether the squad had
@@ -58,6 +106,12 @@ extension AppModel {
             return nil
         }
         return value
+    }
+
+    private func storeClubLeagues() {
+        save(.loans)
+        // The club leagues change the running loans' checks: worked out again as an entry's change is.
+        replan()
     }
 
     private func store(_ entry: LoanOutEntry, for player: PlayerID) {

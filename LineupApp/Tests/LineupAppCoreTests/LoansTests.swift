@@ -63,13 +63,52 @@ import LineupEngine
     @Test func theLeaguesSetAreKept() throws {
         let t = try listing()
         let id = try someone(t.model)
+        let treml = try #require(t.model.players.first { $0.name == "Max Treml" }).id
         t.model.setEstablishedLeague("Sky Bet Championship", for: id)
-        t.model.setLoanLeague("Sky Bet League Two", for: id)
+        t.model.setLoanLeague("Sky Bet League Two", for: treml)
         let reopened = t.reopened()
         #expect(reopened.loans.entries[id]?.establishedLeague == "Sky Bet Championship")
-        #expect(reopened.loans.entries[id]?.loanLeague == "Sky Bet League Two")
+        #expect(reopened.loans.clubLeagues[wallingford] == "Sky Bet League Two")
         t.model.setEstablishedLeague(nil, for: id)
         #expect(t.model.loans.entries[id]?.establishedLeague == nil)
+    }
+
+    /// Wallingford in the season of the tests' day, 13 November 2026.
+    private let wallingford = ClubSeason(club: "Wallingford", season: Season(startYear: 2026))
+
+    @Test func theLoanLeagueIsTheClubsForTheSeason() throws {
+        let t = try listing()
+        let treml = try #require(t.model.players.first { $0.name == "Max Treml" }).id
+        #expect(try loans(t.model).outOnLoan.first { $0.player == treml }?.leagueAssumed == true)
+        t.model.setLoanLeague("Sky Bet League Two", for: treml)
+        #expect(t.model.loans.clubLeagues[wallingford] == "Sky Bet League Two")
+        // One store: the entry keeps no league of its own.
+        #expect(t.model.loans.entries[treml]?.loanLeague == nil)
+        let check = try #require(try loans(t.model).outOnLoan.first { $0.player == treml })
+        #expect(check.league?.name == "Sky Bet League Two")
+        #expect(!check.leagueAssumed)
+        t.model.setLoanLeague(nil, for: treml)
+        #expect(t.model.loans.clubLeagues[wallingford] == nil)
+        #expect(try loans(t.model).outOnLoan.first { $0.player == treml }?.leagueAssumed == true)
+    }
+
+    @Test func aClubLeagueForAnotherSeasonIsNotTheLoans() throws {
+        let t = try listing()
+        let treml = try #require(t.model.players.first { $0.name == "Max Treml" }).id
+        t.model.setClubLeague("Sky Bet League Two",
+                              for: ClubSeason(club: "Wallingford", season: Season(startYear: 2025)))
+        #expect(try loans(t.model).outOnLoan.first { $0.player == treml }?.leagueAssumed == true)
+        t.model.setClubLeague("Sky Bet League One", for: wallingford)
+        #expect(try loans(t.model).outOnLoan.first { $0.player == treml }?.league?.name == "Sky Bet League One")
+    }
+
+    @Test func aLoanLeagueWithNoLoanClubSetsNothing() throws {
+        let t = try listing()
+        let id = try someone(t.model)
+        let planned = t.model.timesPlanned
+        t.model.setLoanLeague("Sky Bet League Two", for: id)
+        #expect(t.model.loans.clubLeagues.isEmpty)
+        #expect(t.model.timesPlanned == planned)
     }
 
     @Test func aLoanInASquadsFirstImportIsTakenAsRunning() throws {

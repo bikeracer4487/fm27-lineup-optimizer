@@ -67,6 +67,11 @@ extension AdvisorText {
         return parts.joined(separator: " · ")
     }
 
+    /// The notice after the owner's sheet of club leagues was read: "Read 42 club leagues from the sheet."
+    public static func clubLeaguesRead(_ count: Int) -> String {
+        "Read \(counted(count, "club league")) from the sheet."
+    }
+
     /// "+1", "0", "−2" (a true minus, U+2212).
     private static func change(_ value: Int) -> String {
         value > 0 ? "+\(value)" : signedNumber(value)

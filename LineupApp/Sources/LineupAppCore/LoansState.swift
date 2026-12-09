@@ -1,9 +1,55 @@
 import LineupEngine
 
-/// What the Loans tab keeps: each player's entry, by id. Kept in a file of its own; an entry for a player in no squad is
-/// kept and ignored.
+/// What the Loans tab keeps: each player's entry, by id, and each loan club's league by season. Kept in a file of its
+/// own; an entry for a player in no squad is kept and ignored, and so is a club league for a club no loan shows.
 public struct LoansState: Equatable, Codable, Sendable {
     public var entries: [PlayerID: LoanOutEntry] = [:]
+    /// The league each club played in each season, as the owner set it (the Loans tab's menu, the Loan record's, or
+    /// his sheet). A running loan's league is its club's for the current season; an entry keeps no league of its own.
+    public var clubLeagues: [ClubSeason: String] = [:]
 
     public init() {}
+
+    private enum CodingKeys: String, CodingKey { case entries, clubLeagues }
+
+    /// One club league as the file holds it: a list sorted by season, then club, so the file is the same for the same
+    /// leagues.
+    private struct ClubLeague: Codable {
+        var club: String
+        var season: Season
+        var league: String
+    }
+
+    /// A file with a key missing (one from before the club leagues) reads that key as empty.
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        entries = try values.decodeIfPresent([PlayerID: LoanOutEntry].self, forKey: .entries) ?? [:]
+        let leagues = try values.decodeIfPresent([ClubLeague].self, forKey: .clubLeagues) ?? []
+        clubLeagues = Dictionary(leagues.map { (ClubSeason(club: $0.club, season: $0.season), $0.league) },
+                                 uniquingKeysWith: { _, last in last })
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(entries, forKey: .entries)
+        try values.encode(clubLeagues.sorted { $0.key < $1.key }
+            .map { ClubLeague(club: $0.key.club, season: $0.key.season, league: $0.value) }, forKey: .clubLeagues)
+    }
+
+    /// Moves each entry's own loan league (files from before the club leagues) to its club's league for `season`,
+    /// unless that is already set, and clears it from the entry. Whether anything changed.
+    mutating func moveLoanLeagues(to season: Season) -> Bool {
+        var changed = false
+        for id in entries.keys.sorted(by: { $0.key < $1.key }) {
+            guard var entry = entries[id], let league = entry.loanLeague else { continue }
+            if let club = entry.loanClub {
+                let key = ClubSeason(club: club, season: season)
+                if clubLeagues[key] == nil { clubLeagues[key] = league }
+            }
+            entry.loanLeague = nil
+            entries[id] = entry == LoanOutEntry() ? nil : entry
+            changed = true
+        }
+        return changed
+    }
 }

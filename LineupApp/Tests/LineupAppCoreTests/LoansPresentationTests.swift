@@ -65,6 +65,31 @@ import LineupEngine
         let loan = try #require(sheet.sections[1].rows.first?.loanLeague)
         #expect(loan.selected == "Not set")
         #expect(loan.choices.first == "Not set")
+        #expect(Array(loan.choices.dropFirst()) == Array(menu.choices.dropFirst()))
+        #expect(loan.choices.count == 33)
+    }
+
+    /// The U21 capture with Caleb Moir on loan at Wallingford too.
+    private func u21WithMoirOnLoan() throws -> String {
+        try Captures.u21.components(separatedBy: "\r\n").map { line in
+            guard line.contains("\"Caleb Moir\"") else { return line }
+            var fields = line.components(separatedBy: "\t")
+            fields[96] = "Wallingford"
+            return fields.joined(separator: "\t")
+        }.joined(separator: "\r\n")
+    }
+
+    @Test func aNewLoanAtAKnownClubShowsItsLeague() throws {
+        let t = try listing()
+        t.model.setClubLeague("Sky Bet League Two",
+                              for: ClubSeason(club: "Wallingford", season: Season(startYear: 2026)))
+        t.importSquad(.u21, paste: try u21WithMoirOnLoan(), grids: try Captures.u21Grids)
+        let moir = try #require(t.model.players.first { $0.name == "Caleb Moir" }).id
+        #expect(t.model.loans.entries[moir]?.loanClub == "Wallingford")
+        let rows = try #require(t.model.loansSheet(try report(t.model)).sections.first { $0.heading == "Out on loan" }).rows
+        let row = try #require(rows.first { $0.player == moir })
+        #expect(row.loanLeague?.selected == "Sky Bet League Two")
+        #expect(rows.allSatisfy { $0.loanLeague?.selected == "Sky Bet League Two" })
     }
 
     @Test func aRunningLoanIsItsCheck() throws {
@@ -106,10 +131,13 @@ import LineupEngine
         t.model.chooseEstablished("Youth only", for: id)
         #expect(t.model.loans.entries[id]?.establishedLeague == nil)
         let treml = try #require(t.model.players.first { $0.name == "Max Treml" }).id
+        let wallingford = ClubSeason(club: "Wallingford", season: Season(startYear: 2026))
         t.model.chooseLoanLeague("Sky Bet League Two", for: treml)
-        #expect(t.model.loans.entries[treml]?.loanLeague == "Sky Bet League Two")
+        #expect(t.model.loans.clubLeagues[wallingford] == "Sky Bet League Two")
+        #expect(t.model.loansSheet(try report(t.model)).sections[1].rows.first?.loanLeague?.selected
+            == "Sky Bet League Two")
         t.model.chooseLoanLeague("Not set", for: treml)
-        #expect(t.model.loans.entries[treml]?.loanLeague == nil)
+        #expect(t.model.loans.clubLeagues[wallingford] == nil)
     }
 
     @Test func theTabSitsBetweenPlayerRemovalAndContracts() {

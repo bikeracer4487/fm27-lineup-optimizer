@@ -1,0 +1,167 @@
+import Foundation
+import Testing
+import LineupEngine
+@testable import LineupAppCore
+
+/// Each loan club's league by season: kept with the loan entries, read from the owner's sheet, and moved from the
+/// entries' own leagues in files from before.
+@MainActor @Suite struct ClubLeaguesTests {
+    /// Both captured squads imported, the club named, the league tab set and the sample 4-2-3-1 its primary tactic (Max
+    /// Treml is on loan at Wallingford).
+    private func listing() throws -> TestModel {
+        let t = try TestModel()
+        try t.importFirstTeam()
+        try t.importU21()
+        var settings = t.model.settings
+        settings.clubName = "Oxford City"
+        settings.fmrteLeagueTab = "Sky Bet League One"
+        t.model.update(settings)
+        let url = Captures.repositoryRoot
+            .appendingPathComponent("LineupEngine/Tests/LineupEngineTests/Fixtures/tactics/sample-4231.json")
+        let tactic = try JSONDecoder().decode(Tactic.self, from: Data(contentsOf: url))
+        let id = t.model.addTactic(named: tactic.name)
+        t.model.update(StoredTactic(id: id, tactic: tactic))
+        return t
+    }
+
+    /// The season of the tests' day, 13 November 2026.
+    private let thisSeason = Season(startYear: 2026)
+    private func at(_ club: String, _ startYear: Int) -> ClubSeason {
+        ClubSeason(club: club, season: Season(startYear: startYear))
+    }
+
+    private func treml(_ model: AppModel) throws -> PlayerID {
+        try #require(model.players.first { $0.name == "Max Treml" }).id
+    }
+
+    private func check(_ model: AppModel) throws -> LoanCheck {
+        guard case .ready(let report) = model.adviceState else {
+            Issue.record("expected advice, got \(model.adviceState)")
+            throw CancellationError()
+        }
+        let id = try treml(model)
+        return try #require(report.removal.loanOut.outOnLoan.first { $0.player == id })
+    }
+
+    private let sheet = """
+        season,club,first seen,last seen,players,league
+        2030/31,Barnet,1 Sep 2030,2 May 2031,2,Sky Bet League Two
+        2029/30,Kelty Hearts,1 Sep 2029,1 Jan 2030,1,
+        2026/27,Wallingford,13 Nov 2026,13 Nov 2026,1,Enterprise National League
+        2031/32,Dover,1 Aug 2031,1 Sep 2031,1,Enterprise National League South
+
+        """
+
+    @Test func aClubLeagueIsKeptAndCleared() throws {
+        let t = try listing()
+        t.model.setClubLeague("Sky Bet League One", for: at("Barnet", 2030))
+        #expect(t.reopened().loans.clubLeagues == [at("Barnet", 2030): "Sky Bet League One"])
+        let planned = t.model.timesPlanned
+        t.model.setClubLeague("Sky Bet League One", for: at("Barnet", 2030))
+        #expect(t.model.timesPlanned == planned)
+        t.model.setClubLeague(nil, for: at("Barnet", 2030))
+        #expect(t.model.timesPlanned == planned + 1)
+        #expect(t.reopened().loans.clubLeagues.isEmpty)
+    }
+
+    @Test func aSheetIsReadAndMerged() throws {
+        let t = try listing()
+        t.model.setClubLeague("Sky Bet League One", for: at("Barnet", 2030))
+        t.model.setClubLeague("Scottish Premiership", for: at("Kelty Hearts", 2029))
+        t.model.setClubLeague("Sky Bet League Two", for: at("Wallingford", 2026))
+        let notices = t.model.notices.count
+        t.model.readClubLeagueSheet(text: sheet)
+        let expected: [ClubSeason: String] = [
+            at("Barnet", 2030): "Sky Bet League Two",
+            // An empty league in the sheet leaves the one set.
+            at("Kelty Hearts", 2029): "Scottish Premiership",
+            at("Wallingford", 2026): "Enterprise National League",
+            at("Dover", 2031): "Enterprise National League South",
+        ]
+        #expect(t.model.loans.clubLeagues == expected)
+        #expect(t.model.notices.count == notices + 1)
+        #expect(t.model.notices.last?.text == "Read 3 club leagues from the sheet.")
+        #expect(t.reopened().loans.clubLeagues == expected)
+        // The running loan is measured against the league the sheet gave his club this season.
+        #expect(try check(t.model).league?.name == "Enterprise National League")
+    }
+
+    @Test func aBadSheetChangesNothingAndSaysWhy() throws {
+        let t = try listing()
+        t.model.setClubLeague("Sky Bet League One", for: at("Barnet", 2030))
+        let before = t.model.loans
+        let planned = t.model.timesPlanned
+        let bad = sheet.replacingOccurrences(of: "Enterprise National League South", with: "Vanarama South")
+        t.model.readClubLeagueSheet(text: bad)
+        #expect(t.model.loans == before)
+        #expect(t.model.timesPlanned == planned)
+        #expect(t.model.notices.last?.text
+            == ErrorDescriptions.describe(ClubLeagueSheetError.unknownLeague(row: 5, name: "Vanarama South")))
+        t.model.readClubLeagueSheet(text: "club,league\nBarnet,Sky Bet League One\n")
+        #expect(t.model.loans == before)
+        #expect(t.model.notices.last?.text == ErrorDescriptions.describe(ClubLeagueSheetError.missingColumn("season")))
+    }
+
+    /// Writes `loans.json` holding `state`; `old`: as written before the club leagues, with no `clubLeagues` key.
+    private func writeLoansFile(_ t: TestModel, _ state: LoansState, old: Bool) throws {
+        let url = t.directory.appendingPathComponent("loans.json")
+        try Store(directory: t.directory).save(state, to: .loans)
+        guard old else { return }
+        var root = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        var value = try #require(root["value"] as? [String: Any])
+        value.removeValue(forKey: "clubLeagues")
+        root["value"] = value
+        try JSONSerialization.data(withJSONObject: root).write(to: url)
+    }
+
+    @Test func anOldLoanLeagueMovesToTheClubLeagues() throws {
+        let t = try listing()
+        let treml = try treml(t.model)
+        let other = PlayerID(key: "someone on loan")
+        let unchanged = PlayerID(key: "someone established")
+        var state = t.model.loans
+        state.entries[treml] = LoanOutEntry(loanClub: "Wallingford", loanLeague: "Sky Bet League Two")
+        state.entries[other] = LoanOutEntry(loanClub: "Barnet", loanLeague: "Sky Bet League One")
+        state.entries[unchanged] = LoanOutEntry(establishedLeague: "Sky Bet League One")
+        try writeLoansFile(t, state, old: true)
+
+        let reopened = t.reopened()
+        #expect(reopened.loans.clubLeagues == [at("Wallingford", 2026): "Sky Bet League Two",
+                                               at("Barnet", 2026): "Sky Bet League One"])
+        #expect(reopened.loans.entries.count == state.entries.count)
+        #expect(reopened.loans.entries[treml]?.loanLeague == nil)
+        #expect(reopened.loans.entries[treml]?.loanClub == "Wallingford")
+        #expect(reopened.loans.entries[other] == LoanOutEntry(loanClub: "Barnet"))
+        #expect(reopened.loans.entries[unchanged] == LoanOutEntry(establishedLeague: "Sky Bet League One"))
+        // Saved at once: the file itself no longer holds an entry's league.
+        let onDisk = Store(directory: t.directory).load(.loans, as: LoansState.self, otherwise: LoansState())
+        #expect(onDisk.value == reopened.loans)
+        #expect(onDisk.value.entries.values.allSatisfy { $0.loanLeague == nil })
+        #expect(try check(reopened).league?.name == "Sky Bet League Two")
+    }
+
+    @Test func aClubLeagueSetIsNotWrittenOverByAnEntrysLeague() throws {
+        let t = try listing()
+        let treml = try treml(t.model)
+        var state = t.model.loans
+        state.clubLeagues[at("Wallingford", 2026)] = "Sky Bet League One"
+        state.entries[treml] = LoanOutEntry(loanClub: "Wallingford", loanLeague: "Sky Bet League Two")
+        try writeLoansFile(t, state, old: false)
+        let reopened = t.reopened()
+        #expect(reopened.loans.clubLeagues == [at("Wallingford", 2026): "Sky Bet League One"])
+        #expect(reopened.loans.entries[treml] == LoanOutEntry(loanClub: "Wallingford"))
+    }
+
+    @Test func aFileWithNothingToMoveIsNotWritten() throws {
+        let t = try listing()
+        t.model.setClubLeague("Sky Bet League One", for: at("Barnet", 2030))
+        let url = t.directory.appendingPathComponent("loans.json")
+        let written = try Data(contentsOf: url)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 0)], ofItemAtPath: url.path)
+        let reopened = t.reopened()
+        #expect(reopened.loans.clubLeagues == [at("Barnet", 2030): "Sky Bet League One"])
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        #expect(attributes[.modificationDate] as? Date == Date(timeIntervalSince1970: 0))
+        #expect(try Data(contentsOf: url) == written)
+    }
+}
