@@ -57,6 +57,11 @@ public struct ReachEstimate: Equatable, Sendable {
     }
 }
 
+extension ReachEstimate {
+    /// The growth over the coming season, capped at his ceiling as `bySeason` is; 0 when there is no coming season.
+    public var nextSeasonGrowth: Double { bySeason.count > 1 ? bySeason[1] - bySeason[0] : 0 }
+}
+
 public enum Reach {
     /// Estimates his ability after each season up to the last age in `growthPerSeason`: the step for his age times a
     /// factor for Professionalism, one for Ambition and one for Determination, never above his ceiling: `growth`'s

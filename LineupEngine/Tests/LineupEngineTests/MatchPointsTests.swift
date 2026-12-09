@@ -106,13 +106,15 @@ import Testing
 
     @Test func everyRuleIsListedWithItsLabel() {
         let all = rules.all
-        #expect(all.count == 10)
+        #expect(all.count == 11)
         #expect(all.allSatisfy { !$0.source.isEmpty })
         #expect(all.first { $0.name == "stayingFullGames" }?.evidence == .fm27Measured)
         #expect(all.first { $0.name == "tiers" }?.evidence == .derived)
         #expect(all.first { $0.name == "matchPoints" }?.evidence == .carriedOverFM26)
         #expect(all.first { $0.name == "youthContractLoanFromAge" }?.evidence == .fm27Observation)
         #expect(rules.youthContractLoanFromAge.value == 17)
+        #expect(all.first { $0.name == "developingGrowthFrom" }?.evidence == .derived)
+        #expect(rules.developingGrowthFrom.value == 5)
         #expect(rules.tiers.value.belowNationalLeague.level == 6)
     }
 }

@@ -135,11 +135,15 @@ public struct LoanOutRules: Sendable {
     public var considerToAge: Parameter<Int>
     /// The youngest age at which a player on a youth contract can be loaned out; younger, he can be sold or released.
     public var youthContractLoanFromAge: Parameter<Int>
+    /// The growth over the next season (his reach estimate) from which a player is likely to keep developing, so a loan
+    /// is judged on match points; under it, on playing time.
+    public var developingGrowthFrom: Parameter<Double>
 
     public init(matchPoints: Parameter<MatchPointsRules>, youthFloor: Parameter<YouthFloorRules>,
                 youthGamePoints: Parameter<Int>, stayingFullGames: Parameter<Double>, tiers: Parameter<LoanTierRules>,
                 regularStarterShare: Parameter<Double>, seasonMonths: Parameter<Int>, homeGrown: Parameter<HomeGrownRule>,
-                considerToAge: Parameter<Int>, youthContractLoanFromAge: Parameter<Int>) {
+                considerToAge: Parameter<Int>, youthContractLoanFromAge: Parameter<Int>,
+                developingGrowthFrom: Parameter<Double>) {
         self.matchPoints = matchPoints
         self.youthFloor = youthFloor
         self.youthGamePoints = youthGamePoints
@@ -150,6 +154,7 @@ public struct LoanOutRules: Sendable {
         self.homeGrown = homeGrown
         self.considerToAge = considerToAge
         self.youthContractLoanFromAge = youthContractLoanFromAge
+        self.developingGrowthFrom = developingGrowthFrom
     }
 
     /// Each rule's name, evidence and source, in a fixed order.
@@ -163,7 +168,8 @@ public struct LoanOutRules: Sendable {
          ("seasonMonths", seasonMonths.evidence, seasonMonths.source),
          ("homeGrown", homeGrown.evidence, homeGrown.source),
          ("considerToAge", considerToAge.evidence, considerToAge.source),
-         ("youthContractLoanFromAge", youthContractLoanFromAge.evidence, youthContractLoanFromAge.source)]
+         ("youthContractLoanFromAge", youthContractLoanFromAge.evidence, youthContractLoanFromAge.source),
+         ("developingGrowthFrom", developingGrowthFrom.evidence, developingGrowthFrom.source)]
     }
 
     private static let research = "docs/Research/fm27-league-level-minutes-and-development.md"
@@ -227,5 +233,10 @@ public struct LoanOutRules: Sendable {
         youthContractLoanFromAge: Parameter(
             17, .fm27Observation,
             source: "the owner's FM27 save, his correction of 5 December 2026: a player on a youth contract can be "
-                + "loaned out from 17 (it had read as never, from his correction of 22 November 2026)"))
+                + "loaned out from 17 (it had read as never, from his correction of 22 November 2026)"),
+        developingGrowthFrom: Parameter(
+            5.0, .derived,
+            source: "the owner's decision of 8 December 2026 "
+                + "(docs/superpowers/specs/2026-12-08-fm27-loans-judged-by-growth-design.md): 5 ability over a season "
+                + "usually moves a player's value; 1 or 2 is rounding"))
 }

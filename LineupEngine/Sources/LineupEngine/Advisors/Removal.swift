@@ -267,7 +267,7 @@ public enum Removal {
                                               asOf: asOf, parameters: parameters)
                     : nil)
             let placement = try LoanOut.placement(
-                for: player, prospect: LoanOutProspect(outlook: outlook), gettingMatches: startsForLoan?.isEnough ?? false,
+                for: player, prospect: LoanOutProspect(outlook: outlook, nextSeasonGrowth: outlook?.estimate.nextSeasonGrowth ?? 0), gettingMatches: startsForLoan?.isEnough ?? false,
                 firstChoiceAt: firstChoiceAt, neededAt: squad.need(of: player.id, tier: tier)?.slot,
                 inputs: loans, asOf: asOf,
                 rules: parameters.loanOutRules.value, renewAtMonthsOrFewer: parameters.loanForMatchesMonthsAbove.value)

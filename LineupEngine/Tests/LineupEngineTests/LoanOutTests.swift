@@ -22,7 +22,7 @@ import Testing
                       clubLeague: "Sky Bet League One")
     }
 
-    let developing = LoanOutProspect(worthDeveloping: true, couldPassFirstAt: nil)
+    let developing = LoanOutProspect(worthDeveloping: true, couldPassFirstAt: nil, nextSeasonGrowth: 10)
 
     func place(_ player: Player, prospect: LoanOutProspect? = nil, gettingMatches: Bool = false,
                firstChoiceAt: SlotID? = nil, neededAt: SlotID? = nil,
@@ -179,15 +179,67 @@ import Testing
 
     @Test func thePurposeFollowsWorthDeveloping() throws {
         #expect(try advice(lad()).purpose == .develop)
-        #expect(try advice(lad(), prospect: LoanOutProspect(worthDeveloping: false, couldPassFirstAt: nil)).purpose
+        #expect(try advice(lad(), prospect: LoanOutProspect(worthDeveloping: false, couldPassFirstAt: nil, nextSeasonGrowth: 10)).purpose
             == .raiseValue)
+    }
+
+    // MARK: Judged on match points or playing time
+
+    func growing(_ growth: Double, couldPassFirstAt: SlotID? = nil) -> LoanOutProspect {
+        LoanOutProspect(worthDeveloping: true, couldPassFirstAt: couldPassFirstAt, nextSeasonGrowth: growth)
+    }
+
+    @Test func fiveOrMoreIsJudgedOnMatchPoints() throws {
+        let player = lad()
+        let entries = [player.id: LoanOutEntry(establishedLeague: "Sky Bet League One")]
+        let advice = try advice(player, prospect: growing(5.0), entries: entries)
+        #expect(advice.judgement == .matchPoints(growth: 5.0))
+        #expect(!advice.loanHimOut)
+        #expect(advice.stayReason == .belowEstablished)
+    }
+
+    @Test func underFiveIsJudgedOnPlayingTime() throws {
+        let player = lad()   // CA 104: comfortable tier 6, minimum 7
+        let entries = [player.id: LoanOutEntry(establishedLeague: "Sky Bet League One")]
+        let advice = try advice(player, prospect: growing(4.9), entries: entries)
+        #expect(advice.judgement == .playingTime(growth: 4.9))
+        #expect(advice.loanHimOut)
+        #expect(advice.stayReason == nil)
+        #expect(advice.optimal?.tier == 6)
+        #expect(advice.optimal?.options.prefix(2).map(\.league.name) == ["Sky Bet League Two", "Enterprise National League"])
+        #expect(advice.optimal?.options.first?.perMatch == nil)
+        #expect(advice.optimal?.options.first?.monthly == nil)
+        #expect(abs((advice.optimal?.options.first?.expectedStarts ?? 0) - 3.68) < 0.001)
+        #expect(advice.minimum?.tier == 7)
+    }
+
+    @Test func playingTimeIgnoresTheEstablishedLevel() throws {
+        let player = lad()
+        let none = try advice(player, prospect: growing(2))
+        let leagueOne = try advice(player, prospect: growing(2),
+                                   entries: [player.id: LoanOutEntry(establishedLeague: "Sky Bet League One")])
+        #expect(none.optimal == leagueOne.optimal)
+        #expect(none.minimum == leagueOne.minimum)
+        #expect(leagueOne.loanHimOut)
+    }
+
+    @Test func playingTimeKeepsEnglandOnly() throws {
+        let advice = try advice(lad(), prospect: growing(2, couldPassFirstAt: .D_L))
+        #expect(advice.englandOnly)
+        #expect(advice.optimal?.options.allSatisfy { $0.league.nation == "England" } == true)
+    }
+
+    @Test func noListedLeagueInHisTiersStays() throws {
+        let advice = try advice(lad(ability: 150, potential: 180), prospect: growing(2), leagues: .empty)
+        #expect(!advice.loanHimOut)
+        #expect(advice.stayReason == .noLeagueListed)
     }
 
     // MARK: England or abroad
 
     @Test func aFutureFirstElevenPlayerNotHomeGrownIsEnglandOnly() throws {
         let advice = try advice(lad(joined: "12/1/2028"),
-                                prospect: LoanOutProspect(worthDeveloping: true, couldPassFirstAt: .D_L))
+                                prospect: LoanOutProspect(worthDeveloping: true, couldPassFirstAt: .D_L, nextSeasonGrowth: 10))
         #expect(advice.englandOnly)
         #expect(advice.projectedFirstAt == .D_L)
         #expect(advice.homeGrown == .no(yearsBefore21: 2))
@@ -197,7 +249,7 @@ import Testing
 
     @Test func aHomeGrownFutureFirstElevenPlayerMayGoAbroad() throws {
         let advice = try advice(lad(joined: "12/1/2026"),
-                                prospect: LoanOutProspect(worthDeveloping: true, couldPassFirstAt: .D_L))
+                                prospect: LoanOutProspect(worthDeveloping: true, couldPassFirstAt: .D_L, nextSeasonGrowth: 10))
         #expect(advice.homeGrown == .yes)
         #expect(!advice.englandOnly)
     }
@@ -207,7 +259,7 @@ import Testing
     }
 
     @Test func noJoinDateReadsUnknownAndKeepsEnglandOnly() throws {
-        let future = LoanOutProspect(worthDeveloping: true, couldPassFirstAt: .D_L)
+        let future = LoanOutProspect(worthDeveloping: true, couldPassFirstAt: .D_L, nextSeasonGrowth: 10)
         let missing = try advice(lad(), prospect: future)
         #expect(missing.homeGrown == .unknown)
         #expect(missing.englandOnly)

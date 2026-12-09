@@ -25,13 +25,13 @@ extension AdvisorText {
 
     /// "He needs about 3.3 starts a month; a regular starter there gets about 3.7."
     public static func loanStartsLine(_ option: LeagueOption) -> String {
-        "He needs about \(oneDecimal(option.startsNeeded)) starts a month; a regular starter there gets about "
+        "He needs about \(oneDecimal(option.startsNeeded ?? 0)) starts a month; a regular starter there gets about "
             + oneDecimal(option.expectedStarts) + "."
     }
 
     /// "On loan at Tier 6 as a regular starter: about 139 points a month."
     public static func loanMonthlyLine(_ option: LeagueOption, tier: Int) -> String {
-        "On loan at Tier \(tier) as a regular starter: about \(option.monthly) points a month."
+        "On loan at Tier \(tier) as a regular starter: about \(option.monthly ?? 0) points a month."
     }
 
     public static func loanStretchLine(tier: Int) -> String {
@@ -75,6 +75,8 @@ extension AdvisorText {
         case .belowEstablished:
             "Every league where he would start is below \(established?.name ?? "the level he is established at"), "
                 + "where he is established; a match there is worth about half."
+        case .noLeagueListed:
+            "No league in the list is in the tiers where he would start."
         }
     }
 

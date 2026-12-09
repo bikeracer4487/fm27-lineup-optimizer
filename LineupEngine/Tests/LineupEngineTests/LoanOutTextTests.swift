@@ -117,7 +117,7 @@ import Testing
     }
 
     func advice(age: Int = 19, ability: Int = 104, monthsLeft: Int? = 24, joined: String? = nil,
-                prospect: LoanOutProspect = LoanOutProspect(worthDeveloping: true, couldPassFirstAt: nil),
+                prospect: LoanOutProspect = LoanOutProspect(worthDeveloping: true, couldPassFirstAt: nil, nextSeasonGrowth: 10),
                 entry: LoanOutEntry? = nil) throws -> LoanOutAdvice {
         var player = Player.fixture(name: "Lad", squad: .u21, age: age, attributes: [.professionalism: 10],
                                     currentAbility: ability, potentialAbility: 150)
@@ -149,7 +149,7 @@ import Testing
 
     @Test func anEnglandOnlyRowWarnsAndARenewalComesLast() throws {
         let lines = AdvisorText.loanLines(
-            try advice(monthsLeft: 6, prospect: LoanOutProspect(worthDeveloping: true, couldPassFirstAt: .D_L)),
+            try advice(monthsLeft: 6, prospect: LoanOutProspect(worthDeveloping: true, couldPassFirstAt: .D_L, nextSeasonGrowth: 10)),
             rules: .fm27, monthsOrFewer: 12)
         #expect(lines.first == "Loan him out to develop him: England only")
         #expect(lines.suffix(4) == [

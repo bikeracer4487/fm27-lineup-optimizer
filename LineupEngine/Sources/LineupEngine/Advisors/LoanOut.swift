@@ -51,20 +51,38 @@ public struct LoanOutProspect: Equatable, Sendable {
     public let worthDeveloping: Bool
     /// The slot where his reach could pass the first choice; nil when it could not anywhere.
     public let couldPassFirstAt: SlotID?
+    /// His growth over the next season (`ReachEstimate.nextSeasonGrowth`): whether a loan is judged on match points.
+    public let nextSeasonGrowth: Double
 
-    public init(worthDeveloping: Bool, couldPassFirstAt: SlotID?) {
+    public init(worthDeveloping: Bool, couldPassFirstAt: SlotID?, nextSeasonGrowth: Double) {
         self.worthDeveloping = worthDeveloping
         self.couldPassFirstAt = couldPassFirstAt
+        self.nextSeasonGrowth = nextSeasonGrowth
     }
 
     /// From his outlook (`Development.outlooks`); with none, not worth developing.
-    public init(outlook: Outlook?) {
+    public init(outlook: Outlook?, nextSeasonGrowth: Double) {
         guard let outlook else {
-            self.init(worthDeveloping: false, couldPassFirstAt: nil)
+            self.init(worthDeveloping: false, couldPassFirstAt: nil, nextSeasonGrowth: nextSeasonGrowth)
             return
         }
         self.init(worthDeveloping: Removal.isWorthDeveloping(outlook),
-                  couldPassFirstAt: outlook.level == .couldPassFirst ? outlook.best?.slot : nil)
+                  couldPassFirstAt: outlook.level == .couldPassFirst ? outlook.best?.slot : nil,
+                  nextSeasonGrowth: nextSeasonGrowth)
+    }
+}
+
+/// How a loan is judged: on match points while he is likely to keep developing (his growth over the next season
+/// reaches `LoanOutRules.developingGrowthFrom`), on playing time otherwise
+/// (docs/superpowers/specs/2026-12-08-fm27-loans-judged-by-growth-design.md).
+public enum LoanJudgement: Equatable, Sendable {
+    case matchPoints(growth: Double)
+    case playingTime(growth: Double)
+
+    public var growth: Double {
+        switch self {
+        case .matchPoints(let growth), .playingTime(let growth): growth
+        }
     }
 }
 
@@ -78,13 +96,14 @@ public enum HomeGrownReading: Equatable, Sendable {
 }
 
 /// One league of a tier, for him: a full match's points, the starts a month needed (a fraction: the points needed over
-/// a match's), a regular starter's starts and the month's points they give.
+/// a match's), a regular starter's starts and the month's points they give. Judged on playing time, only a regular
+/// starter's starts: the points are nil.
 public struct LeagueOption: Equatable, Sendable {
     public let league: LoanLeague
-    public let perMatch: Int
-    public let startsNeeded: Double
+    public let perMatch: Int?
+    public let startsNeeded: Double?
     public let expectedStarts: Double
-    public let monthly: Int
+    public let monthly: Int?
 }
 
 /// A tier and its leagues that pass for him, England's first, then the file's order.
@@ -113,6 +132,8 @@ public enum StayReason: Equatable, Sendable {
     case noTierReaches
     /// Every league where he would start is below his established level.
     case belowEstablished
+    /// Judged on playing time, and no listed league is in the tiers where he would start.
+    case noLeagueListed
 }
 
 public struct LoanOutAdvice: Equatable, Sendable {
@@ -135,6 +156,7 @@ public struct LoanOutAdvice: Equatable, Sendable {
     public let establishedUnlisted: String?
     public let renewFirst: Bool
     public let stayReason: StayReason?
+    public let judgement: LoanJudgement
     public let basis: Evidence
 }
 
@@ -248,6 +270,7 @@ public enum LoanOut {
         let projected = prospect.couldPassFirstAt
         let englandOnly = projected != nil && homeGrown != .yes
 
+        let judgement = judgement(growth: prospect.nextSeasonGrowth, rules: rules)
         let tiers = rules.tiers.value
         let comfortable = MatchPoints.comfortableTier(ability: player.currentAbility, rules: tiers)
         let last = tiers.tierMinimumLevel.count
@@ -259,8 +282,17 @@ public enum LoanOut {
             return allowed.filter { $0.nation == "England" } + allowed.filter { $0.nation != "England" }
         }
         func option(_ tier: Int) -> TierOption? {
-            let passing = leagues(in: tier).compactMap {
-                leagueOption($0, tier: tier, established: established?.level, staying: staying, rules: rules)
+            let passing: [LeagueOption] = switch judgement {
+            case .matchPoints:
+                leagues(in: tier).compactMap {
+                    leagueOption($0, tier: tier, established: established?.level, staying: staying, rules: rules)
+                }
+            case .playingTime:
+                // Every league where he would start: neither his established level nor the points count.
+                leagues(in: tier).map {
+                    LeagueOption(league: $0, perMatch: nil, startsNeeded: nil,
+                                 expectedStarts: MatchPoints.expectedStarts(league: $0, rules: rules), monthly: nil)
+                }
             }
             return passing.isEmpty ? nil : TierOption(tier: tier, options: passing)
         }
@@ -272,7 +304,9 @@ public enum LoanOut {
         var stayReason: StayReason?
         if !loanHimOut {
             let candidateLeagues = candidates.flatMap(leagues(in:))
-            if staying.floorBand != nil {
+            if case .playingTime = judgement {
+                stayReason = .noLeagueListed
+            } else if staying.floorBand != nil {
                 stayReason = .floorAtLeast(band: staying.band)
             } else if let level = established?.level, candidateLeagues.allSatisfy({ $0.level < level }) {
                 stayReason = .belowEstablished
@@ -289,9 +323,14 @@ public enum LoanOut {
             englandOnly: englandOnly, projectedFirstAt: englandOnly ? projected : nil, homeGrown: homeGrown,
             staying: staying, established: established, establishedUnlisted: establishedUnlisted,
             renewFirst: loanHimOut && (player.monthsLeft.map { $0 <= renewAtMonthsOrFewer } ?? true),
-            stayReason: stayReason,
+            stayReason: stayReason, judgement: judgement,
             basis: Evidence.weakest(rules.all.map(\.evidence))!)
         return .advice(advice)
+    }
+
+    /// On match points when his growth over the next season reaches `developingGrowthFrom`, on playing time under it.
+    public static func judgement(growth: Double, rules: LoanOutRules) -> LoanJudgement {
+        growth >= rules.developingGrowthFrom.value ? .matchPoints(growth: growth) : .playingTime(growth: growth)
     }
 
     /// The month's points if he stays: the floor on the youth path, else his full games.

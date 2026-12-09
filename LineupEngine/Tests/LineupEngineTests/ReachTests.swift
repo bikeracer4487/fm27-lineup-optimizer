@@ -43,6 +43,16 @@ import Testing
         #expect(try estimate(age: 26).bySeason.count == 2)
     }
 
+    /// The Loans advice's "likely to keep developing" reads the first coming season's step, capped as `bySeason` is.
+    @Test func nextSeasonGrowthIsTheFirstSeasonsStep() throws {
+        let young = try estimate(age: 19)
+        #expect(young.nextSeasonGrowth == young.bySeason[1] - young.bySeason[0])
+        #expect(abs(young.nextSeasonGrowth - 14) < 1e-9)
+        let capped = try estimate(age: 19, ability: 100, potential: 102)
+        #expect(abs(capped.nextSeasonGrowth - 2) < 1e-9)
+        #expect(try estimate(age: 27).nextSeasonGrowth == 0)
+    }
+
     @Test func growthFallsLaterOnlyWhenALaterSeasonsStepIsLower() throws {
         // 18 a season to 18, 14 to 20, 12 to 26: a later season grows less up to 20, the same from 21 on.
         for age in [16, 18, 19, 20] {
