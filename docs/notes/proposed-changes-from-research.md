@@ -572,3 +572,23 @@ The research is in `docs/Research/fm27-individual-training-focuses-and-roles.md`
 **P37. Tell the three wordings apart (not built; the owner chose not to on 5 December 2026).**
 - **Evidence:** a loose split (ceiling, no progress lately, no longer a weakness) fits the reports, unproven.
 - **Change:** Change focus would ask which wording the staff used, to gather evidence in the save. Held.
+
+## From the owner's 2030/31 loans and the research on loan playing time (9 December 2026)
+
+**Sources:** `docs/Research/fm27-loan-playing-time-in-the-save.md` (L3: the 45 loans out of 2030/31, from the owner's loan-report screenshots and the app's kept imports; measured in the save) and `docs/Research/fm27-loans-playing-time-development-value.md` (L4: the owner's forum research of 9 December 2026; nothing found showing the AI selects by the agreed status; FM27 code-reading on value). The owner's account of the same day: a loan club sometimes leaves an Important Player on 80–100% of his wage unplayed; raising it with their manager may not work; a recall can wait for the next window, which mid-season is 1 January. Nothing here is built or decided. P38 to P40 continue the numbers above.
+
+**P38. Keep asking for Regular Starter (no change proposed).**
+- **Now:** for his development the Loans tab asks a starting place, Regular Starter (First-Choice Goalkeeper for a goalkeeper).
+- **Evidence (L3):** Important Player gave a median of 4.0 starts a month over 9 loans, Regular Starter 4.1 over 25; 1 of 9 and 3 of 25 fell under 3 a month. Fringe Player gave under one a month in 4 of 6 loans.
+- **Change:** none. Whether the tab should say that Important Player bought no more starts in this save is the owner's call.
+
+**P39. Caution when two of the owner's loanees share a loan club and a position (not built, not decided).**
+- **Evidence (L3):** at Crawley two of the owner's forwards, both Important Player for the season, got 30 starts and 14; at Belper two wingers of the same ability got 29 of 29 and 3 (Regular Starter against Fringe Player). L4 ranks depth at his position as the strongest guess at what decides starts. Single cases, and the only two in the season where his loanees shared a club and a position.
+- **Change:** the running loans' lines would say when another of the owner's loanees is at the same club with a position in common (both are in the imports: the loan club and the pasted positions). Not a block: the owner may want it.
+- **Open:** whether a shared club with different positions (Barrow, Wealdstone, Eastbourne Borough, Grimsby, Swindon, Solihull Moors in 2030/31) is worth a line; of those, only the January loanee at Swindon fell under 3 starts a month (2.7).
+
+**P40. Say when a recall can happen (not built, not decided).**
+- **Now:** a loan behind its starts reads "Raise his playing time with their manager, or recall him if the loan allows it."
+- **Evidence:** the owner's FM27 observation (9 December 2026): a recall can be made only in a transfer window, so a loan going wrong in the autumn can be ended only from 1 January. L4: FM27's parent-club managers are "slightly more lenient" about recalls (Sports Interactive); one 2030/31 loan (King's Lynn, from March) had no recall clause and gave no appearance.
+- **Change:** the behind line would name the next window ("recall him when the window opens on 1 January") and, in the weeks before it, say whether he is behind enough to recall. Whether a window opening in summer applies to a loan ending 30 June needs checking in the game.
+- **Open:** the windows' dates in the owner's league (1 January is the owner's account; its close is not recorded), and whether the January check should allow for a slow start (one January loanee in L3 had one start in two months, then eight in seven weeks).
