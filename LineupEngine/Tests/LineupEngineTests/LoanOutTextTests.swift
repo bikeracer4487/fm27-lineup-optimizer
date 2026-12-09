@@ -23,10 +23,12 @@ import Testing
             LeagueOption(league: below, perMatch: 36, startsNeeded: 125.0 / 36, expectedStarts: 3.68, monthly: 132)])
         #expect(AdvisorText.loanTierLine(seven)
             == "Tier 7 · below the National League (National League North or South, or the like abroad)")
-        #expect(AdvisorText.loanStartsLine(tier.options[0])
+        #expect(AdvisorText.loanStartsLine(startsNeeded: 125.0 / 38, expectedStarts: 3.68)
             == "He needs about 3.3 starts a month; a regular starter there gets about 3.7.")
-        #expect(AdvisorText.loanMonthlyLine(tier.options[0], tier: 6)
+        #expect(AdvisorText.loanMonthlyLine(monthly: 139, tier: 6)
             == "On loan at Tier 6 as a regular starter: about 139 points a month.")
+        let playing = LeagueOption(league: two, perMatch: nil, startsNeeded: nil, expectedStarts: 3.68, monthly: nil)
+        #expect(AdvisorText.loanRegularStartsLine(playing) == "A regular starter there gets about 3.7 starts a month.")
     }
 
     @Test func theFixedLines() {
@@ -136,6 +138,7 @@ import Testing
         let lines = AdvisorText.loanLines(try advice(), rules: .fm27, monthsOrFewer: 12)
         #expect(lines == [
             "Loan him out to develop him: abroad allowed",
+            "Judged on match points: his growth over the next season is estimated at 10.0, 5 or more.",
             "Optimal tier: Tier 6 · Sky Bet League Two, Enterprise National League",
             "Regular Starter or better, with a recall clause",
             "He needs about 3.3 starts a month; a regular starter there gets about 3.7.",
@@ -164,6 +167,7 @@ import Testing
         let lines = AdvisorText.loanLines(try advice(entry: LoanOutEntry(establishedLeague: "Sky Bet League One")),
                                           rules: .fm27, monthsOrFewer: 12)
         #expect(lines == [
+            "Judged on match points: his growth over the next season is estimated at 10.0, 5 or more.",
             "Staying here: about 6 full games a season, about 15 points a month.",
             "Every league where he would start is below Sky Bet League One, where he is established; a match there "
                 + "is worth about half.",
@@ -171,6 +175,59 @@ import Testing
         let unlisted = AdvisorText.loanLines(try advice(entry: LoanOutEntry(establishedLeague: "Vanarama North")),
                                              rules: .fm27, monthsOrFewer: 12)
         #expect(unlisted.last == "Vanarama North is no longer in the list of leagues, so it is not used.")
+    }
+
+    // MARK: Judged on match points or playing time
+
+    @Test func theJudgementLinesWords() {
+        #expect(AdvisorText.loanJudgementLine(.matchPoints(growth: 8), threshold: 5)
+            == "Judged on match points: his growth over the next season is estimated at 8.0, 5 or more.")
+        #expect(AdvisorText.loanJudgementLine(.playingTime(growth: 3.2), threshold: 5)
+            == "Judged on playing time: his growth over the next season is estimated at 3.2, under 5, so match points "
+                + "and the level he is established at do not count.")
+        #expect(AdvisorText.loanJudgementLine(.playingTime(growth: 3.2), threshold: 4.5)
+            == "Judged on playing time: his growth over the next season is estimated at 3.2, under 4.5, so match "
+                + "points and the level he is established at do not count.")
+    }
+
+    @Test func aPlayingTimeRowsLines() throws {
+        let growth = LoanOutProspect(worthDeveloping: true, couldPassFirstAt: nil, nextSeasonGrowth: 3.2)
+        let advice = try advice(prospect: growth, entry: LoanOutEntry(establishedLeague: "Sky Bet League One"))
+        let optimal = try #require(advice.optimal)
+        let lines = AdvisorText.loanLines(advice, rules: .fm27, monthsOrFewer: 12)
+        #expect(lines == [
+            "Loan him out to develop him: abroad allowed",
+            "Judged on playing time: his growth over the next season is estimated at 3.2, under 5, so match points "
+                + "and the level he is established at do not count.",
+            "Optimal tier: " + AdvisorText.loanTierLine(optimal),
+            "Regular Starter or better, with a recall clause",
+            "A regular starter there gets about 3.7 starts a month.",
+            "Minimum tier: Tier 7 · below the National League (National League North or South, or the like abroad)",
+            "A regular starter there gets about 3.7 starts a month.",
+            "A stretch: Tier 5, if a club there will start him.",
+        ])
+    }
+
+    @Test func aPlayingTimeRowWithNoLeagueStays() throws {
+        var player = Player.fixture(name: "Lad", squad: .u21, age: 19, attributes: [.professionalism: 10],
+                                    currentAbility: 150, potentialAbility: 180)
+        player.monthsLeft = 24
+        guard case .advice(let advice) = try LoanOut.placement(
+            for: player, prospect: LoanOutProspect(worthDeveloping: true, couldPassFirstAt: nil, nextSeasonGrowth: 2),
+            gettingMatches: false, firstChoiceAt: nil, neededAt: nil,
+            inputs: LoanOutInputs(entries: [:], leagues: .empty, clubLeague: nil), asOf: Day(year: 2030, month: 12, day: 1)!,
+            rules: .fm27, renewAtMonthsOrFewer: 12) else { throw CancellationError() }
+        #expect(AdvisorText.loanLines(advice, rules: .fm27, monthsOrFewer: 12) == [
+            "Judged on playing time: his growth over the next season is estimated at 2.0, under 5, so match points "
+                + "and the level he is established at do not count.",
+            "No league in the list is in the tiers where he would start.",
+        ])
+    }
+
+    @Test func aCheckShowsItsJudgementSecond() {
+        let lines = AdvisorText.loanCheckLines(check(.onCourse, starts: 12), rules: .fm27)
+        #expect(lines.count >= 2)
+        #expect(lines[1] == "Judged on match points: his growth over the next season is estimated at 10.0, 5 or more.")
     }
 
 }
