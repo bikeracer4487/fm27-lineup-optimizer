@@ -1,0 +1,258 @@
+/// Which development a figure measures: the change in current ability, or in the sum of the 62 attributes.
+public enum LoanRecordMeasure: Sendable { case ability, attributes }
+
+/// One measure over a row's loan months: their count and players, the mean change a month, and against it the mean
+/// baseline (home months of the same group) and the mean difference, both over the months whose group has a baseline.
+public struct LoanRecordFigure: Equatable, Sendable {
+    public let months: Int
+    public let players: Int
+    public let change: Double
+    public let baseline: Double?
+    public let monthsWithBaseline: Int
+    public let difference: Double?
+
+    public init(months: Int, players: Int, change: Double, baseline: Double?, monthsWithBaseline: Int,
+                difference: Double?) {
+        self.months = months; self.players = players; self.change = change; self.baseline = baseline
+        self.monthsWithBaseline = monthsWithBaseline; self.difference = difference
+    }
+}
+
+/// A playing-time band of a loan month's starts.
+public enum LoanRecordBand: Sendable { case none, some, regular }
+
+/// What a row of the record gathers: the loan months in one league, at a club whose league is not set for the season,
+/// in one playing-time band, or whose starts are not known.
+public enum LoanRecordRowKey: Hashable, Sendable {
+    case league(String)
+    case leagueNotSet
+    case playingTime(LoanRecordBand)
+    case startsNotKnown
+}
+
+public struct LoanRecordRow: Equatable, Sendable {
+    public let key: LoanRecordRowKey
+    public let ability: LoanRecordFigure
+    public let attributes: LoanRecordFigure
+
+    public init(key: LoanRecordRowKey, ability: LoanRecordFigure, attributes: LoanRecordFigure) {
+        self.key = key; self.ability = ability; self.attributes = attributes
+    }
+
+    public func figure(_ measure: LoanRecordMeasure) -> LoanRecordFigure {
+        switch measure {
+        case .ability: ability
+        case .attributes: attributes
+        }
+    }
+}
+
+/// A club in a season that the readings show a player on loan at, with its league for the season when set, the first
+/// and last days he was read there, and how many players were.
+public struct ClubSeasonLine: Equatable, Sendable {
+    public let clubSeason: ClubSeason
+    public let league: String?
+    public let firstDay: Day
+    public let lastDay: Day
+    public let players: Int
+
+    public init(clubSeason: ClubSeason, league: String?, firstDay: Day, lastDay: Day, players: Int) {
+        self.clubSeason = clubSeason; self.league = league; self.firstDay = firstDay; self.lastDay = lastDay
+        self.players = players
+    }
+}
+
+/// One of a player's months, with its loan club's league (nil at home or when not set) and, for a loan month whose
+/// group has one, the home baselines it is measured against.
+public struct LoanRecordMonthLine: Equatable, Sendable {
+    public let month: LoanRecordMonth
+    public let league: String?
+    public let abilityBaseline: Double?
+    public let attributeBaseline: Double?
+
+    public init(month: LoanRecordMonth, league: String?, abilityBaseline: Double?, attributeBaseline: Double?) {
+        self.month = month; self.league = league; self.abilityBaseline = abilityBaseline
+        self.attributeBaseline = attributeBaseline
+    }
+}
+
+/// A player with a loan month, and every month of his, in time order.
+public struct LoanRecordPlayer: Equatable, Sendable {
+    public let player: PlayerID
+    public let name: String
+    public let months: [LoanRecordMonthLine]
+
+    public init(player: PlayerID, name: String, months: [LoanRecordMonthLine]) {
+        self.player = player; self.name = name; self.months = months
+    }
+}
+
+/// The Loan record: how players developed on loan, by league and by playing time, against home months of the same group.
+public struct LoanRecordReport: Equatable, Sendable {
+    public let imports: Int
+    public let firstDay: Day?
+    public let lastDay: Day?
+    public let loanMonths: Int
+    public let homeMonths: Int
+    /// By the league's level, highest first, then name; "league not set" last. Only leagues with loan months.
+    public let byLeague: [LoanRecordRow]
+    /// Regular, some, none, then starts not known; only bands with loan months.
+    public let byPlayingTime: [LoanRecordRow]
+    /// Every club and season a player was read on loan at, by season, then club.
+    public let clubSeasons: [ClubSeasonLine]
+    /// Players with a loan month, by name.
+    public let players: [LoanRecordPlayer]
+
+    public init(imports: Int, firstDay: Day?, lastDay: Day?, loanMonths: Int, homeMonths: Int,
+                byLeague: [LoanRecordRow], byPlayingTime: [LoanRecordRow], clubSeasons: [ClubSeasonLine],
+                players: [LoanRecordPlayer]) {
+        self.imports = imports; self.firstDay = firstDay; self.lastDay = lastDay; self.loanMonths = loanMonths
+        self.homeMonths = homeMonths; self.byLeague = byLeague; self.byPlayingTime = byPlayingTime
+        self.clubSeasons = clubSeasons; self.players = players
+    }
+}
+
+extension LoanRecord {
+    /// The group a month's home baseline comes from: its age band, room band and part of the season.
+    struct Group: Hashable {
+        let age: Int
+        let room: Int
+        let offSeason: Bool
+    }
+
+    /// Age at the start up to each of `ageBandsUpTo` in turn, then every age above the last; room at the start from the
+    /// highest of `roomBandsFrom` it reaches, a room under the first (a player above his potential) in the first; off
+    /// season when the month's own calendar month (its end) is one of `offSeasonMonths`.
+    static func group(of month: LoanRecordMonth, rules: LoanRecordRules) -> Group {
+        Group(age: rules.ageBandsUpTo.firstIndex { month.age <= $0 } ?? rules.ageBandsUpTo.count,
+              room: rules.roomBandsFrom.lastIndex { month.room >= $0 } ?? 0,
+              offSeason: rules.offSeasonMonths.contains(month.month))
+    }
+
+    /// The playing-time row of a loan month's starts.
+    static func playingTime(of starts: Int?, rules: LoanRecordRules) -> LoanRecordRowKey {
+        guard let starts else { return .startsNotKnown }
+        if starts >= rules.regularStartsFrom { return .playingTime(.regular) }
+        if starts >= rules.someStartsFrom { return .playingTime(.some) }
+        return .playingTime(.none)
+    }
+
+    /// The record from the readings (`readings(from:ownClub:parameters:)`) of `imports` kept imports. Each group's
+    /// baseline is the mean change of its home months, when it has `minimumHomeMonths` or more. A loan month counts
+    /// in its club's league for the season (`clubLeagues`), or in "league not set" when it has none; and in its
+    /// playing-time band. Sums run by player key, then month.
+    public static func report(readings: [LoanRecordReading], imports: Int, clubLeagues: [ClubSeason: String],
+                              leagues: LoanLeagueCatalog, rules: LoanRecordRules) -> LoanRecordReport {
+        let months = months(from: readings)
+
+        var sums: [Group: (months: Int, ability: Int, attributes: Int)] = [:]
+        for month in months {
+            guard case .home = month.situation else { continue }
+            let group = group(of: month, rules: rules)
+            let held = sums[group] ?? (0, 0, 0)
+            sums[group] = (held.months + 1, held.ability + month.abilityChange, held.attributes + month.attributeChange)
+        }
+        func baselines(_ month: LoanRecordMonth) -> (ability: Double, attributes: Double)? {
+            guard let sum = sums[group(of: month, rules: rules)], sum.months >= rules.minimumHomeMonths else {
+                return nil
+            }
+            return (Double(sum.ability) / Double(sum.months), Double(sum.attributes) / Double(sum.months))
+        }
+
+        var lines: [LoanRecordMonthLine] = []
+        var rows: [LoanRecordRowKey: [LoanRecordMonthLine]] = [:]
+        var loanMonths = 0
+        for month in months {
+            guard case .onLoan(let clubSeason) = month.situation else {
+                lines.append(LoanRecordMonthLine(month: month, league: nil, abilityBaseline: nil,
+                                                 attributeBaseline: nil))
+                continue
+            }
+            loanMonths += 1
+            let league = clubLeagues[clubSeason]
+            let baseline = baselines(month)
+            let line = LoanRecordMonthLine(month: month, league: league, abilityBaseline: baseline?.ability,
+                                           attributeBaseline: baseline?.attributes)
+            lines.append(line)
+            rows[league.map { .league($0) } ?? .leagueNotSet, default: []].append(line)
+            rows[playingTime(of: month.starts, rules: rules), default: []].append(line)
+        }
+
+        func row(_ key: LoanRecordRowKey) -> LoanRecordRow? {
+            guard let gathered = rows[key] else { return nil }
+            return LoanRecordRow(key: key,
+                                 ability: figure(gathered, \.month.abilityChange, \.abilityBaseline),
+                                 attributes: figure(gathered, \.month.attributeChange, \.attributeBaseline))
+        }
+        let named = rows.keys.compactMap { key -> (name: String, level: Int)? in
+            guard case .league(let name) = key else { return nil }
+            // A name the table does not hold (it was renamed or removed) sorts below every league it holds.
+            return (name, leagues.league(named: name)?.level ?? 0)
+        }.sorted { $0.level != $1.level ? $0.level > $1.level : $0.name < $1.name }
+        let byLeague = (named.map { LoanRecordRowKey.league($0.name) } + [.leagueNotSet]).compactMap(row)
+        let byPlayingTime = ([.playingTime(.regular), .playingTime(.some), .playingTime(.none), .startsNotKnown]
+                             as [LoanRecordRowKey]).compactMap(row)
+
+        var players: [LoanRecordPlayer] = []
+        var start = lines.startIndex
+        while start < lines.endIndex {
+            let player = lines[start].month.player
+            let end = lines[start...].firstIndex { $0.month.player != player } ?? lines.endIndex
+            let own = Array(lines[start..<end])
+            if own.contains(where: { if case .onLoan = $0.month.situation { true } else { false } }) {
+                players.append(LoanRecordPlayer(player: player, name: own.last!.month.name, months: own))
+            }
+            start = end
+        }
+        players.sort { $0.name != $1.name ? $0.name < $1.name : $0.player.key < $1.player.key }
+
+        return LoanRecordReport(
+            imports: imports, firstDay: readings.map(\.day).min(), lastDay: readings.map(\.day).max(),
+            loanMonths: loanMonths, homeMonths: months.count - loanMonths, byLeague: byLeague,
+            byPlayingTime: byPlayingTime, clubSeasons: clubSeasonLines(readings, clubLeagues: clubLeagues),
+            players: players)
+    }
+
+    /// A row's figure for one measure, summed in the lines' order.
+    private static func figure(_ lines: [LoanRecordMonthLine], _ change: KeyPath<LoanRecordMonthLine, Int>,
+                               _ baseline: KeyPath<LoanRecordMonthLine, Double?>) -> LoanRecordFigure {
+        var total = 0, compared = 0
+        var baselines = 0.0, differences = 0.0
+        var players: Set<PlayerID> = []
+        for line in lines {
+            total += line[keyPath: change]
+            players.insert(line.month.player)
+            if let base = line[keyPath: baseline] {
+                compared += 1
+                baselines += base
+                differences += Double(line[keyPath: change]) - base
+            }
+        }
+        return LoanRecordFigure(
+            months: lines.count, players: players.count, change: Double(total) / Double(lines.count),
+            baseline: compared == 0 ? nil : baselines / Double(compared), monthsWithBaseline: compared,
+            difference: compared == 0 ? nil : differences / Double(compared))
+    }
+
+    /// Every club and season a reading shows a player on loan at, by season, then club.
+    private static func clubSeasonLines(_ readings: [LoanRecordReading],
+                                        clubLeagues: [ClubSeason: String]) -> [ClubSeasonLine] {
+        var seen: [ClubSeason: (first: Day, last: Day, players: Set<PlayerID>)] = [:]
+        for reading in readings {
+            guard case .onLoan(let clubSeason) = situation(of: reading) else { continue }
+            if var held = seen[clubSeason] {
+                held.first = min(held.first, reading.day)
+                held.last = max(held.last, reading.day)
+                held.players.insert(reading.player)
+                seen[clubSeason] = held
+            } else {
+                seen[clubSeason] = (reading.day, reading.day, [reading.player])
+            }
+        }
+        return seen.keys.sorted().map { clubSeason in
+            let held = seen[clubSeason]!
+            return ClubSeasonLine(clubSeason: clubSeason, league: clubLeagues[clubSeason], firstDay: held.first,
+                                  lastDay: held.last, players: held.players.count)
+        }
+    }
+}

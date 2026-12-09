@@ -1,0 +1,79 @@
+/// The Loan record's words: its heading, the names of its rows, its figures and each month's line.
+extension AdvisorText {
+    /// "From 381 imports, 26 Jan 2030 to 2 Jul 2031. 412 loan months and 1,108 home months counted."
+    public static func loanRecordHeading(_ report: LoanRecordReport) -> String {
+        guard let first = report.firstDay, let last = report.lastDay else {
+            return report.imports == 0
+                ? "No imports are kept yet: each import from now on is counted."
+                : "From \(counted(report.imports, "import")), with no player of the club's own in them."
+        }
+        let span = first == last ? "on \(fullDay(first))" : "\(fullDay(first)) to \(fullDay(last))"
+        return "From \(counted(report.imports, "import")), \(span). \(counted(report.loanMonths, "loan month")) and "
+            + "\(counted(report.homeMonths, "home month")) counted."
+    }
+
+    /// "Sky Bet League One", "League not set", "Regular (3 or more starts a month)", "Some (1 to 2)", "None", "Starts
+    /// not known". The bands are named from `rules`, the engine's own by default.
+    public static func loanRecordRowName(_ key: LoanRecordRowKey,
+                                         rules: LoanRecordRules = LoanOutRules.fm27.record.value) -> String {
+        switch key {
+        case .league(let name): return name
+        case .leagueNotSet: return "League not set"
+        case .startsNotKnown: return "Starts not known"
+        case .playingTime(let band):
+            switch band {
+            case .regular: return "Regular (\(rules.regularStartsFrom) or more starts a month)"
+            case .some:
+                let top = rules.regularStartsFrom - 1
+                return top == rules.someStartsFrom
+                    ? "Some (\(rules.someStartsFrom))" : "Some (\(rules.someStartsFrom) to \(top))"
+            case .none: return "None"
+            }
+        }
+    }
+
+    /// A change a month, signed, to one decimal: "+0.9", "−0.2" (a true minus, U+2212), "0.0" for anything that rounds
+    /// to nothing.
+    public static func loanRecordFigure(_ value: Double) -> String {
+        let tenths = Int((value * 10).rounded())
+        let digits = "\(tenths.magnitude / 10).\(tenths.magnitude % 10)"
+        return tenths > 0 ? "+\(digits)" : tenths < 0 ? "\u{2212}\(digits)" : digits
+    }
+
+    /// The note on a loan month, or a row, with no home baseline.
+    public static let loanRecordNoBaseline = "No home months of his age and room to compare with yet."
+
+    /// The note on the "League not set" row.
+    public static let loanRecordLeagueNotSet = "Set this club's league for the season below to count these months."
+
+    /// "Sep 2030 · Barnet (Sky Bet League One) · 4 starts · +1 ability · +3 attributes · at home +0.5 · reach +0.8"; a
+    /// home month "Sep 2030 · at home (U21s) · 2 starts · +1 ability · +3 attributes". A changed potential is said last.
+    public static func loanRecordMonthLine(_ line: LoanRecordMonthLine) -> String {
+        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        let month = line.month
+        var parts = ["\(months[month.month - 1]) \(month.year)"]
+        switch month.situation {
+        case .onLoan(let clubSeason): parts.append("\(clubSeason.club) (\(line.league ?? "league not set"))")
+        case .home(let squad): parts.append("at home (\(name(squad)))")
+        }
+        parts.append(month.starts.map { counted($0, "start") } ?? "starts not known")
+        parts.append("\(change(month.abilityChange)) ability")
+        parts.append("\(change(month.attributeChange)) \(month.attributeChange.magnitude == 1 ? "attribute" : "attributes")")
+        if case .onLoan = month.situation {
+            parts.append("at home \(line.abilityBaseline.map(loanRecordFigure) ?? "not known")")
+            parts.append("reach \(loanRecordFigure(month.reachPerMonth))")
+        }
+        if month.potentialChanged { parts.append("potential changed") }
+        return parts.joined(separator: " · ")
+    }
+
+    /// "+1", "0", "−2" (a true minus, U+2212).
+    private static func change(_ value: Int) -> String {
+        value > 0 ? "+\(value)" : signedNumber(value)
+    }
+
+    /// "1 import", "1,108 home months".
+    private static func counted(_ count: Int, _ noun: String) -> String {
+        "\(Display.money(count, symbol: "")) \(noun)\(count == 1 ? "" : "s")"
+    }
+}
