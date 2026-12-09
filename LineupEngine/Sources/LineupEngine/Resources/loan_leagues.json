@@ -3,290 +3,308 @@
     {
       "name": "Premier League",
       "nation": "England",
-      "reputation": 187,
+      "reputation": 190,
       "gamesPerSeason": 38,
       "monthsPerSeason": 10,
-      "evidence": "carriedOverFM26",
-      "source": "FM26 database (fmplayer.net, sortitoutsi), via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
     },
     {
       "name": "Sky Bet Championship",
       "nation": "England",
-      "reputation": 135,
+      "reputation": 136,
       "gamesPerSeason": 46,
       "monthsPerSeason": 10,
-      "evidence": "carriedOverFM26",
-      "source": "FM26 database (fmplayer.net, sortitoutsi), via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
     },
     {
       "name": "Sky Bet League One",
       "nation": "England",
-      "reputation": 107,
+      "reputation": 110,
       "gamesPerSeason": 46,
       "monthsPerSeason": 10,
-      "evidence": "carriedOverFM26",
-      "source": "FM26 database (fmplayer.net, sortitoutsi), via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
     },
     {
       "name": "Sky Bet League Two",
       "nation": "England",
-      "reputation": 86,
+      "reputation": 89,
       "gamesPerSeason": 46,
       "monthsPerSeason": 10,
-      "evidence": "carriedOverFM26",
-      "source": "FM26 database (fmplayer.net, sortitoutsi), via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
     },
     {
-      "name": "Enterprise National League",
+      "name": "Enterprise National",
       "nation": "England",
-      "reputation": 72,
+      "reputation": 79,
       "gamesPerSeason": 46,
       "monthsPerSeason": 10,
-      "evidence": "carriedOverFM26",
-      "source": "FM26 database (fmplayer.net, sortitoutsi), via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
     },
     {
-      "name": "Enterprise National League North",
+      "name": "Enterprise North",
       "nation": "England",
-      "reputation": 60,
+      "reputation": 63,
       "gamesPerSeason": 46,
       "monthsPerSeason": 10,
-      "evidence": "derived",
-      "source": "no FM26 or FM27 figure found (docs/Research/fm27-league-level-minutes-and-development.md); 60 as the Tier 7 entry that stands for them"
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
     },
     {
-      "name": "Enterprise National League South",
+      "name": "Enterprise South",
       "nation": "England",
-      "reputation": 60,
+      "reputation": 63,
       "gamesPerSeason": 46,
       "monthsPerSeason": 10,
-      "evidence": "derived",
-      "source": "no FM26 or FM27 figure found (docs/Research/fm27-league-level-minutes-and-development.md); 60 as the Tier 7 entry that stands for them"
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
     },
     {
-      "name": "below the National League North and South",
+      "name": "Below Enterprise North/South",
       "nation": "England",
-      "reputation": 50,
+      "reputation": 49,
       "gamesPerSeason": 46,
       "monthsPerSeason": 10,
-      "evidence": "derived",
-      "source": "no FM26 or FM27 figure found (docs/Research/fm27-league-level-minutes-and-development.md); one step below the North and South"
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); Regional Premier Divs' 49, the higher of the two unsimulated regional levels; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
     },
     {
-      "name": "William Hill League One",
-      "nation": "Scotland",
-      "reputation": 60,
-      "gamesPerSeason": 36,
-      "monthsPerSeason": 9,
-      "evidence": "derived",
-      "source": "no FM26 or FM27 figure found; placed with the National League North and South, as the owner's loans to Scotland's third tier sit (the owner, 9 December 2026); games and months are the league's 2025/26 format"
-    },
-    {
-      "name": "William Hill League Two",
-      "nation": "Scotland",
-      "reputation": 50,
-      "gamesPerSeason": 36,
-      "monthsPerSeason": 9,
-      "evidence": "derived",
-      "source": "no FM26 or FM27 figure found; one step below William Hill League One (the owner, 9 December 2026); games and months are the league's 2025/26 format"
+      "name": "First Division (Spain)",
+      "nation": "Spain",
+      "reputation": 182,
+      "gamesPerSeason": 38,
+      "monthsPerSeason": 10,
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
     },
     {
       "name": "Serie A",
       "nation": "Italy",
-      "reputation": 180,
+      "reputation": 181,
       "gamesPerSeason": 38,
       "monthsPerSeason": 10,
-      "evidence": "carriedOverFM26",
-      "source": "FM26 database (fmplayer.net, sortitoutsi), via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
-    },
-    {
-      "name": "LaLiga",
-      "nation": "Spain",
-      "reputation": 178,
-      "gamesPerSeason": 38,
-      "monthsPerSeason": 10,
-      "evidence": "carriedOverFM26",
-      "source": "FM26 database (fmplayer.net, sortitoutsi), via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
     },
     {
       "name": "Bundesliga",
       "nation": "Germany",
-      "reputation": 174,
+      "reputation": 178,
       "gamesPerSeason": 34,
       "monthsPerSeason": 10,
-      "evidence": "carriedOverFM26",
-      "source": "FM26 database (fmplayer.net, sortitoutsi), via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+    },
+    {
+      "name": "Ligue 1 McDonald's",
+      "nation": "France",
+      "reputation": 173,
+      "gamesPerSeason": 34,
+      "monthsPerSeason": 10,
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+    },
+    {
+      "name": "Premier League (Portugal)",
+      "nation": "Portugal",
+      "reputation": 168,
+      "gamesPerSeason": 34,
+      "monthsPerSeason": 10,
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
     },
     {
       "name": "Eredivisie",
       "nation": "Netherlands",
-      "reputation": 164,
+      "reputation": 162,
       "gamesPerSeason": 34,
       "monthsPerSeason": 10,
-      "evidence": "carriedOverFM26",
-      "source": "FM26 database (fmplayer.net, sortitoutsi), via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
     },
     {
-      "name": "Ligue 1",
-      "nation": "France",
-      "reputation": 161,
-      "gamesPerSeason": 34,
-      "monthsPerSeason": 10,
-      "evidence": "carriedOverFM26",
-      "source": "FM26 database (fmplayer.net, sortitoutsi), via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
-    },
-    {
-      "name": "Liga Portugal",
-      "nation": "Portugal",
-      "reputation": 161,
-      "gamesPerSeason": 34,
-      "monthsPerSeason": 10,
-      "evidence": "carriedOverFM26",
-      "source": "FM26 database (fmplayer.net, sortitoutsi), via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
-    },
-    {
-      "name": "Ekstraklasa",
-      "nation": "Poland",
-      "reputation": 150,
-      "gamesPerSeason": 34,
-      "monthsPerSeason": 10,
-      "evidence": "derived",
-      "source": "footballmanagerblog's FM27 reputation /99 x 2, this project's conversion, via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
-    },
-    {
-      "name": "Süper Lig",
-      "nation": "Türkiye",
-      "reputation": 148,
-      "gamesPerSeason": 38,
-      "monthsPerSeason": 10,
-      "evidence": "carriedOverFM26",
-      "source": "FM26 database (fmplayer.net, sortitoutsi), via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
-    },
-    {
-      "name": "Belgian Pro League",
+      "name": "Jupiler Pro League",
       "nation": "Belgium",
-      "reputation": 147,
+      "reputation": 160,
       "gamesPerSeason": 30,
       "monthsPerSeason": 10,
-      "evidence": "carriedOverFM26",
-      "source": "FM26 database (fmplayer.net, sortitoutsi), via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
     },
     {
-      "name": "Eliteserien",
-      "nation": "Norway",
-      "reputation": 146,
-      "gamesPerSeason": 30,
-      "monthsPerSeason": 8,
-      "evidence": "derived",
-      "source": "footballmanagerblog's FM27 reputation /99 x 2, this project's conversion, via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
-    },
-    {
-      "name": "Danish Superliga",
-      "nation": "Denmark",
-      "reputation": 146,
-      "gamesPerSeason": 32,
-      "monthsPerSeason": 10,
-      "evidence": "derived",
-      "source": "footballmanagerblog's FM27 reputation /99 x 2, this project's conversion, via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
-    },
-    {
-      "name": "Swiss Super League",
-      "nation": "Switzerland",
-      "reputation": 140,
+      "name": "Super League (Türkiye)",
+      "nation": "Türkiye",
+      "reputation": 159,
       "gamesPerSeason": 38,
       "monthsPerSeason": 10,
-      "evidence": "derived",
-      "source": "footballmanagerblog's FM27 reputation /99 x 2, this project's conversion, via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
     },
     {
-      "name": "Austrian Bundesliga",
-      "nation": "Austria",
-      "reputation": 138,
-      "gamesPerSeason": 32,
-      "monthsPerSeason": 10,
-      "evidence": "derived",
-      "source": "footballmanagerblog's FM27 reputation /99 x 2, this project's conversion, via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
-    },
-    {
-      "name": "Scottish Premiership",
+      "name": "William Hill Premiership",
       "nation": "Scotland",
-      "reputation": 136,
+      "reputation": 150,
       "gamesPerSeason": 38,
       "monthsPerSeason": 10,
-      "evidence": "derived",
-      "source": "footballmanagerblog's FM27 reputation /99 x 2, this project's conversion, via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
     },
     {
-      "name": "Croatian HNL",
-      "nation": "Croatia",
-      "reputation": 132,
-      "gamesPerSeason": 36,
-      "monthsPerSeason": 10,
-      "evidence": "derived",
-      "source": "footballmanagerblog's FM27 reputation /99 x 2, this project's conversion, via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
-    },
-    {
-      "name": "Allsvenskan",
-      "nation": "Sweden",
-      "reputation": 132,
-      "gamesPerSeason": 30,
-      "monthsPerSeason": 8,
-      "evidence": "derived",
-      "source": "footballmanagerblog's FM27 reputation /99 x 2, this project's conversion, via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
-    },
-    {
-      "name": "Ligue 2",
-      "nation": "France",
-      "reputation": 117,
+      "name": "PKO BP Ekstraklasa",
+      "nation": "Poland",
+      "reputation": 149,
       "gamesPerSeason": 34,
       "monthsPerSeason": 10,
-      "evidence": "carriedOverFM26",
-      "source": "FM26 database (fmplayer.net, sortitoutsi), via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
     },
     {
-      "name": "LaLiga 2",
+      "name": "Premier Division (Austria)",
+      "nation": "Austria",
+      "reputation": 147,
+      "gamesPerSeason": 32,
+      "monthsPerSeason": 10,
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+    },
+    {
+      "name": "Super League (Switzerland)",
+      "nation": "Switzerland",
+      "reputation": 145,
+      "gamesPerSeason": 38,
+      "monthsPerSeason": 10,
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+    },
+    {
+      "name": "Premier Division (Norway)",
+      "nation": "Norway",
+      "reputation": 145,
+      "gamesPerSeason": 30,
+      "monthsPerSeason": 8,
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+    },
+    {
+      "name": "3F Superliga",
+      "nation": "Denmark",
+      "reputation": 141,
+      "gamesPerSeason": 32,
+      "monthsPerSeason": 10,
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+    },
+    {
+      "name": "Second Division (Spain)",
       "nation": "Spain",
-      "reputation": 116,
+      "reputation": 131,
       "gamesPerSeason": 42,
       "monthsPerSeason": 10,
-      "evidence": "carriedOverFM26",
-      "source": "FM26 database (fmplayer.net, sortitoutsi), via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
     },
     {
-      "name": "Liga Portugal 2",
-      "nation": "Portugal",
-      "reputation": 104,
+      "name": "Premier Division (Sweden)",
+      "nation": "Sweden",
+      "reputation": 130,
+      "gamesPerSeason": 30,
+      "monthsPerSeason": 8,
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+    },
+    {
+      "name": "First League (Croatia)",
+      "nation": "Croatia",
+      "reputation": 126,
+      "gamesPerSeason": 36,
+      "monthsPerSeason": 10,
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+    },
+    {
+      "name": "Ligue 2 BKT",
+      "nation": "France",
+      "reputation": 126,
       "gamesPerSeason": 34,
       "monthsPerSeason": 10,
-      "evidence": "carriedOverFM26",
-      "source": "FM26 database (fmplayer.net, sortitoutsi), via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+    },
+    {
+      "name": "Second League (Portugal)",
+      "nation": "Portugal",
+      "reputation": 112,
+      "gamesPerSeason": 34,
+      "monthsPerSeason": 10,
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+    },
+    {
+      "name": "William Hill Championship",
+      "nation": "Scotland",
+      "reputation": 100,
+      "gamesPerSeason": 36,
+      "monthsPerSeason": 9,
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months are the league's 2025/26 format (10 clubs, each met four times)"
     },
     {
       "name": "3. Liga",
       "nation": "Germany",
-      "reputation": 95,
+      "reputation": 97,
       "gamesPerSeason": 38,
       "monthsPerSeason": 10,
-      "evidence": "carriedOverFM26",
-      "source": "FM26 database (fmplayer.net, sortitoutsi), via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
     },
     {
-      "name": "Primera Federación",
-      "nation": "Spain",
-      "reputation": 87,
-      "gamesPerSeason": 38,
-      "monthsPerSeason": 10,
-      "evidence": "carriedOverFM26",
-      "source": "FM26 database (fmplayer.net, sortitoutsi), via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
-    },
-    {
-      "name": "Championnat National",
+      "name": "Division 3",
       "nation": "France",
-      "reputation": 85,
+      "reputation": 93,
+      "gamesPerSeason": 34,
+      "monthsPerSeason": 10,
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); the game's third tier, France's Ligue 3 from 2026/27 (the French federation, 'La FFF officialise la Ligue 3 professionnelle', fff.fr): 18 clubs, 34 games, August to May"
+    },
+    {
+      "name": "Spanish Federation 1",
+      "nation": "Spain",
+      "reputation": 92,
+      "gamesPerSeason": 38,
+      "monthsPerSeason": 10,
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+    },
+    {
+      "name": "William Hill League 1",
+      "nation": "Scotland",
+      "reputation": 76,
+      "gamesPerSeason": 36,
+      "monthsPerSeason": 9,
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+    },
+    {
+      "name": "National",
+      "nation": "France",
+      "reputation": 70,
       "gamesPerSeason": 32,
       "monthsPerSeason": 10,
-      "evidence": "carriedOverFM26",
-      "source": "FM26 database (fmplayer.net, sortitoutsi), via docs/Research/fm27-league-level-minutes-and-development.md; games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
+    },
+    {
+      "name": "William Hill League 2",
+      "nation": "Scotland",
+      "reputation": 58,
+      "gamesPerSeason": 36,
+      "monthsPerSeason": 9,
+      "evidence": "fm27Measured",
+      "source": "read in FMRTE from the owner's save, game date July 2031, by the owner on 9 December 2026 (docs/Research/fm27-league-reputations-in-the-save.md); games and months a season are the league's 2025/26 format, which FM27's database follows: check in the game"
     }
   ]
 }

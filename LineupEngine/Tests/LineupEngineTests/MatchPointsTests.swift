@@ -41,16 +41,16 @@ import Testing
     @Test func aFullMatchForAYouthOnly() {
         // League Two, Tier 6: (9 + 8 + 6) ÷ 40 + 0.5 = 1.075; floor(1.075 × 2 × 18) = 38.
         #expect(MatchPoints.perFullMatch(level: 8, tier: 6, established: nil, leagueGames: 46, rules: rules) == 38)
-        // The National League, level 7: 1.05 → 37.
+        // Enterprise National, level 7: 1.05 → 37.
         #expect(MatchPoints.perFullMatch(level: 7, tier: 6, established: nil, leagueGames: 46, rules: rules) == 37)
         // The Championship, Tier 3: (13 + 13 + 11) ÷ 40 + 0.5 = 1.425 → 51.
         #expect(MatchPoints.perFullMatch(level: 13, tier: 3, established: nil, leagueGames: 46, rules: rules) == 51)
-        // Below the National League, Tier 7: 0.975, held at 1.0 → 36.
+        // Below Enterprise National, Tier 7: 0.975, held at 1.0 → 36.
         #expect(MatchPoints.perFullMatch(level: 6, tier: 7, established: nil, leagueGames: 46, rules: rules) == 36)
     }
 
     @Test func aFullMatchAtAndBelowHisEstablishedLevel() {
-        // League One at League One: 1.275 × 1.1167 × 18 = 25.6 → 25.
+        // A level-10 league at its own level: 1.275 × 1.1167 × 18 = 25.6 → 25.
         #expect(MatchPoints.perFullMatch(level: 10, tier: 5, established: 10, leagueGames: 46, rules: rules) == 25)
         #expect(MatchPoints.perFullMatch(level: 8, tier: 6, established: 10, leagueGames: 46, rules: rules) == nil)
     }
@@ -64,7 +64,11 @@ import Testing
         #expect(MatchPoints.tier(ofLevel: 18, rules: tiers) == 1)
         #expect(MatchPoints.tier(ofLevel: 16, rules: tiers) == 2)
         #expect(MatchPoints.tier(ofLevel: 13, rules: tiers) == 3)
+        // The Tier 4/5 line at level 12 (the owner's choice of 9 December 2026): League One's 11 is Tier 5.
+        #expect(MatchPoints.tier(ofLevel: 12, rules: tiers) == 4)
+        #expect(MatchPoints.tier(ofLevel: 11, rules: tiers) == 5)
         #expect(MatchPoints.tier(ofLevel: 10, rules: tiers) == 5)
+        #expect(MatchPoints.tier(ofLevel: 9, rules: tiers) == 5)
         #expect(MatchPoints.tier(ofLevel: 7, rules: tiers) == 6)
         #expect(MatchPoints.tier(ofLevel: 6, rules: tiers) == 7)
         #expect(MatchPoints.comfortableTier(ability: 85, rules: tiers) == 7)
@@ -80,9 +84,9 @@ import Testing
     @Test func aRegularStarterGetsAShareOfTheLeaguesMatchesEachMonth() throws {
         let catalog = try LoanLeagueCatalog.bundled()
         let leagueTwo = try #require(catalog.league(named: "Sky Bet League Two"))
-        let allsvenskan = try #require(catalog.league(named: "Allsvenskan"))
+        let sweden = try #require(catalog.league(named: "Premier Division (Sweden)"))
         #expect(abs(MatchPoints.expectedStarts(league: leagueTwo, rules: rules) - 3.68) < 0.0001)
-        #expect(abs(MatchPoints.expectedStarts(league: allsvenskan, rules: rules) - 3.0) < 0.0001)
+        #expect(abs(MatchPoints.expectedStarts(league: sweden, rules: rules) - 3.0) < 0.0001)
     }
 
     @Test func theStartsNeededReachThePointsNeeded() {
@@ -98,7 +102,7 @@ import Testing
     }
 
     @Test func belowHisLevelAMatchIsCostedAtTheRatiosFloor() {
-        // League Two for a player established at League One: 1.075 × 1.0 × 18 = 19.
+        // League Two for a player established at level 10: 1.075 × 1.0 × 18 = 19.
         #expect(MatchPoints.perFullMatch(level: 8, tier: 6, established: 10, leagueGames: 46, rules: rules,
                                          belowLevelAtFloor: true) == 19)
         #expect(MatchPoints.perFullMatch(level: 8, tier: 6, established: 10, leagueGames: 46, rules: rules) == nil)

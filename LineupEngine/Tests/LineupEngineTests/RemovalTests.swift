@@ -1280,7 +1280,7 @@ import Testing
 
     @Test func theLoansAdviceNotTheAgeDecidesAYoungProspectsLoan() throws {
         // With 24 months left and no matches here, the Loans advice finds a league where he would start that beats his
-        // credit here (CA 80: below the National League, 132 points a month against band 4), at 16 and 17 as at 18:
+        // credit here (CA 80: below Enterprise National, 132 points a month against band 4), at 16 and 17 as at 18:
         // the age no longer keeps him (the Loans design, section 9).
         for age in [16, 17, 18] {
             let a = try advice(try prospect(age: age, months: 24))

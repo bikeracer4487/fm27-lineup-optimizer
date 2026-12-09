@@ -60,13 +60,13 @@ import LineupEngine
         let menu = try #require(sheet.sections[0].rows.first?.established)
         #expect(Array(menu.choices.prefix(6)) == ["Youth only", "Premier League", "Sky Bet Championship",
                                                   "Sky Bet League One", "Sky Bet League Two",
-                                                  "Enterprise National League"])
-        #expect(menu.choices.count == 33)
+                                                  "Enterprise National"])
+        #expect(menu.choices.count == 35)
         let loan = try #require(sheet.sections[1].rows.first?.loanLeague)
         #expect(loan.selected == "Not set")
         #expect(loan.choices.first == "Not set")
         #expect(Array(loan.choices.dropFirst()) == Array(menu.choices.dropFirst()))
-        #expect(loan.choices.count == 33)
+        #expect(loan.choices.count == 35)
     }
 
     /// The U21 capture with Caleb Moir on loan at Wallingford too.

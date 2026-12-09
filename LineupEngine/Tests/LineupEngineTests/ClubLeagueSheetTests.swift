@@ -11,12 +11,12 @@ import Testing
         let text = """
         \(header)
         2030/31,Barnet,2030-08-17,2031-06-29,2,Sky Bet League One
-        2030/31,"King's Lynn",2030-08-17,2031-06-29,3,Enterprise National League North
+        2030/31,"King's Lynn",2030-08-17,2031-06-29,3,Enterprise North
         """
         let result = try ClubLeagueSheet.read(text, leagues: leagues)
         #expect(result == [
             ClubSeason(club: "Barnet", season: s3031): "Sky Bet League One",
-            ClubSeason(club: "King's Lynn", season: s3031): "Enterprise National League North",
+            ClubSeason(club: "King's Lynn", season: s3031): "Enterprise North",
         ])
     }
 

@@ -13,16 +13,16 @@ import Testing
     }
 
     @Test func aTierNamesItsLeagues() throws {
-        let two = try league("Sky Bet League Two"), national = try league("Enterprise National League")
+        let two = try league("Sky Bet League Two"), national = try league("Enterprise National")
         let tier = TierOption(tier: 6, options: [
             LeagueOption(league: two, perMatch: 38, startsNeeded: 125.0 / 38, expectedStarts: 3.68, monthly: 139),
             LeagueOption(league: national, perMatch: 37, startsNeeded: 125.0 / 37, expectedStarts: 3.68, monthly: 136)])
-        #expect(AdvisorText.loanTierLine(tier) == "Tier 6 · Sky Bet League Two, Enterprise National League")
+        #expect(AdvisorText.loanTierLine(tier) == "Tier 6 · Sky Bet League Two, Enterprise National")
         let below = LoanOutRules.fm27.tiers.value.belowNationalLeague
         let seven = TierOption(tier: 7, options: [
             LeagueOption(league: below, perMatch: 36, startsNeeded: 125.0 / 36, expectedStarts: 3.68, monthly: 132)])
         #expect(AdvisorText.loanTierLine(seven)
-            == "Tier 7 · below the National League (National League North or South, or the like abroad)")
+            == "Tier 7 · below Enterprise National (Enterprise North or South, or the like abroad)")
         #expect(AdvisorText.loanStartsLine(startsNeeded: 125.0 / 38, expectedStarts: 3.68)
             == "He needs about 3.3 starts a month; a regular starter there gets about 3.7.")
         #expect(AdvisorText.loanMonthlyLine(monthly: 139, tier: 6)
@@ -139,10 +139,10 @@ import Testing
         #expect(lines == [
             "Loan him out to develop him: abroad allowed",
             "Judged on match points: his growth over the next season is estimated at 10.0, 5 or more.",
-            "Optimal tier: Tier 6 · Sky Bet League Two, Enterprise National League",
+            "Optimal tier: Tier 6 · Sky Bet League Two, Enterprise National",
             "Regular Starter or better, with a recall clause",
             "He needs about 3.3 starts a month; a regular starter there gets about 3.7.",
-            "Minimum tier: Tier 7 · below the National League (National League North or South, or the like abroad)",
+            "Minimum tier: Tier 7 · below Enterprise National (Enterprise North or South, or the like abroad)",
             "He needs about 3.5 starts a month; a regular starter there gets about 3.7.",
             "A stretch: Tier 5, if a club there will start him.",
             "Staying here: about 6 full games a season, about 15 points a month.",
@@ -208,7 +208,7 @@ import Testing
             "Optimal tier: " + AdvisorText.loanTierLine(optimal),
             "Regular Starter or better, with a recall clause",
             "A regular starter there gets about 3.7 starts a month.",
-            "Minimum tier: Tier 7 · below the National League (National League North or South, or the like abroad)",
+            "Minimum tier: Tier 7 · below Enterprise National (Enterprise North or South, or the like abroad)",
             "A regular starter there gets about 3.7 starts a month.",
             "A stretch: Tier 5, if a club there will start him.",
         ])

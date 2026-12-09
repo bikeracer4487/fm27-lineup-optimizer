@@ -118,9 +118,9 @@ import Testing
         let built = report(readings, clubLeagues: [
             ClubSeason(club: "Barnet", season: season): "Sky Bet League One",
             ClubSeason(club: "Crewe", season: season): "Sky Bet League Two",
-            ClubSeason(club: "Vizela", season: season): "Liga Portugal 2"])
-        // Liga Portugal 2 and League One are both level 10, so by name.
-        #expect(built.byLeague.map(\.key) == [.league("Liga Portugal 2"), .league("Sky Bet League One"),
+            ClubSeason(club: "Vizela", season: season): "Second League (Portugal)"])
+        // Second League (Portugal), 112, and League One, 110, are both level 11, so by name.
+        #expect(built.byLeague.map(\.key) == [.league("Second League (Portugal)"), .league("Sky Bet League One"),
                                               .league("Sky Bet League Two"), .leagueNotSet])
     }
 

@@ -47,8 +47,8 @@ import LineupEngine
         season,club,first seen,last seen,players,league
         2030/31,Barnet,1 Sep 2030,2 May 2031,2,Sky Bet League Two
         2029/30,Kelty Hearts,1 Sep 2029,1 Jan 2030,1,
-        2026/27,Wallingford,13 Nov 2026,13 Nov 2026,1,Enterprise National League
-        2031/32,Dover,1 Aug 2031,1 Sep 2031,1,Enterprise National League South
+        2026/27,Wallingford,13 Nov 2026,13 Nov 2026,1,Enterprise National
+        2031/32,Dover,1 Aug 2031,1 Sep 2031,1,Enterprise South
 
         """
 
@@ -67,23 +67,23 @@ import LineupEngine
     @Test func aSheetIsReadAndMerged() throws {
         let t = try listing()
         t.model.setClubLeague("Sky Bet League One", for: at("Barnet", 2030))
-        t.model.setClubLeague("Scottish Premiership", for: at("Kelty Hearts", 2029))
+        t.model.setClubLeague("William Hill Premiership", for: at("Kelty Hearts", 2029))
         t.model.setClubLeague("Sky Bet League Two", for: at("Wallingford", 2026))
         let notices = t.model.notices.count
         t.model.readClubLeagueSheet(text: sheet)
         let expected: [ClubSeason: String] = [
             at("Barnet", 2030): "Sky Bet League Two",
             // An empty league in the sheet leaves the one set.
-            at("Kelty Hearts", 2029): "Scottish Premiership",
-            at("Wallingford", 2026): "Enterprise National League",
-            at("Dover", 2031): "Enterprise National League South",
+            at("Kelty Hearts", 2029): "William Hill Premiership",
+            at("Wallingford", 2026): "Enterprise National",
+            at("Dover", 2031): "Enterprise South",
         ]
         #expect(t.model.loans.clubLeagues == expected)
         #expect(t.model.notices.count == notices + 1)
         #expect(t.model.notices.last?.text == "Read 3 club leagues from the sheet.")
         #expect(t.reopened().loans.clubLeagues == expected)
         // The running loan is measured against the league the sheet gave his club this season.
-        #expect(try check(t.model).league?.name == "Enterprise National League")
+        #expect(try check(t.model).league?.name == "Enterprise National")
     }
 
     @Test func aBadSheetChangesNothingAndSaysWhy() throws {
@@ -91,7 +91,7 @@ import LineupEngine
         t.model.setClubLeague("Sky Bet League One", for: at("Barnet", 2030))
         let before = t.model.loans
         let planned = t.model.timesPlanned
-        let bad = sheet.replacingOccurrences(of: "Enterprise National League South", with: "Vanarama South")
+        let bad = sheet.replacingOccurrences(of: "Enterprise South", with: "Vanarama South")
         t.model.readClubLeagueSheet(text: bad)
         #expect(t.model.loans == before)
         #expect(t.model.timesPlanned == planned)

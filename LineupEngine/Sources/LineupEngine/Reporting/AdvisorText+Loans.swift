@@ -11,12 +11,12 @@ extension AdvisorText {
         return "Loan him out \(why): " + (englandOnly ? "England only" : "abroad allowed")
     }
 
-    /// "Tier 6 · Sky Bet League Two, Enterprise National League"; Tier 7 named by description.
+    /// "Tier 6 · Sky Bet League Two, Enterprise National"; Tier 7 named by description.
     public static func loanTierLine(_ option: TierOption) -> String {
         let names = option.options.map(\.league.name)
         let below = LoanOutRules.fm27.tiers.value.belowNationalLeague.name
         if names == [below] {
-            return "Tier \(option.tier) · below the National League (National League North or South, or the like abroad)"
+            return "Tier \(option.tier) · below Enterprise National (Enterprise North or South, or the like abroad)"
         }
         return "Tier \(option.tier) · " + names.joined(separator: ", ")
     }

@@ -186,9 +186,9 @@ extension TestModel {
         let t = try TestModel.withLoanMonths()
         await t.model.readLoanRecord()
         #expect(try report(t.model).byLeague.map(\.key) == [.leagueNotSet])
-        t.model.setClubLeague("Enterprise National League", for: wallingford)
-        #expect(try report(t.model).byLeague.map(\.key) == [.league("Enterprise National League")])
-        #expect(try report(t.model).clubSeasons.first?.league == "Enterprise National League")
+        t.model.setClubLeague("Enterprise National", for: wallingford)
+        #expect(try report(t.model).byLeague.map(\.key) == [.league("Enterprise National")])
+        #expect(try report(t.model).clubSeasons.first?.league == "Enterprise National")
         t.model.readClubLeagueSheet(text: """
             season,club,first seen,last seen,players,league
             2026/27,Wallingford,15 Aug 2026,13 Nov 2026,1,Sky Bet League Two
@@ -200,7 +200,7 @@ extension TestModel {
 
     @Test func aClubLeagueChangeBeforeAReadReadsNothing() throws {
         let t = try TestModel.withLoanMonths()
-        t.model.setClubLeague("Enterprise National League", for: wallingford)
+        t.model.setClubLeague("Enterprise National", for: wallingford)
         #expect(t.model.loanRecordState == .notRead)
         #expect(t.model.timesLoanRecordRead == 0)
     }

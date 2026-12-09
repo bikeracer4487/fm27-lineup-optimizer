@@ -229,7 +229,7 @@ public struct LoanOutRules: Sendable {
                 + "to 22, \(research), 'What the owner's save measured'"),
         tiers: Parameter(
             LoanTierRules(
-                tierMinimumLevel: [17, 15, 13, 11, 9, 7, 0],
+                tierMinimumLevel: [17, 15, 13, 12, 9, 7, 0],
                 comfortableTierFromAbility: [AbilityTier(minimumAbility: 150, tier: 2),
                                              AbilityTier(minimumAbility: 140, tier: 3),
                                              AbilityTier(minimumAbility: 130, tier: 4),
@@ -245,7 +245,12 @@ public struct LoanOutRules: Sendable {
             .derived,
             source: "\(research) Part 2 and its CA to tier table; CA 120 to 129 at Tier 5 and 150 or more at Tier 2 are "
                 + "this project's reading of the table's split cells; typical opponents' reputation from sortitoutsi's "
-                + "FM27 averages for the English divisions, the tiers between them taken midway"),
+                + "FM27 averages for the English divisions, the tiers between them taken midway; Tier 4 from level 12, "
+                + "not 11, is the owner's choice of 9 December 2026 (option B, "
+                + "docs/superpowers/specs/2026-12-09-fm27-leagues-as-the-game-names-them-design.md): with the "
+                + "reputations measured in his save every English league keeps its tier, League One (110, level 11) "
+                + "in Tier 5, since whether a loanee starts depends on the players' ability there, which a few points "
+                + "of reputation do not change"),
         regularStarterShare: Parameter(
             0.8, .derived,
             source: "\(design) 6.5: Sports Interactive's 'the majority of matches in the starting eleven', set at 0.8 "

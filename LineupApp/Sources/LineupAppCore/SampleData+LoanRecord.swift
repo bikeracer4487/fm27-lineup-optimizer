@@ -24,7 +24,7 @@ extension SampleData {
     /// are back by the sample's own import, so their last month, which changed situation, is not counted.
     static let sampleLoans = [
         SampleLoan(name: "Max Treml", club: "Wallingford", league: "Sky Bet League Two", startsAMonth: 4),
-        SampleLoan(name: "Aydin Ulas", club: "Barnet", league: "Enterprise National League", startsAMonth: 1),
+        SampleLoan(name: "Aydin Ulas", club: "Barnet", league: "Enterprise National", startsAMonth: 1),
         SampleLoan(name: "Evan Humphries", club: "Banbury United", league: nil, startsAMonth: 0),
     ]
 

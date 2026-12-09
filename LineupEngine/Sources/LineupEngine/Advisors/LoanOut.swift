@@ -42,7 +42,7 @@ public struct LoanOutInputs: Sendable {
 }
 
 extension LoanLeagueCatalog {
-    /// No leagues: every tier but the one below the National League then fails.
+    /// No leagues: every tier but the one below Enterprise National then fails.
     public static let empty = try! LoanLeagueCatalog(leagues: [])
 }
 

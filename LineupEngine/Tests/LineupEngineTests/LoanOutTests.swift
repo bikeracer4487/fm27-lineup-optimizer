@@ -124,7 +124,9 @@ import Testing
         let advice = try advice(lad())
         #expect(advice.loanHimOut)
         #expect(advice.optimal?.tier == 6)
-        #expect(advice.optimal?.options.map(\.league.name) == ["Sky Bet League Two", "Enterprise National League"])
+        // Tier 6's leagues abroad fall short: William Hill League 1, level 7, 36 games in 9 months: 0.8 × 36 ÷ 9 = 3.2
+        // starts at 37 a match, 118 a month; National, 0.8 × 32 ÷ 10 = 2.56 at 37, 94; both under 125.
+        #expect(advice.optimal?.options.map(\.league.name) == ["Sky Bet League Two", "Enterprise National"])
         #expect(advice.optimal?.options.map(\.monthly) == [139, 136])
         #expect(advice.minimum?.tier == 7)
         #expect(advice.minimum?.options.first?.monthly == 132)
@@ -152,7 +154,19 @@ import Testing
         #expect(youthOnly.loanHimOut)
         #expect(youthOnly.optimal?.tier == 5)
         #expect(youthOnly.optimal?.options.first?.league.name == "Sky Bet League One")
-        #expect(youthOnly.optimal?.options.first?.perMatch == 45)
+        // League One at 110 is level 11; Tier 5's F is (110 ÷ 10 + 11 + 5098 ÷ 500) ÷ 40 + 0.5 = (11 + 11 + 10) ÷ 40
+        // + 0.5 = 1.3, at a youth's ratio of 2.0: floor(1.3 × 2.0 × 18) = floor(46.8) = 46.
+        #expect(youthOnly.optimal?.options.first?.perMatch == 46)
+    }
+
+    /// League One, level 11 at its measured 110, is still offered to a player of CA 110 to 129, whose comfortable tier
+    /// is 5: the Tier 4/5 line moved up to level 12 with it.
+    @Test func leagueOneIsStillOfferedAtCA110To129() throws {
+        for ability in [110, 129] {
+            let advice = try advice(lad(age: 20, ability: ability))
+            #expect(advice.optimal?.tier == 5, "\(ability)")
+            #expect(advice.optimal?.options.first?.league.name == "Sky Bet League One", "\(ability)")
+        }
     }
 
     @Test func aStayingBandOfFiveNeedsTheBandAbove() throws {
@@ -213,7 +227,7 @@ import Testing
         #expect(advice.loanHimOut)
         #expect(advice.stayReason == nil)
         #expect(advice.optimal?.tier == 6)
-        #expect(advice.optimal?.options.prefix(2).map(\.league.name) == ["Sky Bet League Two", "Enterprise National League"])
+        #expect(advice.optimal?.options.prefix(2).map(\.league.name) == ["Sky Bet League Two", "Enterprise National"])
         #expect(advice.optimal?.options.first?.perMatch == nil)
         #expect(advice.optimal?.options.first?.monthly == nil)
         #expect(abs((advice.optimal?.options.first?.expectedStarts ?? 0) - 3.68) < 0.001)
@@ -328,7 +342,7 @@ import Testing
 
     @Test func aLoanOnCourseAndOneBehind() throws {
         let seen = LoanOutEntry(loanClub: "Barnet", loanSeen: Day(year: 2030, month: 9, day: 1))
-        // No league set: measured against the league below the National League, 36 a match, 125 ÷ 36 a month.
+        // No league set: measured against the league below Enterprise National, 36 a match, 125 ÷ 36 a month.
         let onCourse = try check(lad(loanedTo: "Barnet", starts: "11"), entry: seen)
         #expect(onCourse.seasonMonths == 3)
         #expect(abs(onCourse.needed - 125.0 / 36) < 0.001)
