@@ -105,7 +105,7 @@ It is not in the tree. It is at the tag `fm26-final` and on `origin/customizable
 
 ## Data and privacy
 
-This repository is public. Player data and app state never go in it, except test fixtures under `LineupEngine/Tests/LineupEngineTests/Fixtures/`. The only thing taken from `~/Library/Application Support` is FMRTE's column layouts for the player grids and the standings grid, which the capture tool saves beside each fixture; copy nothing else from there. The old app's player files were removed from the tree at the clean-up and remain in the history, which is public. Before a push, look at every unpushed commit, not only the files at the head: a later commit does not remove what an earlier one added.
+This repository is public. Player data files and app state never go in it, except test fixtures under `LineupEngine/Tests/LineupEngineTests/Fixtures/`. A research document from the owner's save may name players and give their in-game figures, and the owner's screenshots behind it may be committed with it, under `docs/new-research/` (the owner's decision of 9 December 2026: the save's players are fictional or public professionals). The first was `docs/Research/fm27-loan-playing-time-in-the-save.md`. The only thing taken from `~/Library/Application Support` is FMRTE's column layouts for the player grids and the standings grid, which the capture tool saves beside each fixture; copy nothing else from there. The old app's player files were removed from the tree at the clean-up and remain in the history, which is public. Before a push, look at every unpushed commit, not only the files at the head: a later commit does not remove what an earlier one added.
 
 ## Git
 
