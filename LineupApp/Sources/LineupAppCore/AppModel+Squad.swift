@@ -34,15 +34,14 @@ extension AppModel {
 
     /// Keeps the squad as the book now holds it as a snapshot file of its own under `snapshots` beside the app's files,
     /// with the fixtures of the confirmed lineups still awaiting this squad's import, as the fitness reading has them;
-    /// its order among the snapshots of that date and squad. The app never reads a snapshot: they are for measuring
-    /// later what the days between matches do. One that cannot be written gives a notice, once while it shows, and nil;
-    /// the import goes on.
+    /// its order among the snapshots of that date and squad. They are for measuring later what the days between matches
+    /// do, and the Loan record reads them (`readLoanRecord()`). One that cannot be written gives a notice, once while it
+    /// shows, and nil; the import goes on.
     private func keepSnapshot(of target: Squad, on date: Day) -> Int? {
         let fixtures = history.filter { $0.awaitingImport.contains(target) }.map(\.lineup.fixture)
-        let archive = SnapshotArchive(directory: store.directory.appendingPathComponent("snapshots"))
         do {
-            return try archive.keep(squad: target, day: date, includes: fixtures,
-                                    players: squad.book.current[target] ?? [], takenAt: environment.clock())
+            return try snapshotArchive.keep(squad: target, day: date, includes: fixtures,
+                                            players: squad.book.current[target] ?? [], takenAt: environment.clock())
         } catch {
             let text = SnapshotArchive.notKept((error as? SnapshotArchive.Failure)?.description ?? SnapshotArchive.Failure.file.description)
             if !notices.contains(where: { $0.text == text }) { notice(text) }
@@ -73,6 +72,8 @@ extension AppModel {
         save(.squad)
         // Both before the marks below are cleared: each includes the confirmed matches still awaiting this squad.
         let snapshotOrder = keepSnapshot(of: target, on: date)
+        // What the Loan record read is out of date with this import.
+        forgetLoanRecord()
         recordFitness(after: target, on: date)
         // The new figures include every match played before the import, for this squad's players.
         if history.contains(where: { $0.awaitingImport.contains(target) }) {

@@ -85,6 +85,16 @@ public struct LoanRecordPlayer: Equatable, Sendable {
     public init(player: PlayerID, name: String, months: [LoanRecordMonthLine]) {
         self.player = player; self.name = name; self.months = months
     }
+
+    /// His own figure for one measure, over his loan months only, as a row's is over its months; nil with none.
+    public func figure(_ measure: LoanRecordMeasure) -> LoanRecordFigure? {
+        let onLoan = months.filter { if case .onLoan = $0.month.situation { true } else { false } }
+        guard !onLoan.isEmpty else { return nil }
+        switch measure {
+        case .ability: return LoanRecord.figure(onLoan, \.month.abilityChange, \.abilityBaseline)
+        case .attributes: return LoanRecord.figure(onLoan, \.month.attributeChange, \.attributeBaseline)
+        }
+    }
 }
 
 /// The Loan record: how players developed on loan, by league and by playing time, against home months of the same group.
@@ -213,8 +223,8 @@ extension LoanRecord {
             players: players)
     }
 
-    /// A row's figure for one measure, summed in the lines' order.
-    private static func figure(_ lines: [LoanRecordMonthLine], _ change: KeyPath<LoanRecordMonthLine, Int>,
+    /// A row's figure for one measure, summed in the lines' order. `lines` is not empty.
+    static func figure(_ lines: [LoanRecordMonthLine], _ change: KeyPath<LoanRecordMonthLine, Int>,
                                _ baseline: KeyPath<LoanRecordMonthLine, Double?>) -> LoanRecordFigure {
         var total = 0, compared = 0
         var baselines = 0.0, differences = 0.0

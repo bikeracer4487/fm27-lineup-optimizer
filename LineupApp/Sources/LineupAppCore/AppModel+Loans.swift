@@ -126,6 +126,8 @@ extension AppModel {
         save(.loans)
         // The club leagues change the running loans' checks: worked out again as an entry's change is.
         replan()
+        // And the Loan record's league rows, made again from what was read without reading again.
+        remakeLoanRecord()
     }
 
     private func store(_ entry: LoanOutEntry, for player: PlayerID) {

@@ -97,4 +97,47 @@ import Testing
         #expect(AdvisorText.clubLeaguesRead(42) == "Read 42 club leagues from the sheet.")
         #expect(AdvisorText.clubLeaguesRead(1_200) == "Read 1,200 club leagues from the sheet.")
     }
+    @Test func theReadingIsCounted() {
+        #expect(AdvisorText.loanRecordReading(imports: 381) == "Reading 381 imports\u{2026}")
+        #expect(AdvisorText.loanRecordReading(imports: 1) == "Reading 1 import\u{2026}")
+        #expect(AdvisorText.loanRecordReading(imports: 1_200) == "Reading 1,200 imports\u{2026}")
+    }
+
+    @Test func anUnknownClubAndUnreadableImportsAreSaid() {
+        #expect(AdvisorText.loanRecordClubNotKnown
+            == "Your club is not known yet: import a squad, or name the club in Settings, to tell a loan out from a loan in.")
+        #expect(AdvisorText.loanRecordUnreadable(["2030-01-26-u21-1.json"])
+            == "1 kept import could not be read and is left out of the Loan record: 2030-01-26-u21-1.json.")
+        #expect(AdvisorText.loanRecordUnreadable(["2030-01-26-u21-1.json", "2030-01-27-firstTeam-2.json"])
+            == "2 kept imports could not be read and are left out of the Loan record: 2030-01-26-u21-1.json, "
+            + "2030-01-27-firstTeam-2.json.")
+    }
+
+    @Test func thePanelLineIsHisMeanDifferenceOnLoan() {
+        let home = line(situation: .home(.u21), league: nil, ability: 5, baseline: nil)
+        func player(_ months: [LoanRecordMonthLine]) -> LoanRecordPlayer {
+            LoanRecordPlayer(player: PlayerID(key: "ade bola"), name: "Ade Bola", months: months)
+        }
+        // +1 against 0.5 and +2 against 1.0: +0.75 a month over the two compared; the home month and the loan month
+        // with no baseline are left out of it.
+        let months = [home, line(ability: 1, baseline: 0.5), line(ability: 2, baseline: 1.0), line(ability: 7, baseline: nil)]
+        #expect(AdvisorText.loanRecordPanelLine(player(months))
+            == "On loan: 3 months, +0.8 ability a month against home (2 compared).")
+        #expect(AdvisorText.loanRecordPanelLine(player([line(ability: 0, baseline: 0.5)]))
+            == "On loan: 1 month, \u{2212}0.5 ability a month against home (1 compared).")
+        #expect(AdvisorText.loanRecordPanelLine(player([home, line(baseline: nil)]))
+            == "On loan: 1 month. No home months of his age and room to compare with yet.")
+        #expect(AdvisorText.loanRecordPanelLine(player([home])) == nil)
+    }
+    @Test func aPlayersOwnFigureCountsOnlyHisLoanMonths() {
+        let home = line(situation: .home(.u21), league: nil, ability: 5, attributes: 9, baseline: nil)
+        let player = LoanRecordPlayer(player: PlayerID(key: "ade bola"), name: "Ade Bola", months: [
+            home, line(ability: 1, attributes: 2, baseline: 0.5), line(ability: 3, attributes: 4, baseline: nil)])
+        #expect(player.figure(.ability) == LoanRecordFigure(months: 2, players: 1, change: 2, baseline: 0.5,
+                                                            monthsWithBaseline: 1, difference: 0.5))
+        // The attribute baseline is twice the ability one in `line`.
+        #expect(player.figure(.attributes) == LoanRecordFigure(months: 2, players: 1, change: 3, baseline: 1,
+                                                               monthsWithBaseline: 1, difference: 1))
+        #expect(LoanRecordPlayer(player: PlayerID(key: "x"), name: "X", months: [home]).figure(.ability) == nil)
+    }
 }

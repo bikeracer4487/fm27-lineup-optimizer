@@ -182,6 +182,16 @@ public struct AppEnvironment: Sendable {
     public internal(set) var loans: LoansState
     /// The table of leagues the Loans advice reads, loaded once; empty when it cannot be read (a notice says why).
     let loanLeagues: LoanLeagueCatalog
+    /// The Loan record: not read, being read from the kept imports, ready, or why it could not be. Changed only through
+    /// `AppModel+LoanRecord.swift`; an import sets it back to not read.
+    public internal(set) var loanRecordState: LoanRecordState = .notRead
+    /// What the last read of the kept imports found, kept until the next import or a change of club, so that a change
+    /// of a club's league makes the record again without reading.
+    @ObservationIgnored var loanRecordReadings: LoanRecordReadings?
+    /// Counts the reads started and forgotten, so a read that an import overtook is dropped when it ends.
+    @ObservationIgnored var loanRecordRun = 0
+    /// How many times the kept imports have been read for the Loan record.
+    @ObservationIgnored var timesLoanRecordRead = 0
     /// Why the last paste on the Scouting screen was refused, in the engine's sentence; nil after a good paste.
     public internal(set) var scoutingPasteProblem: String?
 

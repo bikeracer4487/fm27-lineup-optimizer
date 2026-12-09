@@ -74,6 +74,8 @@ extension AppModel {
         save(.settings)
         // The club's name decides who reads as on loan here, and a loanee holds no mark.
         if before.clubOverride != settings.clubOverride {
+            // Who is out on loan and who is loaned in is read against the club.
+            forgetLoanRecord()
             dropSpentMarks()
             settleIndividualTraining()
         }

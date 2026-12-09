@@ -2,8 +2,9 @@ import Foundation
 import LineupEngine
 
 /// Keeps each import of a squad whole, one file for each under one folder, so that what the days between matches do
-/// to a player can be measured later (`tools/save_study`). The app only ever adds a file here: it never reads, thins or
-/// deletes one, so the folder costs nothing at launch.
+/// to a player can be measured later (`tools/save_study`) and the Loan record can be read from them. The app adds a file
+/// here at each import and reads them all only when the Loan record is shown; it never thins, moves or deletes one, so
+/// the folder costs nothing at launch.
 struct SnapshotArchive: Sendable {
     /// The snapshots folder itself, made when the first snapshot is kept.
     let directory: URL
@@ -54,6 +55,47 @@ struct SnapshotArchive: Sendable {
             throw Failure.file
         }
         return order
+    }
+
+    /// The snapshot files in the folder, named as `SquadSnapshot.fileName` names them, in name order; none when the
+    /// folder is not there or cannot be listed. Other files are not looked at, nor any other folder: the save study's
+    /// `snapshots-set-aside` beside this one is the study's.
+    func fileNames() -> [String] {
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { return [] }
+        return names.filter(Self.isSnapshotName).sorted()
+    }
+
+    /// Whether the name is one `SquadSnapshot.fileName` gives: "2030-01-26-firstTeam-2.json".
+    static func isSnapshotName(_ name: String) -> Bool {
+        guard name.hasSuffix(".json") else { return false }
+        let stem = name.dropLast(".json".count)
+        let parts = stem.dropFirst(11).split(separator: "-", omittingEmptySubsequences: false)
+        guard let day = Day(iso: String(stem.prefix(10))), parts.count == 2,
+              let squad = Squad(rawValue: String(parts[0])), parts[1].allSatisfy({ $0.isASCII && $0.isNumber }),
+              let order = Int(parts[1]) else { return false }
+        return SquadSnapshot.fileName(day: day, squad: squad, order: order) == name
+    }
+
+    /// Every snapshot in the folder (`fileNames()`), whole, and the names of the files that could not be read or
+    /// decoded, which are skipped and left where they are.
+    func readAll() -> (snapshots: [SquadSnapshot], unreadable: [String]) {
+        read(fileNames())
+    }
+
+    /// The snapshots of the files named, as `readAll()`.
+    func read(_ names: [String]) -> (snapshots: [SquadSnapshot], unreadable: [String]) {
+        let decoder = SquadSnapshot.decoder()
+        var snapshots: [SquadSnapshot] = []
+        var unreadable: [String] = []
+        for name in names {
+            if let data = try? Data(contentsOf: directory.appendingPathComponent(name), options: .mappedIfSafe),
+               let snapshot = try? decoder.decode(SquadSnapshot.self, from: data) {
+                snapshots.append(snapshot)
+            } else {
+                unreadable.append(name)
+            }
+        }
+        return (snapshots, unreadable)
     }
 
     /// The notice for a snapshot that could not be written. The import is not undone for it.

@@ -97,6 +97,8 @@ public enum PlayerPanelPresentation {
     public static let offersTitle = "Offers"
     public static let depthTitle = "Depth"
     public static let restTitle = "Rest"
+    /// The block's title for his line from the Loan record.
+    public static let loanRecordTitle = "Loan record"
     /// How the panel is named to assistive technology: "Advice for Jack Smith".
     public static func accessibilityLabel(_ name: String) -> String { "Advice for \(name)" }
 }
@@ -156,6 +158,19 @@ extension AppModel {
     // MARK: Development
 
     private func developmentBlocks(_ player: Player, removal: RemovalSheet?) -> [PanelBlock] {
+        developmentRecordBlocks(player, removal: removal) + loanRecordBlocks(player.id)
+    }
+
+    /// His line from the Loan record, once it has been read, when he has loan months in it.
+    private func loanRecordBlocks(_ player: PlayerID) -> [PanelBlock] {
+        guard case .ready(let report) = loanRecordState,
+              let line = report.players.first(where: { $0.player == player }).flatMap(AdvisorText.loanRecordPanelLine)
+        else { return [] }
+        return [PanelBlock(id: "loanRecord", title: PlayerPanelPresentation.loanRecordTitle, stamp: nil, lines: [line],
+                           note: nil, link: nil)]
+    }
+
+    private func developmentRecordBlocks(_ player: Player, removal: RemovalSheet?) -> [PanelBlock] {
         let record: PanelBlock
         if case .stalled(let stall)? = growthContext.trends[player.id] {
             record = PanelBlock(id: "record", title: PlayerPanelPresentation.recordTitle, stamp: nil,

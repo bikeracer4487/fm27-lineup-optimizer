@@ -72,6 +72,32 @@ extension AdvisorText {
         "Read \(counted(count, "club league")) from the sheet."
     }
 
+    /// What the Loan record shows while the kept imports are read: "Reading 381 imports…".
+    public static func loanRecordReading(imports: Int) -> String {
+        "Reading \(counted(imports, "import"))\u{2026}"
+    }
+
+    /// Why the Loan record cannot be read while the app does not know the club.
+    public static let loanRecordClubNotKnown =
+        "Your club is not known yet: import a squad, or name the club in Settings, to tell a loan out from a loan in."
+
+    /// The notice naming the kept imports that could not be read, which the record leaves out.
+    public static func loanRecordUnreadable(_ names: [String]) -> String {
+        let one = names.count == 1
+        return "\(counted(names.count, "kept import")) could not be read and \(one ? "is" : "are") left out of the "
+            + "Loan record: \(names.joined(separator: ", "))."
+    }
+
+    /// The player panel's line for a player with loan months: "On loan: 7 months, +0.4 ability a month against home (5
+    /// compared)."; nil for one with none.
+    public static func loanRecordPanelLine(_ player: LoanRecordPlayer) -> String? {
+        guard let figure = player.figure(.ability) else { return nil }
+        let months = "On loan: \(counted(figure.months, "month"))"
+        guard let difference = figure.difference else { return "\(months). \(loanRecordNoBaseline)" }
+        return "\(months), \(loanRecordFigure(difference)) ability a month against home "
+            + "(\(Display.money(figure.monthsWithBaseline, symbol: "")) compared)."
+    }
+
     /// "+1", "0", "−2" (a true minus, U+2212).
     private static func change(_ value: Int) -> String {
         value > 0 ? "+\(value)" : signedNumber(value)

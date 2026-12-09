@@ -1,0 +1,143 @@
+import Foundation
+import Testing
+import LineupEngine
+@testable import LineupAppCore
+
+/// The Loan record's sheet: its tables with a count beside every figure, the club leagues' menus, the players' months,
+/// and the player panel's line.
+@MainActor @Suite struct LoanRecordPresentationTests {
+    private let barnet = ClubSeason(club: "Barnet", season: Season(startYear: 2030))
+    private let dover = ClubSeason(club: "Dover", season: Season(startYear: 2031))
+
+    private func line(_ year: Int, _ month: Int, at clubSeason: ClubSeason?, league: String? = nil, ability: Int = 1,
+                      baseline: Double? = nil) -> LoanRecordMonthLine {
+        LoanRecordMonthLine(
+            month: LoanRecordMonth(player: PlayerID(key: "ade bola"), name: "Ade Bola", year: year, month: month,
+                                   situation: clubSeason.map { .onLoan($0) } ?? .home(.u21), age: 19, room: 30,
+                                   abilityChange: ability, attributeChange: 3, potentialChanged: false, starts: 4,
+                                   minutes: nil, reachPerMonth: 0.8),
+            league: league, abilityBaseline: baseline, attributeBaseline: baseline.map { $0 * 2 })
+    }
+
+    private var report: LoanRecordReport {
+        let leagueOne = LoanRecordRow(
+            key: .league("Sky Bet League One"),
+            ability: LoanRecordFigure(months: 1_048, players: 6, change: 0.94, baseline: 0.42, monthsWithBaseline: 40,
+                                      difference: 0.5),
+            attributes: LoanRecordFigure(months: 1_048, players: 6, change: 2.3, baseline: 1.1, monthsWithBaseline: 40,
+                                         difference: 1.2))
+        let notSet = LoanRecordRow(
+            key: .leagueNotSet,
+            ability: LoanRecordFigure(months: 12, players: 2, change: -0.25, baseline: nil, monthsWithBaseline: 0,
+                                      difference: nil),
+            attributes: LoanRecordFigure(months: 12, players: 2, change: 0, baseline: nil, monthsWithBaseline: 0,
+                                         difference: nil))
+        let regular = LoanRecordRow(key: .playingTime(.regular), ability: leagueOne.ability,
+                                    attributes: leagueOne.attributes)
+        return LoanRecordReport(
+            imports: 381, firstDay: Day(year: 2030, month: 1, day: 26), lastDay: Day(year: 2031, month: 7, day: 2),
+            loanMonths: 1_060, homeMonths: 1_108, byLeague: [leagueOne, notSet], byPlayingTime: [regular],
+            clubSeasons: [
+                ClubSeasonLine(clubSeason: barnet, league: "Sky Bet League One", firstDay: Day(year: 2030, month: 9, day: 1)!,
+                               lastDay: Day(year: 2031, month: 5, day: 2)!, players: 2),
+                ClubSeasonLine(clubSeason: dover, league: nil, firstDay: Day(year: 2031, month: 8, day: 1)!,
+                               lastDay: Day(year: 2031, month: 9, day: 1)!, players: 1),
+            ],
+            players: [LoanRecordPlayer(player: PlayerID(key: "ade bola"), name: "Ade Bola", months: [
+                line(2030, 8, at: nil),
+                line(2030, 9, at: barnet, league: "Sky Bet League One", ability: 2, baseline: 0.5),
+            ])])
+    }
+
+    private func sheet(_ measure: LoanRecordMeasure = .ability,
+                       parameters: EngineParameters = .fm27) throws -> LoanRecordSheet {
+        LoanRecordPresentation.sheet(report, measure: measure, leagues: try LoanLeagueCatalog.bundled(),
+                                     parameters: parameters)
+    }
+
+    @Test func theSheetShowsCountsBesideEveryFigure() throws {
+        let sheet = try sheet()
+        #expect(sheet.heading == AdvisorText.loanRecordHeading(report))
+        #expect(sheet.columns == ["Months", "Players", "Ability a month", "At home, same group", "Compared", "Difference"])
+        #expect(sheet.byLeague.heading == "By league")
+        #expect(sheet.byLeague.rows == [
+            LoanRecordTableRow(id: "Sky Bet League One", name: "Sky Bet League One", months: "1,048", players: "6",
+                               change: "+0.9", baseline: "+0.4", compared: "40", difference: "+0.5", notes: []),
+            LoanRecordTableRow(id: "League not set", name: "League not set", months: "12", players: "2",
+                               change: "\u{2212}0.3", baseline: "\u{2014}", compared: "0", difference: "\u{2014}",
+                               notes: [AdvisorText.loanRecordLeagueNotSet, AdvisorText.loanRecordNoBaseline]),
+        ])
+        #expect(sheet.byPlayingTime.heading == "By playing time on loan")
+        #expect(sheet.byPlayingTime.rows.map(\.name) == ["Regular (3 or more starts a month)"])
+        #expect(sheet.byPlayingTime.rows.map(\.compared) == ["40"])
+    }
+
+    @Test func theMeasureChoosesTheFigures() throws {
+        let sheet = try sheet(.attributes)
+        #expect(sheet.columns[2] == "Attributes a month")
+        #expect(sheet.byLeague.rows.first.map { [$0.change, $0.baseline, $0.compared, $0.difference] }
+            == ["+2.3", "+1.1", "40", "+1.2"])
+        #expect(LoanRecordPresentation.measures.map(LoanRecordPresentation.measureLabel) == ["Ability", "Attributes"])
+    }
+
+    @Test func theBandsAreNamedFromTheAppsRules() throws {
+        var parameters = EngineParameters.fm27
+        var rules = parameters.loanOutRules.value
+        var record = rules.record.value
+        record.regularStartsFrom = 4
+        rules.record = Parameter(record, .derived, source: "a test")
+        parameters.loanOutRules = Parameter(rules, .derived, source: "a test")
+        #expect(try sheet(parameters: parameters).byPlayingTime.rows.map(\.name) == ["Regular (4 or more starts a month)"])
+    }
+
+    @Test func eachClubSeasonHasALeagueMenu() throws {
+        let sheet = try sheet()
+        let names = LoansPresentation.leagueNames(try LoanLeagueCatalog.bundled(), parameters: .fm27)
+        #expect(sheet.clubSeasons.map(\.title) == ["2030/31 \u{00B7} Barnet", "2031/32 \u{00B7} Dover"])
+        #expect(sheet.clubSeasons.map(\.clubSeason) == [barnet, dover])
+        #expect(sheet.clubSeasons.map(\.league) == [
+            LoansMenu(selected: "Sky Bet League One", choices: [LoansPresentation.notSet] + names),
+            LoansMenu(selected: LoansPresentation.notSet, choices: [LoansPresentation.notSet] + names),
+        ])
+    }
+
+    @Test func eachPlayerShowsHisMonths() throws {
+        let player = try #require(try sheet().players.first)
+        #expect(player.name == "Ade Bola")
+        #expect(player.summary == "On loan: 1 month, +1.5 ability a month against home (1 compared).")
+        #expect(player.months == report.players[0].months.map(AdvisorText.loanRecordMonthLine))
+        #expect(player.months.count == 2)
+    }
+
+    @Test func theModelsSheetUsesItsOwnTables() async throws {
+        let t = try TestModel.withLoanMonths()
+        await t.model.readLoanRecord()
+        guard case .ready(let report) = t.model.loanRecordState else {
+            Issue.record("expected the record, got \(t.model.loanRecordState)")
+            return
+        }
+        let sheet = t.model.loanRecordSheet(report, measure: .ability)
+        #expect(sheet == LoanRecordPresentation.sheet(report, measure: .ability, leagues: t.model.loanLeagues,
+                                                      parameters: t.model.planParameters))
+        #expect(sheet.byLeague.rows.map { [$0.name, $0.months, $0.change, $0.baseline, $0.compared, $0.difference] }
+            == [["League not set", "3", "+2.0", "+1.0", "3", "+1.0"]])
+    }
+
+    @Test func thePanelShowsALoaneesLine() async throws {
+        let t = try TestModel.withLoanMonths()
+        let treml = try #require(t.model.players.first { $0.name == "Max Treml" }).id
+        let other = try #require(t.model.players.first { $0.name == "Tyrae Njogu" }).id
+        func block(_ player: PlayerID) -> PanelBlock? {
+            t.model.playerPanel(for: player)?.sections.first { $0.kind == .development }?
+                .blocks.first { $0.id == "loanRecord" }
+        }
+        // Until the record is read there is nothing to say.
+        #expect(block(treml) == nil)
+        await t.model.readLoanRecord()
+        let shown = try #require(block(treml))
+        #expect(shown.title == PlayerPanelPresentation.loanRecordTitle)
+        #expect(shown.lines == ["On loan: 3 months, +1.0 ability a month against home (3 compared)."])
+        // A player with no loan month has no line.
+        #expect(block(other) == nil)
+    }
+}
