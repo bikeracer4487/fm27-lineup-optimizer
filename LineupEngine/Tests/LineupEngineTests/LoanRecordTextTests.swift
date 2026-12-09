@@ -69,7 +69,9 @@ import Testing
 
     @Test func theNotesAreSentences() {
         #expect(AdvisorText.loanRecordNoBaseline == "No home months of his age and room to compare with yet.")
-        #expect(AdvisorText.loanRecordLeagueNotSet == "Set this club's league for the season below to count these months.")
+        #expect(AdvisorText.loanRecordRowNoBaseline == "No home months of these players' age and room to compare with yet.")
+        #expect(AdvisorText.loanRecordLeagueNotSet == "Set these clubs' leagues for their seasons below to count these months.")
+        #expect(AdvisorText.loanRecordNotCounted == "(not counted)")
     }
 
     @Test func aLoanMonthIsOneLine() {

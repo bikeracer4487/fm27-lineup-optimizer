@@ -34,9 +34,10 @@ import LineupEngine
                                          difference: nil))
         let regular = LoanRecordRow(key: .playingTime(.regular), ability: leagueOne.ability,
                                     attributes: leagueOne.attributes)
+        let some = LoanRecordRow(key: .playingTime(.some), ability: notSet.ability, attributes: notSet.attributes)
         return LoanRecordReport(
             imports: 381, firstDay: Day(year: 2030, month: 1, day: 26), lastDay: Day(year: 2031, month: 7, day: 2),
-            loanMonths: 1_060, homeMonths: 1_108, byLeague: [leagueOne, notSet], byPlayingTime: [regular],
+            loanMonths: 1_060, homeMonths: 1_108, byLeague: [leagueOne, notSet], byPlayingTime: [regular, some],
             clubSeasons: [
                 ClubSeasonLine(clubSeason: barnet, league: "Sky Bet League One", firstDay: Day(year: 2030, month: 9, day: 1)!,
                                lastDay: Day(year: 2031, month: 5, day: 2)!, players: 2),
@@ -62,14 +63,21 @@ import LineupEngine
         #expect(sheet.byLeague.heading == "By league")
         #expect(sheet.byLeague.rows == [
             LoanRecordTableRow(id: "Sky Bet League One", name: "Sky Bet League One", months: "1,048", players: "6",
-                               change: "+0.9", baseline: "+0.4", compared: "40", difference: "+0.5", notes: []),
+                               change: "+0.9", baseline: "+0.4", compared: "40", difference: "+0.5", isCounted: true,
+                               notes: []),
+            // Its months are out of the league figures: "(not counted)" in place of them, and no note on a baseline.
             LoanRecordTableRow(id: "League not set", name: "League not set", months: "12", players: "2",
-                               change: "\u{2212}0.3", baseline: "\u{2014}", compared: "0", difference: "\u{2014}",
-                               notes: [AdvisorText.loanRecordLeagueNotSet, AdvisorText.loanRecordNoBaseline]),
+                               change: "(not counted)", baseline: "", compared: "", difference: "",
+                               isCounted: false, notes: ["Set these clubs' leagues for their seasons below to count these months."]),
         ])
         #expect(sheet.byPlayingTime.heading == "By playing time on loan")
-        #expect(sheet.byPlayingTime.rows.map(\.name) == ["Regular (3 or more starts a month)"])
-        #expect(sheet.byPlayingTime.rows.map(\.compared) == ["40"])
+        #expect(sheet.byPlayingTime.rows.map(\.name) == ["Regular (3 or more starts a month)", "Some (1 to 2)"])
+        #expect(sheet.byPlayingTime.rows.map(\.compared) == ["40", "0"])
+        // A row with no baseline: "—" for the baseline and the difference, and the note for several players.
+        #expect(sheet.byPlayingTime.rows.last.map { [$0.change, $0.baseline, $0.difference] }
+            == ["\u{2212}0.3", "\u{2014}", "\u{2014}"])
+        #expect(sheet.byPlayingTime.rows.last?.notes
+            == ["No home months of these players' age and room to compare with yet."])
     }
 
     @Test func theMeasureChoosesTheFigures() throws {
@@ -87,7 +95,7 @@ import LineupEngine
         record.regularStartsFrom = 4
         rules.record = Parameter(record, .derived, source: "a test")
         parameters.loanOutRules = Parameter(rules, .derived, source: "a test")
-        #expect(try sheet(parameters: parameters).byPlayingTime.rows.map(\.name) == ["Regular (4 or more starts a month)"])
+        #expect(try sheet(parameters: parameters).byPlayingTime.rows.map(\.name) == ["Regular (4 or more starts a month)", "Some (1 to 3)"])
     }
 
     @Test func eachClubSeasonHasALeagueMenu() throws {
@@ -121,6 +129,7 @@ import LineupEngine
 
     @Test func theModelsSheetUsesItsOwnTables() async throws {
         let t = try TestModel.withLoanMonths()
+        t.model.setClubLeague("Sky Bet League Two", for: ClubSeason(club: "Wallingford", season: Season(startYear: 2026)))
         await t.model.readLoanRecord()
         guard case .ready(let report) = t.model.loanRecordState else {
             Issue.record("expected the record, got \(t.model.loanRecordState)")
@@ -130,7 +139,7 @@ import LineupEngine
         #expect(sheet == LoanRecordPresentation.sheet(report, measure: .ability, leagues: t.model.loanLeagues,
                                                       parameters: t.model.planParameters))
         #expect(sheet.byLeague.rows.map { [$0.name, $0.months, $0.change, $0.baseline, $0.compared, $0.difference] }
-            == [["League not set", "3", "+2.0", "+1.0", "3", "+1.0"]])
+            == [["Sky Bet League Two", "3", "+2.0", "+1.0", "3", "+1.0"]])
     }
 
     @Test func thePanelShowsALoaneesLine() async throws {

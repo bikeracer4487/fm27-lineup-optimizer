@@ -856,7 +856,6 @@ public enum Theme {
         public static let rowIndent: CGFloat = Offers.partIndent
         /// A club-season's name beside its league menu: the club list is no wider than a block of sentences.
         public static let clubListWidth: CGFloat = Layout.readingWidth
-        public static let menuWidth: CGFloat = Loans.menuWidth
     }
 
     // MARK: The player panel

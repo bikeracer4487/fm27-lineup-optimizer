@@ -133,12 +133,15 @@ private struct RecordTable: View {
     }
 }
 
-/// A row: its name and figures across, and under them the engine's notes on it.
+/// A row: its name and figures across, and under them the engine's notes on it. A row whose figures do not count shows
+/// its counts, then the engine's "(not counted)" from the change's column on, clear of the counts.
 private struct RecordRow: View {
     let row: LoanRecordTableRow
 
     var body: some View {
-        let figures = [row.months, row.players, row.change, row.baseline, row.compared, row.difference]
+        let figures = row.isCounted
+            ? [row.months, row.players, row.change, row.baseline, row.compared, row.difference]
+            : [row.months, row.players]
         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 Text(row.name)
@@ -152,6 +155,13 @@ private struct RecordRow: View {
                         .font(Theme.Typeface.text())
                         .foregroundStyle(Theme.Colour.ink)
                         .frame(width: RecordTable.width(ofColumn: index), alignment: .trailing)
+                }
+                if !row.isCounted {
+                    Text(row.change)
+                        .font(Theme.Typeface.text())
+                        .foregroundStyle(Theme.Colour.mutedInk)
+                        .padding(.leading, Theme.Table.columnLead)
+                        .frame(width: (2..<6).map(RecordTable.width(ofColumn:)).reduce(0, +), alignment: .leading)
                 }
             }
             if !row.notes.isEmpty {

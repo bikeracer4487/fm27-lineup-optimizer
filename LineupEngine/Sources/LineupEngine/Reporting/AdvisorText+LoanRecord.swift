@@ -40,11 +40,17 @@ extension AdvisorText {
         return tenths > 0 ? "+\(digits)" : tenths < 0 ? "\u{2212}\(digits)" : digits
     }
 
-    /// The note on a loan month, or a row, with no home baseline.
+    /// The note on one player's loan months with no home baseline (the panel's line).
     public static let loanRecordNoBaseline = "No home months of his age and room to compare with yet."
 
-    /// The note on the "League not set" row.
-    public static let loanRecordLeagueNotSet = "Set this club's league for the season below to count these months."
+    /// The note on a row of the record with no home baseline, which may gather several players.
+    public static let loanRecordRowNoBaseline = "No home months of these players' age and room to compare with yet."
+
+    /// The note on the "League not set" row, which may gather several clubs and seasons.
+    public static let loanRecordLeagueNotSet = "Set these clubs' leagues for their seasons below to count these months."
+
+    /// What the "League not set" row shows in place of its figures, which are out of the league figures.
+    public static let loanRecordNotCounted = "(not counted)"
 
     /// "Sep 2030 · Barnet (Sky Bet League One) · 4 starts · +1 ability · +3 attributes · at home +0.5 · reach +0.8"; a
     /// home month "Sep 2030 · at home (U21s) · 2 starts · +1 ability · +3 attributes". A changed potential is said last.

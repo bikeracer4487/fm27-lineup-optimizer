@@ -13,6 +13,9 @@ public struct LoanRecordTableRow: Equatable, Identifiable, Sendable {
     /// The months with a home baseline, which the baseline and the difference are means over.
     public let compared: String
     public let difference: String
+    /// Whether the row's figures count: false on "League not set", whose `change` holds "(not counted)" across the
+    /// figures' columns.
+    public let isCounted: Bool
     /// The engine's notes on the row: how to count a club with no league, and why there is no baseline.
     public let notes: [String]
 }
@@ -91,15 +94,21 @@ public enum LoanRecordPresentation {
         func row(_ row: LoanRecordRow) -> LoanRecordTableRow {
             let figure = row.figure(measure)
             let name = AdvisorText.loanRecordRowName(row.key, rules: rules)
-            var notes: [String] = []
-            if case .leagueNotSet = row.key { notes.append(AdvisorText.loanRecordLeagueNotSet) }
-            if figure.baseline == nil { notes.append(AdvisorText.loanRecordNoBaseline) }
+            // A club with no league for the season: its months are counted, its figures are not.
+            if case .leagueNotSet = row.key {
+                return LoanRecordTableRow(
+                    id: name, name: name, months: count(figure.months), players: count(figure.players),
+                    change: AdvisorText.loanRecordNotCounted, baseline: "", compared: "", difference: "",
+                    isCounted: false, notes: [AdvisorText.loanRecordLeagueNotSet])
+            }
+            let notes = figure.baseline == nil ? [AdvisorText.loanRecordRowNoBaseline] : []
             return LoanRecordTableRow(
                 id: name, name: name, months: count(figure.months), players: count(figure.players),
                 change: AdvisorText.loanRecordFigure(figure.change),
                 baseline: figure.baseline.map(AdvisorText.loanRecordFigure) ?? noFigure,
                 compared: count(figure.monthsWithBaseline),
-                difference: figure.difference.map(AdvisorText.loanRecordFigure) ?? noFigure, notes: notes)
+                difference: figure.difference.map(AdvisorText.loanRecordFigure) ?? noFigure, isCounted: true,
+                notes: notes)
         }
         let names = LoansPresentation.leagueNames(leagues, parameters: parameters)
         let clubSeasons = report.clubSeasons.map { line in
