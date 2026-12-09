@@ -98,7 +98,7 @@ The research before this reading used FM26's database (`fm27-league-level-minute
 
 ## Not seen
 
-- **Most of the list's numbers.** Only the 34 figures above were read. The other 155 leagues have a rank and a band, not a number.
+- **Most of the list's numbers.** The owner read 35 figures, on 34 rows of the list: Enterprise North and South share #123, and Regional First Divs' 41 is outside the app's table. The other 155 rows have a rank and a band, not a number.
 - **Anything below #176.** The lowest figure read is Regional First Divs' 41. The Poor band (#178 to #189) has no figure, so its upper edge is not known, and the list was not read past #189.
 - **How reputations drift each season.** This is one reading, at July 2031. How far a league moves in a season, and whether the order on the list changes, was not followed; a league near a multiple of 10 can change level in a season.
 - **Division 3's format (France).** The game puts Division 3 above National as France's third level. The app gives it 34 games over 10 months, from the real-world Ligue 3's format from 2026/27 (18 clubs); the game's own format was not checked. National keeps its old 32 games, though with a level above it the game's National may play a different format.

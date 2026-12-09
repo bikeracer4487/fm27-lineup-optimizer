@@ -44,6 +44,15 @@ import Testing
         #expect(result[ClubSeason(club: "The \"Quote\" FC", season: s3031)] == "Sky Bet League One")
     }
 
+    @Test func anOldLeagueNameReadsAsTheGamesName() throws {
+        let text = "\(header)\n2030/31,Tondela,a,b,1,Liga Portugal 2\n2030/31,Barnet,a,b,2, Enterprise National League \n"
+        let result = try ClubLeagueSheet.read(text, leagues: leagues)
+        #expect(result == [
+            ClubSeason(club: "Tondela", season: s3031): "Second League (Portugal)",
+            ClubSeason(club: "Barnet", season: s3031): "Enterprise National",
+        ])
+    }
+
     @Test func anUnknownLeagueNamesTheRow() {
         let text = "\(header)\n2030/31,Barnet,a,b,2,Sky Bet League One\n2030/31,Luton,a,b,2,Vanarama North\n"
         #expect(throws: ClubLeagueSheetError.unknownLeague(row: 3, name: "Vanarama North")) {

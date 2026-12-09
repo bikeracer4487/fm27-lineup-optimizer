@@ -13,7 +13,8 @@ public enum ClubLeagueSheetError: Error, Equatable, Sendable {
 }
 
 /// The owner's sheet of which league each club played in each season (a CSV with the columns season, club and league;
-/// others are ignored). It is handed as text: the engine reads no files.
+/// others are ignored). It is handed as text: the engine reads no files. A league's old name reads as the game's
+/// (`LeagueNames.current`).
 public enum ClubLeagueSheet {
     public static func read(_ text: String, leagues: LoanLeagueCatalog) throws -> [ClubSeason: String] {
         var records = parse(text)
@@ -40,7 +41,8 @@ public enum ClubLeagueSheet {
             guard let season = Season(label: seasonText) else {
                 throw ClubLeagueSheetError.badSeason(row: row, text: seasonText)
             }
-            guard let league = leagues.league(named: leagueName) else {
+            // An old name (a sheet written before the game's names) reads as the game's.
+            guard let league = leagues.league(named: LeagueNames.current(leagueName)) else {
                 throw ClubLeagueSheetError.unknownLeague(row: row, name: leagueName)
             }
             let club = field(clubColumn).trimmingCharacters(in: .whitespaces)
