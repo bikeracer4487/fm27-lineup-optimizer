@@ -116,6 +116,33 @@ public struct HomeGrownRule: Equatable, Sendable {
     }
 }
 
+/// The bands and groups of the Loan record: how a month's starts are banded, the groups of the home baseline, and the
+/// fewest home months a group needs to give one.
+public struct LoanRecordRules: Equatable, Sendable {
+    /// From this many starts in a month: some playing time (fewer is none).
+    public var someStartsFrom: Int
+    /// From this many starts in a month: regular playing time.
+    public var regularStartsFrom: Int
+    /// The age groups at a month's start: up to each age in turn, then every age above the last.
+    public var ageBandsUpTo: [Int]
+    /// The groups of room below potential (potential less ability) at a month's start: each from its figure.
+    public var roomBandsFrom: [Int]
+    /// The calendar months of the off season (1 is January); the rest are in season.
+    public var offSeasonMonths: [Int]
+    /// The fewest home months a group needs to give a baseline.
+    public var minimumHomeMonths: Int
+
+    public init(someStartsFrom: Int, regularStartsFrom: Int, ageBandsUpTo: [Int], roomBandsFrom: [Int],
+                offSeasonMonths: [Int], minimumHomeMonths: Int) {
+        self.someStartsFrom = someStartsFrom
+        self.regularStartsFrom = regularStartsFrom
+        self.ageBandsUpTo = ageBandsUpTo
+        self.roomBandsFrom = roomBandsFrom
+        self.offSeasonMonths = offSeasonMonths
+        self.minimumHomeMonths = minimumHomeMonths
+    }
+}
+
 /// Every number behind the Loans advice, each with its own evidence and source.
 public struct LoanOutRules: Sendable {
     public var matchPoints: Parameter<MatchPointsRules>
@@ -138,12 +165,14 @@ public struct LoanOutRules: Sendable {
     /// The growth over the next season (his reach estimate) from which a player is likely to keep developing, so a loan
     /// is judged on match points; under it, on playing time.
     public var developingGrowthFrom: Parameter<Double>
+    /// The Loan record's bands and groups.
+    public var record: Parameter<LoanRecordRules>
 
     public init(matchPoints: Parameter<MatchPointsRules>, youthFloor: Parameter<YouthFloorRules>,
                 youthGamePoints: Parameter<Int>, stayingFullGames: Parameter<Double>, tiers: Parameter<LoanTierRules>,
                 regularStarterShare: Parameter<Double>, seasonMonths: Parameter<Int>, homeGrown: Parameter<HomeGrownRule>,
                 considerToAge: Parameter<Int>, youthContractLoanFromAge: Parameter<Int>,
-                developingGrowthFrom: Parameter<Double>) {
+                developingGrowthFrom: Parameter<Double>, record: Parameter<LoanRecordRules>) {
         self.matchPoints = matchPoints
         self.youthFloor = youthFloor
         self.youthGamePoints = youthGamePoints
@@ -155,6 +184,7 @@ public struct LoanOutRules: Sendable {
         self.considerToAge = considerToAge
         self.youthContractLoanFromAge = youthContractLoanFromAge
         self.developingGrowthFrom = developingGrowthFrom
+        self.record = record
     }
 
     /// Each rule's name, evidence and source, in a fixed order.
@@ -169,7 +199,8 @@ public struct LoanOutRules: Sendable {
          ("homeGrown", homeGrown.evidence, homeGrown.source),
          ("considerToAge", considerToAge.evidence, considerToAge.source),
          ("youthContractLoanFromAge", youthContractLoanFromAge.evidence, youthContractLoanFromAge.source),
-         ("developingGrowthFrom", developingGrowthFrom.evidence, developingGrowthFrom.source)]
+         ("developingGrowthFrom", developingGrowthFrom.evidence, developingGrowthFrom.source),
+         ("record", record.evidence, record.source)]
     }
 
     private static let research = "docs/Research/fm27-league-level-minutes-and-development.md"
@@ -238,5 +269,11 @@ public struct LoanOutRules: Sendable {
             5.0, .derived,
             source: "the owner's decision of 8 December 2026 "
                 + "(docs/superpowers/specs/2026-12-08-fm27-loans-judged-by-growth-design.md): 5 ability over a season "
-                + "usually moves a player's value; 1 or 2 is rounding"))
+                + "usually moves a player's value; 1 or 2 is rounding"),
+        record: Parameter(
+            LoanRecordRules(someStartsFrom: 1, regularStartsFrom: 3, ageBandsUpTo: [18, 20, 23, 25],
+                            roomBandsFrom: [0, 10, 30], offSeasonMonths: [6, 7], minimumHomeMonths: 10),
+            .derived,
+            source: "docs/superpowers/specs/2026-12-09-fm27-loan-record-design.md, The measures: this tool's first "
+                + "bands, to tune once the data shows its spread"))
 }

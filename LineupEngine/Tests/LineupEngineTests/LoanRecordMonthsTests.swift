@@ -1,0 +1,200 @@
+import Foundation
+import Testing
+@testable import LineupEngine
+
+@Suite struct LoanRecordMonthsTests {
+    let parameters = EngineParameters.fm27
+    let ownClub = "Oxford City"
+
+    func day(_ year: Int, _ month: Int, _ date: Int) -> Day { Day(year: year, month: month, day: date)! }
+
+    /// A snapshot of `players` taken at `takenAt` seconds after a fixed moment (by default, later days later).
+    func snapshot(day: Day, squad: Squad = .firstTeam, order: Int = 1, takenAt: Double? = nil,
+                  players: [Player]) -> SquadSnapshot {
+        let seconds = takenAt ?? Double(day.iso.replacingOccurrences(of: "-", with: ""))! * 100 + Double(order)
+        return SquadSnapshot(squad: squad, day: day, order: order, takenAt: Date(timeIntervalSince1970: seconds),
+                             includes: [], players: players)
+    }
+
+    func player(ability: Int = 100, potential: Int = 140, all: Int = 10, squad: Squad = .firstTeam,
+                loanedTo: String? = nil, starts: String? = nil, minutes: String? = nil, name: String = "Ade Bola")
+        -> Player {
+        var player = Player.fixture(name: name, squad: squad, age: 19, all: all, currentAbility: ability,
+                                    potentialAbility: potential, loanedTo: loanedTo)
+        if let starts { player.extras["StatsContainer.OverallClub.Starts"] = starts }
+        if let minutes { player.extras["StatsContainer.OverallClub.Minutes"] = minutes }
+        return player
+    }
+
+    func months(_ snapshots: [SquadSnapshot]) throws -> [LoanRecordMonth] {
+        LoanRecord.months(from: try LoanRecord.readings(from: snapshots, ownClub: ownClub, parameters: parameters))
+    }
+
+    @Test func theRecordsRulesAreDerivedAndListed() {
+        let rules = LoanOutRules.fm27
+        let record = rules.record.value
+        #expect(record.someStartsFrom == 1 && record.regularStartsFrom == 3)
+        #expect(record.ageBandsUpTo == [18, 20, 23, 25] && record.roomBandsFrom == [0, 10, 30])
+        #expect(record.offSeasonMonths == [6, 7] && record.minimumHomeMonths == 10)
+        #expect(rules.record.evidence == .derived)
+        #expect(rules.all.last?.name == "record")
+        #expect(rules.record.source.contains("2026-12-09-fm27-loan-record-design.md"))
+    }
+
+    @Test func aReadingCarriesWhatTheMonthsNeed() throws {
+        let readings = try LoanRecord.readings(
+            from: [snapshot(day: day(2030, 9, 3), players: [player(all: 12, starts: "4,041", minutes: " 1,250 ")])],
+            ownClub: ownClub, parameters: parameters)
+        #expect(readings.count == 1)
+        let reading = try #require(readings.first)
+        #expect(reading.player == PlayerID(key: PlayerID.normalise("Ade Bola")) && reading.name == "Ade Bola")
+        #expect(reading.day == day(2030, 9, 3) && reading.squad == .firstTeam && reading.loanedTo == nil)
+        #expect(reading.age == 19 && reading.ability == 100 && reading.potential == 140)
+        #expect(reading.attributeSum == 12 * Attribute.allCases.count)
+        #expect(reading.starts == 4041 && reading.minutes == 1250)
+        let reach = try Reach.estimate(for: player(all: 12), parameters: parameters)
+        #expect(reading.reachSeasonGrowth == reach.seasonGrowth)
+    }
+
+    @Test func blankOrMissingStatisticsReadAsNone() throws {
+        let readings = try LoanRecord.readings(
+            from: [snapshot(day: day(2030, 9, 3), players: [player(starts: " ")])],
+            ownClub: ownClub, parameters: parameters)
+        #expect(readings.first?.starts == nil && readings.first?.minutes == nil)
+    }
+
+    @Test func aPlayerWithoutProfessionalismIsNamed() {
+        var missing = player()
+        missing.attributes[.professionalism] = nil
+        #expect(throws: RatingError.missingAttribute(player: "Ade Bola", attribute: .professionalism)) {
+            try LoanRecord.readings(from: [snapshot(day: day(2030, 9, 3), players: [missing])],
+                                    ownClub: ownClub, parameters: parameters)
+        }
+    }
+
+    @Test func aMonthRunsFromLastReadingToLastReading() throws {
+        let found = try months([snapshot(day: day(2030, 9, 3), players: [player(ability: 100)]),
+                                snapshot(day: day(2030, 9, 28), players: [player(ability: 101)]),
+                                snapshot(day: day(2030, 10, 30), players: [player(ability: 103)])])
+        #expect(found.count == 1)
+        let month = try #require(found.first)
+        #expect(month.year == 2030 && month.month == 10)
+        #expect(month.abilityChange == 2)
+        #expect(month.situation == .home(.firstTeam))
+        #expect(month.age == 19 && month.room == 39)
+    }
+
+    @Test func aMonthNeedsAReadingAtEachEnd() throws {
+        // September and November, with nothing in October: no month.
+        #expect(try months([snapshot(day: day(2030, 9, 28), players: [player(ability: 100)]),
+                            snapshot(day: day(2030, 11, 30), players: [player(ability: 104)])]).isEmpty)
+        // December to January runs across the year.
+        let found = try months([snapshot(day: day(2030, 12, 28), players: [player(ability: 100)]),
+                                snapshot(day: day(2031, 1, 30), players: [player(ability: 101)])])
+        #expect(found.map { [$0.year, $0.month] } == [[2031, 1]])
+    }
+
+    @Test func theChangesAreTheEndLessTheStart() throws {
+        let found = try months([snapshot(day: day(2030, 9, 28), players: [player(ability: 100, potential: 140, all: 10)]),
+                                snapshot(day: day(2030, 10, 30), players: [player(ability: 104, potential: 140, all: 11)])])
+        let month = try #require(found.first)
+        #expect(month.abilityChange == 4)
+        #expect(month.attributeChange == Attribute.allCases.count)
+        #expect(month.potentialChanged == false)
+        let reach = try Reach.estimate(for: player(ability: 100, all: 10), parameters: parameters)
+        #expect(month.reachPerMonth == reach.seasonGrowth / 12)
+    }
+
+    @Test func aMonthThatChangesSituationIsNotCounted() throws {
+        #expect(try months([snapshot(day: day(2030, 9, 30), players: [player()]),
+                            snapshot(day: day(2030, 10, 31), players: [player(loanedTo: "Barnet")])]).isEmpty)
+        let onLoan = try months([snapshot(day: day(2030, 9, 30), players: [player(loanedTo: "Barnet")]),
+                                 snapshot(day: day(2030, 10, 31), players: [player(loanedTo: "Barnet")])])
+        #expect(onLoan.map(\.situation) == [.onLoan(ClubSeason(club: "Barnet", season: Season(startYear: 2030)))])
+    }
+
+    @Test func aChangeOfSituationBetweenTheEndsIsNotCounted() throws {
+        // Home at both ends, but at Barnet in between: not one situation.
+        #expect(try months([snapshot(day: day(2030, 9, 30), players: [player()]),
+                            snapshot(day: day(2030, 10, 10), players: [player(loanedTo: "Barnet")]),
+                            snapshot(day: day(2030, 10, 31), players: [player()])]).isEmpty)
+        // A move from the U21 to the first team is a change of situation too.
+        #expect(try months([snapshot(day: day(2030, 9, 30), squad: .u21, players: [player(squad: .u21)]),
+                            snapshot(day: day(2030, 10, 31), players: [player()])]).isEmpty)
+    }
+
+    @Test func aSeasonTotalThatFallsGivesNoStarts() throws {
+        let fell = try months([snapshot(day: day(2030, 7, 28), players: [player(starts: "30", minutes: "2,700")]),
+                               snapshot(day: day(2030, 8, 30), players: [player(starts: "2", minutes: "180")])])
+        #expect(fell.count == 1)
+        #expect(fell.first?.starts == nil && fell.first?.minutes == nil)
+        let rose = try months([snapshot(day: day(2030, 9, 28), players: [player(starts: "10", minutes: "900")]),
+                               snapshot(day: day(2030, 10, 30), players: [player(starts: "14", minutes: "1,260")])])
+        #expect(rose.first?.starts == 4 && rose.first?.minutes == 360)
+    }
+
+    @Test func aFallBetweenTheEndsGivesNoStarts() throws {
+        let found = try months([snapshot(day: day(2030, 9, 28), players: [player(starts: "10")]),
+                                snapshot(day: day(2030, 10, 10), players: [player(starts: "1")]),
+                                snapshot(day: day(2030, 10, 30), players: [player(starts: "14")])])
+        #expect(found.count == 1 && found.first?.starts == nil)
+    }
+
+    @Test func startsNeedBothEndsAndOneSeason() throws {
+        let missing = try months([snapshot(day: day(2030, 9, 28), players: [player()]),
+                                  snapshot(day: day(2030, 10, 30), players: [player(starts: "14")])])
+        #expect(missing.count == 1 && missing.first?.starts == nil)
+        // June to July crosses into the next season (July belongs to it), even when the total rises.
+        let across = try months([snapshot(day: day(2031, 6, 28), players: [player(starts: "10")]),
+                                 snapshot(day: day(2031, 7, 30), players: [player(starts: "12")])])
+        #expect(across.count == 1 && across.first?.starts == nil)
+    }
+
+    @Test func theDaysLastImportIsItsReading() throws {
+        let readings = try LoanRecord.readings(
+            from: [snapshot(day: day(2030, 9, 28), order: 2, players: [player(ability: 102)]),
+                   snapshot(day: day(2030, 9, 28), order: 1, players: [player(ability: 101)])],
+            ownClub: ownClub, parameters: parameters)
+        #expect(readings.map(\.ability) == [102])
+    }
+
+    @Test func aPlayerInTwoSquadsOnOneDayIsReadOnce() throws {
+        let readings = try LoanRecord.readings(
+            from: [snapshot(day: day(2030, 9, 28), squad: .u21, takenAt: 2_000,
+                            players: [player(ability: 103, squad: .u21)]),
+                   snapshot(day: day(2030, 9, 28), squad: .firstTeam, takenAt: 1_000, players: [player(ability: 101)])],
+            ownClub: ownClub, parameters: parameters)
+        #expect(readings.map(\.ability) == [103])
+        #expect(readings.map(\.squad) == [.u21])
+    }
+
+    @Test func aLoanedInPlayerIsLeftOut() throws {
+        let readings = try LoanRecord.readings(
+            from: [snapshot(day: day(2030, 9, 28),
+                            players: [player(loanedTo: "OXFORD  city"), player(name: "Cal Dee")])],
+            ownClub: ownClub, parameters: parameters)
+        #expect(readings.map(\.name) == ["Cal Dee"])
+    }
+
+    @Test func readingsAndMonthsAreInPlayerThenTimeOrder() throws {
+        let snapshots = [snapshot(day: day(2030, 10, 30), players: [player(name: "Zed Ay"), player(name: "Ade Bola")]),
+                         snapshot(day: day(2030, 9, 28), players: [player(name: "Zed Ay"), player(name: "Ade Bola")]),
+                         snapshot(day: day(2030, 11, 30), players: [player(name: "Ade Bola"), player(name: "Zed Ay")])]
+        let readings = try LoanRecord.readings(from: snapshots, ownClub: ownClub, parameters: parameters)
+        #expect(readings.map(\.name) == ["Ade Bola", "Ade Bola", "Ade Bola", "Zed Ay", "Zed Ay", "Zed Ay"])
+        #expect(readings.map(\.day.month) == [9, 10, 11, 9, 10, 11])
+        let found = LoanRecord.months(from: readings.reversed())
+        #expect(found.map(\.name) == ["Ade Bola", "Ade Bola", "Zed Ay", "Zed Ay"])
+        #expect(found.map(\.month) == [10, 11, 10, 11])
+    }
+
+    @Test func aChangedPotentialIsFlagged() throws {
+        let changed = try months([snapshot(day: day(2030, 9, 28), players: [player(ability: 100, potential: 140)]),
+                                  snapshot(day: day(2030, 10, 30), players: [player(ability: 101, potential: 145)])])
+        #expect(changed.first?.potentialChanged == true)
+        #expect(changed.first?.room == 40)
+        let same = try months([snapshot(day: day(2030, 9, 28), players: [player(ability: 100, potential: 140)]),
+                               snapshot(day: day(2030, 10, 30), players: [player(ability: 101, potential: 140)])])
+        #expect(same.first?.potentialChanged == false)
+    }
+}

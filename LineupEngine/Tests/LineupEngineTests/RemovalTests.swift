@@ -1796,6 +1796,7 @@ import Testing
         relabel(&loans.considerToAge, "loanOutRules")
         relabel(&loans.youthContractLoanFromAge, "loanOutRules")
         relabel(&loans.developingGrowthFrom, "loanOutRules")
+        relabel(&loans.record, "loanOutRules")
         q.loanOutRules = Parameter(loans, q.loanOutRules.evidence, source: q.loanOutRules.source)
         relabel(&q.loanForMatchesMonthsAbove, "loanForMatchesMonthsAbove")
         relabel(&q.matchesHereShare, "matchesHereShare")
