@@ -377,4 +377,16 @@ import Testing
             #expect(!ErrorDescriptions.describe(OfferError.over100(field)).isEmpty)
         }
     }
+
+    @Test func clubLeagueSheetErrorsAreSentences() {
+        #expect(ErrorDescriptions.describe(ClubLeagueSheetError.unknownLeague(row: 4, name: "Vanarama North"))
+            == "Row 4 of the sheet names the league \"Vanarama North\", which is not in the list of leagues; nothing was read.")
+        #expect(ErrorDescriptions.describe(ClubLeagueSheetError.badSeason(row: 4, text: "2030-31"))
+            == "Row 4 of the sheet has the season \"2030-31\"; write it as 2030/31. Nothing was read.")
+        #expect(ErrorDescriptions.describe(ClubLeagueSheetError.missingColumn("league"))
+            == "The sheet has no \"league\" column; nothing was read.")
+        #expect(ErrorDescriptions.describe(ClubLeagueSheetError.empty) == "The sheet has no rows; nothing was read.")
+        let viaAny: Error = ClubLeagueSheetError.empty
+        #expect(ErrorDescriptions.describe(viaAny) == "The sheet has no rows; nothing was read.")
+    }
 }

@@ -17,7 +17,19 @@ public enum ErrorDescriptions {
         case let e as LeagueFormatError: describe(e)
         case let e as OfferError: describe(e)
         case let e as LoanLeagueError: describe(e)
+        case let e as ClubLeagueSheetError: describe(e)
         default: "Unexpected error: \(error.localizedDescription)"
+        }
+    }
+
+    public static func describe(_ error: ClubLeagueSheetError) -> String {
+        switch error {
+        case .missingColumn(let name): "The sheet has no \"\(name)\" column; nothing was read."
+        case .badSeason(let row, let text):
+            "Row \(row) of the sheet has the season \"\(text)\"; write it as 2030/31. Nothing was read."
+        case .unknownLeague(let row, let name):
+            "Row \(row) of the sheet names the league \"\(name)\", which is not in the list of leagues; nothing was read."
+        case .empty: "The sheet has no rows; nothing was read."
         }
     }
 
