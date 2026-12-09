@@ -35,9 +35,10 @@ extension AdvisorText {
     }
 
     /// Whether the row is judged on match points or on playing time, with his growth over the next season (one
-    /// decimal) against the threshold (no decimal when whole).
+    /// decimal, rounded down, so a growth just under the threshold never reads as at it) against the threshold (no
+    /// decimal when whole).
     public static func loanJudgementLine(_ judgement: LoanJudgement, threshold: Double) -> String {
-        let growth = oneDecimal(judgement.growth)
+        let growth = String(format: "%.1f", (judgement.growth * 10 + 1e-9).rounded(.down) / 10)
         let line = threshold == threshold.rounded() ? String(Int(threshold)) : oneDecimal(threshold)
         return switch judgement {
         case .matchPoints:

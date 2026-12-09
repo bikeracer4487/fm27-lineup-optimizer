@@ -1892,8 +1892,10 @@ public enum SampleData {
         // The notice saying what was accepted is not a problem with the sample; notices are not saved in any case.
         for notice in model.notices where notice.id == model.trainingNotice { model.dismiss(notice) }
 
-        // Loan entries, so the Loans tab shows every section: a player's full games, one established at League One
-        // (better staying), and the league of the loan running. The league tab is left as the sample has it, unset.
+        // Loan entries, so the Loans tab shows every section: a player's full games, two established at League One
+        // (Brayden Daniel, still growing, is better staying; Ewan Clark, growing under 5 a season, is loaned for playing
+        // time, his level not counting), and the league of the loan running. The league tab is left as the sample
+        // has it, unset.
         func sampleID(_ name: String) throws -> PlayerID {
             guard let id = model.players.first(where: { $0.name == name })?.id else {
                 throw SampleDataError(description: "The sample has no player called \(name) for the loan entries.")
@@ -1902,6 +1904,7 @@ public enum SampleData {
         }
         model.setFullGames(text: "5", for: try sampleID("Brayden Daniel"))
         model.setEstablishedLeague("Sky Bet League One", for: try sampleID("Ewan Clark"))
+        model.setEstablishedLeague("Sky Bet League One", for: try sampleID("Brayden Daniel"))
         model.setLoanLeague("Sky Bet League Two", for: try sampleID("Max Treml"))
 
         // These matches have no saved fixture, so they cannot be confirmed: the history is saved directly, and the

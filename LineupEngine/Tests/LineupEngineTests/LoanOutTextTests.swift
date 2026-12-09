@@ -185,6 +185,12 @@ import Testing
         #expect(AdvisorText.loanJudgementLine(.playingTime(growth: 3.2), threshold: 5)
             == "Judged on playing time: his growth over the next season is estimated at 3.2, under 5, so match points "
                 + "and the level he is established at do not count.")
+        // Rounded down, so a growth just under the line never reads as at it: 4.97 is 4.9, not 5.0.
+        #expect(AdvisorText.loanJudgementLine(.playingTime(growth: 4.97), threshold: 5)
+            == "Judged on playing time: his growth over the next season is estimated at 4.9, under 5, so match points "
+                + "and the level he is established at do not count.")
+        #expect(AdvisorText.loanJudgementLine(.matchPoints(growth: 5), threshold: 5)
+            == "Judged on match points: his growth over the next season is estimated at 5.0, 5 or more.")
         #expect(AdvisorText.loanJudgementLine(.playingTime(growth: 3.2), threshold: 4.5)
             == "Judged on playing time: his growth over the next season is estimated at 3.2, under 4.5, so match "
                 + "points and the level he is established at do not count.")
