@@ -134,6 +134,8 @@ Reputations on the 0–200 scale; "≈" marks footballmanagerblog's FM27 /99 fig
 | 7 | ≤6 | National League North/South and smaller nations' lower divisions (not found) | — | ~60–90 |
 | Y | non-competitive | Premier League 2, U21 and U18 leagues, B-team "reserve" fixtures | — | — |
 
+**Read in the owner's save** (9 December 2026, game date July 2031): `fm27-league-reputations-in-the-save.md` has the game's ranking of the top 189 European leagues by reputation, with the game's names and bands, and the reputation of every league the app's table needs, read in FMRTE. The figures above are FM26's starting ones; the app now uses those readings. Of the leagues "not found anywhere" below, the one the table needs, the Scottish Championship (William Hill Championship, 100), now has a measured figure, as do National League North and South (Enterprise North and South, 63 each) in Tier 7; the rest have a rank and a band on that list and can be placed between their measured neighbours.
+
 **Not found anywhere** (FM26 or FM27, raw scale): Serie B, 2. Bundesliga, Eerste Divisie, Challenger Pro League, Scottish Championship, and the top divisions of Czechia, Serbia, Ukraine, Russia, Romania, Hungary, Ireland, Wales and Northern Ireland. They are not placed rather than guessed; a tool should read their reputation from the live game and apply the bands.
 
 **An asymmetry** [SPECULATION]: Greece, Poland, Norway and Denmark sit high on reputation (about levels 14–15) but low on squad ability (about 56–57/100), so a youngster can start there at lower CA and still score a high level; but 11+ appearances there would set his playedLevel near 15, above the Championship (13), penalising a later loan back to England below that level.
