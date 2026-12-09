@@ -180,6 +180,54 @@ import LineupEngine
         #expect(reopened.loans.entries[treml] == LoanOutEntry(loanClub: "Wallingford"))
     }
 
+    /// Names stored before the game's own were known (a club league, an entry's established league and its loan league)
+    /// move to the game's names once, at load, and the file is written.
+    @Test func oldLeagueNamesMoveToTheGamesNames() throws {
+        let t = try listing()
+        let treml = try treml(t.model)
+        let other = PlayerID(key: "someone established")
+        var state = t.model.loans
+        state.clubLeagues[at("Barnet", 2029)] = "Liga Portugal 2"
+        state.entries[treml] = LoanOutEntry(loanClub: "Wallingford", loanLeague: "Liga Portugal 2")
+        state.entries[other] = LoanOutEntry(establishedLeague: "Enterprise National League")
+        try writeLoansFile(t, state, old: false)
+
+        let reopened = t.reopened()
+        #expect(reopened.loans.clubLeagues[at("Barnet", 2029)] == "Second League (Portugal)")
+        // The old loan league lands in the club leagues under its new name.
+        #expect(reopened.loans.clubLeagues[at("Wallingford", 2026)] == "Second League (Portugal)")
+        #expect(reopened.loans.entries[treml]?.loanLeague == nil)
+        #expect(reopened.loans.entries[other]?.establishedLeague == "Enterprise National")
+        let onDisk = Store(directory: t.directory).load(.loans, as: LoansState.self, otherwise: LoansState())
+        #expect(onDisk.value == reopened.loans)
+    }
+
+    @Test func aFileWithCurrentNamesIsNotWritten() throws {
+        let t = try listing()
+        var state = t.model.loans
+        state.clubLeagues[at("Barnet", 2029)] = "Second League (Portugal)"
+        state.entries[PlayerID(key: "someone established")] = LoanOutEntry(establishedLeague: "Enterprise National")
+        try writeLoansFile(t, state, old: false)
+        let url = t.directory.appendingPathComponent("loans.json")
+        let written = try Data(contentsOf: url)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 0)], ofItemAtPath: url.path)
+        let reopened = t.reopened()
+        #expect(reopened.loans == state)
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        #expect(attributes[.modificationDate] as? Date == Date(timeIntervalSince1970: 0))
+        #expect(try Data(contentsOf: url) == written)
+    }
+
+    @Test func anUnknownNameStays() throws {
+        var state = LoansState()
+        state.clubLeagues[at("Barnet", 2029)] = "Some League Of Mine"
+        state.entries[PlayerID(key: "x")] = LoanOutEntry(establishedLeague: "Some League Of Mine")
+        let changed = state.renameLeagues()
+        #expect(!changed)
+        #expect(state.clubLeagues[at("Barnet", 2029)] == "Some League Of Mine")
+        #expect(state.entries[PlayerID(key: "x")]?.establishedLeague == "Some League Of Mine")
+    }
+
     @Test func anUnreadableLoansFileIsNotWrittenOverByTheMove() throws {
         let t = try listing()
         let fm = FileManager.default

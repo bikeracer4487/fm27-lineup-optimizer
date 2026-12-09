@@ -36,6 +36,27 @@ public struct LoansState: Equatable, Codable, Sendable {
             .map { ClubLeague(club: $0.key.club, season: $0.key.season, league: $0.value) }, forKey: .clubLeagues)
     }
 
+    /// Moves every stored league name (club leagues, entries' established and loan leagues) to the game's name
+    /// (`LeagueNames.current`); an unknown or current name stays. Whether anything changed.
+    mutating func renameLeagues() -> Bool {
+        var changed = false
+        for (key, league) in clubLeagues where LeagueNames.current(league) != league {
+            clubLeagues[key] = LeagueNames.current(league)
+            changed = true
+        }
+        for id in entries.keys.sorted(by: { $0.key < $1.key }) {
+            guard var entry = entries[id] else { continue }
+            let before = entry
+            entry.establishedLeague = entry.establishedLeague.map(LeagueNames.current)
+            entry.loanLeague = entry.loanLeague.map(LeagueNames.current)
+            if entry != before {
+                entries[id] = entry
+                changed = true
+            }
+        }
+        return changed
+    }
+
     /// Moves each entry's own loan league (files from before the club leagues) to its club's league for `season`,
     /// unless that is already set, and clears it from the entry. His club is the one the squads show him at (`clubs`),
     /// else his entry's; an entry whose club is known in neither keeps its league, so the owner's choice is not lost,

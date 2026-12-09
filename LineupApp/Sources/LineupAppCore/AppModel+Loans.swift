@@ -111,10 +111,14 @@ extension AppModel {
 
     /// When the app starts: each entry's own loan league, from a file written before the club leagues, becomes its
     /// club's for the current season (unless that is set) and leaves the entry; his club is the one the squads show
-    /// him at, else his entry's, and with neither the entry keeps its league. Saved only when something moved.
+    /// him at, else his entry's, and with neither the entry keeps its league. Stored league names first move to the
+    /// game's. Saved only when something changed.
     func moveLoanLeaguesToClubs() {
-        guard !store.isLeftUnread(.loans), loans.moveLoanLeagues(to: currentSeason, clubs: loanClubs) else { return }
-        save(.loans)
+        guard !store.isLeftUnread(.loans) else { return }
+        // Names first, so an old loan league lands in the club leagues under the game's name.
+        let renamed = loans.renameLeagues()
+        let moved = loans.moveLoanLeagues(to: currentSeason, clubs: loanClubs)
+        if renamed || moved { save(.loans) }
     }
 
     /// After an import of `target` on `day`, against `previous` (every player held before it) and whether the squad had
