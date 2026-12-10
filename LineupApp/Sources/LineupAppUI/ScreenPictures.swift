@@ -141,7 +141,7 @@ public enum ScreenPictures {
         switch screen {
         case .matchSelection: "match"
         case .squad, .tactics, .fixtures, .league, .elevens, .rest, .training, .removal, .contracts, .scouting,
-             .loans, .loanRecord, .settings:
+             .loans, .loanRecord, .loanFit, .settings:
             screen.rawValue
         }
     }

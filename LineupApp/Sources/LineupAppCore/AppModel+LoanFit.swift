@@ -1,0 +1,143 @@
+import Foundation
+import LineupEngine
+
+/// The Loan fit tab: the player chosen, the loan club's squad pasted from FMRTE (held in memory only), and each club's
+/// formation and league (saved). Nothing here plans; the verdict is worked out when the tab reads it.
+extension AppModel {
+    /// The formations the tab offers, in the engine's order.
+    var loanFitFormations: [LoanFitFormation] { planParameters.loanOutRules.value.fit.value.formations }
+
+    /// The club the tab shows: the pasted rows' common club, else the name typed; nil when neither is there.
+    var loanFitShownClub: String? {
+        if let paste = loanFitPaste, let common = SquadBook.commonClub(among: paste) { return common }
+        let typed = loanFitClubName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return typed.isEmpty ? nil : typed
+    }
+
+    /// The league the Loans tab holds for the club this season, matched by normalised name.
+    private func loansTabLeague(for club: String) -> String? {
+        let season = currentSeason
+        let key = PlayerID.normalise(club)
+        return loans.clubLeagues
+            .filter { $0.key.season == season && PlayerID.normalise($0.key.club) == key }
+            .sorted { $0.key.club < $1.key.club }.first?.value
+    }
+
+    /// The club's settings: what is saved, else the first formation and the Loans tab's league.
+    func loanFitSettings(for club: String) -> LoanFitClub {
+        if let saved = loanFit.clubs[PlayerID.normalise(club)] { return saved }
+        let first = loanFitFormations[0]
+        return LoanFitClub(formation: first.name, positions: first.positions, league: loansTabLeague(for: club))
+    }
+
+    /// Saves the shown club's settings after `change`; nothing when no club is shown.
+    private func changeLoanFit(_ change: (inout LoanFitClub) -> Void) {
+        guard let club = loanFitShownClub else { return }
+        var settings = loanFitSettings(for: club)
+        change(&settings)
+        loanFit.clubs[PlayerID.normalise(club)] = settings
+        save(.loanFit)
+    }
+
+    public func choosePlayerForLoanFit(_ id: PlayerID) {
+        loanFitPlayer = id
+    }
+
+    public func setLoanFitClubName(_ name: String) {
+        loanFitClubName = name
+        loanFitProblem = nil
+    }
+
+    /// Reads the squad on the clipboard as the loan club's. A refusal is the engine's sentence and what was held is
+    /// kept. Nothing happens while a Refresh from FMRTE is going. Saves nothing and does not plan.
+    public func pasteLoanFitSquad() {
+        guard !isRefreshing else { return }
+        let text: String, config: Data
+        switch readClipboardAndConfig() {
+        case .success(let read): (text, config) = read
+        case .failure(let failure):
+            loanFitProblem = failure.reason
+            return
+        }
+        let result: ImportResult
+        do {
+            result = try Importer.importPlayers(clipboard: text, fmrteConfig: config, squad: .firstTeam,
+                                                currency: squad.book.money?.symbol)
+        } catch {
+            loanFitProblem = ErrorDescriptions.describe(error)
+            return
+        }
+        // With a player chosen, the squad is read as it would be shown, so a squad that cannot be read is refused now.
+        if let player = loanFitPlayerValue {
+            do {
+                _ = try readLoanFit(player: player, theirs: result.players, positions: loanFitFormations[0].positions)
+            } catch {
+                loanFitProblem = ErrorDescriptions.describe(error)
+                return
+            }
+        }
+        loanFitProblem = nil
+        loanFitPaste = result.players
+    }
+
+    /// Lets the pasted squad and any refusal go.
+    public func clearLoanFitSquad() {
+        loanFitPaste = nil
+        loanFitProblem = nil
+    }
+
+    /// A formation of the engine's presets, by name.
+    public func chooseLoanFitFormation(_ name: String) {
+        guard let formation = loanFitFormations.first(where: { $0.name == name }) else { return }
+        changeLoanFit {
+            $0.formation = formation.name
+            $0.positions = formation.positions
+        }
+    }
+
+    /// One position of the shown club's formation; the first (the goalkeeper) stays. The formation then reads as the
+    /// preset with these positions, or as custom.
+    public func setLoanFitPosition(_ position: Position, at index: Int) {
+        guard (1..<11).contains(index) else { return }
+        let presets = loanFitFormations
+        changeLoanFit {
+            guard $0.positions.indices.contains(index) else { return }
+            $0.positions[index] = position
+            let now = $0.positions
+            $0.formation = presets.first { $0.positions == now }?.name
+        }
+    }
+
+    /// The club's league; "Not set" clears it.
+    public func chooseLoanFitLeague(_ name: String) {
+        let league = name == LoansPresentation.notSet ? nil : name
+        changeLoanFit { $0.league = league }
+    }
+
+    var loanFitPlayerValue: Player? {
+        guard let id = loanFitPlayer else { return nil }
+        return squad.book.allPlayers.first { $0.id == id }
+    }
+
+    /// His growth over the next season as the Loans tab judges the loan by.
+    private func loanFitAsked(for player: Player, in league: LoanLeague?) -> LoanAsked? {
+        guard let league else { return nil }
+        let rules = planParameters.loanOutRules.value
+        guard let growth = try? Reach.estimate(for: player, parameters: planParameters, growth: growthContext)
+            .nextSeasonGrowth else { return nil }
+        let entry = loanEntries[player.id] ?? LoanOutEntry()
+        let established = entry.establishedLeague.flatMap { loanLeagues.league(named: $0) }?.level
+        let judgement = LoanOut.judgement(growth: growth, rules: rules)
+        let needed = LoanOut.startsAsked(in: league, established: established, judgement: judgement, rules: rules)
+        return LoanAsked(needed: needed, judgement: judgement)
+    }
+
+    /// The engine's reading of `theirs` for the player, with the league and the Loans tab's asking for the shown club.
+    func readLoanFit(player: Player, theirs: [Player], positions: [Position], leagueName: String? = nil) throws
+        -> LoanFitReport {
+        let league = leagueName.flatMap { loanLeagues.league(named: $0) }
+        return try LoanFit.read(player, theirs: theirs, named: loanFitClubName, own: squad.book.allPlayers,
+                                ownClub: ownClub, positions: positions, league: league,
+                                asked: loanFitAsked(for: player, in: league), parameters: planParameters)
+    }
+}

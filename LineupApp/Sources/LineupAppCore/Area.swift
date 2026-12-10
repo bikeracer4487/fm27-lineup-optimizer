@@ -22,7 +22,7 @@ public enum Area: String, CaseIterable, Identifiable, Sendable {
         case .matchDay: [.matchSelection, .fixtures, .league, .rest]
         case .squad: [.players, .tactics, .elevens, .depth]
         case .training: [.retraining, .mentoring, .individual]
-        case .transfers: [.scouting, .removal, .loans, .loanRecord, .contracts]
+        case .transfers: [.scouting, .removal, .loans, .loanRecord, .contracts, .loanFit]
         }
     }
 }
@@ -33,7 +33,7 @@ public enum AreaTab: String, CaseIterable, Identifiable, Sendable {
     case matchSelection, fixtures, league, rest
     case players, tactics, elevens, depth
     case retraining, mentoring, individual
-    case scouting, removal, loans, loanRecord, contracts
+    case scouting, removal, loans, loanRecord, contracts, loanFit
 
     public var id: String { rawValue }
 
@@ -47,7 +47,7 @@ public enum AreaTab: String, CaseIterable, Identifiable, Sendable {
         case .mentoring: TrainingView.mentoring.title
         case .individual: TrainingView.individual.title
         case .matchSelection, .fixtures, .league, .rest, .tactics, .elevens, .scouting, .removal, .loans, .loanRecord,
-             .contracts:
+             .contracts, .loanFit:
             screen.title
         }
     }
@@ -57,7 +57,7 @@ public enum AreaTab: String, CaseIterable, Identifiable, Sendable {
         case .matchSelection, .fixtures, .league, .rest: .matchDay
         case .players, .tactics, .elevens, .depth: .squad
         case .retraining, .mentoring, .individual: .training
-        case .scouting, .removal, .loans, .loanRecord, .contracts: .transfers
+        case .scouting, .removal, .loans, .loanRecord, .contracts, .loanFit: .transfers
         }
     }
 
@@ -77,6 +77,7 @@ public enum AreaTab: String, CaseIterable, Identifiable, Sendable {
         case .loans: .loans
         case .loanRecord: .loanRecord
         case .contracts: .contracts
+        case .loanFit: .loanFit
         }
     }
 
@@ -107,6 +108,7 @@ public enum AreaTab: String, CaseIterable, Identifiable, Sendable {
         case .loans: .loans
         case .loanRecord: .loanRecord
         case .contracts: .contracts
+        case .loanFit: .loanFit
         }
     }
 }
@@ -118,7 +120,7 @@ extension Screen {
         switch self {
         case .squad: AreaTab.players.title
         case .tactics, .fixtures, .league, .matchSelection, .elevens, .rest, .training, .removal, .contracts, .scouting,
-             .loans, .loanRecord, .settings: title
+             .loans, .loanRecord, .loanFit, .settings: title
         }
     }
 }
@@ -129,7 +131,7 @@ extension AppModel {
         switch tab {
         case .contracts: count.map { "\(tab.title) \($0)" } ?? tab.title
         case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .elevens, .depth, .retraining, .mentoring,
-             .individual, .scouting, .removal, .loans, .loanRecord: tab.title
+             .individual, .scouting, .removal, .loans, .loanRecord, .loanFit: tab.title
         }
     }
 
@@ -138,7 +140,7 @@ extension AppModel {
         switch tab {
         case .contracts: count.map { "\(tab.title), \(players($0))" } ?? tab.title
         case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .elevens, .depth, .retraining, .mentoring,
-             .individual, .scouting, .removal, .loans, .loanRecord: tab.title
+             .individual, .scouting, .removal, .loans, .loanRecord, .loanFit: tab.title
         }
     }
 

@@ -114,7 +114,7 @@ public enum MentoringEditing: Identifiable, Equatable, Sendable {
         case .mentoring: trainingView = .mentoring
         case .individual: trainingView = .individual
         case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .scouting, .removal, .loans, .loanRecord,
-             .contracts:
+             .contracts, .loanFit:
             break
         }
         screen = tab.screen
@@ -153,7 +153,7 @@ public enum MentoringEditing: Identifiable, Equatable, Sendable {
                 loanRecordFocus = player
             }
         case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .retraining, .mentoring, .individual,
-             .scouting, .removal, .loans, .contracts:
+             .scouting, .removal, .loans, .contracts, .loanFit:
             break
         }
         show(link.tab)

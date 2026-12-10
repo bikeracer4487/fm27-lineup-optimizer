@@ -175,6 +175,15 @@ public struct AppEnvironment: Sendable {
     /// The owner's loan entries, and what each import records of the loans running and the level a player is
     /// established at. Changed only through `AppModel+Loans.swift`, which saves it and works the advice out again.
     public internal(set) var loans: LoansState
+    /// Each loan club's formation, positions and league on the Loan fit tab. Changed only through
+    /// `AppModel+LoanFit.swift`, which saves it and plans nothing.
+    public internal(set) var loanFit: LoanFitState
+    /// The player chosen on the Loan fit tab, the club's name as typed, the squad last pasted for it (held in memory
+    /// only) and why the last paste was refused, in the engine's sentence.
+    public internal(set) var loanFitPlayer: PlayerID?
+    public internal(set) var loanFitClubName = ""
+    public internal(set) var loanFitPaste: [Player]?
+    public internal(set) var loanFitProblem: String?
     /// The table of leagues the Loans advice reads, loaded once; empty when it cannot be read (a notice says why).
     let loanLeagues: LoanLeagueCatalog
     /// The Loan record: not read, being read from the kept imports, ready, or why it could not be. Changed only through
@@ -243,6 +252,7 @@ public struct AppEnvironment: Sendable {
         let scouting = store.load(.scouting, as: ScoutingState.self, otherwise: ScoutingState())
         let contracts = store.load(.contracts, as: ContractsState.self, otherwise: ContractsState())
         let loans = store.load(.loans, as: LoansState.self, otherwise: LoansState())
+        let loanFit = store.load(.loanFit, as: LoanFitState.self, otherwise: LoanFitState())
         var leaguesNotice: String?
         do {
             self.loanLeagues = try LoanLeagueCatalog.bundled()
@@ -263,6 +273,7 @@ public struct AppEnvironment: Sendable {
         self.scouting = scouting.value
         self.contracts = contracts.value
         self.loans = loans.value
+        self.loanFit = loanFit.value
         self.leagueFormatDraft = LeagueFormatDraft(league.value.format)
         // A draft is kept only for a saved tactic it differs from. When the tactics file could not be read and was left
         // where it is, its tactics are still on disk, so every draft is kept for them.
@@ -274,7 +285,7 @@ public struct AppEnvironment: Sendable {
         self.tacticDrafts = Dictionary(kept.map { ($0.id, TacticDraft($0.tactic)) }, uniquingKeysWith: { first, _ in first })
         self.notices = [settings.notice, tactics.notice, fixtures.notice, history.notice, squad.notice, drafts.notice,
                         training.notice, marks.notice, mentoring.notice, league.notice, fitness.notice, scouting.notice,
-                        contracts.notice, loans.notice, leaguesNotice]
+                        contracts.notice, loans.notice, loanFit.notice, leaguesNotice]
             .compactMap { $0 }.map(Notice.init(text:))
         self.lastImport = nil
         self.planState = .needsSquad
@@ -287,7 +298,8 @@ public struct AppEnvironment: Sendable {
                                             (.training, training.replaceOnDisk), (.marks, marks.replaceOnDisk), (.mentoring, mentoring.replaceOnDisk),
                                             (.league, league.replaceOnDisk), (.fitness, fitness.replaceOnDisk),
                                             (.scouting, scouting.replaceOnDisk),
-                                            (.contracts, contracts.replaceOnDisk), (.loans, loans.replaceOnDisk)]
+                                            (.contracts, contracts.replaceOnDisk), (.loans, loans.replaceOnDisk),
+                                            (.loanFit, loanFit.replaceOnDisk)]
         for (file, replace) in replaced where replace { save(file) }
         // A state saved before personality was read at each import has no reading: start from the squads held.
         if self.mentoring.readings.isEmpty {
@@ -339,6 +351,7 @@ public struct AppEnvironment: Sendable {
             case .scouting: try store.save(scouting, to: .scouting)
             case .contracts: try store.save(contracts, to: .contracts)
             case .loans: try store.save(loans, to: .loans)
+            case .loanFit: try store.save(loanFit, to: .loanFit)
             }
             return true
         } catch {
