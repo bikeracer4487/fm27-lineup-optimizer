@@ -54,7 +54,7 @@ import Testing
     @Test func aClearFirstChoiceStartsMostGames() throws {
         let squad = backNine + [striker("Tom Ninety", 90), striker("Bob Eighty", 80)]
         let r = try read(him(100), squad)
-        #expect(r.place == .first(.striker, margin: 20))   // 80 comes in without him
+        #expect(r.place == .first(.striker, margin: 20, replacedBy: "Bob Eighty"))   // 80 takes his place without him
         #expect(r.share == 0.8)
         #expect(abs(r.startsAMonth! - 3.68) < 1e-9)
         #expect(r.club == "Crawley")
@@ -69,14 +69,14 @@ import Testing
     @Test func aCloseFirstChoiceStartsFewer() throws {
         let squad = backNine + [striker("Tom Ninety-Eight", 98), striker("Bob Ninety-Six", 96)]
         let r = try read(him(100), squad)
-        #expect(r.place == .first(.striker, margin: 4))
+        #expect(r.place == .first(.striker, margin: 4, replacedBy: "Bob Ninety-Six"))
         #expect(r.share == 0.65)
     }
 
     @Test func aFirstChoiceNobodyCanReplaceHasNoMargin() throws {
         let squad = backNine + [striker("Tom Ninety", 90), man("Ian Spare", 60, [.goalkeeper: 20])]
         let r = try read(him(85), squad)
-        #expect(r.place == .first(.striker, margin: nil))
+        #expect(r.place == .first(.striker, margin: nil, replacedBy: nil))
         #expect(r.share == 0.8)
     }
 
@@ -167,8 +167,8 @@ import Testing
             let r = try read(him(ability), squad)
             return (r.place, r.share)
         }
-        #expect(try share(100, [98, 95]) == (.first(.striker, margin: 5), 0.65))
-        #expect(try share(100, [98, 94]) == (.first(.striker, margin: 6), 0.8))
+        #expect(try share(100, [98, 95]) == (.first(.striker, margin: 5, replacedBy: "Striker 1"), 0.65))
+        #expect(try share(100, [98, 94]) == (.first(.striker, margin: 6, replacedBy: "Striker 1"), 0.8))
         #expect(try share(90, [99, 95]) == (.second(.striker, behind: 5), 0.35))
         #expect(try share(90, [99, 96]) == (.second(.striker, behind: 6), 0.15))
     }
@@ -193,7 +193,7 @@ import Testing
         // 4-2-3-1 from a 4-4-2 squad: nobody is comfortable at DM or the attacking midfield.
         let squad = backNine + [striker("Tom Ninety", 90), striker("Bob Eighty", 80)]
         let r = try read(him(100), squad, positions: fourTwoThreeOne)
-        #expect(r.place == .first(.striker, margin: 10))
+        #expect(r.place == .first(.striker, margin: 10, replacedBy: "Tom Ninety"))
         let filled = r.eleven.filter(\.outOfPosition)
         #expect(filled.map(\.position) == [.defensiveMidfielder, .defensiveMidfielder, .attackingMidLeft,
                                            .attackingMidCentral, .attackingMidRight])
@@ -213,7 +213,7 @@ import Testing
         #expect(rows.filter { $0.name == "Sam Agholor" }.count == 1)
         #expect(rows.first { $0.isHim }?.ability == 95)
         #expect(r.counted == 11)
-        #expect(r.place == .first(.striker, margin: 15))
+        #expect(r.place == .first(.striker, margin: 15, replacedBy: "Bob Eighty"))
     }
 
     @Test func aLoanedOutRowIsLeftOut() throws {
@@ -222,7 +222,7 @@ import Testing
         let r = try read(him(85), squad)
         #expect(r.awayOnLoan == 1 && r.counted == 11)
         #expect(!r.charts[0].rows.contains { $0.name == "Ola Away" })
-        #expect(r.place == .first(.striker, margin: 5))
+        #expect(r.place == .first(.striker, margin: 5, replacedBy: "Bob Eighty"))
     }
 
     @Test func theRowsNameTheClubOverTheField() throws {
@@ -230,6 +230,111 @@ import Testing
         #expect(try read(him(100), squad, named: "Somebody Else").club == "Crawley")
         let clubless = squad.map { player -> Player in var p = player; p.club = nil; return p }
         #expect(try read(him(100), clubless, named: "  Crawley Town ").club == "Crawley Town")
+    }
+
+    @Test func theMarginIsToWhoTakesHisPositionNotWhoeverComesIn() throws {
+        // Without him, Rob Right moves across from right back to left back and Rex Reserve comes in at right back:
+        // Rob, 5 below him, takes his place, so he is first choice by 5, close; not 40 over Rex.
+        let squad = [man("Gary Keeper", 80, [.goalkeeper: 20]),
+                     man("Rob Right", 95, [.defenderRight: 20, .defenderLeft: 15]),
+                     man("Rex Reserve", 60, [.defenderRight: 20]),
+                     man("Dan Centre", 80, [.defenderCentral: 20]),
+                     man("Don Centre", 79, [.defenderCentral: 20]),
+                     man("Mal Left", 80, [.midfielderLeft: 20]),
+                     man("Mick Centre", 80, [.midfielderCentral: 20]),
+                     man("Max Centre", 79, [.midfielderCentral: 20]),
+                     man("Ray Right", 80, [.midfielderRight: 20]),
+                     striker("Tom Ninety", 90), striker("Bob Eighty", 80)]
+        let r = try read(him(100, [.defenderLeft: 20]), squad)
+        #expect(r.place == .first(.defenderLeft, margin: 5, replacedBy: "Rob Right"))
+        #expect(r.share == 0.65)
+        #expect(AdvisorText.loanFitPlace(r.place)
+            == "Likely first choice at left back, 5 ahead of Rob Right, who would take his place.")
+    }
+
+    @Test func aStrongerPlayerMovingAcrossGivesANegativeMargin() throws {
+        // 4-1-4-1. With him, Zed Ninety plays defensive midfield (him at striker and Zed there beat Zed at striker and
+        // Dom at DM); without him, Zed moves across to striker. Zed is 5 above him: the margin is -5, close.
+        let fourOneFourOne: [Position] = [.goalkeeper, .defenderLeft, .defenderCentral, .defenderCentral, .defenderRight,
+                                          .defensiveMidfielder, .midfielderLeft, .midfielderCentral, .midfielderCentral,
+                                          .midfielderRight, .striker]
+        let squad = backNine + [man("Zed Ninety", 90, [.striker: 20, .defensiveMidfielder: 20]),
+                                man("Dom Mid", 70, [.defensiveMidfielder: 20]), striker("Eli Sixty", 60)]
+        let r = try read(him(85), squad, positions: fourOneFourOne)
+        #expect(r.place == .first(.striker, margin: -5, replacedBy: "Zed Ninety"))
+        #expect(r.share == 0.65)
+    }
+
+    @Test func heIsNeverAFillIn() throws {
+        // 4-2-3-1 from a 4-4-2 squad: nobody is comfortable at DM or the attacking midfield. He is second choice at
+        // striker, behind Sid (Tom starts at DM out of position, so is not ahead of him), and the strongest player left
+        // over after Tom; he is judged only at striker, so he fills no place.
+        let squad = backNine + [striker("Sid Ninety-Nine", 99), striker("Tom Ninety-Eight", 98)]
+        let r = try read(him(97), squad, positions: fourTwoThreeOne)
+        #expect(!r.eleven.contains { $0.name == "Sam Agholor" })
+        #expect(r.eleven.filter(\.outOfPosition).compactMap(\.name)
+            == ["Tom Ninety-Eight", "Mal Left", "Mick Centre", "Ray Right", "Max Centre"])
+        let rows = try #require(r.charts.first { $0.position == .striker }).rows
+        #expect(rows.first { $0.isHim }?.startsAt == nil)
+        #expect(rows.first { $0.isHim }?.holdsAPlace == false)
+        #expect(r.place == .second(.striker, behind: 2))
+        #expect(r.share == 0.35)
+    }
+
+    @Test func aGoalkeeperDoesNotFillAnOutfieldPlace() throws {
+        // A spare goalkeeper of 95, the best left over, is passed over for the outfield places nobody plays.
+        var squad = backNine + [striker("Tom Ninety", 90), striker("Bob Eighty", 80),
+                                man("Ian Spare", 95, [.goalkeeper: 20])]
+        squad[0] = man("Gary Keeper", 99, [.goalkeeper: 20])
+        let r = try read(him(100), squad, positions: fourTwoThreeOne)
+        #expect(!r.eleven.contains { $0.name == "Ian Spare" })
+        #expect(r.eleven[0].name == "Gary Keeper")
+        #expect(r.eleven.filter(\.outOfPosition).compactMap(\.name)
+            == ["Tom Ninety", "Bob Eighty", "Mal Left", "Mick Centre", "Ray Right"])
+    }
+
+    @Test func anOutfieldPlayerDoesNotFillTheGoal() throws {
+        // No goalkeeper among the counted: the goal is left empty, not given to the best outfield player left over.
+        var squad = backNine + [striker("Tom Ninety", 90), striker("Bob Eighty", 80)]
+        squad[0] = man("Gus Outfield", 99, [.midfielderLeft: 20])
+        let r = try read(him(100), squad)
+        #expect(r.eleven[0].position == .goalkeeper)
+        #expect(r.eleven[0].name == nil && r.eleven[0].ability == nil)
+        #expect(!r.eleven[0].outOfPosition)
+        #expect(r.eleven.first { $0.name == "Gus Outfield" }?.position == .midfielderLeft)
+        // And with only goalkeepers left for an outfield place nobody plays, it is left empty.
+        let keepers = backNine.prefix(1) + (0..<10).map { man("Keeper \($0)", 70, [.goalkeeper: 20]) }
+        let empty = try read(him(100), Array(keepers))
+        #expect(empty.eleven.dropFirst().filter { $0.name == nil }.count == 9)
+        #expect(empty.eleven.filter(\.outOfPosition).isEmpty)
+    }
+
+    // MARK: The checks without a player
+
+    @Test func theSquadIsCheckedWithoutAPlayer() throws {
+        let squad = backNine + [striker("Tom Ninety", 90), striker("Bob Eighty", 80)]
+        func refusal(_ body: () throws -> String) -> LoanFitError? {
+            do { _ = try body(); return nil } catch { return error as? LoanFitError }
+        }
+        #expect(try LoanFit.check(theirs: squad, named: "", own: [], ownClub: ownClub) == "Crawley")
+        let clubless = squad.map { p -> Player in var q = p; q.club = nil; return q }
+        #expect(try LoanFit.check(theirs: clubless, named: " Crawley Town ", own: [], ownClub: ownClub) == "Crawley Town")
+        #expect(refusal { try LoanFit.check(theirs: clubless, named: "  ", own: [], ownClub: ownClub) } == .noClubName)
+        let ownSquad = squad.map { p -> Player in var q = p; q.club = ownClub; return q }
+        #expect(refusal { try LoanFit.check(theirs: ownSquad, named: "", own: [], ownClub: ownClub) } == .ownSquadPasted)
+        #expect(refusal { try LoanFit.check(theirs: clubless, named: "Crawley", own: clubless, ownClub: ownClub) }
+            == .ownSquadPasted)
+        #expect(refusal { try LoanFit.check(theirs: Array(squad.prefix(10)), named: "", own: [], ownClub: ownClub) }
+            == .tooFewPlayers(10))
+        let away = man("Ola Away", 99, [.striker: 20], club: "Crawley", loanedTo: "Barnet")
+        #expect(refusal { try LoanFit.check(theirs: Array(squad.prefix(10)) + [away], named: "", own: [],
+                                            ownClub: ownClub) } == .tooFewPlayers(10))
+        // With him given, his own row does not count.
+        let pasted = man("Sam Agholor", 70, [.striker: 20], club: ownClub, loanedTo: "Crawley", age: 20)
+        let eleven = Array(squad.prefix(10)) + [pasted]
+        #expect(try LoanFit.check(theirs: eleven, named: "", own: [], ownClub: ownClub) == "Crawley")
+        #expect(refusal { try LoanFit.check(theirs: eleven, named: "", own: [], ownClub: ownClub, besides: him(95)) }
+            == .tooFewPlayers(10))
     }
 
     // MARK: Refusals
@@ -295,7 +400,7 @@ import Testing
         // Level with a holder: the name decides who holds the place.
         let level = try read(him(90), squad)
         #expect(level.charts[0].rows.map(\.name) == ["Abe Ninety", "Sam Agholor", "Zed Ninety"])
-        #expect(level.place == .first(.striker, margin: 0))
+        #expect(level.place == .first(.striker, margin: 0, replacedBy: "Zed Ninety"))
         #expect(try read(him(90), squad.reversed()) == level)
     }
 
@@ -322,9 +427,13 @@ import Testing
     // MARK: Sentences
 
     @Test func theSentences() {
-        #expect(AdvisorText.loanFitPlace(.first(.striker, margin: 7)) == "Likely first choice at striker, 7 ahead of the next.")
-        #expect(AdvisorText.loanFitPlace(.first(.striker, margin: 2)) == "Likely first choice at striker, 2 ahead of the next.")
-        #expect(AdvisorText.loanFitPlace(.first(.striker, margin: nil))
+        #expect(AdvisorText.loanFitPlace(.first(.defenderLeft, margin: 12, replacedBy: "Ollie Prentice"))
+            == "Likely first choice at left back, 12 ahead of Ollie Prentice, who would take his place.")
+        #expect(AdvisorText.loanFitPlace(.first(.defenderLeft, margin: 0, replacedBy: "Ollie Prentice"))
+            == "Likely first choice at left back, level with Ollie Prentice, who would take his place.")
+        #expect(AdvisorText.loanFitPlace(.first(.striker, margin: -5, replacedBy: "Zed Ninety"))
+            == "Likely first choice at striker, 5 behind Zed Ninety, who would move across to take his place.")
+        #expect(AdvisorText.loanFitPlace(.first(.striker, margin: nil, replacedBy: nil))
             == "Likely first choice at striker; nobody else can take his place.")
         #expect(AdvisorText.loanFitPlace(.second(.striker, behind: 1)) == "Likely second choice at striker, 1 behind.")
         #expect(AdvisorText.loanFitPlace(.lower(.striker, place: 3, behind: 12))
@@ -337,7 +446,6 @@ import Testing
             == "Likely 6th choice at centre-back, 20 behind.")
         #expect(AdvisorText.loanFitPlace(.lower(.striker, place: 11, behind: 20)) == "Likely 11th choice at striker, 20 behind.")
         #expect(AdvisorText.loanFitPlace(.lower(.striker, place: 21, behind: 20)) == "Likely 21st choice at striker, 20 behind.")
-        #expect(AdvisorText.loanFitPlace(.first(.striker, margin: 0)) == "Likely first choice at striker, level with the next.")
         #expect(AdvisorText.loanFitPlace(.second(.striker, behind: 0))
             == "Likely second choice at striker, level with the player ahead.")
         #expect(AdvisorText.loanFitPlace(.lower(.striker, place: 3, behind: 0))
@@ -354,6 +462,7 @@ import Testing
         #expect(AdvisorText.loanFitYours == "yours, on loan here")
         #expect(AdvisorText.loanFitStartsAt(.defensiveMidfielder) == "starts at defensive midfield")
         #expect(AdvisorText.loanFitOutOfPosition == "out of position")
+        #expect(AdvisorText.loanFitStartsHere == "starts here")
     }
 
     // MARK: What the Loans tab asks

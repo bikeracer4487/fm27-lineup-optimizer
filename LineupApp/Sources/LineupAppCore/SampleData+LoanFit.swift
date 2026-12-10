@@ -24,6 +24,10 @@ extension SampleData {
     ]
     /// First choice at left back, by a clear margin, at the club with a league and at the one without.
     public static let loanFitFirstName = "Evan Humphries"
+    /// His verdict there: his own renamed copy, `loanFitAbilityBelow` weaker, would take his place.
+    static var loanFitFirstVerdict: String {
+        AdvisorText.loanFitPlace(.first(.defenderLeft, margin: loanFitAbilityBelow, replacedBy: "Ollie Prentice"))
+    }
     /// Second choice in goal, behind the owner's own `loanFitLoaneeName`, pasted with the club in place of his copy. A
     /// goalkeeper, since an outfield loanee ahead of him would be placed at another of his positions, leaving the place
     /// to him (the design's rule: a player starting elsewhere does not count against him). Max Treml is on loan at
@@ -78,7 +82,7 @@ extension SampleData {
             model.setLoanFitClubName(loanFitClub)
             try choose(loanFitFirstName)
             try paste(club, grids: "first-team-with-id.grids.json")
-            expected = "Likely first choice at left back"
+            expected = loanFitFirstVerdict
         case .secondChoice:
             model.setLoanFitClubName(loanFitClub)
             try choose(loanFitSecondName)
@@ -88,7 +92,7 @@ extension SampleData {
             model.setLoanFitClubName(loanFitClubWithNoLeague)
             try choose(loanFitFirstName)
             try paste(club, grids: "first-team-with-id.grids.json")
-            expected = "Likely first choice at left back"
+            expected = loanFitFirstVerdict
         case .notComfortable:
             model.setLoanFitClubName(loanFitClub)
             try choose(loanFitNotComfortableName)

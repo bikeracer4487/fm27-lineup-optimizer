@@ -2,14 +2,20 @@ import Foundation
 
 /// The Loan fit tab's words (docs/superpowers/specs/2026-12-09-fm27-loan-fit-and-recall-windows-design.md, Part 1).
 extension AdvisorText {
-    /// "Likely second choice at striker, 1 behind."
+    /// "Likely second choice at striker, 1 behind."; "Likely first choice at left back, 12 ahead of Ollie Prentice, who
+    /// would take his place."
     public static func loanFitPlace(_ place: LoanFitPlace) -> String {
         switch place {
-        case .first(let position, 0):
-            "Likely first choice at \(PositionText.plain(position)), level with the next."
-        case .first(let position, let margin?):
-            "Likely first choice at \(PositionText.plain(position)), \(margin) ahead of the next."
-        case .first(let position, nil):
+        case .first(let position, let margin?, let name?):
+            if margin > 0 {
+                "Likely first choice at \(PositionText.plain(position)), \(margin) ahead of \(name), who would take his place."
+            } else if margin == 0 {
+                "Likely first choice at \(PositionText.plain(position)), level with \(name), who would take his place."
+            } else {
+                "Likely first choice at \(PositionText.plain(position)), \(-margin) behind \(name), "
+                    + "who would move across to take his place."
+            }
+        case .first(let position, _, _):
             "Likely first choice at \(PositionText.plain(position)); nobody else can take his place."
         case .second(let position, let behind):
             "Likely second choice at \(PositionText.plain(position)), \(gap(behind))."
@@ -44,6 +50,9 @@ extension AdvisorText {
     }
 
     public static let loanFitOutOfPosition = "out of position"
+
+    /// On a chart's row that holds one of that position's places in the club's eleven.
+    public static let loanFitStartsHere = "starts here"
 
     /// "1 behind", or "level with the player ahead" at 0.
     private static func gap(_ behind: Int) -> String {

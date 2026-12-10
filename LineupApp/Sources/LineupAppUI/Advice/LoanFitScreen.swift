@@ -126,7 +126,7 @@ private struct LoanFitTokens: View {
                 let colours = Theme.Colour.magnet(sheet.tokenLines[index])
                 let magnet = Magnet(fill: colours.fill, text: colours.text, letters: token,
                                     diameter: Theme.LoanFit.tokenDiameter)
-                if index == 0 {
+                if !sheet.tokenEditable[index] {
                     magnet
                         .help(sheet.tokenNames[index])
                         .accessibilityLabel(sheet.tokenNames[index])

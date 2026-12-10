@@ -15,8 +15,8 @@ public struct LoanFitChartRow: Equatable, Sendable {
     public let name: String
     /// "CA 92".
     public let ability: String
-    /// The engine's notes on him, "yours, on loan here" and "starts at defensive midfield", joined by commas; nil
-    /// with none.
+    /// The engine's notes on him, "yours, on loan here" and "starts here" (he holds one of this position's places in
+    /// their eleven) or "starts at defensive midfield", joined by commas; nil with none.
     public let note: String?
     public let isHim: Bool
 
@@ -50,6 +50,8 @@ public struct LoanFitSheet: Equatable, Sendable {
     public let canClear: Bool
     /// The formation's eleven positions as tokens, "GK", "D L", ..., goalkeeper first.
     public let tokens: [String]
+    /// Whether each token is a menu of the positions: all but the goalkeeper's, which is fixed.
+    public let tokenEditable: [Bool]
     /// Each token's line, for its magnet's colour, and its position in words, for its help.
     public let tokenLines: [PitchLine]
     public let tokenNames: [String]
@@ -69,7 +71,7 @@ public struct LoanFitSheet: Equatable, Sendable {
             && a.playerMenu.choices.map(\.id) == b.playerMenu.choices.map(\.id)
             && a.playerMenu.choices.map(\.label) == b.playerMenu.choices.map(\.label)
             && a.formationMenu == b.formationMenu && a.clubField == b.clubField && a.clubPrompt == b.clubPrompt
-            && a.canClear == b.canClear && a.tokens == b.tokens && a.tokenLines == b.tokenLines
+            && a.canClear == b.canClear && a.tokens == b.tokens && a.tokenEditable == b.tokenEditable && a.tokenLines == b.tokenLines
             && a.tokenNames == b.tokenNames && a.positionChoices == b.positionChoices
             && a.leagueMenu == b.leagueMenu && a.hint == b.hint && a.problem == b.problem && a.verdict == b.verdict
             && a.charts == b.charts && a.eleven == b.eleven
@@ -96,9 +98,9 @@ public struct LoanFitSheet: Equatable, Sendable {
         let club = model.loanFitShownClub
         let settings = club.map { model.loanFitSettings(for: $0) }
             ?? LoanFitClub(formation: model.loanFitFormations[0].name, positions: model.loanFitFormations[0].positions,
-                           league: nil)
+                           league: .followsLoansTab)
         let leagueNames = LoansPresentation.leagueNames(model.loanLeagues, parameters: parameters)
-        let league = settings.league.flatMap { leagueNames.contains($0) ? $0 : nil }
+        let league = club.flatMap { model.loanFitLeague(for: $0) }.flatMap { leagueNames.contains($0) ? $0 : nil }
 
         let ownClub = model.ownClub
         let choices = model.players.filter {
@@ -139,7 +141,8 @@ public struct LoanFitSheet: Equatable, Sendable {
             playerMenu: (model.loanFitPlayer, choices), formationMenu: formationMenu,
             clubField: model.loanFitClubName, clubPrompt: rowsClub ?? clubPromptWhenNone,
             canClear: model.loanFitPaste != nil || model.loanFitProblem != nil,
-            tokens: settings.positions.map(\.displayName), tokenLines: settings.positions.map { PitchLine($0) },
+            tokens: settings.positions.map(\.displayName),
+            tokenEditable: settings.positions.indices.map { $0 != 0 }, tokenLines: settings.positions.map { PitchLine($0) },
             tokenNames: settings.positions.map { PositionText.plain($0) },
             positionChoices: Position.allCases.map(\.displayName),
             leagueMenu: LoansMenu(selected: league ?? LoansPresentation.notSet,
@@ -169,7 +172,11 @@ public struct LoanFitSheet: Equatable, Sendable {
         let rows = chart.rows.enumerated().map { index, row -> LoanFitChartRow in
             var notes: [String] = []
             if row.isYours { notes.append(AdvisorText.loanFitYours) }
-            if let elsewhere = row.startsAt { notes.append(AdvisorText.loanFitStartsAt(elsewhere)) }
+            if row.holdsAPlace {
+                notes.append(AdvisorText.loanFitStartsHere)
+            } else if let elsewhere = row.startsAt {
+                notes.append(AdvisorText.loanFitStartsAt(elsewhere))
+            }
             return LoanFitChartRow(place: "\(index + 1)", name: row.name, ability: "CA \(row.ability)",
                                    note: notes.isEmpty ? nil : notes.joined(separator: ", "), isHim: row.isHim)
         }

@@ -23,11 +23,21 @@ extension AppModel {
             .sorted { $0.key.club < $1.key.club }.first?.value
     }
 
-    /// The club's settings: what is saved, else the first formation and the Loans tab's league.
+    /// The club's settings: what is saved, else the first formation, following the Loans tab's league.
     func loanFitSettings(for club: String) -> LoanFitClub {
         if let saved = loanFit.clubs[PlayerID.normalise(club)] { return saved }
         let first = loanFitFormations[0]
-        return LoanFitClub(formation: first.name, positions: first.positions, league: loansTabLeague(for: club))
+        return LoanFitClub(formation: first.name, positions: first.positions, league: .followsLoansTab)
+    }
+
+    /// The club's league by name: the one chosen in Loan fit, none when "Not set" was chosen there, else the one the
+    /// Loans tab holds for the club this season.
+    func loanFitLeague(for club: String) -> String? {
+        switch loanFitSettings(for: club).league {
+        case .followsLoansTab: loansTabLeague(for: club)
+        case .notSet: nil
+        case .chosen(let name): name
+        }
     }
 
     /// Saves the shown club's settings after `change`; nothing when no club is shown.
@@ -67,14 +77,19 @@ extension AppModel {
             loanFitProblem = ErrorDescriptions.describe(error)
             return
         }
-        // With a player chosen, the squad is read as it would be shown, so a squad that cannot be read is refused now.
-        if let player = loanFitPlayerValue {
-            do {
-                _ = try readLoanFit(player: player, theirs: result.players, positions: loanFitFormations[0].positions)
-            } catch {
-                loanFitProblem = ErrorDescriptions.describe(error)
-                return
+        // The engine's checks on the squad, with or without a player; with one chosen, the squad is also read as it
+        // would be shown, in the club's formation, so a squad that cannot be read is refused now.
+        do {
+            let player = loanFitPlayerValue
+            let club = try LoanFit.check(theirs: result.players, named: loanFitClubName, own: squad.book.allPlayers,
+                                         ownClub: ownClub, besides: player)
+            if let player {
+                _ = try readLoanFit(player: player, theirs: result.players,
+                                    positions: loanFitSettings(for: club).positions)
             }
+        } catch {
+            loanFitProblem = ErrorDescriptions.describe(error)
+            return
         }
         loanFitProblem = nil
         loanFitPaste = result.players
@@ -115,9 +130,9 @@ extension AppModel {
         setLoanFitPosition(position, at: index)
     }
 
-    /// The club's league; "Not set" clears it.
+    /// The club's league, chosen here, so it no longer follows the Loans tab's; "Not set" means no league.
     public func chooseLoanFitLeague(_ name: String) {
-        let league = name == LoansPresentation.notSet ? nil : name
+        let league: LoanFitLeagueChoice = name == LoansPresentation.notSet ? .notSet : .chosen(name)
         changeLoanFit { $0.league = league }
     }
 

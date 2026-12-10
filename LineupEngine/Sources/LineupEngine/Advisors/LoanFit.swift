@@ -27,9 +27,11 @@ public enum LoanFitError: Error, Equatable, Sendable {
 
 /// His place at the loan club, at his best position of the formation.
 public enum LoanFitPlace: Equatable, Sendable {
-    /// In the club's eleven at this position; `margin` is his ability less that of the player who comes into the eleven
-    /// when it is chosen without him, nil when nobody does.
-    case first(Position, margin: Int?)
+    /// In the club's eleven at this position. `replacedBy` is the player who takes his place when the eleven is solved
+    /// again without him: one who holds this position then and did not with him (of two, the first in the tie order);
+    /// `margin` is his ability less that player's, below 0 when a stronger player would move across from another
+    /// position. Both nil when nobody would.
+    case first(Position, margin: Int?, replacedBy: String?)
     /// The first player after the position's places; `behind` is the weakest holder's ability less his.
     case second(Position, behind: Int)
     /// Further down: `place` is his choice, 3 for the third (one more than the players ahead of him, less the
@@ -80,7 +82,8 @@ public struct LoanFitSlot: Equatable, Sendable {
     /// Nil when no player is left to fill it.
     public let name: String?
     public let ability: Int?
-    /// Nobody comfortable there was left, so the best player remaining takes it.
+    /// Nobody comfortable there was left, so the best player remaining on the same side of goal and outfield takes it;
+    /// false when nobody takes it.
     public let outOfPosition: Bool
 
     public init(position: Position, name: String?, ability: Int?, outOfPosition: Bool) {
@@ -141,35 +144,15 @@ public enum LoanFit {
                             parameters: EngineParameters) throws -> LoanFitReport {
         guard positions.count == 11 else { throw LoanFitError.notElevenPositions(positions.count) }
         guard positions.first == .goalkeeper else { throw LoanFitError.noGoalkeeperFirst }
+        let club = try check(theirs: theirs, named: named, own: own, ownClub: ownClub, besides: player)
 
-        let held = theirs.filter { Scouting.isHeld($0, among: own, ownClub: ownClub) }.count
-        guard held * 2 <= theirs.count else { throw LoanFitError.ownSquadPasted }
-        let common = SquadBook.commonClub(among: theirs)
-        if let ownClub, let common, PlayerID.normalise(common) == PlayerID.normalise(ownClub) {
-            throw LoanFitError.ownSquadPasted
-        }
-        let typed = named.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let club = common ?? (typed.isEmpty ? nil : typed) else { throw LoanFitError.noClubName }
-
-        // The club's players: not away on loan, and not him (his figures are the owner's, never a pasted row's).
-        var candidates: [Candidate] = []
-        var awayOnLoan = 0
-        var hisRow = theirs.count
-        for (row, pasted) in theirs.enumerated() {
-            if case .loanedOut = LoanStatus.of(pasted, ownClub: club) {
-                awayOnLoan += 1
-                continue
-            }
-            if Scouting.isHeld(pasted, among: [player], ownClub: nil) {
-                hisRow = min(hisRow, row)
-                continue
-            }
-            candidates.append(Candidate(player: pasted, row: row, isHim: false,
-                                        isYours: Scouting.isHeld(pasted, among: own, ownClub: ownClub)))
+        let split = Self.split(theirs, club: club, besides: player)
+        var candidates = split.counted.map { row, pasted in
+            Candidate(player: pasted, row: row, isHim: false, isYours: Scouting.isHeld(pasted, among: own, ownClub: ownClub))
         }
         let counted = candidates.count
-        guard counted >= 11 else { throw LoanFitError.tooFewPlayers(counted) }
-        candidates.append(Candidate(player: player, row: hisRow, isHim: true, isYours: false))
+        let awayOnLoan = split.awayOnLoan
+        candidates.append(Candidate(player: player, row: split.hisRow ?? theirs.count, isHim: true, isYours: false))
         candidates.sort(by: Candidate.precedes)
 
         // Comfortable at each distinct position of the formation, in the formation's order.
@@ -186,31 +169,39 @@ public enum LoanFit {
             }
         }
 
+        let me = candidates.firstIndex { $0.isHim }!
         let solved = solve(positions: positions, candidates: candidates, comfortable: comfortable, without: nil)
-        // Slots nobody comfortable was left for take the best players remaining, out of position.
+        // Slots nobody comfortable was left for take the best players remaining, out of position: never him (he is
+        // judged only at the positions he is comfortable at), a goalkeeper only in goal and an outfield player only
+        // outfield. A slot with nobody of the right side left stays empty.
         var eleven = solved
         var used = Set(solved.compactMap { $0 })
-        var next = 0
+        used.insert(me)
         for slot in positions.indices where eleven[slot] == nil {
-            while next < candidates.count && used.contains(next) { next += 1 }
-            guard next < candidates.count else { break }
+            let inGoal = positions[slot] == .goalkeeper
+            guard let next = candidates.indices.first(where: { index in
+                !used.contains(index) && RatingEngine.isGoalkeeper(candidates[index].player, parameters: parameters) == inGoal
+            }) else { continue }
             eleven[slot] = next
             used.insert(next)
         }
         var startsAt: [Int: Position] = [:]
         for (slot, chosen) in eleven.enumerated() { if let chosen { startsAt[chosen] = positions[slot] } }
 
-        let me = candidates.firstIndex { $0.isHim }!
         let ability = player.currentAbility
         var charts: [LoanFitChart] = []
         var places: [(place: LoanFitPlace, rank: Int, choice: Int, behind: Int, order: Int)] = []
         var first: LoanFitPlace?
         if let slot = solved.firstIndex(of: me) {
+            // Who takes his place: a holder of his position in the eleven solved without him who did not hold it with
+            // him. Candidates are in precedence order, so of two the first is the stronger.
+            let position = positions[slot]
             let without = solve(positions: positions, candidates: candidates, comfortable: comfortable, without: me)
-            let before = Set(solved.compactMap { $0 })
-            // Candidates are in precedence order, so the first to come in is the strongest.
-            let comesIn = without.compactMap { $0 }.filter { !before.contains($0) }.min()
-            first = .first(positions[slot], margin: comesIn.map { ability - candidates[$0].player.currentAbility })
+            let slots = positions.indices.filter { positions[$0] == position }
+            let heldWithHim = Set(slots.compactMap { solved[$0] })
+            let replacement = slots.compactMap { without[$0] }.filter { !heldWithHim.contains($0) }.min()
+                .map { candidates[$0].player }
+            first = .first(position, margin: replacement.map { ability - $0.currentAbility }, replacedBy: replacement?.name)
         }
         for (order, position) in distinct.enumerated() where comfortable[position]![me] {
             let count = positions.filter { $0 == position }.count
@@ -250,7 +241,7 @@ public enum LoanFit {
         let slots = positions.indices.map { slot in
             let chosen = eleven[slot].map { candidates[$0].player }
             return LoanFitSlot(position: positions[slot], name: chosen?.name, ability: chosen?.currentAbility,
-                               outOfPosition: solved[slot] == nil)
+                               outOfPosition: solved[slot] == nil && chosen != nil)
         }
         return LoanFitReport(club: club, player: player.id, place: place, share: share, startsAMonth: startsAMonth,
                              league: league, asked: asked, charts: charts, eleven: slots, counted: counted,
@@ -261,11 +252,51 @@ public enum LoanFit {
     public static func share(_ place: LoanFitPlace, rules: LoanFitRules) -> Double? {
         let shares = rules.shares
         return switch place {
-        case .first(_, let margin): margin.map { $0 <= rules.closeMargin } == true ? shares.firstClose : shares.firstClear
+        case .first(_, let margin, _): margin.map { $0 <= rules.closeMargin } == true ? shares.firstClose : shares.firstClear
         case .second(_, let behind): behind <= rules.closeMargin ? shares.secondClose : shares.secondBehind
         case .lower: shares.lower
         case .notComfortable: nil
         }
+    }
+
+    /// The checks on a pasted squad that need no player, shared by `read` and the paste: throws `ownSquadPasted` when
+    /// more than half the rows are the owner's or the rows' club is his, `noClubName` when the rows carry no club and
+    /// `named` is blank, and `tooFewPlayers` when fewer than eleven rows count (not away on loan from the club, and not
+    /// `player`'s, when one is given). Returns the club's name: the rows' common club, else `named` trimmed.
+    public static func check(theirs: [Player], named: String, own: [Player], ownClub: String?,
+                             besides player: Player? = nil) throws -> String {
+        let held = theirs.filter { Scouting.isHeld($0, among: own, ownClub: ownClub) }.count
+        guard held * 2 <= theirs.count else { throw LoanFitError.ownSquadPasted }
+        let common = SquadBook.commonClub(among: theirs)
+        if let ownClub, let common, PlayerID.normalise(common) == PlayerID.normalise(ownClub) {
+            throw LoanFitError.ownSquadPasted
+        }
+        let typed = named.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let club = common ?? (typed.isEmpty ? nil : typed) else { throw LoanFitError.noClubName }
+        let counted = split(theirs, club: club, besides: player).counted.count
+        guard counted >= 11 else { throw LoanFitError.tooFewPlayers(counted) }
+        return club
+    }
+
+    /// The pasted rows that count, with their rows in the paste: not away on loan from `club`, and not `player`'s (his
+    /// figures are the owner's, never a pasted row's). `hisRow` is his first row, when he is pasted.
+    private static func split(_ theirs: [Player], club: String, besides player: Player?)
+        -> (counted: [(row: Int, player: Player)], hisRow: Int?, awayOnLoan: Int) {
+        var counted: [(row: Int, player: Player)] = []
+        var hisRow: Int?
+        var awayOnLoan = 0
+        for (row, pasted) in theirs.enumerated() {
+            if case .loanedOut = LoanStatus.of(pasted, ownClub: club) {
+                awayOnLoan += 1
+                continue
+            }
+            if let player, Scouting.isHeld(pasted, among: [player], ownClub: nil) {
+                if hisRow == nil { hisRow = row }
+                continue
+            }
+            counted.append((row, pasted))
+        }
+        return (counted, hisRow, awayOnLoan)
     }
 
     /// A counted player, with his row in the paste for the tie order.
