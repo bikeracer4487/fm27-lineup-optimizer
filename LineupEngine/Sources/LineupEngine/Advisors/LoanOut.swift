@@ -356,6 +356,17 @@ public enum LoanOut {
         return .advice(advice)
     }
 
+    /// His growth over the next season as the loan advice reads it, for `judgement(growth:rules:)`: his outlook's
+    /// estimate when he has one, else his reach estimate when he is `considerToAge` or younger, else 0 (a player too
+    /// old to be considered is turned away before his growth is read). Player Removal and the Loan fit tab both use
+    /// it, so their judgements never differ. Throws what `Reach.estimate` throws.
+    public static func nextSeasonGrowth(for player: Player, outlook: Outlook?, parameters: EngineParameters,
+                                        growth: GrowthContext) throws -> Double {
+        if let outlook { return outlook.estimate.nextSeasonGrowth }
+        guard player.age <= parameters.loanOutRules.value.considerToAge.value else { return 0 }
+        return try Reach.estimate(for: player, parameters: parameters, growth: growth).nextSeasonGrowth
+    }
+
     /// Rounding noise in a growth figure (the ceiling is a product of fractions): the judgement and its line both allow
     /// it, so a growth that reads "5.0" is never judged under 5.
     static let growthNoise = 1e-9

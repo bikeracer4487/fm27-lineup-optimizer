@@ -268,9 +268,8 @@ public enum Removal {
             // Whether a loan is judged on match points or playing time reads his reach estimate: his outlook's, or for
             // one past the ages it covers, worked out here. A player too old to be considered is turned away before
             // his growth is read, so none is worked out for him.
-            let considered = player.age <= parameters.loanOutRules.value.considerToAge.value
-            let nextSeasonGrowth = try outlook?.estimate.nextSeasonGrowth
-                ?? (considered ? Reach.estimate(for: player, parameters: parameters, growth: growth).nextSeasonGrowth : 0)
+            let nextSeasonGrowth = try LoanOut.nextSeasonGrowth(for: player, outlook: outlook, parameters: parameters,
+                                                                growth: growth)
             let placement = try LoanOut.placement(
                 for: player, prospect: LoanOutProspect(outlook: outlook, nextSeasonGrowth: nextSeasonGrowth), gettingMatches: startsForLoan?.isEnough ?? false,
                 firstChoiceAt: firstChoiceAt, neededAt: squad.need(of: player.id, tier: tier)?.slot,

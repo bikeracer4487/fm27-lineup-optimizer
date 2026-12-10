@@ -59,8 +59,9 @@ import LineupEngine
         #expect(t.model.loanFitProblem == nil, "\(t.model.loanFitProblem ?? "")")
         #expect(sheet.problem == nil)
         #expect(sheet.hint == nil)
-        #expect(!sheet.verdict.isEmpty)
-        #expect(sheet.verdict.last == AdvisorText.loanFitNoLeague || sheet.verdict.count >= 2)
+        #expect(sheet.verdict.count == 2)
+        #expect(sheet.verdict.first?.hasPrefix("Likely ") == true)
+        #expect(sheet.verdict.last == AdvisorText.loanFitNoLeague)
         #expect(sheet.eleven.count == 11)
         #expect(sheet.tokens.count == 11)
         #expect(sheet.tokens.first == "GK")
@@ -111,7 +112,8 @@ import LineupEngine
         let sheet = LoanFitPresentation.sheet(model: t.model)
         #expect(sheet.leagueMenu.selected == "Sky Bet League Two")
         #expect(sheet.tokens[5] == "M L")
-        #expect(sheet.verdict.contains { $0.hasPrefix("The Loans tab asks") } || sheet.verdict.count >= 1)
+        #expect(sheet.verdict.last?.hasPrefix("The Loans tab asks about ") == true)
+        #expect(sheet.verdict.last?.hasSuffix(" a month of him in Sky Bet League Two.") == true)
         t.model.chooseLoanFitLeague(LoansPresentation.notSet)
         #expect(t.model.loanFit.clubs[key]?.league == nil)
         // Another club starts on 4-4-2.
@@ -132,6 +134,47 @@ import LineupEngine
         // Changing the formation keeps that league in what is saved.
         t.model.chooseLoanFitFormation("4-3-3")
         #expect(t.model.loanFit.clubs[PlayerID.normalise("Banbury United")]?.league == "Sky Bet League One")
+    }
+
+    /// The asked line for `player` in League One, as the engine's pieces give it.
+    private func expectedAsked(_ t: TestModel, _ player: Player, growth: Double?) throws -> String {
+        let parameters = t.model.planParameters
+        let rules = parameters.loanOutRules.value
+        let league = try #require(t.model.loanLeagues.league(named: "Sky Bet League One"))
+        let judged = try growth ?? LoanOut.nextSeasonGrowth(for: player, outlook: nil, parameters: parameters,
+                                                            growth: t.model.growthContext)
+        let judgement = LoanOut.judgement(growth: judged, rules: rules)
+        let needed = LoanOut.startsAsked(in: league, established: nil, judgement: judgement, rules: rules)
+        return AdvisorText.loanFitAsked(LoanAsked(needed: needed, judgement: judgement), league: league.name)
+    }
+
+    @Test func aPlayerOverTheConsideredAgeIsAskedOnPlayingTime() throws {
+        let t = try ready()
+        let him = try #require(t.model.players.first { $0.name == "Fernando Forestieri" })
+        #expect(him.age > t.model.planParameters.loanOutRules.value.considerToAge.value)
+        t.model.choosePlayerForLoanFit(him.id)
+        t.model.setClubLeague("Sky Bet League One", for: ClubSeason(club: "Banbury United", season: t.model.currentSeason))
+        try pasteClub(t)
+        let rules = t.model.planParameters.loanOutRules.value
+        let league = try #require(t.model.loanLeagues.league(named: "Sky Bet League One"))
+        let regular = MatchPoints.expectedStarts(league: league, rules: rules)
+        let line = try #require(LoanFitPresentation.sheet(model: t.model).verdict.last)
+        #expect(line == AdvisorText.loanFitAsked(LoanAsked(needed: regular, judgement: .playingTime(growth: 0)),
+                                                 league: "Sky Bet League One"))
+        #expect(line == (try expectedAsked(t, him, growth: 0)))
+    }
+
+    @Test func aYoungPlayersAskedLineIsTheLoansTabs() throws {
+        let t = try ready()
+        try ScoutingSetup.importU21WithRoomToGrow(t)
+        let young = try #require(t.model.players.filter { $0.squad == .u21 }.min { $0.age < $1.age })
+        #expect(young.age <= t.model.planParameters.loanOutRules.value.considerToAge.value)
+        t.model.choosePlayerForLoanFit(young.id)
+        t.model.setClubLeague("Sky Bet League One", for: ClubSeason(club: "Banbury United", season: t.model.currentSeason))
+        try pasteClub(t)
+        let sheet = LoanFitPresentation.sheet(model: t.model)
+        #expect(sheet.problem == nil, "\(sheet.problem ?? "")")
+        #expect(sheet.verdict.last == (try expectedAsked(t, young, growth: nil)))
     }
 
     @Test func clearingTheSquadLetsThePasteGoAndShowsTheHint() throws {

@@ -119,12 +119,14 @@ extension AppModel {
         return squad.book.allPlayers.first { $0.id == id }
     }
 
-    /// His growth over the next season as the Loans tab judges the loan by.
-    private func loanFitAsked(for player: Player, in league: LoanLeague?) -> LoanAsked? {
+    /// What the Loans tab would ask of him in `league`: his growth as the loan advice reads it
+    /// (`LoanOut.nextSeasonGrowth`, from his reach estimate: the advice's outlook, when he has one, is worked out from
+    /// the same estimate), judged and costed by the engine as for a loan running.
+    private func loanFitAsked(for player: Player, in league: LoanLeague?) throws -> LoanAsked? {
         guard let league else { return nil }
         let rules = planParameters.loanOutRules.value
-        guard let growth = try? Reach.estimate(for: player, parameters: planParameters, growth: growthContext)
-            .nextSeasonGrowth else { return nil }
+        let growth = try LoanOut.nextSeasonGrowth(for: player, outlook: nil, parameters: planParameters,
+                                                  growth: growthContext)
         let entry = loanEntries[player.id] ?? LoanOutEntry()
         let established = entry.establishedLeague.flatMap { loanLeagues.league(named: $0) }?.level
         let judgement = LoanOut.judgement(growth: growth, rules: rules)
@@ -136,8 +138,8 @@ extension AppModel {
     func readLoanFit(player: Player, theirs: [Player], positions: [Position], leagueName: String? = nil) throws
         -> LoanFitReport {
         let league = leagueName.flatMap { loanLeagues.league(named: $0) }
-        return try LoanFit.read(player, theirs: theirs, named: loanFitClubName, own: squad.book.allPlayers,
+        return try LoanFit.read(player, theirs: theirs, named: loanFitClubName.trimmingCharacters(in: .whitespacesAndNewlines), own: squad.book.allPlayers,
                                 ownClub: ownClub, positions: positions, league: league,
-                                asked: loanFitAsked(for: player, in: league), parameters: planParameters)
+                                asked: try loanFitAsked(for: player, in: league), parameters: planParameters)
     }
 }

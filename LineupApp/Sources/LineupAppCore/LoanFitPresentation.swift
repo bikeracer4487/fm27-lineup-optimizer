@@ -65,7 +65,8 @@ public struct LoanFitSheet: Equatable, Sendable {
             return order != .orderedSame ? order == .orderedAscending : $0.id.key < $1.id.key
         }.map { player in
             (id: player.id, label: ([player.name, "CA \(player.currentAbility)"]
-                + (player.positionsText.isEmpty ? [] : [player.positionsText])).joined(separator: " · "))
+                + (player.positionsText.trimmingCharacters(in: .whitespaces).isEmpty ? []
+                    : [player.positionsText.trimmingCharacters(in: .whitespaces)])).joined(separator: " · "))
         }
 
         let names = model.loanFitFormations.map(\.name)

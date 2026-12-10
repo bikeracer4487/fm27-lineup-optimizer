@@ -17,6 +17,17 @@ import Testing
         return player
     }
 
+    @Test func nextSeasonGrowthIsHisReachEstimatesWhenConsideredAndNothingPastTheAge() throws {
+        let parameters = EngineParameters.fm27
+        let age = parameters.loanOutRules.value.considerToAge.value
+        let young = lad(age: age)
+        #expect(try LoanOut.nextSeasonGrowth(for: young, outlook: nil, parameters: parameters, growth: .unknown)
+                == Reach.estimate(for: young, parameters: parameters).nextSeasonGrowth)
+        // Too old to be considered: none is worked out, even for a player with no attributes to read.
+        let old = Player.fixture(name: "Old", squad: .firstTeam, age: age + 1)
+        #expect(try LoanOut.nextSeasonGrowth(for: old, outlook: nil, parameters: parameters, growth: .unknown) == 0)
+    }
+
     func inputs(_ entries: [PlayerID: LoanOutEntry] = [:], leagues: LoanLeagueCatalog? = nil) throws -> LoanOutInputs {
         LoanOutInputs(entries: entries, leagues: try leagues ?? LoanLeagueCatalog.bundled(),
                       clubLeague: "Sky Bet League One")
