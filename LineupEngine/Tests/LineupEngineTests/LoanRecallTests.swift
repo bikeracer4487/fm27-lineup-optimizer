@@ -23,6 +23,13 @@ import Testing
         #expect(LoanOut.recallTiming(on: day(2031, 6, 20), rules: rules) == .noWindowBeforeLoanEnds)
     }
 
+    @Test func theBoundaryDaysOfASeason() {
+        #expect(LoanOut.recallTiming(on: day(2031, 6, 14), rules: rules) == .noWindowBeforeLoanEnds)
+        #expect(LoanOut.recallTiming(on: day(2030, 9, 1), rules: rules) == .openUntil(day(2030, 9, 1)))
+        #expect(LoanOut.recallTiming(on: day(2030, 9, 2), rules: rules) == .opensOn(day(2031, 1, 1)))
+        #expect(LoanOut.recallTiming(on: day(2031, 7, 1), rules: rules) == .openUntil(day(2031, 9, 1)))
+    }
+
     @Test func aWindowThatClosesInAnEarlierMonthClosesTheNextYear() {
         let wrapping = RecallRules(windows: [RecallWindow(opensMonth: 12, opensDay: 20, closesMonth: 1, closesDay: 10)],
                                    loanEndsMonth: 6, loanEndsDay: 30)

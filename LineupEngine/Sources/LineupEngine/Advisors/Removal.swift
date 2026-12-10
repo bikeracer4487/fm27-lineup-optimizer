@@ -299,9 +299,11 @@ public enum Removal {
         let loanReport = LoanOutReport(
             loanOut: loanOut.sorted(by: byAge), betterStaying: betterStaying.sorted(by: byAge),
             outOnLoan: try loanedOut.map {
-                LoanOut.check(for: $0, inputs: loans, asOf: asOf, rules: parameters.loanOutRules.value,
-                              nextSeasonGrowth: try Reach.estimate(for: $0, parameters: parameters, growth: growth)
-                                  .nextSeasonGrowth)
+                var check = LoanOut.check(for: $0, inputs: loans, asOf: asOf, rules: parameters.loanOutRules.value,
+                                          nextSeasonGrowth: try Reach.estimate(for: $0, parameters: parameters, growth: growth)
+                                              .nextSeasonGrowth)
+                check.sharedWith = try LoanOut.sharedPlaces(for: $0, among: loanedOut, parameters: parameters)
+                return check
             },
             notConsidered: notConsidered,
             clubLeague: loans.clubLeague.flatMap { loans.leagues.league(named: $0) }, clubLeagueName: loans.clubLeague)

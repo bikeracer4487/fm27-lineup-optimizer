@@ -179,7 +179,6 @@ public enum LoanOutPlacement: Equatable, Sendable {
 
 public enum LoanCheckState: Equatable, Sendable { case onCourse, behind, tooSoon, noStats }
 
-/// A loan running: his starts at the loan club this season against what he needed by now.
 /// When a loan behind its starts can be recalled.
 public enum RecallTiming: Equatable, Sendable {
     /// A window is open now, until this day.
@@ -190,6 +189,19 @@ public enum RecallTiming: Equatable, Sendable {
     case noWindowBeforeLoanEnds
 }
 
+/// Another player on loan at the same club who is comfortable at a position he is too.
+public struct SharedLoanPlace: Equatable, Sendable {
+    public let name: String
+    /// The positions both are comfortable at, in `Position.allCases` order.
+    public let positions: [Position]
+
+    public init(name: String, positions: [Position]) {
+        self.name = name
+        self.positions = positions
+    }
+}
+
+/// A loan running: his starts at the loan club this season against what he needed by now.
 public struct LoanCheck: Equatable, Sendable {
     public let player: PlayerID
     public let name: String
@@ -214,6 +226,8 @@ public struct LoanCheck: Equatable, Sendable {
     public let state: LoanCheckState
     /// When he can be recalled; set only when he is behind.
     public let recall: RecallTiming?
+    /// Other loanees at the same club who play a position he does; set by the report, which knows every loanee.
+    public var sharedWith: [SharedLoanPlace] = []
 
     public var neededByNow: Int { Int((needed * Double(seasonMonths)).rounded(.up)) }
 }
@@ -424,6 +438,30 @@ public enum LoanOut {
                          leagueUnlisted: unlisted, leagueAssumed: league == nil, belowEstablished: belowEstablished,
                          starts: starts, needed: needed, judgement: judgement, began: began, beganAssumed: seen == nil, seasonMonths: months,
                          state: state, recall: state == .behind ? recallTiming(on: asOf, rules: rules.recall.value) : nil)
+    }
+
+    /// The other loanees at his loan club (by normalised name) sharing at least one position both are comfortable at
+    /// (familiarity at `outOfPositionBelow` or more), ordered by name. Throws `RatingError.missingFamiliarity`.
+    public static func sharedPlaces(for player: Player, among loanees: [Player],
+                                    parameters: EngineParameters) throws -> [SharedLoanPlace] {
+        let club = PlayerID.normalise(player.loanedTo ?? "")
+        let bar = parameters.outOfPositionBelow.value
+        func comfortable(_ one: Player) throws -> [Position] {
+            try Position.allCases.filter { position in
+                guard let familiarity = one.familiarity[position] else {
+                    throw RatingError.missingFamiliarity(player: one.name, position: position)
+                }
+                return familiarity >= bar
+            }
+        }
+        let mine = Set(try comfortable(player))
+        var places: [SharedLoanPlace] = []
+        for other in loanees where other.id != player.id {
+            guard let otherClub = other.loanedTo, PlayerID.normalise(otherClub) == club else { continue }
+            let both = try comfortable(other).filter { mine.contains($0) }
+            if !both.isEmpty { places.append(SharedLoanPlace(name: other.name, positions: both)) }
+        }
+        return places.sorted { $0.name != $1.name ? $0.name < $1.name : $0.positions.count < $1.positions.count }
     }
 
     /// Whether a window is open on `day`, and when it closes; otherwise the next window that opens and closes before the

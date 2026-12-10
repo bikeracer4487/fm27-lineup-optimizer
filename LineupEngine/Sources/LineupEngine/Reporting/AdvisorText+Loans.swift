@@ -150,16 +150,25 @@ extension AdvisorText {
         "\(club)'s league is below the level he is established at: a match there is worth about half."
     }
 
-    /// A running loan's lines: the check, how it is judged, then the league being assumed or below his level, the start
+    /// A running loan's lines: the check, another loanee sharing his place, how it is judged, then the league being assumed or below his level, the start
     /// assumed, and a listed league gone.
     public static func loanCheckLines(_ check: LoanCheck, rules: LoanOutRules) -> [String] {
-        var lines = [loanCheckLine(check),
-                     loanJudgementLine(check.judgement, threshold: rules.developingGrowthFrom.value)]
+        var lines = [loanCheckLine(check)]
+        lines += check.sharedWith.map { loanSharedPlace($0, club: check.club) }
+        lines.append(loanJudgementLine(check.judgement, threshold: rules.developingGrowthFrom.value))
         if check.leagueAssumed { lines.append(loanLeagueAssumed) }
         if check.belowEstablished { lines.append(loanBelowEstablished(club: check.club)) }
         if check.beganAssumed { lines.append(loanBeganAssumed) }
         if let unlisted = check.leagueUnlisted { lines.append(loanLeagueUnlisted(unlisted)) }
         return lines
+    }
+
+    /// "Martin Howes is also on loan at Crawley and plays striker too: one of them may lose the place."
+    public static func loanSharedPlace(_ shared: SharedLoanPlace, club: String) -> String {
+        let names = shared.positions.map { PositionText.plain($0) }
+        let list = names.count <= 1 ? (names.first ?? "")
+            : names.dropLast().joined(separator: ", ") + " and " + names[names.count - 1]
+        return "\(shared.name) is also on loan at \(club) and plays \(list) too: one of them may lose the place."
     }
 
     public static let loanBeganAssumed =
