@@ -69,10 +69,20 @@ import Testing
         #expect(lines[1] == "Martin Howes is also on loan at Crawley and plays striker too: one of them may lose the place.")
     }
 
-    @Test func aRunningLoanCheckedInTheReportCarriesTheSharedPlayer() throws {
-        let a = loanee("Ann Alpha", at: "Crawley", [.striker: 20])
-        let b = loanee("Ben Beta", at: "Crawley", [.striker: 20])
-        let shared = try LoanOut.sharedPlaces(for: b, among: [a, b], parameters: .fm27)
-        #expect(shared.map(\.name) == ["Ann Alpha"])
+    @Test func runningLoansInTheRemovalReportCarryTheirSharedPlaces() throws {
+        let support = RemovalTests()
+        func away(_ name: String, to club: String) -> Player {
+            support.target(name) { p in
+                p.loanedTo = club
+                p.familiarity[.striker] = 20
+            }
+        }
+        let report = try support.report([away("Ann Alpha", to: "Crawley"), away("Ben Beta", to: "crawley"),
+                                         away("Cal Gamma", to: "Barnet")])
+        let checks = report.loanOut.outOnLoan
+        func shared(_ name: String) throws -> [SharedLoanPlace] { try #require(checks.first { $0.name == name }).sharedWith }
+        #expect(try shared("Ann Alpha") == [SharedLoanPlace(name: "Ben Beta", positions: [.striker])])
+        #expect(try shared("Ben Beta") == [SharedLoanPlace(name: "Ann Alpha", positions: [.striker])])
+        #expect(try shared("Cal Gamma") == [])
     }
 }
