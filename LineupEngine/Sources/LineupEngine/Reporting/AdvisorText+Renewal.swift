@@ -3,6 +3,12 @@ import Foundation
 /// The words of a player's worth against the first eleven's standard (`RenewalWorth`). Every figure comes from the
 /// worth; nothing is worked out here but the rounding, the percentages and the words for the seasons.
 extension AdvisorText {
+    /// A count in words up to ten, "none" for 0, and in digits above.
+    static func numberWord(_ n: Int) -> String {
+        let words = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
+        return n >= 0 && n < words.count ? words[n] : "\(n)"
+    }
+
     /// One sentence on his worth: today's share when nothing is expected to change, else the ability he is measured at
     /// over a new contract and the share it gives, with today's after a fall. A young player held at today's share,
     /// since his reach would rate lower by ability than he rates today, is told so.

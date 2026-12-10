@@ -17,9 +17,6 @@ public enum StoreFile: String, CaseIterable, Sendable {
     case fitness
     /// The pasted players hidden on the Scouting screen: a name and a potential ability each.
     case scouting
-    /// Each marked player's value and what his loan is for, the clubs' figures, the asks and deals recorded, and the day
-    /// to measure them from.
-    case offers
     /// The club's wage figures, the figures agents asked and the players not being renewed.
     case contracts
     /// The owner's loan entries: full games a season, the league a player is established at, and each loan's club,
@@ -41,7 +38,6 @@ public enum StoreFile: String, CaseIterable, Sendable {
         case .league: "your league table"
         case .fitness: "your fitness readings"
         case .scouting: "your hidden candidates"
-        case .offers: "your recorded offers"
         case .contracts: "your contract figures"
         case .loans: "your loan entries"
         }
@@ -62,7 +58,6 @@ public enum StoreFile: String, CaseIterable, Sendable {
         case .league: "the league starts with no table"
         case .fitness: "the readings start empty"
         case .scouting: "the list starts empty"
-        case .offers: "the record starts empty"
         case .contracts: "nothing is entered"
         case .loans: "nothing is entered"
         }
@@ -82,7 +77,6 @@ public enum StoreFile: String, CaseIterable, Sendable {
         case .league: "league table"
         case .fitness: "fitness readings"
         case .scouting: "hidden candidates"
-        case .offers: "recorded offers"
         case .contracts: "contract figures"
         case .loans: "loan entries"
         }
@@ -91,11 +85,11 @@ public enum StoreFile: String, CaseIterable, Sendable {
     /// Whether the file not being there beside the others is worth a notice. Without the drafts file there are simply
     /// no unsaved changes, without the training file no retraining choices, and without the marks file nobody marked, without the mentoring file nothing is recorded,
     /// without the league file no table, without the fitness file no reading, without the scouting file nobody hidden,
-    /// without the offers file nothing recorded, and without the contracts file nothing entered, as for an app saved before the file existed.
+    /// and without the contracts file nothing entered, as for an app saved before the file existed.
     var isNoticedWhenMissing: Bool {
         switch self {
         case .settings, .tactics, .fixtures, .history, .squad: true
-        case .drafts, .training, .marks, .mentoring, .league, .fitness, .scouting, .offers, .contracts, .loans: false
+        case .drafts, .training, .marks, .mentoring, .league, .fitness, .scouting, .contracts, .loans: false
         }
     }
 }

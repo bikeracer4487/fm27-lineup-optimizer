@@ -7,6 +7,9 @@ public enum WageFigure: Sendable { case agents, presentWage }
 /// or the rules; nothing is worked out here but joins, plurals and percentages. Nothing reads as a forecast of what a
 /// player will ask. Every `switch` over the feature's enums is exhaustive.
 extension AdvisorText {
+    /// "entered 3 Dec": when a figure the owner typed was entered.
+    public static func enteredOn(_ day: Day) -> String { "entered \(shortDay(day))" }
+
     // MARK: Fixed lines
 
     public static let contractsIntro = "Players worth renewing whose contracts are running down, most important first, with what your own squad is paid as a guide to a reasonable wage."

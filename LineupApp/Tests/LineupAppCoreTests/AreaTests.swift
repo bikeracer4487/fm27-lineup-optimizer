@@ -8,8 +8,7 @@ import Testing
         #expect(Area.matchDay.tabs.map(\.title) == ["Match Selection", "Fixtures", "League", "Rest"])
         #expect(Area.squad.tabs.map(\.title) == ["Players", "Tactics", "Elevens", "Depth"])
         #expect(Area.training.tabs.map(\.title) == ["Retraining", "Mentoring", "Individual"])
-        #expect(Area.transfers.tabs.map(\.title) == ["Scouting", "Player Removal", "Loans", "Loan record", "Contracts",
-                                                   "Offers"])
+        #expect(Area.transfers.tabs.map(\.title) == ["Scouting", "Player Removal", "Loans", "Loan record", "Contracts"])
         #expect(Area.allCases.flatMap(\.tabs) == AreaTab.allCases)
         #expect(AreaTab.allCases.allSatisfy { $0.area.tabs.contains($0) })
     }
@@ -54,12 +53,12 @@ import Testing
         #expect(navigation.tab == .players)
         navigation.show(Area.transfers)
         #expect(navigation.tab == .scouting, "its first tab before any was shown")
-        navigation.show(AreaTab.offers); navigation.show(Area.squad)
+        navigation.show(AreaTab.contracts); navigation.show(Area.squad)
         #expect(navigation.tab == .players)
         navigation.show(AreaTab.depth); navigation.show(Area.matchDay); navigation.show(Area.squad)
         #expect(navigation.tab == .depth)
         navigation.show(Area.transfers)
-        #expect(navigation.tab == .offers)
+        #expect(navigation.tab == .contracts)
     }
 
     /// A notice's button and `ShowScreen` set the screen without going through a pill.
@@ -90,14 +89,12 @@ import Testing
     @Test func theContractsCountIsOnItsTabAndOnTransfers() {
         #expect(AppModel.title(AreaTab.contracts, count: 3) == "Contracts 3")
         #expect(AppModel.title(AreaTab.contracts, count: nil) == "Contracts")
-        #expect(AppModel.title(AreaTab.offers, count: 3) == "Offers")
         #expect(AppModel.title(Area.transfers, count: 3) == "Transfers 3")
         #expect(AppModel.title(Area.transfers, count: nil) == "Transfers")
         #expect(AppModel.title(Area.squad, count: 3) == "Squad")
         #expect(AppModel.accessibilityLabel(AreaTab.contracts, count: 1) == "Contracts, 1 player")
         #expect(AppModel.accessibilityLabel(AreaTab.contracts, count: 3) == "Contracts, 3 players")
         #expect(AppModel.accessibilityLabel(AreaTab.contracts, count: nil) == "Contracts")
-        #expect(AppModel.accessibilityLabel(AreaTab.offers, count: 3) == "Offers")
         #expect(AppModel.accessibilityLabel(Area.transfers, count: 1) == "Transfers, 1 player on Contracts")
         #expect(AppModel.accessibilityLabel(Area.transfers, count: 3) == "Transfers, 3 players on Contracts")
         #expect(AppModel.accessibilityLabel(Area.transfers, count: nil) == "Transfers")

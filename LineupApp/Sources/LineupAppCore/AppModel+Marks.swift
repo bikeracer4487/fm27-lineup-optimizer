@@ -5,9 +5,7 @@ extension AppModel {
     /// marked player slightly in low-importance and sharpness fixtures. Only a player in the squads who is not on loan
     /// here can be marked, and a player whose youth contract bars a loan (under 17, as the engine reads it:
     /// `Removal.youthContractLoanBar`) only to sell (the owner's correction of 5 December 2026); for anything else nothing
-    /// happens. A mark can be taken off whoever holds it. A change of mark (to the other mark or to none) clears his
-    /// saved choice of terms on Offers, so his block opens on his new mark's kind; his value, his loan's purpose and his
-    /// record stay. The offers file is saved only when that clears something.
+    /// happens. A mark can be taken off whoever holds it. Only the marks file is saved.
     public func setMark(_ mark: SaleMark?, for player: PlayerID) {
         if mark != nil {
             guard let held = squad.book.allPlayers.first(where: { $0.id == player }) else { return }
@@ -18,10 +16,6 @@ extension AppModel {
         marks[player] = mark
         if mark == nil { marksAbsentFrom[player] = nil }
         save(.marks)
-        if offers.players[player]?.kind != nil {
-            offers.players[player]?.kind = nil
-            save(.offers)
-        }
         replan()
     }
 

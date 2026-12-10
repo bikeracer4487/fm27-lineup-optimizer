@@ -171,8 +171,7 @@ public enum Removal {
     /// than `rules.youthContractLoanFromAge`; nil when his contract bars no loan. Such a player can be sold or released
     /// and not loaned out: marked to sell and never to loan out (the owner's correction of 5 December 2026, FM27
     /// observation: a youth contract can be loaned out from 17; from 22 November it had read as never). The one reading
-    /// of the bar: the Loans advice, his advice's `youthContractLoanFromAge`, the planner's mark rule and the app's
-    /// marks and offers all take it from here.
+    /// of the bar: the Loans advice, his advice's `youthContractLoanFromAge`, the planner's mark rule and the app's marks all take it from here.
     public static func youthContractLoanBar(_ player: Player, rules: LoanOutRules) -> Int? {
         let fromAge = rules.youthContractLoanFromAge.value
         return isOnYouthContract(player) && player.age < fromAge ? fromAge : nil

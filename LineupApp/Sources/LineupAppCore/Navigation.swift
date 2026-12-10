@@ -34,8 +34,7 @@ public enum MentoringEditing: Identifiable, Equatable, Sendable {
 /// a fixture being edited and the fixture whose suggested importance's reasons are shown, the Elevens screen's view,
 /// tactic and slot, the Player Removal screen's filter and the rows opened or closed, and the Training screen's tab,
 /// the squad its Mentoring tab shows and what that tab has open for editing, the Scouting screen's tab, tactic,
-/// order, opened rows and rest part, the Contracts screen's "Not renewing" part, and the Offers screen's typed clubs,
-/// earlier offers and round being recorded.
+/// order, opened rows and rest part and the Contracts screen's "Not renewing" part.
 @MainActor @Observable public final class Navigation {
     public var screen: Screen? { didSet { remember() } }
     /// The fixture shown. While nil, or once it has left the plan, `MatchPresentation.initialFixture`.
@@ -91,11 +90,6 @@ public enum MentoringEditing: Identifiable, Equatable, Sendable {
     /// Whether the Contracts screen's "Not recommended for renewal" part is open. In memory only: closed at every
     /// launch.
     public var contractsNotRecommendedOpen = false
-    /// The Offers screen's club typed in each player's "To a club" row, whether "Earlier offers" is open, and the round
-    /// being recorded (nil: none). In memory only: empty and closed at every launch.
-    public var offerClub: [PlayerID: String] = [:]
-    public var offersEarlierOpen = false
-    public var offerEditor: OfferRoundDraft?
     /// The tab each area last showed, and the eleven last looked at on the Elevens tab. In memory only. They are kept
     /// whenever the screen or one of its two views changes, by a pill, a tab or a button on another screen.
     @ObservationIgnored private var lastTab: [Area: AreaTab] = [:]
@@ -120,7 +114,7 @@ public enum MentoringEditing: Identifiable, Equatable, Sendable {
         case .mentoring: trainingView = .mentoring
         case .individual: trainingView = .individual
         case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .scouting, .removal, .loans, .loanRecord,
-             .contracts, .offers:
+             .contracts:
             break
         }
         screen = tab.screen
@@ -159,7 +153,7 @@ public enum MentoringEditing: Identifiable, Equatable, Sendable {
                 loanRecordFocus = player
             }
         case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .retraining, .mentoring, .individual,
-             .scouting, .removal, .loans, .contracts, .offers:
+             .scouting, .removal, .loans, .contracts:
             break
         }
         show(link.tab)

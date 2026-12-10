@@ -144,8 +144,6 @@ public struct AppEnvironment: Sendable {
     @ObservationIgnored var lastTrainingAction: TimeInterval?
     /// When the last "Hide" or "Show again" on the Scouting screen ended, by the environment's clock.
     @ObservationIgnored var lastScoutingAction: TimeInterval?
-    /// When the last recording, answer or end of a deal on the Offers screen ended, by the environment's clock.
-    @ObservationIgnored var lastOffersAction: TimeInterval?
     /// When the last "Dismiss" or "Show again" on the Contracts screen ended, by the environment's clock.
     @ObservationIgnored var lastContractsAction: TimeInterval?
     /// The squads imported since a player with a contract entry was last seen, as `marksAbsentFrom` is for marks.
@@ -171,9 +169,6 @@ public struct AppEnvironment: Sendable {
     /// The pasted players the owner has hidden. Changed only through `hideCandidate(_:for:)` and
     /// `showCandidateAgain(_:for:)`; a paste and "Clear" leave it alone.
     public internal(set) var scouting: ScoutingState
-    /// The values, the clubs' figures and the record of offers. Changed only through the actions in
-    /// `AppModel+Offers.swift`, which save it and nothing else; none plans.
-    public internal(set) var offers: OffersState
     /// The club's wage figures, the agents' figures and the players not being renewed. Changed only through the
     /// actions in `AppModel+Contracts.swift`, which save it and nothing else; none plans.
     public internal(set) var contracts: ContractsState
@@ -246,7 +241,6 @@ public struct AppEnvironment: Sendable {
         let league = store.load(.league, as: LeagueState.self, otherwise: LeagueState())
         let fitness = store.load(.fitness, as: FitnessState.self, otherwise: FitnessState())
         let scouting = store.load(.scouting, as: ScoutingState.self, otherwise: ScoutingState())
-        let offers = store.load(.offers, as: OffersState.self, otherwise: OffersState())
         let contracts = store.load(.contracts, as: ContractsState.self, otherwise: ContractsState())
         let loans = store.load(.loans, as: LoansState.self, otherwise: LoansState())
         var leaguesNotice: String?
@@ -267,7 +261,6 @@ public struct AppEnvironment: Sendable {
         self.league = league.value
         self.fitness = fitness.value
         self.scouting = scouting.value
-        self.offers = offers.value
         self.contracts = contracts.value
         self.loans = loans.value
         self.leagueFormatDraft = LeagueFormatDraft(league.value.format)
@@ -281,7 +274,7 @@ public struct AppEnvironment: Sendable {
         self.tacticDrafts = Dictionary(kept.map { ($0.id, TacticDraft($0.tactic)) }, uniquingKeysWith: { first, _ in first })
         self.notices = [settings.notice, tactics.notice, fixtures.notice, history.notice, squad.notice, drafts.notice,
                         training.notice, marks.notice, mentoring.notice, league.notice, fitness.notice, scouting.notice,
-                        offers.notice, contracts.notice, loans.notice, leaguesNotice]
+                        contracts.notice, loans.notice, leaguesNotice]
             .compactMap { $0 }.map(Notice.init(text:))
         self.lastImport = nil
         self.planState = .needsSquad
@@ -293,7 +286,7 @@ public struct AppEnvironment: Sendable {
                                             (.drafts, drafts.replaceOnDisk || kept.count != drafts.value.count),
                                             (.training, training.replaceOnDisk), (.marks, marks.replaceOnDisk), (.mentoring, mentoring.replaceOnDisk),
                                             (.league, league.replaceOnDisk), (.fitness, fitness.replaceOnDisk),
-                                            (.scouting, scouting.replaceOnDisk), (.offers, offers.replaceOnDisk),
+                                            (.scouting, scouting.replaceOnDisk),
                                             (.contracts, contracts.replaceOnDisk), (.loans, loans.replaceOnDisk)]
         for (file, replace) in replaced where replace { save(file) }
         // A state saved before personality was read at each import has no reading: start from the squads held.
@@ -344,7 +337,6 @@ public struct AppEnvironment: Sendable {
             case .league: try store.save(league, to: .league)
             case .fitness: try store.save(fitness, to: .fitness)
             case .scouting: try store.save(scouting, to: .scouting)
-            case .offers: try store.save(offers, to: .offers)
             case .contracts: try store.save(contracts, to: .contracts)
             case .loans: try store.save(loans, to: .loans)
             }

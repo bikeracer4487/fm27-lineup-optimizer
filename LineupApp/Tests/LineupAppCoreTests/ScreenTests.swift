@@ -2,26 +2,23 @@ import Testing
 @testable import LineupAppCore
 
 @Suite struct ScreenTests {
-    @Test func theFifteenScreensComeInOrderWithContractsAfterPlayerRemovalAndScoutingAfterContracts() {
+    @Test func theFourteenScreensComeInOrderWithContractsAfterPlayerRemovalAndScoutingAfterContracts() {
         #expect(Screen.allCases == [.squad, .tactics, .fixtures, .league, .matchSelection, .elevens, .rest, .training, .removal,
-                                    .contracts, .scouting, .offers, .loans, .loanRecord, .settings])
+                                    .contracts, .scouting, .loans, .loanRecord, .settings])
     }
 
     @Test func eachScreenHasItsTitle() {
         #expect(Screen.allCases.map(\.title) == ["Squad", "Tactics", "Fixtures", "League", "Match Selection", "Elevens", "Rest",
-                                                 "Training", "Player Removal", "Contracts", "Scouting", "Offers", "Loans",
+                                                 "Training", "Player Removal", "Contracts", "Scouting", "Loans",
                                                  "Loan record", "Settings"])
     }
 
-    @Test func offersStandsAfterScoutingThenLoansAndTheLoanRecordBeforeSettings() throws {
-        let index = try #require(Screen.allCases.firstIndex(of: .offers))
+    @Test func loansStandAfterScoutingThenTheLoanRecordBeforeSettingsAndTheLoanRecordBeforeSettings() throws {
+        let index = try #require(Screen.allCases.firstIndex(of: .loans))
         #expect(Screen.allCases[index - 1] == .scouting)
-        #expect(Screen.allCases[index + 1] == .loans)
-        #expect(Screen.allCases[index + 2] == .loanRecord)
-        #expect(Screen.allCases[index + 3] == .settings)
+        #expect(Screen.allCases[index + 1] == .loanRecord)
+        #expect(Screen.allCases[index + 2] == .settings)
         #expect(Screen.loanRecord.title == "Loan record")
-        #expect(Screen.offers.title == "Offers")
-        #expect(Screen.offers.id == "offers")
     }
 
     @Test func theLeagueScreenComesStraightAfterFixtures() throws {

@@ -94,7 +94,6 @@ public enum PlayerPanelPresentation {
     public static let recordTitle = "Ability"
     /// The block's title for the holiday line.
     public static let holidayTitle = "Holiday"
-    public static let offersTitle = "Offers"
     public static let depthTitle = "Depth"
     public static let restTitle = "Rest"
     /// The block's title for his line from the Loan record.
@@ -214,12 +213,6 @@ extension AppModel {
         } else if let skipped = report.removal.loanOut.notConsidered.first(where: { $0.player == player }) {
             blocks.append(PanelBlock(id: "loans", title: LoansPresentation.notConsideredHeading, stamp: nil,
                                      lines: [NotConsideredGroup(skipped.reason).label], note: nil, link: PanelLink(.loans)))
-        }
-        let offers = offersSheet(clubs: [:])
-        if let block = (offers.toSell + offers.toLoanOut).first(where: { $0.id == player }) {
-            let terms = block.needsValue.map { [$0] } ?? block.general?.lines ?? []
-            blocks.append(PanelBlock(id: "offers", title: PlayerPanelPresentation.offersTitle, stamp: nil,
-                                     lines: terms + block.deals.map(\.heading), note: nil, link: PanelLink(.offers)))
         }
         return blocks
     }

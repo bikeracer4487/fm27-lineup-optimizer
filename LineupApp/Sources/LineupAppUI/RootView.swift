@@ -36,7 +36,6 @@ public struct RootView: View {
     ///     opens with.
     ///   - scoutingStart: the tab and the order the Scouting screen opens with, and whether every candidate's row, the
     ///     rest part, every group's "more players" line and the hidden players' list are open.
-    ///   - offersStart: the clubs typed in the Offers screen's "To a club" rows, and whether "Earlier offers" is open.
     ///   - contractsStart: whether the Contracts screen's players not recommended for renewal and those not being
     ///     renewed are open.
     ///   - loanRecordStart: the Loan record's measure, and whether every player's months are open.
@@ -45,7 +44,7 @@ public struct RootView: View {
                 matchStart: MatchStart = MatchStart(), elevensStart: ElevensStart = ElevensStart(),
                 removalStart: RemovalStart = RemovalStart(), fixturesStart: FixturesStart = FixturesStart(),
                 trainingStart: TrainingStart = TrainingStart(), scoutingStart: ScoutingStart = ScoutingStart(),
-                offersStart: OffersStart = OffersStart(), contractsStart: ContractsStart = ContractsStart(),
+                contractsStart: ContractsStart = ContractsStart(),
                 loanRecordStart: LoanRecordStart = LoanRecordStart(), squadSelection: PlayerID? = nil) {
         self.model = model
         self.tacticSlot = tacticSlot
@@ -79,8 +78,6 @@ public struct RootView: View {
         if scoutingStart.allOpen || scoutingStart.hiddenOpen {
             navigation.scoutingHiddenOpen = true
         }
-        navigation.offerClub = offersStart.clubs
-        navigation.offersEarlierOpen = offersStart.earlierOpen
         navigation.contractsNotRecommendedOpen = contractsStart.notRecommendedOpen
         navigation.contractsDismissedOpen = contractsStart.dismissedOpen
         navigation.loanRecordMeasure = loanRecordStart.measure
@@ -143,7 +140,6 @@ struct ScreenView: View {
         case .removal: RemovalScreen(model: model, navigation: navigation)
         case .contracts: ContractsScreen(model: model, navigation: navigation)
         case .scouting: ScoutingScreen(model: model, navigation: navigation)
-        case .offers: OffersScreen(model: model, navigation: navigation)
         case .loans: LoansScreen(model: model)
         case .loanRecord: LoanRecordScreen(model: model, navigation: navigation)
         case .settings: SettingsScreen(model: model)

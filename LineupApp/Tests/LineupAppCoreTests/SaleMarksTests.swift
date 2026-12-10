@@ -46,6 +46,51 @@ import LineupEngine
         return try #require(model.players.first { $0.name == name }).id
     }
 
+    /// Every file in the app's folder with its bytes.
+    private func files(in directory: URL) throws -> [String: Data] {
+        var found: [String: Data] = [:]
+        for name in try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        where !name.hasPrefix(".") {
+            var isDirectory: ObjCBool = false
+            let url = directory.appendingPathComponent(name)
+            if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), !isDirectory.boolValue {
+                found[name] = try Data(contentsOf: url)
+            }
+        }
+        return found
+    }
+
+    @Test func settingAMarkSavesTheMarksFileAndNoOther() throws {
+        let (t, _, _) = try ready()
+        // An offers file left by an earlier version stands in the folder; nothing now reads or writes it.
+        let legacy = Data(#"{"version": 1, "value": {"players": {}}}"#.utf8)
+        try legacy.write(to: t.directory.appendingPathComponent("offers.json"))
+        let before = try files(in: t.directory)
+        let player = try #require(t.model.players.first).id
+        t.model.setMark(.toSell, for: player)
+        let after = try files(in: t.directory)
+        #expect(after["marks.json"] != before["marks.json"])
+        #expect(Set(after.keys) == Set(before.keys))
+        for (name, bytes) in before where name != "marks.json" { #expect(after[name] == bytes, "\(name) changed") }
+        #expect(after["offers.json"] == legacy)
+        t.model.setMark(nil, for: player)
+        #expect(try files(in: t.directory)["offers.json"] == legacy)
+    }
+
+    @Test func anOffersFileFromAnEarlierVersionIsLeftAloneAndNotNoticed() throws {
+        let t = try TestModel()
+        for bytes in [Data(#"{"version": 1, "value": {"players": {}}}"#.utf8), Data("{".utf8)] {
+            let url = t.directory.appendingPathComponent("offers.json")
+            try bytes.write(to: url)
+            let before = try files(in: t.directory)
+            let reopened = t.reopened()
+            #expect(reopened.notices.isEmpty)
+            let after = try files(in: t.directory)
+            #expect(after["offers.json"] == bytes)
+            #expect(Set(after.keys) == Set(before.keys), "no file was moved, kept aside or added")
+        }
+    }
+
     /// The club named, the first team imported, a tactic, and a low fixture followed by a high one.
     private func ready() throws -> (t: TestModel, low: FixtureID, high: FixtureID) {
         let t = try TestModel()

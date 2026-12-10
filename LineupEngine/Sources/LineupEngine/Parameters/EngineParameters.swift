@@ -787,8 +787,6 @@ public struct EngineParameters: Sendable {
     /// The numbers behind how far a young player is expected to grow, when his growth has stalled and how long the
     /// readings that show it are kept.
     public var growthRules: Parameter<GrowthRules>
-    /// The numbers behind the terms suggested for a sale or a loan out.
-    public var offerRules: Parameter<OfferRules>
     /// The numbers behind the wage range shown for a player's contract.
     public var wageRangeRules: Parameter<WageRangeRules>
     /// How many points of ability a player is expected to lose in a season, by the age he begins it.
@@ -1402,21 +1400,6 @@ public struct EngineParameters: Sendable {
                     + "section 2, which also gives captaincyLeadership, the Leadership of 9 from which captaincy adds to the roll's score, "
                     + "carried over from FM24); the stall's six months (183 days), two points and age of 24, the neutral level of "
                     + "facilities and the 400 days a reading is kept are this tool's estimate, with no test behind them"),
-            offerRules: Parameter(
-                OfferRules(saleLine: 1.0, loanLinePerWeek: 1.0 / 192, counterStep: 1.2, nextFeePercent: 20,
-                           appearancesForLater: 50, laterInInstalments: 0.44, instalmentMonths: 12, wageStepPercent: 10,
-                           weeksPerMonthInRule: 4, noInterestBidLow: 0.05, noInterestBidHigh: 0.10, stepDown: 0.10,
-                           stepsDownAtMost: 2, fewestEachWay: 5, fewestCounterDeals: 3, significantFigures: 2),
-                .derived,
-                source: "the weakest of its numbers, from docs/Research/fm27-sale-and-loan-offer-acceptance.md: no test in "
-                    + "any version shows what a club accepts. saleLine (players a club wants go for about their value: FM24, "
-                    + "reports), counterStep (clubs come up 10 to 20%: FM24, one report), nextFeePercent (the only share "
-                    + "reported as accepted: FM24, two sales; 20% of profit in FM27's own Director of Football example), "
-                    + "laterInInstalments and appearancesForLater (that one FM27 example), loanLinePerWeek and "
-                    + "weeksPerMonthInRule (the loan rule in circulation, about FM22, no sample), wageStepPercent (an older "
-                    + "version's manual and a guide), noInterestBidLow and noInterestBidHigh (FM24, one poster, about three "
-                    + "players) are carried over. instalmentMonths, stepDown, stepsDownAtMost, fewestEachWay, "
-                    + "fewestCounterDeals and significantFigures are the design's choice of 22 November 2026"),
             wageRangeRules: Parameter(
                 WageRangeRules(lastYearMonths: 12, approachMonths: 6, keyPlayerShare: 0.075, starterShare: 0.043,
                                backupShare: 0.027, fewestWages: 3),

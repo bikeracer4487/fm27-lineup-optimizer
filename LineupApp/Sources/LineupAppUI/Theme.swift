@@ -771,39 +771,6 @@ public enum Theme {
         public static let nameLines = 2
     }
 
-    // MARK: Offers
-
-    /// The Offers screen: each marked player's block, his deal cards, and the sheet a round is recorded in.
-    public enum Offers {
-        /// The space between the screen's parts: the two lists of players, what the offers have shown, earlier offers.
-        public static let partGap: CGFloat = 32
-        /// Between one player's block and the next.
-        public static let blockGap: CGFloat = 28
-        /// The screen is no wider than this, so a suggestion's buttons stay near its words on a wide window.
-        public static let columnMaximumWidth: CGFloat = 940
-        /// How far a player's parts sit in from his name, so they read as his.
-        public static let partIndent: CGFloat = 16
-        /// The most lines a player's name wraps to.
-        public static let nameLines = 2
-        /// His value, and each of a club's figures: room for ten digits with their commas, "1,234,567,890", since a
-        /// wage budget is typed for a year.
-        public static let amountFieldWidth: CGFloat = 148
-        /// The club's name in his "To a club" row.
-        public static let clubFieldWidth: CGFloat = 220
-        /// Between one club figure, with its label, and the next on their row.
-        public static let figureGap: CGFloat = 20
-        /// A deal's card: room for a round's sentence at the reading width and the card's padding, so its "Delete"
-        /// stays near its heading on a wide window.
-        public static let cardMaximumWidth: CGFloat = 640
-        /// The engine's sentence under the sale-or-loan control when only a sale can be worked out: a few short lines.
-        public static let kindNoteWidth: CGFloat = 300
-        /// The sheet a round is recorded in: as wide as the fixture editor, its fields in a column after their labels.
-        public static let editorWidth: CGFloat = Layout.fixtureEditorWidth
-        public static let editorFieldWidth: CGFloat = 140
-        /// The picture of the sheet on its own: the sheet and the board round it.
-        public static let editorPicture = CGSize(width: 600, height: 520)
-    }
-
     // MARK: Contracts
 
     /// The Contracts screen: the club's three figures, the three lists (to renew, not recommended, not being renewed)
@@ -811,28 +778,30 @@ public enum Theme {
     public enum Contracts {
         /// The space between the screen's parts: the club's figures, the list, those not recommended for renewal,
         /// those not being renewed and the evidence note.
-        public static let partGap: CGFloat = Offers.partGap
+        public static let partGap: CGFloat = 32
         /// The screen is no wider than this, so a row's button stays near its name on a wide window.
-        public static let columnMaximumWidth: CGFloat = Offers.columnMaximumWidth
+        public static let columnMaximumWidth: CGFloat = 940
         /// How far a player's lines sit in from his name, so they read as his.
-        public static let rowIndent: CGFloat = Offers.partIndent
+        public static let rowIndent: CGFloat = 16
         /// The most lines a player's name wraps to.
         public static let nameLines = 2
         /// Between one club figure, with its label, and the next on their row.
-        public static let figureGap: CGFloat = Offers.figureGap
+        public static let figureGap: CGFloat = 20
+        /// An amount typed as digits: room for ten digits with their commas, "1,234,567,890".
+        public static let amountFieldWidth: CGFloat = 148
     }
 
     // MARK: Loans
 
     public enum Loans {
         /// The space between the tab's sections.
-        public static let partGap: CGFloat = Offers.partGap
+        public static let partGap: CGFloat = 32
         /// The tab is no wider than this, so a row's lines stay near its name on a wide window.
-        public static let columnMaximumWidth: CGFloat = Offers.columnMaximumWidth
+        public static let columnMaximumWidth: CGFloat = 940
         /// How far a row's lines sit in from its title, so they read as its.
-        public static let rowIndent: CGFloat = Offers.partIndent
+        public static let rowIndent: CGFloat = 16
         /// The full games field: room for "60.0".
-        public static let fieldWidth: CGFloat = Offers.amountFieldWidth
+        public static let fieldWidth: CGFloat = 148
         /// A league menu: room for the longest league's name.
         public static let menuWidth: CGFloat = 230
     }
@@ -842,9 +811,9 @@ public enum Theme {
     /// The Loan record: its two tables of figures, the club leagues and the players' months.
     public enum LoanRecord {
         /// The space between the screen's parts: the heading, each table, the club leagues and the players.
-        public static let partGap: CGFloat = Offers.partGap
+        public static let partGap: CGFloat = 32
         /// The screen is no wider than this, so a row's figures stay near its name on a wide window.
-        public static let columnMaximumWidth: CGFloat = Offers.columnMaximumWidth
+        public static let columnMaximumWidth: CGFloat = 940
         /// The tables' columns: the row's name takes what is left, at least this; the counts of months and players;
         /// the change, the baseline and the difference, room for "+12.3" and a two-line heading; the months compared.
         /// Together they fit the smallest window's board.
@@ -853,7 +822,7 @@ public enum Theme {
         public static let figureColumn: CGFloat = 92
         public static let comparedColumn: CGFloat = 76
         /// How far a row's notes and a player's months sit in from his name, so they read as his.
-        public static let rowIndent: CGFloat = Offers.partIndent
+        public static let rowIndent: CGFloat = 16
         /// A club-season's name beside its league menu: the club list is no wider than a block of sentences.
         public static let clubListWidth: CGFloat = Layout.readingWidth
     }

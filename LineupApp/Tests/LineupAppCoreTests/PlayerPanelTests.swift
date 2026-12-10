@@ -137,15 +137,6 @@ import Testing
         }
     }
 
-    @Test func aMarkedPlayerShowsHisOffers() throws {
-        let model = try sample(SampleData.modelWithOffers)
-        let seller = try id(SampleData.offerSellerName, in: model)
-        let offers = model.offersSheet(clubs: [:])
-        let block = try #require((offers.toSell + offers.toLoanOut).first { $0.id == seller })
-        let shown = try #require(blocks(try panel(model, seller), .selling).first { $0.link?.tab == .offers })
-        #expect(shown.lines == (block.needsValue.map { [$0] } ?? block.general?.lines ?? []) + block.deals.map(\.heading))
-    }
-
     @Test func contractsShowHisRow() throws {
         let model = try sample(SampleData.modelWithContracts)
         guard case .ready(let sheet) = model.contractsSheet else { Issue.record("contracts not ready"); return }

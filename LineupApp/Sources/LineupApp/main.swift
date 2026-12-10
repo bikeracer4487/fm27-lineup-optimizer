@@ -238,26 +238,6 @@
 //                                              and for a side within the margin in a fixture the table speaks for,
 //                                              whose suggestion carries the table's base and the battling line
 //                                              ("fixtures-editor-league-battling-…").
-//                                              The Offers screen is drawn with nobody marked ("offers-empty-…");
-//                                              with two players marked to sell, one with a value, an ask and a
-//                                              deal with Barnet whose last round is Barnet's bid, one with no
-//                                              value, and one marked to loan out, tall enough for the three
-//                                              blocks and the foot ("offers-…"); with Barnet typed for the player
-//                                              marked to sell with no deal, given a value, and a budget that
-//                                              covers the whole fee ("offers-club-all-…"), that leaves part of it
-//                                              for later ("offers-club-…") and that is nothing
-//                                              ("offers-nothing-now-…"); with the loan switched to moving his
-//                                              wage and a club typed for it ("offers-loan-wage-…"); with ten sale
-//                                              deals recorded for a player no longer marked, so a line is measured
-//                                              ("offers-measured-…"); with the first seller switched to loan
-//                                              terms, his sale deal with Barnet still in his block
-//                                              ("offers-toggled-…"); with the player marked to sell with no
-//                                              value out on loan, so he is offered sale terms alone with the
-//                                              engine's sentence ("offers-onloan-…"); with the first seller's mark taken off and
-//                                              "Earlier offers" open ("offers-earlier-…"); and in the smallest
-//                                              window ("offers-small-…"). Its sheet is drawn on its own, for a
-//                                              proposal in the Barnet deal ("offers-editor-sale-…") and for the
-//                                              loan's ask ("offers-editor-loan-…").
 //                                              The Contracts screen is drawn on the contracts sample, with the
 //                                              club's three figures and one agent's figure typed
 //                                              ("contracts-…"), tall enough for the whole list, the lines on
@@ -362,7 +342,6 @@ enum SampleState {
     case hierarchy, staleHierarchy, mentoringGroup, mentoringWarning, stoppedGroup, mentoringFailure
     case arrowsRead, harmfulArrow, noInfluence, regrouping, spentGroup, endedGroup, youngPlayers
     case candidates, refusedCandidates, crowdedCandidates, hiddenCandidates
-    case offers, offersMeasured, offerOutOnLoan
     case league, leagueNoFormat, leagueRefused, leagueStale, leagueByHand
     case fallingTrends, risingTrends, beforeTrends, restedBeforeLine, injuryProneTired
 }
@@ -426,9 +405,6 @@ enum SampleState {
         case .refusedCandidates: return try SampleData.modelWithRefusedCandidates(repositoryRoot: url)
         case .crowdedCandidates: return try SampleData.modelWithCrowdedGroup(repositoryRoot: url)
         case .hiddenCandidates: return try SampleData.modelWithHiddenCandidates(repositoryRoot: url)
-        case .offers: return try SampleData.modelWithOffers(repositoryRoot: url)
-        case .offersMeasured: return try SampleData.modelWithMeasuredOffers(repositoryRoot: url)
-        case .offerOutOnLoan: return try SampleData.modelWithOfferOutOnLoan(repositoryRoot: url)
         case .fallingTrends: return try SampleData.modelWithFallingTrends(repositoryRoot: url)
         case .risingTrends: return try SampleData.modelWithRisingTrends(repositoryRoot: url)
         case .beforeTrends: return try SampleData.modelBeforeTrends(repositoryRoot: url)
@@ -900,82 +876,6 @@ let narrowWindow = CGSize(width: 800, height: 700)
     return player.id
 }
 
-/// The Offers screen and its sheet: see the usage at the top.
-@MainActor func drawOffers(_ root: String, to directory: URL, size: CGSize) throws {
-    // Tall enough for the three players' blocks, what the offers have shown and the evidence note; taller with a club's
-    // figures and terms in a block; shorter with the first seller's block moved under "Earlier offers".
-    let tall = CGSize(width: size.width, height: size.height * 2.9)
-    let taller = CGSize(width: size.width, height: size.height * 3.4)
-    let shorter = CGSize(width: size.width, height: size.height * 2.3)
-    try ScreenPictures.write(model: sampleModel(root), to: directory, size: size, variant: "empty", screens: [.offers])
-    try ScreenPictures.write(model: sampleModel(root, .offers), to: directory, size: tall, variant: nil, screens: [.offers])
-
-    // Barnet typed for the player marked to sell with no deal, given a value, with a budget that covers the whole fee,
-    // part of it, and none of it. The club's wage figures are entered too, so all four fields show a figure; they are
-    // typed for a year (£9,000, £8,200 and £900 a week).
-    for (variant, budget) in [("club-all", "60000"), ("club", "15000"), ("nothing-now", "0")] {
-        let model = sampleModel(root, .offers)
-        let player = samplePlayer(SampleData.offerNoValueName, in: model)
-        model.setOfferValue(text: "25000", for: player)
-        let club = SampleData.offerDealClub
-        model.setClubFigure(.transferBudget, text: budget, club: club)
-        model.setClubFigure(.wageBudget, text: "468000", club: club)
-        model.setClubFigure(.wagesSpent, text: "426400", club: club)
-        model.setClubFigure(.highestWage, text: "46800", club: club)
-        try ScreenPictures.write(model: model, to: directory, size: taller, variant: variant, screens: [.offers],
-                                 offersStart: OffersStart(clubs: [player: club]))
-    }
-
-    // The loan switched to moving his wage, with a club typed for it whose wage figures are entered, for a year
-    // (£6,000, £5,600 and £700 a week).
-    let wage = sampleModel(root, .offers)
-    let loanee = samplePlayer(SampleData.offerLoaneeName, in: wage)
-    wage.setLoanPurpose(.wage, for: loanee)
-    wage.setClubFigure(.wageBudget, text: "312000", club: "Wealdstone")
-    wage.setClubFigure(.wagesSpent, text: "291200", club: "Wealdstone")
-    wage.setClubFigure(.highestWage, text: "36400", club: "Wealdstone")
-    try ScreenPictures.write(model: wage, to: directory, size: taller, variant: "loan-wage", screens: [.offers],
-                             offersStart: OffersStart(clubs: [loanee: "Wealdstone"]))
-
-    try ScreenPictures.write(model: sampleModel(root, .offersMeasured), to: directory, size: tall, variant: "measured",
-                             screens: [.offers])
-
-    // The first seller switched to loan terms: his loan terms and the loan's purpose menu, his sale ask and his sale deal
-    // with Barnet still in his block.
-    let toggled = sampleModel(root, .offers)
-    toggled.setOfferKind(.loan, for: samplePlayer(SampleData.offerSellerName, in: toggled))
-    try ScreenPictures.write(model: toggled, to: directory, size: tall, variant: "toggled", screens: [.offers])
-
-    // The player marked to sell with no value out on loan: sale terms alone, with the engine's sentence under them.
-    try ScreenPictures.write(model: sampleModel(root, .offerOutOnLoan), to: directory, size: tall, variant: "onloan",
-                             screens: [.offers])
-
-    // The first seller's mark taken off: his deal and his ask move under "Earlier offers", opened.
-    let earlier = sampleModel(root, .offers)
-    earlier.setMark(nil, for: samplePlayer(SampleData.offerSellerName, in: earlier))
-    try ScreenPictures.write(model: earlier, to: directory, size: shorter, variant: "earlier", screens: [.offers],
-                             offersStart: OffersStart(earlierOpen: true))
-
-    try ScreenPictures.write(model: sampleModel(root, .offers), to: directory, size: Theme.Layout.minimumWindow,
-                             variant: "small", screens: [.offers])
-
-    // The sheet for the owner's proposal in the Barnet deal, filled with the next step; and for the loan's ask.
-    let offers = sampleModel(root, .offers)
-    let seller = samplePlayer(SampleData.offerSellerName, in: offers)
-    let sheet = offers.offersSheet(clubs: [:])
-    guard let deal = sheet.toSell.first(where: { $0.id == seller })?.deals.first,
-          let sale = offers.offerDraft(for: seller, club: deal.club, purpose: .mine, filledWith: deal.next?.terms) else {
-        fail("The offers sample has no deal for \(SampleData.offerSellerName).")
-    }
-    try ScreenPictures.writeOfferEditor(model: offers, draft: sale, to: directory, name: "offers-editor-sale")
-    let loanID = samplePlayer(SampleData.offerLoaneeName, in: offers)
-    guard let general = sheet.toLoanOut.first(where: { $0.id == loanID })?.general,
-          let loan = offers.offerDraft(for: loanID, club: "", purpose: .ask, filledWith: general.terms) else {
-        fail("The offers sample has no terms for \(SampleData.offerLoaneeName).")
-    }
-    try ScreenPictures.writeOfferEditor(model: offers, draft: loan, to: directory, name: "offers-editor-loan")
-}
-
 /// The Squad screen with the player panel open: a young player with a reach, a stalled one and one growing (the
 /// contracts sample's readings), a player of 29 or over, a loanee, with no usable tactic, and in the smallest window.
 @MainActor func drawPlayerPanel(_ root: String, to directory: URL, size: CGSize) throws {
@@ -1113,7 +1013,7 @@ let narrowWindow = CGSize(width: 800, height: 700)
             // The left back has the most reasons in the first fixture.
             try ScreenPictures.write(model: sampleModel(root), to: directory, size: size,
                                      screens: Screen.allCases.filter {
-                                         ![.tactics, .training, .fixtures, .scouting, .offers, .contracts, .loanRecord].contains($0)
+                                         ![.tactics, .training, .fixtures, .scouting, .contracts, .loanRecord].contains($0)
                                      },
                                      matchStart: MatchStart(slot: .D_L))
             // Scrolled into the table, so its headings are at the top of the list with the rows passing beneath them.
@@ -1170,7 +1070,6 @@ let narrowWindow = CGSize(width: 800, height: 700)
             try drawRemoval(root, to: directory, size: size)
             try drawScouting(root, to: directory, size: size)
             try drawLeague(root, to: directory, size: size)
-            try drawOffers(root, to: directory, size: size)
             try drawContracts(root, to: directory, size: size)
             try drawLoanRecord(root, to: directory, size: size)
         } else {
@@ -1205,7 +1104,6 @@ let narrowWindow = CGSize(width: 800, height: 700)
     let candidates = sampleModel(root, .candidates)
     let crowded = sampleModel(root, .crowdedCandidates)
     let everyCandidate = ScoutingStart(view: .candidates, allOpen: true)
-    let offers = sampleModel(root, .offersMeasured)
     let season = sampleModel(root, .earlierSeason)
     season.setShowsEarlierMatches(true)
     let league = sampleModel(root, .league)
@@ -1230,7 +1128,6 @@ let narrowWindow = CGSize(width: 800, height: 700)
         ("squad-panel", { RootView(model: young, showing: .squad, squadSelection: samplePlayer("Brayden Daniel", in: young)) }),
         ("scouting-candidates-open", { RootView(model: candidates, showing: .scouting, scoutingStart: everyCandidate) }),
         ("scouting-crowded-open", { RootView(model: crowded, showing: .scouting, scoutingStart: everyCandidate) }),
-        ("offers-measured", { RootView(model: offers, showing: .offers, offersStart: OffersStart(earlierOpen: true)) }),
         ("fixtures-season", { RootView(model: season, showing: .fixtures) }),
         ("league-table", { RootView(model: league, showing: .league) }),
     ]

@@ -26,14 +26,14 @@ public enum ScreenPictures {
     /// "<screen>-<variant>-light.png" and "<screen>-<variant>-dark.png". Match Selection's pictures are named
     /// "match-…". With a tactic slot, the Tactics editor is drawn with that slot selected; Match Selection is drawn
     /// as `matchStart` says, the Elevens screen as `elevensStart` says, Player Removal as `removalStart` says,
-    /// Fixtures as `fixturesStart` says, Training as `trainingStart` says, Scouting as `scoutingStart` says, Offers
-    /// as `offersStart` says, Contracts as `contractsStart` says, and the Loan record as `loanRecordStart` says.
+    /// Fixtures as `fixturesStart` says, Training as `trainingStart` says, Scouting as `scoutingStart` says,
+    /// Contracts as `contractsStart` says, and the Loan record as `loanRecordStart` says.
     @MainActor public static func write(
         model: AppModel, to directory: URL, size: CGSize, variant: String? = nil, screens: [Screen] = Screen.allCases,
         tacticSlot: TacticSlot? = nil, matchStart: MatchStart = MatchStart(), elevensStart: ElevensStart = ElevensStart(),
         removalStart: RemovalStart = RemovalStart(), fixturesStart: FixturesStart = FixturesStart(),
         trainingStart: TrainingStart = TrainingStart(), scoutingStart: ScoutingStart = ScoutingStart(),
-        offersStart: OffersStart = OffersStart(), contractsStart: ContractsStart = ContractsStart(),
+        contractsStart: ContractsStart = ContractsStart(),
         loanRecordStart: LoanRecordStart = LoanRecordStart(), squadSelection: PlayerID? = nil, scrolledTo: CGFloat = 0
     ) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -45,7 +45,7 @@ public enum ScreenPictures {
                 let png = try draw(RootView(model: model, showing: screen, tacticSlot: tacticSlot, matchStart: matchStart,
                                             elevensStart: elevensStart, removalStart: removalStart,
                                             fixturesStart: fixturesStart, trainingStart: trainingStart,
-                                            scoutingStart: scoutingStart, offersStart: offersStart,
+                                            scoutingStart: scoutingStart,
                                             contractsStart: contractsStart, loanRecordStart: loanRecordStart,
                                             squadSelection: squadSelection),
                                    size: size, appearance: appearance.name, name: name, scrolledTo: scrolledTo)
@@ -102,28 +102,6 @@ public enum ScreenPictures {
         }
     }
 
-    /// Draws the Offers screen's sheet for `draft` on its own on the board, for `model`, in light and in dark:
-    /// "<name>-light.png" and "<name>-dark.png". A sheet cannot be drawn into a picture, so it is drawn on the board with
-    /// a card's outline round it, as the mentoring editors' pictures are.
-    @MainActor public static func writeOfferEditor(model: AppModel, draft: OfferRoundDraft, to directory: URL,
-                                                   name: String, size: CGSize = Theme.Offers.editorPicture) throws {
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        for (suffix, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
-            let file = "\(name)-\(suffix).png"
-            let editor = BoardFrame {
-                OfferRoundEditor(model: model, draft: draft, close: {})
-                    .boardCard()
-            }
-            .boardAppearance()
-            let png = try draw(editor, size: size, appearance: appearance, name: file)
-            do {
-                try png.write(to: directory.appendingPathComponent(file), options: .atomic)
-            } catch {
-                throw PictureError.couldNotWrite(file, underlying: error)
-            }
-        }
-    }
-
     /// Draws the candidate picker on its own with `text` and `rows`, as its popover or sheet shows it, in light and in
     /// dark: "<name>-light.png" and "<name>-dark.png". A popover cannot be drawn into a picture, so the picker is
     /// drawn as a window of its own.
@@ -162,7 +140,7 @@ public enum ScreenPictures {
     static func pictureName(of screen: Screen) -> String {
         switch screen {
         case .matchSelection: "match"
-        case .squad, .tactics, .fixtures, .league, .elevens, .rest, .training, .removal, .contracts, .scouting, .offers,
+        case .squad, .tactics, .fixtures, .league, .elevens, .rest, .training, .removal, .contracts, .scouting,
              .loans, .loanRecord, .settings:
             screen.rawValue
         }
