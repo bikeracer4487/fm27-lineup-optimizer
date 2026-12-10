@@ -119,10 +119,26 @@ extension AdvisorText {
         case .onCourse:
             "On course: \(check.starts ?? 0) starts at \(check.club), where about \(check.neededByNow) were needed by now."
         case .behind:
-            "By now he needed about \(check.neededByNow) starts at \(check.club) and has \(check.starts ?? 0). Raise his "
-                + "playing time with their manager, or recall him if the loan allows it."
+            loanBehindLine(check)
         case .tooSoon: "Not a month of the season yet: too soon to say."
         case .noStats: "No starts are shown for him at \(check.club) yet."
+        }
+    }
+
+    private static func loanBehindLine(_ check: LoanCheck) -> String {
+        let behind = "By now he needed about \(check.neededByNow) starts at \(check.club) and has \(check.starts ?? 0). "
+        switch check.recall {
+        case .opensOn(let day)?:
+            return behind + "Raise his playing time with their manager, or recall him when the window opens on "
+                + "\(fullDay(day)), if the loan allows it."
+        case .openUntil(let day)?:
+            return behind + "Raise his playing time with their manager, or recall him now, while the window is open "
+                + "until \(fullDay(day)), if the loan allows it."
+        case .noWindowBeforeLoanEnds?:
+            return behind + "Raise his playing time with their manager. No window opens before his loan ends, so he can "
+                + "be recalled only at the end of the season."
+        case nil:
+            return behind + "Raise his playing time with their manager, or recall him if the loan allows it."
         }
     }
 

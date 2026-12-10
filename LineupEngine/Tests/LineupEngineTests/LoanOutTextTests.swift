@@ -87,15 +87,16 @@ import Testing
     func check(_ state: LoanCheckState, starts: Int?) -> LoanCheck {
         LoanCheck(player: PlayerID(key: "a"), name: "A", age: 19, club: "Barnet", league: nil, leagueUnlisted: nil,
                   leagueAssumed: false, belowEstablished: false, starts: starts, needed: 4, judgement: .matchPoints(growth: 10),
-                  began: Day(year: 2030, month: 9, day: 1)!, beganAssumed: false, seasonMonths: 3, state: state)
+                  began: Day(year: 2030, month: 9, day: 1)!, beganAssumed: false, seasonMonths: 3, state: state,
+                  recall: state == .behind ? .noWindowBeforeLoanEnds : nil)
     }
 
     @Test func eachCheckHasASentence() {
         #expect(AdvisorText.loanCheckLine(check(.onCourse, starts: 12))
             == "On course: 12 starts at Barnet, where about 12 were needed by now.")
         #expect(AdvisorText.loanCheckLine(check(.behind, starts: 7))
-            == "By now he needed about 12 starts at Barnet and has 7. Raise his playing time with their manager, "
-                + "or recall him if the loan allows it.")
+            == "By now he needed about 12 starts at Barnet and has 7. Raise his playing time with their manager. "
+                + "No window opens before his loan ends, so he can be recalled only at the end of the season.")
         #expect(AdvisorText.loanCheckLine(check(.tooSoon, starts: 1)) == "Not a month of the season yet: too soon to say.")
         #expect(AdvisorText.loanCheckLine(check(.noStats, starts: nil)) == "No starts are shown for him at Barnet yet.")
         #expect(AdvisorText.loanLeagueAssumed

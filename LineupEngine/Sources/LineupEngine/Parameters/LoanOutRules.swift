@@ -143,6 +143,34 @@ public struct LoanRecordRules: Equatable, Sendable {
     }
 }
 
+/// A transfer window as month and day pairs; one that closes in an earlier month than it opens closes the next year.
+public struct RecallWindow: Equatable, Codable, Sendable {
+    public let opensMonth: Int
+    public let opensDay: Int
+    public let closesMonth: Int
+    public let closesDay: Int
+
+    public init(opensMonth: Int, opensDay: Int, closesMonth: Int, closesDay: Int) {
+        self.opensMonth = opensMonth
+        self.opensDay = opensDay
+        self.closesMonth = closesMonth
+        self.closesDay = closesDay
+    }
+}
+
+/// When a loan can be recalled: the windows, and the day a loan ends.
+public struct RecallRules: Equatable, Codable, Sendable {
+    public var windows: [RecallWindow]
+    public var loanEndsMonth: Int
+    public var loanEndsDay: Int
+
+    public init(windows: [RecallWindow], loanEndsMonth: Int, loanEndsDay: Int) {
+        self.windows = windows
+        self.loanEndsMonth = loanEndsMonth
+        self.loanEndsDay = loanEndsDay
+    }
+}
+
 /// Every number behind the Loans advice, each with its own evidence and source.
 public struct LoanOutRules: Sendable {
     public var matchPoints: Parameter<MatchPointsRules>
@@ -167,12 +195,15 @@ public struct LoanOutRules: Sendable {
     public var developingGrowthFrom: Parameter<Double>
     /// The Loan record's bands and groups.
     public var record: Parameter<LoanRecordRules>
+    /// The windows in which a loan can be recalled, and the day a loan ends.
+    public var recall: Parameter<RecallRules>
 
     public init(matchPoints: Parameter<MatchPointsRules>, youthFloor: Parameter<YouthFloorRules>,
                 youthGamePoints: Parameter<Int>, stayingFullGames: Parameter<Double>, tiers: Parameter<LoanTierRules>,
                 regularStarterShare: Parameter<Double>, seasonMonths: Parameter<Int>, homeGrown: Parameter<HomeGrownRule>,
                 considerToAge: Parameter<Int>, youthContractLoanFromAge: Parameter<Int>,
-                developingGrowthFrom: Parameter<Double>, record: Parameter<LoanRecordRules>) {
+                developingGrowthFrom: Parameter<Double>, record: Parameter<LoanRecordRules>,
+                recall: Parameter<RecallRules>) {
         self.matchPoints = matchPoints
         self.youthFloor = youthFloor
         self.youthGamePoints = youthGamePoints
@@ -185,6 +216,7 @@ public struct LoanOutRules: Sendable {
         self.youthContractLoanFromAge = youthContractLoanFromAge
         self.developingGrowthFrom = developingGrowthFrom
         self.record = record
+        self.recall = recall
     }
 
     /// Each rule's name, evidence and source, in a fixed order.
@@ -200,7 +232,8 @@ public struct LoanOutRules: Sendable {
          ("considerToAge", considerToAge.evidence, considerToAge.source),
          ("youthContractLoanFromAge", youthContractLoanFromAge.evidence, youthContractLoanFromAge.source),
          ("developingGrowthFrom", developingGrowthFrom.evidence, developingGrowthFrom.source),
-         ("record", record.evidence, record.source)]
+         ("record", record.evidence, record.source),
+         ("recall", recall.evidence, recall.source)]
     }
 
     private static let research = "docs/Research/fm27-league-level-minutes-and-development.md"
@@ -280,5 +313,14 @@ public struct LoanOutRules: Sendable {
                             roomBandsFrom: [0, 10, 30], offSeasonMonths: [6, 7], minimumHomeMonths: 10),
             .derived,
             source: "docs/superpowers/specs/2026-12-09-fm27-loan-record-design.md, The measures: this tool's first "
-                + "bands, to tune once the data shows its spread"))
+                + "bands, to tune once the data shows its spread"),
+        recall: Parameter(
+            RecallRules(windows: [RecallWindow(opensMonth: 1, opensDay: 1, closesMonth: 2, closesDay: 1),
+                                  RecallWindow(opensMonth: 6, opensDay: 14, closesMonth: 9, closesDay: 1)],
+                        loanEndsMonth: 6, loanEndsDay: 30),
+            .derived,
+            source: "the winter window's opening on 1 January is the owner's FM27 observation of 9 December 2026; its "
+                + "close and the summer window are the real English windows, to be checked in the game; every 2030/31 "
+                + "loan ended on 30 June (docs/Research/fm27-loan-playing-time-in-the-save.md) and the imports carry "
+                + "no loan's end"))
 }

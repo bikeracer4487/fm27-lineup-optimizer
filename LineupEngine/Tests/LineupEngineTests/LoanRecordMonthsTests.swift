@@ -37,7 +37,7 @@ import Testing
         #expect(record.ageBandsUpTo == [18, 20, 23, 25] && record.roomBandsFrom == [0, 10, 30])
         #expect(record.offSeasonMonths == [6, 7] && record.minimumHomeMonths == 10)
         #expect(rules.record.evidence == .derived)
-        #expect(rules.all.last?.name == "record")
+        #expect(rules.all.contains { $0.name == "record" })
         #expect(rules.record.source.contains("2026-12-09-fm27-loan-record-design.md"))
     }
 

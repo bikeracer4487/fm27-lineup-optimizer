@@ -180,6 +180,16 @@ public enum LoanOutPlacement: Equatable, Sendable {
 public enum LoanCheckState: Equatable, Sendable { case onCourse, behind, tooSoon, noStats }
 
 /// A loan running: his starts at the loan club this season against what he needed by now.
+/// When a loan behind its starts can be recalled.
+public enum RecallTiming: Equatable, Sendable {
+    /// A window is open now, until this day.
+    case openUntil(Day)
+    /// The next window opens on this day.
+    case opensOn(Day)
+    /// No window opens before the loan ends.
+    case noWindowBeforeLoanEnds
+}
+
 public struct LoanCheck: Equatable, Sendable {
     public let player: PlayerID
     public let name: String
@@ -202,6 +212,8 @@ public struct LoanCheck: Equatable, Sendable {
     /// Months of the season counted.
     public let seasonMonths: Int
     public let state: LoanCheckState
+    /// When he can be recalled; set only when he is behind.
+    public let recall: RecallTiming?
 
     public var neededByNow: Int { Int((needed * Double(seasonMonths)).rounded(.up)) }
 }
@@ -411,7 +423,29 @@ public enum LoanOut {
         return LoanCheck(player: player.id, name: player.name, age: player.age, club: club, league: league,
                          leagueUnlisted: unlisted, leagueAssumed: league == nil, belowEstablished: belowEstablished,
                          starts: starts, needed: needed, judgement: judgement, began: began, beganAssumed: seen == nil, seasonMonths: months,
-                         state: state)
+                         state: state, recall: state == .behind ? recallTiming(on: asOf, rules: rules.recall.value) : nil)
+    }
+
+    /// Whether a window is open on `day`, and when it closes; otherwise the next window that opens and closes before the
+    /// loan ends, on the season's `loanEnds` day; otherwise none.
+    public static func recallTiming(on day: Day, rules: RecallRules) -> RecallTiming {
+        let season = Season(containing: day).startYear
+        let endYear = rules.loanEndsMonth >= 7 ? season : season + 1
+        guard let loanEnds = Day(year: endYear, month: rules.loanEndsMonth, day: rules.loanEndsDay) else {
+            return .noWindowBeforeLoanEnds
+        }
+        var next: Day?
+        for year in (season - 1)...(season + 1) {
+            for window in rules.windows {
+                let closesYear = window.closesMonth < window.opensMonth ? year + 1 : year
+                guard let opens = Day(year: year, month: window.opensMonth, day: window.opensDay),
+                      let closes = Day(year: closesYear, month: window.closesMonth, day: window.closesDay),
+                      closes <= loanEnds else { continue }
+                if opens <= day, day <= closes { return .openUntil(closes) }
+                if opens > day, next.map({ opens < $0 }) ?? true { next = opens }
+            }
+        }
+        return next.map { .opensOn($0) } ?? .noWindowBeforeLoanEnds
     }
 
     /// The entries after an import on `today` of `players` (the squad imported), against `previous` (every player held

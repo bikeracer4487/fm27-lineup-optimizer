@@ -110,7 +110,7 @@ import Testing
 
     @Test func everyRuleIsListedWithItsLabel() {
         let all = rules.all
-        #expect(all.count == 12)
+        #expect(all.count == 13)
         #expect(all.allSatisfy { !$0.source.isEmpty })
         #expect(all.first { $0.name == "stayingFullGames" }?.evidence == .fm27Measured)
         #expect(all.first { $0.name == "tiers" }?.evidence == .derived)
