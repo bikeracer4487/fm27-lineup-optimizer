@@ -245,7 +245,8 @@ extension AdvisorText {
         return band + 1 < floors.count ? "\(floors[band]) to \(floors[band + 1] - 1)" : "\(floors[band]) or more"
     }
 
-    private static func oneDecimal(_ value: Double) -> String {
+    /// One decimal, rounded half away from zero; shared by the Loans and Loan fit lines.
+    static func oneDecimal(_ value: Double) -> String {
         String(format: "%.1f", (value * 10).rounded() / 10)
     }
 }

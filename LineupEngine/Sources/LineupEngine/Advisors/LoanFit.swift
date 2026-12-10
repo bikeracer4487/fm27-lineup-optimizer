@@ -203,7 +203,7 @@ public enum LoanFit {
         let me = candidates.firstIndex { $0.isHim }!
         let ability = player.currentAbility
         var charts: [LoanFitChart] = []
-        var places: [(place: LoanFitPlace, rank: Int, behind: Int, order: Int)] = []
+        var places: [(place: LoanFitPlace, rank: Int, choice: Int, behind: Int, order: Int)] = []
         var first: LoanFitPlace?
         if let slot = solved.firstIndex(of: me) {
             let without = solve(positions: positions, candidates: candidates, comfortable: comfortable, without: me)
@@ -233,11 +233,12 @@ public enum LoanFit {
             let choice = ahead + 1 - (count - 1)
             let place: LoanFitPlace = choice <= 2 ? .second(position, behind: behind)
                 : .lower(position, place: choice, behind: behind)
-            places.append((place, choice <= 2 ? 0 : 1, behind, order))
+            places.append((place, choice <= 2 ? 0 : 1, choice, behind, order))
         }
 
+        // Second before lower, a nearer choice before a further one, then the smaller gap, then the formation's order.
         let place: LoanFitPlace = first ?? places.min { a, b in
-            (a.rank, a.behind, a.order) < (b.rank, b.behind, b.order)
+            (a.rank, a.choice, a.behind, a.order) < (b.rank, b.choice, b.behind, b.order)
         }?.place ?? .notComfortable
         let rules = parameters.loanOutRules.value.fit.value
         let share = Self.share(place, rules: rules)

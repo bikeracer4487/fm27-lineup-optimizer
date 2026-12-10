@@ -150,6 +150,29 @@ import Testing
         #expect(r.charts.map(\.position) == [.defenderCentral, .striker])
     }
 
+    @Test func aNearerChoiceBeatsASmallerGap() throws {
+        // Centre-back: third choice, 10 behind; striker: 6th choice, 8 behind. The third choice is his verdict.
+        var squad = backNine
+        squad[2] = man("Dan Centre", 100, [.defenderCentral: 20])
+        squad[3] = man("Don Centre", 95, [.defenderCentral: 20])
+        squad += [man("Nat Ninety-Four", 94, [.defenderCentral: 20])]
+        squad += [93, 93, 92, 91, 90, 89].enumerated().map { striker("Striker \($0.offset)", $0.element) }
+        let r = try read(him(85, [.striker: 20, .defenderCentral: 20]), squad)
+        #expect(r.place == .lower(.defenderCentral, place: 3, behind: 10))
+    }
+
+    @Test func theCloseMarginIncludesFive() throws {
+        func share(_ ability: Int, _ strikers: [Int]) throws -> (LoanFitPlace, Double?) {
+            let squad = backNine + strikers.enumerated().map { striker("Striker \($0.offset)", $0.element) }
+            let r = try read(him(ability), squad)
+            return (r.place, r.share)
+        }
+        #expect(try share(100, [98, 95]) == (.first(.striker, margin: 5), 0.65))
+        #expect(try share(100, [98, 94]) == (.first(.striker, margin: 6), 0.8))
+        #expect(try share(90, [99, 95]) == (.second(.striker, behind: 5), 0.35))
+        #expect(try share(90, [99, 96]) == (.second(.striker, behind: 6), 0.15))
+    }
+
     @Test func notComfortableAnywhereGivesNoFigure() throws {
         let squad = backNine + [striker("Tom Ninety", 90), striker("Bob Eighty", 80)]
         let r = try read(him(100, [.wingBackLeft: 20]), squad)
@@ -293,6 +316,7 @@ import Testing
         #expect(fit.value.formations[2].positions == fourTwoThreeOne)
         #expect(Set(fit.value.formations.map(\.positions)).count == fit.value.formations.count)
         #expect(LoanOutRules.fm27.all.contains { $0.name == "fit" && $0.evidence == .derived })
+        #expect(fit.value.shares.firstClear == LoanOutRules.fm27.regularStarterShare.value)
     }
 
     // MARK: Sentences
@@ -313,6 +337,11 @@ import Testing
             == "Likely 6th choice at centre-back, 20 behind.")
         #expect(AdvisorText.loanFitPlace(.lower(.striker, place: 11, behind: 20)) == "Likely 11th choice at striker, 20 behind.")
         #expect(AdvisorText.loanFitPlace(.lower(.striker, place: 21, behind: 20)) == "Likely 21st choice at striker, 20 behind.")
+        #expect(AdvisorText.loanFitPlace(.first(.striker, margin: 0)) == "Likely first choice at striker, level with the next.")
+        #expect(AdvisorText.loanFitPlace(.second(.striker, behind: 0))
+            == "Likely second choice at striker, level with the player ahead.")
+        #expect(AdvisorText.loanFitPlace(.lower(.striker, place: 3, behind: 0))
+            == "Likely third choice at striker, level with the player ahead.")
         #expect(AdvisorText.loanFitPlace(.notComfortable) == "He is not comfortable at any position this formation plays.")
         #expect(AdvisorText.loanFitStarts(1.3) == "About 1.3 starts a month (this tool's estimate).")
         #expect(AdvisorText.loanFitStarts(3.68) == "About 3.7 starts a month (this tool's estimate).")
