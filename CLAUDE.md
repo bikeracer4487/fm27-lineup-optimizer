@@ -8,8 +8,8 @@ The FM27 lineup optimizer is a native Mac app for Football Manager 27: SwiftUI, 
 
 This file holds the commands and the rules. How each part works, and why, is in three notes, moved there word for word from this file on 30 November 2026 (the command-line examples and tools, and the list of plans, followed on 5 December 2026: `docs/notes/commands.md`, `docs/notes/plans.md`). Read the section for the area you are changing before you change it, and keep it up to date when you change a rule:
 
-- `docs/notes/engine.md`: what the engine has built, its test counts, the command line's options, and "How the engine works": Import, Identity, Rating profiles (the goalkeeper's rating among them), the port check, Selection (the picker's current rating among them), Planning, Advisors (Elevens, Depth, Training, retraining by choice, individual training, Rest, Player Removal, young players' reach, importance, opponent's strength, game plans, Mentoring), League table, Scouting, Jadedness trend, a stall, Offers, league points, Contracts and the wage range (who is worth renewing among them).
-- `docs/notes/app.md`: the app's package, each screen (the advisor screens, Scouting, Fixtures, Match Selection and Settings in one section; then retraining by choice, individual training, Mentoring, Rest, League, Earlier matches, Offers, the top row's areas and tabs, Contracts), the tests' run times, which pictures were checked for each change, and the scroll check.
+- `docs/notes/engine.md`: what the engine has built, its test counts, the command line's options, and "How the engine works": Import, Identity, Rating profiles (the goalkeeper's rating among them), the port check, Selection (the picker's current rating among them), Planning, Advisors (Elevens, Depth, Training, retraining by choice, individual training, Rest, Player Removal, young players' reach, importance, opponent's strength, game plans, Mentoring, Loans, Loan record, Loan fit), League table, Scouting, Jadedness trend, a stall, Offers (removed), league points, Contracts and the wage range (who is worth renewing among them).
+- `docs/notes/app.md`: the app's package, each screen (the advisor screens, Scouting, Fixtures, Match Selection and Settings in one section; then retraining by choice, individual training, Mentoring, Rest, League, Earlier matches, Offers (removed), the top row's areas and tabs, Loans, Loan record, Loan fit, Contracts), the tests' run times, which pictures were checked for each change, and the scroll check.
 - `docs/notes/history.md`: every plan and change in the order built, with what the owner asked, what it showed on the real squad, and the calls that are the owner's to change. Changes built with no plan are recorded only there.
 
 Each area in the notes is one line, some over 20,000 characters, under its own heading or opening with its name in bold. List them with `grep -noE '^ *- \*\*[^*]+\*\*|^#.*' docs/notes/engine.md` and read only the lines you need.
@@ -26,7 +26,7 @@ Test it with:
 
     cd LineupEngine && swift test
 
-Run one suite or test with `swift test --filter <name>`. Test output must be clean: no build warnings. The suite has 2,392 tests and takes about three minutes.
+Run one suite or test with `swift test --filter <name>`. Test output must be clean: no build warnings. The suite has 2,292 tests and takes about three minutes.
 
 Running `select`, `plan`, `advise` and `scout` on the captured squad, with the commands written out, and the tools (`tools/capture_fmrte_paste.sh`, `tools/make_app_icon.sh`, `tools/lab_scoring/`, `tools/save_study/`, `tools/read_screenshot.swift`): `docs/notes/commands.md`. Tools' paths to the lab's files and the owner's save lie outside this repository, and nothing from them is committed.
 
@@ -52,7 +52,7 @@ Build and test it with:
     tools/test_app.sh                           # from the repository root: every test, in about two minutes
     tools/test_app.sh --filter ScoutingTests    # one suite or test
 
-`tools/test_app.sh` runs the tests from an optimized build kept in `LineupApp/.build/tests`; use it while working (1,575 tests). `cd LineupApp && swift test` is the unoptimized run, with the assertions an optimized build leaves out. It takes about 25 minutes (1,524 seconds on 5 December 2026, every suite running on the main actor, one test at a time), longer than a foreground command is given, so run it in the background. Run it only for the largest changes to the app (the owner's rule of 5 December 2026); for the rest, the optimized run is the last test run.
+`tools/test_app.sh` runs the tests from an optimized build kept in `LineupApp/.build/tests`; use it while working (1,492 tests). `cd LineupApp && swift test` is the unoptimized run, with the assertions an optimized build leaves out. It takes about 25 minutes (1,524 seconds on 5 December 2026, every suite running on the main actor, one test at a time), longer than a foreground command is given, so run it in the background. Run it only for the largest changes to the app (the owner's rule of 5 December 2026); for the rest, the optimized run is the last test run.
 
 The order at the end of a change to the app, whatever its size (the owner's rule of 5 December 2026): once the optimized tests pass and the pictures have been looked at, offer to install the app (`tools/build_app.sh`) before any unoptimized run, so the owner can use it while that runs; commit and push only after the unoptimized run passes, or straight after the optimized run when there is none.
 
