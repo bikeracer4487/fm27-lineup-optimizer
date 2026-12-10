@@ -108,6 +108,13 @@ extension AppModel {
         }
     }
 
+    /// One position of the shown club's formation, by its token ("D L") as the tab's menus write it; a token that names
+    /// no position changes nothing.
+    public func setLoanFitPosition(token: String, at index: Int) {
+        guard let position = Position.allCases.first(where: { $0.displayName == token }) else { return }
+        setLoanFitPosition(position, at: index)
+    }
+
     /// The club's league; "Not set" clears it.
     public func chooseLoanFitLeague(_ name: String) {
         let league = name == LoansPresentation.notSet ? nil : name

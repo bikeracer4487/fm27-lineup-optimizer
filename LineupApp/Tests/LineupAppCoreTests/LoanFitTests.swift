@@ -200,4 +200,64 @@ import LineupEngine
         let kept = try FileManager.default.contentsOfDirectory(atPath: t.directory.path)
         #expect(kept.contains { $0.hasPrefix("loanFit.unreadable") })
     }
+
+    @Test func aPasteWithNoPlayerChosenAsksForOneAndClearIsOfferedOnlyWithSomethingToLetGo() throws {
+        let t = try ready()
+        #expect(!LoanFitPresentation.sheet(model: t.model).canClear)
+        try pasteClub(t)
+        var sheet = LoanFitPresentation.sheet(model: t.model)
+        #expect(t.model.loanFitPaste != nil)
+        #expect(sheet.hint == AdvisorText.loanFitChoosePlayer)
+        #expect(sheet.verdict.isEmpty && sheet.charts.isEmpty && sheet.eleven.isEmpty)
+        #expect(sheet.canClear)
+        #expect(sheet.clubField == "Banbury United")
+        // The grid has no club column, so the empty field's prompt is the plain one.
+        #expect(sheet.clubPrompt == LoanFitPresentation.clubPromptWhenNone)
+        t.model.choosePlayerForLoanFit(try hisID(t.model))
+        sheet = LoanFitPresentation.sheet(model: t.model)
+        #expect(sheet.hint == nil)
+        t.model.clearLoanFitSquad()
+        #expect(!LoanFitPresentation.sheet(model: t.model).canClear)
+        // A refusal alone can be cleared.
+        t.model.setLoanFitClubName("")
+        try pasteClub(t, named: nil)
+        #expect(LoanFitPresentation.sheet(model: t.model).canClear)
+    }
+
+    @Test func theTokensCarryTheirLinesAndWordsAndAPositionIsSetByItsToken() throws {
+        let t = try ready()
+        t.model.choosePlayerForLoanFit(try hisID(t.model))
+        try pasteClub(t)
+        var sheet = LoanFitPresentation.sheet(model: t.model)
+        #expect(sheet.tokenLines.first == .goalkeeper)
+        #expect(sheet.tokenLines.last == .attack)
+        #expect(sheet.tokenNames.first == "goalkeeper")
+        #expect(sheet.tokenNames[1] == "left back")
+        t.model.setLoanFitPosition(token: "AM C", at: 9)
+        sheet = LoanFitPresentation.sheet(model: t.model)
+        #expect(sheet.tokens[9] == "AM C")
+        #expect(sheet.tokenNames[9] == "central attacking midfield")
+        #expect(sheet.formationMenu.selected == "4-4-1-1")
+        // A token that names no position changes nothing.
+        t.model.setLoanFitPosition(token: "Left back", at: 9)
+        #expect(LoanFitPresentation.sheet(model: t.model).tokens[9] == "AM C")
+    }
+
+    @Test func chartAndElevenRowsKeepTheirPartsApart() throws {
+        let t = try ready()
+        t.model.choosePlayerForLoanFit(try hisID(t.model))
+        try pasteClub(t)
+        let sheet = LoanFitPresentation.sheet(model: t.model)
+        let him = try #require(sheet.charts.flatMap(\.rows).first { $0.isHim })
+        #expect(him.name == "Fernando Forestieri")
+        #expect(him.ability.hasPrefix("CA "))
+        #expect(Int(him.place) != nil)
+        #expect(him.text.hasPrefix("\(him.place)  Fernando Forestieri  CA "))
+        for row in sheet.eleven {
+            #expect(row.ability?.hasPrefix("CA ") ?? (row.name == LoanFitPresentation.nobody))
+            #expect(row.text.hasPrefix("\(row.token)  \(row.name)"))
+        }
+        #expect(sheet.eleven.first?.token == "GK")
+        #expect(sheet.eleven.first?.line == .goalkeeper)
+    }
 }

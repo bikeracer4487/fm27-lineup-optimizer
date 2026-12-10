@@ -34,6 +34,8 @@ extension AdvisorText {
 
     public static let loanFitPasteHint = "Copy the loan club's squad in FMRTE, then press Paste squad."
 
+    public static let loanFitChoosePlayer = "Choose one of your players to see where he would stand at this club."
+
     public static let loanFitYours = "yours, on loan here"
 
     /// "starts at defensive midfield"

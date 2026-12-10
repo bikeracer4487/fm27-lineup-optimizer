@@ -827,6 +827,39 @@ public enum Theme {
         public static let clubListWidth: CGFloat = Layout.readingWidth
     }
 
+    // MARK: Loan fit
+
+    /// The Loan fit tab: the row of controls, the formation's tokens, the verdict, the depth charts and the eleven.
+    public enum LoanFit {
+        /// The space between the tab's parts: the controls, the tokens, the verdict, each chart and the eleven.
+        public static let partGap: CGFloat = 28
+        /// The tab is no wider than this, so a row's figures stay near its name on a wide window.
+        public static let columnMaximumWidth: CGFloat = 940
+        /// Between one labelled control and the next on the row of controls.
+        public static let controlGap: CGFloat = 20
+        /// The club's name.
+        public static let clubFieldWidth: CGFloat = 200
+        /// A position's token: a magnet as large as a pitch's, so "WB L" fits on it, and the room between two. Eleven fit
+        /// the smallest window's board.
+        public static let tokenDiameter: CGFloat = Magnet.diameter
+        public static let tokenGap: CGFloat = 8
+        /// A chart and the eleven are no wider than a block of sentences.
+        public static let tableWidth: CGFloat = Layout.readingWidth
+        /// A chart's columns: the place; the name, room for the sample's longest, "Kauan Bitencourt de Oliveira"; the CA.
+        /// The note takes what is left.
+        public static let placeColumn: CGFloat = 32
+        public static let nameColumn: CGFloat = 220
+        public static let abilityColumn: CGFloat = 56
+        /// The eleven's token column: the small magnet and "AM C".
+        public static let elevenTokenColumn: CGFloat = 76
+        /// A row of a chart or of the eleven.
+        public static let rowHeight: CGFloat = 32
+        /// The chosen player's row stands on this much of marker blue, as the club's own row of the league table.
+        public static let himRowOpacity: Double = League.ownRowOpacity
+        /// How far a row's text sits in from the wash's edge.
+        public static let rowInset: CGFloat = Spacing.s
+    }
+
     // MARK: The player panel
 
     /// The panel beside the squad table with one player's advice.

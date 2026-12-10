@@ -142,7 +142,7 @@ struct ScreenView: View {
         case .scouting: ScoutingScreen(model: model, navigation: navigation)
         case .loans: LoansScreen(model: model)
         case .loanRecord: LoanRecordScreen(model: model, navigation: navigation)
-        case .loanFit: EmptyView()   // Task 6 draws the Loan fit view
+        case .loanFit: LoanFitScreen(model: model)
         case .settings: SettingsScreen(model: model)
         }
     }

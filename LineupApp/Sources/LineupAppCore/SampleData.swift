@@ -1688,7 +1688,7 @@ public enum SampleData {
 
     /// Changes every player in the model's copy of the squads as `change` says, as an import of the changed squads
     /// would, saves the squads and works the plan and advice out again.
-    @MainActor private static func edit(_ model: AppModel, _ change: (inout Player) -> Void) {
+    @MainActor static func edit(_ model: AppModel, _ change: (inout Player) -> Void) {
         for squad in Squad.allCases {
             guard var players = model.squad.book.current[squad] else { continue }
             for index in players.indices { change(&players[index]) }
@@ -1710,7 +1710,7 @@ public enum SampleData {
     }
 
     /// The engine's test fixture at `path` under `repositoryRoot`.
-    private static func fixture(_ path: String, under repositoryRoot: URL) throws -> Data {
+    static func fixture(_ path: String, under repositoryRoot: URL) throws -> Data {
         let url = repositoryRoot.appendingPathComponent("LineupEngine/Tests/LineupEngineTests/Fixtures").appendingPathComponent(path)
         guard let data = FileManager.default.contents(atPath: url.path) else {
             throw SampleDataError(description: "The sample file \(url.path) could not be read.")
@@ -1732,7 +1732,7 @@ public enum SampleData {
     /// A model on a new temporary directory holding a copy of the sample's files, with the clipboard and FMRTE's
     /// settings file as the sample's last import left them, unless `config` is given; `fmrte` is the FMRTE the
     /// environment passes on, `NoFMRTE` when nil.
-    @MainActor private static func build(repositoryRoot: URL, usesRealClock: Bool = false,
+    @MainActor static func build(repositoryRoot: URL, usesRealClock: Bool = false,
                                          config: ScriptedInput.Config? = nil, fmrte: ScriptedFMRTE? = nil) throws
         -> (model: AppModel, input: ScriptedInput) {
         let sample = try built[repositoryRoot] ?? buildOnce(repositoryRoot: repositoryRoot)

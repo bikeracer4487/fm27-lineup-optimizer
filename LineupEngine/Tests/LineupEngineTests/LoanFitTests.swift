@@ -350,6 +350,7 @@ import Testing
             == "The Loans tab asks about 3.4 a month of him in Sky Bet League Two.")
         #expect(AdvisorText.loanFitNoLeague == "Choose the club's league to see his starts a month.")
         #expect(AdvisorText.loanFitPasteHint == "Copy the loan club's squad in FMRTE, then press Paste squad.")
+        #expect(AdvisorText.loanFitChoosePlayer == "Choose one of your players to see where he would stand at this club.")
         #expect(AdvisorText.loanFitYours == "yours, on loan here")
         #expect(AdvisorText.loanFitStartsAt(.defensiveMidfielder) == "starts at defensive midfield")
         #expect(AdvisorText.loanFitOutOfPosition == "out of position")

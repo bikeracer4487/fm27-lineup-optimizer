@@ -8,18 +8,51 @@ public struct LoanFitChartRows: Equatable, Sendable {
     public let rows: [LoanFitChartRow]
 }
 
-/// A row of a chart: "1  Martin Howes  CA 92  yours, on loan here", flagged when it is the chosen player.
+/// A row of a chart: "1", "Martin Howes", "CA 92" and "yours, on loan here", flagged when it is the chosen player.
 public struct LoanFitChartRow: Equatable, Sendable {
-    public let text: String
+    /// His place in the order: "1".
+    public let place: String
+    public let name: String
+    /// "CA 92".
+    public let ability: String
+    /// The engine's notes on him, "yours, on loan here" and "starts at defensive midfield", joined by commas; nil
+    /// with none.
+    public let note: String?
     public let isHim: Bool
+
+    /// The row as one line: "1  Martin Howes  CA 92  yours, on loan here".
+    public var text: String { ([place, name, ability] + [note].compactMap { $0 }).joined(separator: "  ") }
+}
+
+/// One place of the club's eleven: its token ("ST") in its line's colour, who takes it and his CA, and "out of
+/// position" when nobody comfortable there was left.
+public struct LoanFitElevenRow: Equatable, Sendable {
+    public let token: String
+    public let line: PitchLine
+    /// "nobody" when no player was left.
+    public let name: String
+    /// "CA 91"; nil when nobody takes the place.
+    public let ability: String?
+    public let note: String?
+
+    /// The row as one line: "ST  Tom Smith  CA 91".
+    public var text: String { ([token, name] + [ability, note].compactMap { $0 }).joined(separator: "  ") }
 }
 
 /// The Loan fit tab: the player menu, the formation, the league, and what the engine found.
 public struct LoanFitSheet: Equatable, Sendable {
     public let playerMenu: (selected: PlayerID?, choices: [(id: PlayerID, label: String)])
     public let formationMenu: LoansMenu
+    /// The club's name as typed, and what the empty field shows: the pasted rows' club when they carry one.
+    public let clubField: String
+    public let clubPrompt: String
+    /// Whether there is a pasted squad or a refusal for "Clear" to let go.
+    public let canClear: Bool
     /// The formation's eleven positions as tokens, "GK", "D L", ..., goalkeeper first.
     public let tokens: [String]
+    /// Each token's line, for its magnet's colour, and its position in words, for its help.
+    public let tokenLines: [PitchLine]
+    public let tokenNames: [String]
     /// What a position can be changed to: the fourteen, written as the tokens are.
     public let positionChoices: [String]
     public let leagueMenu: LoansMenu
@@ -29,13 +62,15 @@ public struct LoanFitSheet: Equatable, Sendable {
     public let verdict: [String]
     public let charts: [LoanFitChartRows]
     /// "ST  Tom Smith  CA 91", with "out of position" where nobody comfortable was left.
-    public let eleven: [String]
+    public let eleven: [LoanFitElevenRow]
 
     public static func == (a: LoanFitSheet, b: LoanFitSheet) -> Bool {
         a.playerMenu.selected == b.playerMenu.selected
             && a.playerMenu.choices.map(\.id) == b.playerMenu.choices.map(\.id)
             && a.playerMenu.choices.map(\.label) == b.playerMenu.choices.map(\.label)
-            && a.formationMenu == b.formationMenu && a.tokens == b.tokens && a.positionChoices == b.positionChoices
+            && a.formationMenu == b.formationMenu && a.clubField == b.clubField && a.clubPrompt == b.clubPrompt
+            && a.canClear == b.canClear && a.tokens == b.tokens && a.tokenLines == b.tokenLines
+            && a.tokenNames == b.tokenNames && a.positionChoices == b.positionChoices
             && a.leagueMenu == b.leagueMenu && a.hint == b.hint && a.problem == b.problem && a.verdict == b.verdict
             && a.charts == b.charts && a.eleven == b.eleven
     }
@@ -43,6 +78,15 @@ public struct LoanFitSheet: Equatable, Sendable {
 
 @MainActor public enum LoanFitPresentation {
     public static let customFormation = "Custom"
+    public static let playerLabel = "Player"
+    public static let choosePlayer = "Choose a player"
+    public static let clubLabel = "Club"
+    public static let clubPromptWhenNone = "Their name"
+    public static let pasteButton = "Paste squad"
+    public static let clearButton = "Clear"
+    public static let leagueLabel = "League"
+    public static let formationLabel = "Formation"
+    public static let elevenHeading = "Their eleven, as this tool reads it"
 
     /// The club the tab shows: the pasted rows' club, else the name typed.
     public static func shownClub(_ model: AppModel) -> String? { model.loanFitShownClub }
@@ -76,7 +120,7 @@ public struct LoanFitSheet: Equatable, Sendable {
         var problem = model.loanFitProblem
         var verdict: [String] = []
         var charts: [LoanFitChartRows] = []
-        var eleven: [String] = []
+        var eleven: [LoanFitElevenRow] = []
         if let paste = model.loanFitPaste, let player = model.loanFitPlayerValue {
             do {
                 let report = try model.readLoanFit(player: player, theirs: paste, positions: settings.positions,
@@ -88,13 +132,19 @@ public struct LoanFitSheet: Equatable, Sendable {
                 problem = problem ?? ErrorDescriptions.describe(error)
             }
         }
+        let hint: String? = model.loanFitPaste == nil ? AdvisorText.loanFitPasteHint
+            : model.loanFitPlayerValue == nil ? AdvisorText.loanFitChoosePlayer : nil
+        let rowsClub = model.loanFitPaste.flatMap { SquadBook.commonClub(among: $0) }
         return LoanFitSheet(
             playerMenu: (model.loanFitPlayer, choices), formationMenu: formationMenu,
-            tokens: settings.positions.map(\.displayName), positionChoices: Position.allCases.map(\.displayName),
+            clubField: model.loanFitClubName, clubPrompt: rowsClub ?? clubPromptWhenNone,
+            canClear: model.loanFitPaste != nil || model.loanFitProblem != nil,
+            tokens: settings.positions.map(\.displayName), tokenLines: settings.positions.map { PitchLine($0) },
+            tokenNames: settings.positions.map { PositionText.plain($0) },
+            positionChoices: Position.allCases.map(\.displayName),
             leagueMenu: LoansMenu(selected: league ?? LoansPresentation.notSet,
                                   choices: [LoansPresentation.notSet] + leagueNames),
-            hint: model.loanFitPaste == nil ? AdvisorText.loanFitPasteHint : nil, problem: problem,
-            verdict: verdict, charts: charts, eleven: eleven)
+            hint: hint, problem: problem, verdict: verdict, charts: charts, eleven: eleven)
     }
 
     static func verdict(_ report: LoanFitReport) -> [String] {
@@ -120,20 +170,19 @@ public struct LoanFitSheet: Equatable, Sendable {
             var notes: [String] = []
             if row.isYours { notes.append(AdvisorText.loanFitYours) }
             if let elsewhere = row.startsAt { notes.append(AdvisorText.loanFitStartsAt(elsewhere)) }
-            let text = (["\(index + 1)", row.name, "CA \(row.ability)"] + notes).joined(separator: "  ")
-            return LoanFitChartRow(text: text, isHim: row.isHim)
+            return LoanFitChartRow(place: "\(index + 1)", name: row.name, ability: "CA \(row.ability)",
+                                   note: notes.isEmpty ? nil : notes.joined(separator: ", "), isHim: row.isHim)
         }
         return LoanFitChartRows(heading: "\(heading) (\(places))", rows: rows)
     }
 
-    static func line(_ slot: LoanFitSlot) -> String {
-        var parts = [slot.position.displayName]
-        if let name = slot.name, let ability = slot.ability {
-            parts += [name, "CA \(ability)"]
-        } else {
-            parts.append("nobody")
-        }
-        if slot.outOfPosition { parts.append(AdvisorText.loanFitOutOfPosition) }
-        return parts.joined(separator: "  ")
+    static func line(_ slot: LoanFitSlot) -> LoanFitElevenRow {
+        let taken = slot.name.flatMap { name in slot.ability.map { (name, "CA \($0)") } }
+        return LoanFitElevenRow(token: slot.position.displayName, line: PitchLine(slot.position),
+                                name: taken?.0 ?? nobody, ability: taken?.1,
+                                note: slot.outOfPosition ? AdvisorText.loanFitOutOfPosition : nil)
     }
+
+    /// Where no player is left for a place of the eleven.
+    public static let nobody = "nobody"
 }

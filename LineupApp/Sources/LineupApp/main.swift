@@ -264,6 +264,18 @@
 //                                              months open), while its imports are read
 //                                              ("loanRecord-reading-…") and with no club known
 //                                              ("loanRecord-empty-…").
+//                                              Loan fit is drawn with nothing pasted ("loanFit-…", no player
+//                                              chosen; "loanFit-hint-…", one chosen), with a loan club's squad
+//                                              pasted and no player chosen ("loanFit-noplayer-…"), with a
+//                                              left back first choice there ("loanFit-first-…", also narrow and
+//                                              in the smallest window, "…-first-narrow-…", "…-first-small-…"),
+//                                              a goalkeeper second choice behind one of the owner's own on loan
+//                                              there ("loanFit-second-…"), at a club with no league
+//                                              ("loanFit-noleague-…"), a winger in 3-5-2, comfortable at none of
+//                                              its positions ("loanFit-uncomfortable-…"), and after the owner's
+//                                              own first team was pasted and refused ("loanFit-refused-…"). The
+//                                              Loans tab is drawn with two right backs on loan at one club, one
+//                                              behind his starts ("loans-shared-…").
 //                                              Every screen is drawn again in a narrow window, 800 by 700
 //                                              ("<screen>-narrow-…"), and Match Selection, Tactics, Fixtures
 //                                              and the advisor screens in the smallest window
@@ -949,6 +961,43 @@ let narrowWindow = CGSize(width: 800, height: 700)
                              screens: [.loanRecord])
 }
 
+/// The sample model with Loan fit in `state`, or the reason the pictures stop.
+@MainActor func loanFitModel(_ root: String, _ state: SampleData.LoanFitSample) -> AppModel {
+    do { return try SampleData.modelWithLoanFit(state, repositoryRoot: URL(fileURLWithPath: root, isDirectory: true)) } catch {
+        fail("\(error)")
+    }
+}
+
+/// Loan fit, and the Loans tab with two loans at one club: see the usage at the top.
+@MainActor func drawLoanFit(_ root: String, to directory: URL, size: CGSize) throws {
+    // Tall enough for his charts and the eleven under the verdict.
+    let tall = CGSize(width: size.width, height: size.height * 1.9)
+    try ScreenPictures.write(model: loanFitModel(root, .nothingPasted), to: directory, size: size, variant: "hint",
+                             screens: [.loanFit])
+    try ScreenPictures.write(model: loanFitModel(root, .noPlayer), to: directory, size: size, variant: "noplayer",
+                             screens: [.loanFit])
+    let first = loanFitModel(root, .firstChoice)
+    try ScreenPictures.write(model: first, to: directory, size: tall, variant: "first", screens: [.loanFit])
+    try ScreenPictures.write(model: first, to: directory, size: narrowWindow, variant: "first-narrow", screens: [.loanFit])
+    try ScreenPictures.write(model: first, to: directory, size: Theme.Layout.minimumWindow, variant: "first-small",
+                             screens: [.loanFit])
+    try ScreenPictures.write(model: loanFitModel(root, .secondChoice), to: directory, size: tall, variant: "second",
+                             screens: [.loanFit])
+    try ScreenPictures.write(model: loanFitModel(root, .noLeague), to: directory, size: tall, variant: "noleague",
+                             screens: [.loanFit])
+    try ScreenPictures.write(model: loanFitModel(root, .notComfortable), to: directory, size: tall,
+                             variant: "uncomfortable", screens: [.loanFit])
+    try ScreenPictures.write(model: loanFitModel(root, .refused), to: directory, size: size, variant: "refused",
+                             screens: [.loanFit])
+    let shared: AppModel
+    do { shared = try SampleData.modelWithSharedLoan(repositoryRoot: URL(fileURLWithPath: root, isDirectory: true)) } catch {
+        fail("\(error)")
+    }
+    // Tall enough for the loans out, under those to loan out.
+    try ScreenPictures.write(model: shared, to: directory, size: CGSize(width: size.width, height: size.height * 2.5),
+                             variant: "shared", screens: [.loans])
+}
+
 /// The Contracts screen: see the usage at the top.
 @MainActor func drawContracts(_ root: String, to directory: URL, size: CGSize) throws {
     let url = URL(fileURLWithPath: root, isDirectory: true)
@@ -1072,6 +1121,7 @@ let narrowWindow = CGSize(width: 800, height: 700)
             try drawLeague(root, to: directory, size: size)
             try drawContracts(root, to: directory, size: size)
             try drawLoanRecord(root, to: directory, size: size)
+            try drawLoanFit(root, to: directory, size: size)
         } else {
             try ScreenPictures.write(model: SampleData.emptyModel(), to: directory, size: size)
         }
@@ -1107,6 +1157,9 @@ let narrowWindow = CGSize(width: 800, height: 700)
     let season = sampleModel(root, .earlierSeason)
     season.setShowsEarlierMatches(true)
     let league = sampleModel(root, .league)
+    let loanFitFirst = loanFitModel(root, .firstChoice)
+    let loanFitSecond = loanFitModel(root, .secondChoice)
+    let sharedLoan = sample(SampleData.modelWithSharedLoan)
     // Each screen on the plain sample, then the long lists: every row open, and the samples with the most rows.
     var cases: [(name: String, view: () -> RootView)] = []
     // The Loan record read before it is shown, so its length does not change when the reading ends mid-check.
@@ -1130,6 +1183,9 @@ let narrowWindow = CGSize(width: 800, height: 700)
         ("scouting-crowded-open", { RootView(model: crowded, showing: .scouting, scoutingStart: everyCandidate) }),
         ("fixtures-season", { RootView(model: season, showing: .fixtures) }),
         ("league-table", { RootView(model: league, showing: .league) }),
+        ("loanFit-first", { RootView(model: loanFitFirst, showing: .loanFit) }),
+        ("loanFit-second", { RootView(model: loanFitSecond, showing: .loanFit) }),
+        ("loans-shared", { RootView(model: sharedLoan, showing: .loans) }),
     ]
     var scrolled = 0
     var changed: [String] = []
