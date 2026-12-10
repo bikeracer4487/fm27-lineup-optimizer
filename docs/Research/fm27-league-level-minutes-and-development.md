@@ -144,6 +144,8 @@ Reputations on the 0–200 scale; "≈" marks footballmanagerblog's FM27 /99 fig
 
 No test exists [SPECULATION]: a loanee is taken to start reliably when his CA is at or above the median starter of the league's lower half.
 
+**Against the owner's 2030/31 loans** (`fm27-loan-playing-time-in-the-save.md`, 35 loans at a starting status, ability at the loan's start, the app's reading of this table: 110 for League One, 90 for League Two and the National League): loans below the line fell under 3 starts a month 3 times in 14, those at or above it once in 21, and all six League One loanees, at 94 to 108, gave a median of 3.2 starts a month against 3.8 to 4.4 in the leagues below. How far below the line a loanee was did not sort who started. A hint at 35 loans, not a test.
+
 | Loanee CA | Lowest tier where he is likely a comfortable starter | Highest tier where he might start (stretch) |
 |---|---|---|
 | <70 | 7 | 7 (no senior loan likely to beat staying at ≤18) |
