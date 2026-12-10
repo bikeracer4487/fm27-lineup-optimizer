@@ -18,6 +18,7 @@ public enum ErrorDescriptions {
         case let e as OfferError: describe(e)
         case let e as LoanLeagueError: describe(e)
         case let e as ClubLeagueSheetError: describe(e)
+        case let e as LoanFitError: describe(e)
         default: "Unexpected error: \(error.localizedDescription)"
         }
     }
@@ -154,6 +155,19 @@ public enum ErrorDescriptions {
             "\(club) has only \(found) fit players among the rows pasted who are not away on loan; eleven are needed."
         case .tooFewPlayers(.own, let found):
             "Your own squads have only \(found) fit players who are not away on loan; eleven are needed."
+        }
+    }
+
+    public static func describe(_ error: LoanFitError) -> String {
+        switch error {
+        case .noClubName:
+            "Type the loan club's name before pasting: the rows pasted do not say which club they are from."
+        case .ownSquadPasted: "The rows pasted are your own players. Open the loan club's squad in FMRTE and copy that."
+        case .tooFewPlayers(let found):
+            "The rows pasted have only \(found) of the club's players besides him who are not away on loan; eleven are "
+                + "needed."
+        case .notElevenPositions(let count): "The formation has \(count) positions; it needs eleven."
+        case .noGoalkeeperFirst: "The formation's first position must be the goalkeeper."
         }
     }
 

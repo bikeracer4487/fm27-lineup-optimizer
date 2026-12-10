@@ -407,21 +407,12 @@ public enum LoanOut {
         }
         // With no league set, the lowest English level: the strictest bar, until the owner sets the league.
         let measured = league ?? rules.tiers.value.belowNationalLeague
-        let tier = MatchPoints.tier(ofLevel: measured.level, rules: rules.tiers.value)
         let established = entry.establishedLeague.flatMap { inputs.leagues.league(named: $0) }?.level
         let judgement = judgement(growth: nextSeasonGrowth, rules: rules)
-        let needed: Double
-        let belowEstablished: Bool
-        switch judgement {
-        case .matchPoints:
-            let perMatch = MatchPoints.perFullMatch(level: measured.level, tier: tier, established: established,
-                                                    leagueGames: measured.gamesPerSeason, rules: rules,
-                                                    belowLevelAtFloor: true) ?? 0
-            needed = MatchPoints.startsNeeded(perMatch: perMatch, points: rules.matchPoints.value.targetPoints)
-            belowEstablished = league != nil && established.map { measured.level < $0 } == true
-        case .playingTime:
-            needed = MatchPoints.expectedStarts(league: measured, rules: rules)
-            belowEstablished = false
+        let needed = startsAsked(in: measured, established: established, judgement: judgement, rules: rules)
+        let belowEstablished: Bool = switch judgement {
+        case .matchPoints: league != nil && established.map { measured.level < $0 } == true
+        case .playingTime: false
         }
         let seasonStart = seasonStart(of: asOf)
         let seen = entry.loanClub == club ? entry.loanSeen : nil
@@ -438,6 +429,23 @@ public enum LoanOut {
                          leagueUnlisted: unlisted, leagueAssumed: league == nil, belowEstablished: belowEstablished,
                          starts: starts, needed: needed, judgement: judgement, began: began, beganAssumed: seen == nil, seasonMonths: months,
                          state: state, recall: state == .behind ? recallTiming(on: asOf, rules: rules.recall.value) : nil)
+    }
+
+    /// The starts a month a loan in `league` asks of him: on match points, the target over a full match's points there
+    /// (a league below his `established` level costed at the ratio's floor); on playing time, a regular starter's.
+    /// `check` and the Loan fit tab both use it, so the two never differ.
+    public static func startsAsked(in league: LoanLeague, established: Int?, judgement: LoanJudgement,
+                                   rules: LoanOutRules) -> Double {
+        switch judgement {
+        case .matchPoints:
+            let tier = MatchPoints.tier(ofLevel: league.level, rules: rules.tiers.value)
+            let perMatch = MatchPoints.perFullMatch(level: league.level, tier: tier, established: established,
+                                                    leagueGames: league.gamesPerSeason, rules: rules,
+                                                    belowLevelAtFloor: true) ?? 0
+            return MatchPoints.startsNeeded(perMatch: perMatch, points: rules.matchPoints.value.targetPoints)
+        case .playingTime:
+            return MatchPoints.expectedStarts(league: league, rules: rules)
+        }
     }
 
     /// The other loanees at his loan club (by normalised name) sharing at least one position both are comfortable at
