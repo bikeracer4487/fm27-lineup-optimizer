@@ -13,7 +13,10 @@ public struct FixtureID: Hashable, Codable, Sendable {
 }
 
 /// The kind of competition a fixture belongs to; the importance suggestion starts from it.
-public enum Competition: String, Codable, CaseIterable, Sendable { case league, cup, minorCup, friendly }
+/// The three European competitions stand after the league, in the order a menu lists them (13 December 2026).
+public enum Competition: String, Codable, CaseIterable, Sendable {
+    case league, championsLeague, europaLeague, conferenceLeague, cup, minorCup, friendly
+}
 
 /// Where the club stands in the league, which sets how much a league match is worth; the owner says which.
 public enum LeagueSituation: String, Codable, CaseIterable, Sendable {

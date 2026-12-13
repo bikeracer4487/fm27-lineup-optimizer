@@ -522,6 +522,19 @@ public enum SampleData {
         return model
     }
 
+    /// The league sample read as a top division: nobody promoted or in the play-offs, four relegated, four Champions
+    /// League places, two Europa League places and one Conference League place, so the club, fifth, is read against
+    /// the Champions League line.
+    @MainActor public static func modelWithTopDivisionLeague(repositoryRoot: URL) throws -> AppModel {
+        let model = try modelWithLeague(repositoryRoot: repositoryRoot)
+        model.setLeagueFormatDraft(LeagueFormatDraft(promoted: 0, playOffs: 0, relegated: 4, championsLeague: 4,
+                                                     europaLeague: 2, conferenceLeague: 1))
+        guard case .read(let reading) = model.leagueReading, reading.lines.contains(where: { $0.line.kind == .championsLeague }) else {
+            throw SampleDataError(description: "The sample league table was not read as a top division: \(model.leagueReading)")
+        }
+        return model
+    }
+
     /// The league sample after a squad was pasted as the table and refused: the table held stays, and the screen says
     /// why the paste was refused.
     @MainActor public static func modelWithRefusedLeaguePaste(repositoryRoot: URL) throws -> AppModel {

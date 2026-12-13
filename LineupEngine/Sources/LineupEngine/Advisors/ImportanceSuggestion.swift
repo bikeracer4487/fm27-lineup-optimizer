@@ -147,6 +147,9 @@ public enum ImportanceAdvisor {
             case .midTable: (value, name) = (rules.leagueMidTableBase, "League match, mid-table")
             case .nothingToPlayFor: (value, name) = (rules.leagueNothingToPlayForBase, "League match, nothing to play for")
             }
+        case .championsLeague: (value, name) = (rules.championsLeagueBase, "Champions League match")
+        case .europaLeague: (value, name) = (rules.europaLeagueBase, "Europa League match")
+        case .conferenceLeague: (value, name) = (rules.conferenceLeagueBase, "Conference League match")
         case .cup: (value, name) = (rules.cupBase, "Cup match")
         case .minorCup: (value, name) = (rules.minorCupBase, "Minor cup match")
         case .friendly: (value, name) = (rules.friendlyBase, "Friendly")

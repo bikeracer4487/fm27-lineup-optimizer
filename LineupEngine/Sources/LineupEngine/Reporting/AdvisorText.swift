@@ -90,6 +90,9 @@ public enum AdvisorText {
     public static func name(_ competition: Competition) -> String {
         switch competition {
         case .league: "League"
+        case .championsLeague: "Champions League"
+        case .europaLeague: "Europa League"
+        case .conferenceLeague: "Conference League"
         case .cup: "Cup"
         case .minorCup: "Minor cup"
         case .friendly: "Friendly"

@@ -203,13 +203,17 @@ public enum ErrorDescriptions {
             case .promoted: "promoted places"
             case .playOffs: "play-offs"
             case .relegated: "relegated places"
+            case .championsLeague: "Champions League places"
+            case .europaLeague: "Europa League places"
+            case .conferenceLeague: "Conference League places"
             }
             let shown = value < 0 ? "\u{2212}\(-value)" : "\(value)"
             return "The \(name) cannot have \(shown) teams."
         case .tooMany(let format, let teams):
-            let total = format.promoted + format.playOffs + format.relegated
-            return "\(format.promoted) promoted, \(format.playOffs) in the play-offs and \(format.relegated) relegated make "
-                + "\(total), more than the \(teams) teams in the table."
+            let total = format.promoted + format.playOffs + format.relegated + format.europeanPlaces
+            return "\(AdvisorText.formatCounts(format)) make \(total), more than the \(teams) teams in the table."
+        case .promotionAndEurope:
+            return "A division has promotion and play-off places or European places, not both: enter 0 for one or the other."
         }
     }
 

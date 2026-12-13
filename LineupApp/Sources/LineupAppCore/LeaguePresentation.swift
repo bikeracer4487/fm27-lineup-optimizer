@@ -49,6 +49,11 @@ extension AppModel {
     public static let promotedLabel = "Promoted automatically"
     public static let playOffsLabel = "In the play-offs"
     public static let relegatedLabel = "Relegated"
+    /// Over the three European places: they are for a top division, and may be left blank.
+    public static let europeanPlacesLabel = "In a top division, the places that go into"
+    public static let championsLeagueLabel = "Champions League"
+    public static let europaLeagueLabel = "Europa League"
+    public static let conferenceLeagueLabel = "Conference League"
     public static let leagueColumnHeadings = ["Pl", "W", "D", "L", "F", "A", "GD", "Pts"]
     public static let notInTableHeading = "League fixtures against sides not in the table"
     public static let removeTableAlertTitle = "Remove the league table?"

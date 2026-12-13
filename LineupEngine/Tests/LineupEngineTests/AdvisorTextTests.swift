@@ -16,7 +16,8 @@ import Testing
                 == ["Release", "Terminate", "Sell", "Monitor", "Keep and develop", "Keep and play", "Loan for matches", "Keep"])
         #expect(LoanVerdict.allCases.map { AdvisorText.name($0) } == ["End early", "Do not extend", "Keep to the end", "Make permanent"])
         #expect(RetrainingDifficulty.allCases.map { AdvisorText.name($0) } == ["Fluid", "Structural", "Spatial", "Inversion"])
-        #expect(Competition.allCases.map { AdvisorText.name($0) } == ["League", "Cup", "Minor cup", "Friendly"])
+        #expect(Competition.allCases.map { AdvisorText.name($0) } == ["League", "Champions League", "Europa League",
+                                                                      "Conference League", "Cup", "Minor cup", "Friendly"])
         #expect(OpponentStrength.allCases.map { AdvisorText.name($0) }
                 == ["Much stronger", "Stronger", "Similar", "Weaker", "Much weaker"])
         #expect(Venue.allCases.map { AdvisorText.name($0) } == ["Home", "Away"])

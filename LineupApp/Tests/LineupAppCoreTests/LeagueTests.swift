@@ -94,6 +94,58 @@ import LineupEngine
         #expect(t.model.leagueFormatDraft.playOffs == 30)
     }
 
+    // MARK: A top division's European places (13 December 2026)
+
+    @Test func theEuropeanPlacesAreSavedWithTheFormatAndABlankOneIsNone() throws {
+        let (t, _) = try ready()
+        try t.pasteLeagueTable()
+        // The three are optional: with only the first three entered the format is saved, as before.
+        t.model.setLeagueFormatDraft(LeagueFormatDraft(promoted: 0, playOffs: 0, relegated: 4))
+        #expect(t.model.league.format == LeagueFormat(promoted: 0, playOffs: 0, relegated: 4))
+        var draft = t.model.leagueFormatDraft
+        draft.set(.championsLeague, text: "4")
+        draft.set(.europaLeague, text: "2")
+        draft.set(.conferenceLeague, text: "1")
+        t.model.setLeagueFormatDraft(draft)
+        let top = LeagueFormat(promoted: 0, playOffs: 0, relegated: 4, championsLeague: 4, europaLeague: 2, conferenceLeague: 1)
+        #expect(t.model.league.format == top && t.model.leagueFormatProblem == nil)
+        // Kept across a restart, and the fields show them.
+        let reopened = t.reopened()
+        #expect(reopened.league.format == top)
+        #expect([LeagueFormatField.championsLeague, .europaLeague, .conferenceLeague].map(reopened.leagueFormatDraft.text) == ["4", "2", "1"])
+        // The club, fifth, is read against the Champions League line.
+        guard case .read(let reading) = t.model.leagueReading else {
+            Issue.record("expected a reading, got \(t.model.leagueReading)")
+            return
+        }
+        #expect(reading.place == 5)
+        #expect(reading.lines.map(\.line.kind) == [.title, .championsLeague, .europaLeague, .conferenceLeague, .relegation])
+    }
+
+    @Test func aSavedFormatWithNoEuropeanPlacesShowsThoseFieldsBlank() {
+        let draft = LeagueFormatDraft(LeagueFormat(promoted: 1, playOffs: 6, relegated: 4))
+        #expect([LeagueFormatField.championsLeague, .europaLeague, .conferenceLeague].map(draft.text) == ["", "", ""])
+        #expect(draft.text(.promoted) == "1")
+        #expect(draft.format == LeagueFormat(promoted: 1, playOffs: 6, relegated: 4))
+    }
+
+    @Test func europeanPlacesBesidePromotionPlacesAreRefusedInTheEnginesSentenceAndTheSavedFormatStays() throws {
+        let (t, _) = try ready()
+        try read(t)
+        var draft = t.model.leagueFormatDraft
+        draft.set(.championsLeague, text: "4")
+        t.model.setLeagueFormatDraft(draft)
+        let bad = LeagueFormat(promoted: 1, playOffs: 6, relegated: 4, championsLeague: 4)
+        #expect(t.model.leagueFormatProblem == ErrorDescriptions.describe(LeagueFormatError.promotionAndEurope(format: bad)))
+        #expect(t.model.league.format == LeagueFormat(promoted: 1, playOffs: 6, relegated: 4))
+    }
+
+    @Test func theEuropeanFieldsHaveTheirLabels() {
+        #expect(AppModel.europeanPlacesLabel == "In a top division, the places that go into")
+        #expect([AppModel.championsLeagueLabel, AppModel.europaLeagueLabel, AppModel.conferenceLeagueLabel]
+            == ["Champions League", "Europa League", "Conference League"])
+    }
+
     @Test func theReadingNeedsATableAndAFormat() throws {
         let (t, _) = try ready()
         #expect(t.model.leagueReading == .noTable)

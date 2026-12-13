@@ -21,7 +21,7 @@ usage: lineup-cli select --grids <fmrte config or grids snapshot> --tactic <tact
                          [--profile fm27|four-tactic|carried-over]
                          [--fitness-readings <readings.json>]
                          [--league-situation title-race|in-contention|mid-table|nothing-to-play-for]
-                         [--league-table <paste.tsv> --league-format <promoted>,<play-offs>,<relegated>]
+                         [--league-table <paste.tsv> --league-format <promoted>,<play-offs>,<relegated>[,<CL>,<EL>,<ECL>]]
                          [--club-league <name>]
        lineup-cli scout  everything advise takes, and --candidates <paste.tsv>, which is required: a paste of players
                          from FMRTE's search grid, read with --grids as a first-team paste
@@ -58,7 +58,8 @@ usage: lineup-cli select --grids <fmrte config or grids snapshot> --tactic <tact
        the table speaks for takes the table's situation, and any other is in contention. It changes nothing else.
        --league-table is a paste of the league's standings from FMRTE, read with --grids (which must then carry the
        standings layout); --league-format says how many places are promoted, in the play-offs and relegated, for
-       example 1,6,4. Give both or neither. With them advise prints a League part (where the club stands, in
+       example 1,6,4; a top division adds its Champions League, Europa League and Conference League places, for example
+       0,0,3,4,2,1. Give both or neither. With them advise prints a League part (where the club stands, in
        sentences) before the importances, and the table sets the situation of the next league fixtures it has matches
        left for, --as-of being the day it was pasted; a league match against a side the club is battling is worth more.
        --fixtures is a JSON array of {"id", "date", "opponent", "importance", "overrides"?: {"<slot>": "<player key>"},
@@ -169,10 +170,14 @@ func parse(_ arguments: [String]) throws -> Options {
         case "--club-league": options.clubLeague = value
         case "--league-format":
             let numbers = value.split(separator: ",", omittingEmptySubsequences: false).map { Int($0) }
-            guard numbers.count == 3, numbers.allSatisfy({ $0 != nil }) else {
-                throw UsageError(reason: "--league-format needs three whole numbers, <promoted>,<play-offs>,<relegated>, not '\(value)'")
+            guard numbers.count == 3 || numbers.count == 6, numbers.allSatisfy({ $0 != nil }) else {
+                throw UsageError(reason: "--league-format needs three whole numbers, <promoted>,<play-offs>,<relegated>, or six "
+                                 + "with the Champions League, Europa League and Conference League places after them, not '\(value)'")
             }
-            options.leagueFormat = LeagueFormat(promoted: numbers[0]!, playOffs: numbers[1]!, relegated: numbers[2]!)
+            options.leagueFormat = LeagueFormat(
+                promoted: numbers[0]!, playOffs: numbers[1]!, relegated: numbers[2]!,
+                championsLeague: numbers.count == 6 ? numbers[3]! : 0, europaLeague: numbers.count == 6 ? numbers[4]! : 0,
+                conferenceLeague: numbers.count == 6 ? numbers[5]! : 0)
         case "--as-of":
             guard let day = Day(iso: value) else { throw UsageError(reason: "--as-of needs a date in the form YYYY-MM-DD, not '\(value)'") }
             options.asOf = day

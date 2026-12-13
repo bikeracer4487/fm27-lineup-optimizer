@@ -53,6 +53,23 @@ import Testing
 
     // MARK: League situation
 
+    /// The owner's bases of 13 December 2026: a Champions League match above a league match in contention, the Europa
+    /// League between the league and the cup, the Conference League under the cup.
+    @Test func aEuropeanMatchTakesItsOwnBase() throws {
+        let champions = try suggest(fixture(competition: .championsLeague))
+        #expect(champions.reasons.first == "Champions League match: 90" && champions.importance == .high)
+        let europa = try suggest(fixture(competition: .europaLeague))
+        #expect(europa.reasons.first == "Europa League match: 70" && europa.importance == .medium)
+        let conference = try suggest(fixture(competition: .conferenceLeague))
+        #expect(conference.reasons.first == "Conference League match: 50" && conference.importance == .medium)
+        // The cup's and the league's are as they were, and the league's situation does not touch a European match.
+        #expect(try suggest(fixture(competition: .cup)).reasons.first == "Cup match: 60")
+        #expect(try suggest(fixture(competition: .championsLeague), situation: .nothingToPlayFor).reasons.first
+            == "Champions League match: 90")
+        // Against a weaker side it is a medium match, as any base is scaled.
+        #expect(try suggest(fixture(competition: .championsLeague, opponent: .weaker)).importance == .medium)
+    }
+
     @Test func eachSituationSetsALeagueMatchsBase() throws {
         #expect(try suggest(fixture(), situation: .titleRaceOrRelegationFight).importance == .high)   // 100
         #expect(try suggest(fixture(), situation: .inContention).importance == .medium)               // 80

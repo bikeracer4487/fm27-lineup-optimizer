@@ -478,6 +478,10 @@ public struct ImportanceSuggestionRules: Sendable, Equatable {
     public var leagueTitleRaceBase: Double
     public var leagueMidTableBase: Double
     public var leagueNothingToPlayForBase: Double
+    /// A Champions League, Europa League and Conference League match's bases.
+    public var championsLeagueBase: Double
+    public var europaLeagueBase: Double
+    public var conferenceLeagueBase: Double
     public var cupBase: Double
     public var minorCupBase: Double
     public var friendlyBase: Double
@@ -510,7 +514,8 @@ public struct ImportanceSuggestionRules: Sendable, Equatable {
     public var sharpnessBelow: Double
 
     public init(leagueBase: Double, leagueTitleRaceBase: Double, leagueMidTableBase: Double,
-                leagueNothingToPlayForBase: Double, cupBase: Double, minorCupBase: Double, friendlyBase: Double, unsetBase: Double,
+                leagueNothingToPlayForBase: Double, championsLeagueBase: Double, europaLeagueBase: Double,
+                conferenceLeagueBase: Double, cupBase: Double, minorCupBase: Double, friendlyBase: Double, unsetBase: Double,
                 muchStrongerFactor: Double, strongerFactor: Double, similarFactor: Double, weakerFactor: Double,
                 muchWeakerFactor: Double, unsetOpponentFactor: Double, biggerMatchFrom: Double,
                 biggerMatchSteps: [BiggerMatchStep], crowdedWindowDays: Int, crowdedMatches: Int, crowdedFactor: Double,
@@ -518,6 +523,8 @@ public struct ImportanceSuggestionRules: Sendable, Equatable {
                 sharpnessBelowScore: Double, sharpnessMinDaysToNext: Int, sharpnessMinPlayers: Int, sharpnessBelow: Double) {
         self.leagueBase = leagueBase; self.leagueTitleRaceBase = leagueTitleRaceBase
         self.leagueMidTableBase = leagueMidTableBase; self.leagueNothingToPlayForBase = leagueNothingToPlayForBase
+        self.championsLeagueBase = championsLeagueBase; self.europaLeagueBase = europaLeagueBase
+        self.conferenceLeagueBase = conferenceLeagueBase
         self.cupBase = cupBase; self.minorCupBase = minorCupBase
         self.friendlyBase = friendlyBase; self.unsetBase = unsetBase
         self.muchStrongerFactor = muchStrongerFactor; self.strongerFactor = strongerFactor
@@ -1326,7 +1333,8 @@ public struct EngineParameters: Sendable {
             importanceRules: Parameter(
                 ImportanceSuggestionRules(
                     leagueBase: 80, leagueTitleRaceBase: 100, leagueMidTableBase: 60,
-                    leagueNothingToPlayForBase: 20, cupBase: 60, minorCupBase: 30, friendlyBase: 10, unsetBase: 50,
+                    leagueNothingToPlayForBase: 20, championsLeagueBase: 90, europaLeagueBase: 70,
+                    conferenceLeagueBase: 50, cupBase: 60, minorCupBase: 30, friendlyBase: 10, unsetBase: 50,
                     muchStrongerFactor: 1.2, strongerFactor: 1.1, similarFactor: 1.0, weakerFactor: 0.8,
                     muchWeakerFactor: 0.6, unsetOpponentFactor: 1.0, biggerMatchFrom: 80,
                     biggerMatchSteps: [BiggerMatchStep(withinDays: 2, factor: 0.6), BiggerMatchStep(withinDays: 3, factor: 0.7),
@@ -1339,7 +1347,10 @@ public struct EngineParameters: Sendable {
                     + "docs/Research/player-rotation-guide.md. Nothing is published for FM27. The league bases are the old table's four "
                     + "league values (title race or relegation 100, contention 80, mid-table 60, dead rubber 20); the old table gave "
                     + "100 only in the last ten league matches, and here the owner says when. A fixture does not carry the stage of "
-                    + "a cup, so cup lies between its early round and quarter-final"),
+                    + "a cup, so cup lies between its early round and quarter-final. The three European bases (Champions League 90, "
+                    + "Europa League 70, Conference League 50) are the owner's choice of 13 December 2026, derived from real-world "
+                    + "money and not from any FM27 test (docs/Research/fm27-european-places-and-competition-value.md: a Champions "
+                    + "League league-phase win pays about fifteen FA Cup third-round wins and half a Premier League place)"),
             opponentStrengthLines: Parameter(
                 OpponentStrengthLines(strongerFromPercent: 5, muchStrongerFromPercent: 15), .derived,
                 source: "this design's choice (docs/superpowers/specs/2026-11-15-fm27-league-situation-and-opponent-squad-design.md): "

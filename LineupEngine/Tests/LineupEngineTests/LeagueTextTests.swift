@@ -207,7 +207,9 @@ import Testing
     // MARK: the rest of the words
 
     @Test func theLineKindsHaveNames() {
-        #expect(LeagueLineKind.allCases.map { AdvisorText.name($0) } == ["promoted", "bye", "play-offs", "relegated"])
+        #expect(LeagueLineKind.allCases.map { AdvisorText.name($0) } == ["title", "Champions League", "Europa League",
+                                                                          "Conference League", "promoted", "bye", "play-offs",
+                                                                          "relegated"])
     }
 
     @Test func theByeLineNamesWhoGetsOne() {

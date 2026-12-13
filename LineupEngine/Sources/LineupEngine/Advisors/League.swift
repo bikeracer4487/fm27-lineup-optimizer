@@ -8,7 +8,8 @@ public struct LeagueStandingRules: Sendable, Equatable {
     public var marginPointsLastMatch: Int
     /// A line is within reach when the gap is at most this many points for each match left.
     public var reachPointsPerMatch: Int
-    /// A close promotion, play-off or relegation line is the top situation only with this many matches left or fewer.
+    /// A close title, Champions League, promotion, play-off or relegation line (`LeagueLineKind
+    /// .makesTheRunInTheTopLevel`) is the top situation only with this many matches left or fewer.
     public var topLevelInLastMatches: Int
     /// Sides within the margin are counted as battled only with this many matches left or fewer.
     public var battlingInLastMatches: Int
@@ -30,14 +31,33 @@ public struct LeagueStandingRules: Sendable, Equatable {
     }
 }
 
-public enum LeagueFormatField: String, Sendable, CaseIterable { case promoted, playOffs, relegated }
+public enum LeagueFormatField: String, Sendable, CaseIterable {
+    case promoted, playOffs, relegated, championsLeague, europaLeague, conferenceLeague
+}
 
 public enum LeagueFormatError: Error, Equatable {
     case negative(LeagueFormatField, Int)
     case tooMany(format: LeagueFormat, teams: Int)
+    /// Promotion or play-off places and European places in one division.
+    case promotionAndEurope(format: LeagueFormat)
 }
 
-public enum LeagueLineKind: String, Codable, CaseIterable, Sendable { case promotion, bye, playOff, relegation }
+/// In table order. A top division (one with European places) has the title and the three European lines; a division
+/// below has promotion, the bye and the play-offs; either has relegation.
+public enum LeagueLineKind: String, Codable, CaseIterable, Sendable {
+    case title, championsLeague, europaLeague, conferenceLeague, promotion, bye, playOff, relegation
+
+    /// Whether a close line of this kind makes the run-in the top situation (`LeagueSituation
+    /// .titleRaceOrRelegationFight`). The bye never did. The Europa League and Conference League lines do not: the
+    /// owner's choice of 13 December 2026, since the step across them is far smaller in money than the title's or the
+    /// Champions League's; a close or reachable one still makes league matches in contention.
+    public var makesTheRunInTheTopLevel: Bool {
+        switch self {
+        case .title, .championsLeague, .promotion, .playOff, .relegation: true
+        case .bye, .europaLeague, .conferenceLeague: false
+        }
+    }
+}
 
 /// A line in the table: the places up to and including `after` are on one side of it.
 public struct LeagueLine: Equatable, Sendable {
@@ -53,12 +73,38 @@ public struct LeagueLine: Equatable, Sendable {
 /// How many places are promoted, play off for promotion, and are relegated; the owner enters the three.
 public struct LeagueFormat: Equatable, Codable, Sendable {
     public var promoted, playOffs, relegated: Int
+    /// The places that go into the Champions League, the Europa League and the Conference League, each 0 where the
+    /// division has none. With any of them the division is a top division: first place is the title, and it has no
+    /// promotion or play-off places.
+    public var championsLeague, europaLeague, conferenceLeague: Int
 
-    public init(promoted: Int, playOffs: Int, relegated: Int) {
+    public init(promoted: Int, playOffs: Int, relegated: Int, championsLeague: Int = 0, europaLeague: Int = 0,
+                conferenceLeague: Int = 0) {
         self.promoted = promoted
         self.playOffs = playOffs
         self.relegated = relegated
+        self.championsLeague = championsLeague
+        self.europaLeague = europaLeague
+        self.conferenceLeague = conferenceLeague
     }
+
+    private enum CodingKeys: String, CodingKey {
+        case promoted, playOffs, relegated, championsLeague, europaLeague, conferenceLeague
+    }
+
+    /// A format saved before the European places reads them as none.
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        promoted = try values.decode(Int.self, forKey: .promoted)
+        playOffs = try values.decode(Int.self, forKey: .playOffs)
+        relegated = try values.decode(Int.self, forKey: .relegated)
+        championsLeague = try values.decodeIfPresent(Int.self, forKey: .championsLeague) ?? 0
+        europaLeague = try values.decodeIfPresent(Int.self, forKey: .europaLeague) ?? 0
+        conferenceLeague = try values.decodeIfPresent(Int.self, forKey: .conferenceLeague) ?? 0
+    }
+
+    /// The European places in all.
+    public var europeanPlaces: Int { championsLeague + europaLeague + conferenceLeague }
 
     /// The play-offs start from the next power of two: the places that miss that number sit out the first round.
     public var byes: Int {
@@ -68,22 +114,34 @@ public struct LeagueFormat: Equatable, Codable, Sendable {
         return size - playOffs
     }
 
-    /// Negatives are always refused; the total is checked against `teams` when it is given.
+    /// Negatives are always refused, and so are promotion or play-off places beside European places; the total is
+    /// checked against `teams` when it is given.
     public func check(teams: Int?) throws {
-        for (field, value) in [(LeagueFormatField.promoted, promoted), (.playOffs, playOffs), (.relegated, relegated)]
+        for (field, value) in [(LeagueFormatField.promoted, promoted), (.playOffs, playOffs), (.relegated, relegated),
+                               (.championsLeague, championsLeague), (.europaLeague, europaLeague),
+                               (.conferenceLeague, conferenceLeague)]
         where value < 0 {
             throw LeagueFormatError.negative(field, value)
         }
-        let total = promoted + playOffs + relegated
+        if europeanPlaces > 0 && promoted + playOffs > 0 { throw LeagueFormatError.promotionAndEurope(format: self) }
+        let total = promoted + playOffs + relegated + europeanPlaces
         if let teams, total > teams { throw LeagueFormatError.tooMany(format: self, teams: teams) }
     }
 
-    /// The lines that exist, in table order: promotion, bye, play-off, relegation. A line with no side across it is left
-    /// out: one after the last place (as when promotion and play-offs fill the table and nobody is relegated), and one
-    /// before the first (as when every team is relegated), since nobody is above it.
+    /// The lines that exist, in table order: the title and the three European lines in a top division, or promotion,
+    /// bye and play-off in a division below, then relegation. With one Champions League place the title line stands
+    /// for it. A line with no side across it is left out: one after the last place (as when promotion and play-offs
+    /// fill the table and nobody is relegated), and one before the first (as when every team is relegated), since
+    /// nobody is above it.
     public func lines(teams: Int) throws -> [LeagueLine] {
         try check(teams: teams)
         var found: [LeagueLine] = []
+        if europeanPlaces > 0 {
+            found.append(LeagueLine(kind: .title, after: 1))
+            if championsLeague > 1 { found.append(LeagueLine(kind: .championsLeague, after: championsLeague)) }
+            if europaLeague > 0 { found.append(LeagueLine(kind: .europaLeague, after: championsLeague + europaLeague)) }
+            if conferenceLeague > 0 { found.append(LeagueLine(kind: .conferenceLeague, after: europeanPlaces)) }
+        }
         if promoted > 0 { found.append(LeagueLine(kind: .promotion, after: promoted)) }
         if byes > 0 { found.append(LeagueLine(kind: .bye, after: promoted + byes)) }
         if playOffs > 0 { found.append(LeagueLine(kind: .playOff, after: promoted + playOffs)) }
@@ -266,7 +324,7 @@ public enum League {
         var decidedBy: LineReading?
         if left > 0 {
             let settled = readings.allSatisfy { $0.state == .safe || $0.state == .outOfReach }
-            let topClose = readings.filter { $0.state == .close && $0.line.kind != .bye }
+            let topClose = readings.filter { $0.state == .close && $0.line.kind.makesTheRunInTheTopLevel }
             if settled {
                 situation = .nothingToPlayFor
             } else if !topClose.isEmpty && left <= rules.topLevelInLastMatches {

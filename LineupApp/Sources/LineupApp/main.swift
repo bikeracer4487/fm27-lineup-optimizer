@@ -197,7 +197,8 @@
 //                                              refused ("league-refused-…"), with a league match confirmed since
 //                                              and more league fixtures than the table has matches left
 //                                              ("league-stale-…"), with the situation chosen by hand differing
-//                                              ("league-byhand-…") and in the smallest window
+//                                              ("league-byhand-…"), read as a top division with its European
+//                                              places ("league-europe-…") and in the smallest window
 //                                              ("league-small-…"); Fixtures with the menu on "From the table" and
 //                                              the league suggestions ("fixtures-fromtable-…"); and the fixture
 //                                              editor with the opponent menu ("fixtures-editor-league-…"), for
@@ -303,7 +304,7 @@ enum SampleState {
     case differingSuggestion
     case youngPlayers
     case candidates, refusedCandidates, crowdedCandidates, hiddenCandidates
-    case league, leagueNoFormat, leagueRefused, leagueStale, leagueByHand
+    case league, leagueNoFormat, leagueRefused, leagueStale, leagueByHand, leagueTopDivision
     case fallingTrends, risingTrends, beforeTrends, restedBeforeLine, injuryProneTired
 }
 
@@ -346,6 +347,7 @@ enum SampleState {
         case .differingSuggestion: return try SampleData.modelWithDifferingSuggestion(repositoryRoot: url)
         case .league: return try SampleData.modelWithLeague(repositoryRoot: url)
         case .leagueNoFormat: return try SampleData.modelWithLeague(repositoryRoot: url, format: false)
+        case .leagueTopDivision: return try SampleData.modelWithTopDivisionLeague(repositoryRoot: url)
         case .leagueRefused: return try SampleData.modelWithRefusedLeaguePaste(repositoryRoot: url)
         case .leagueStale: return try SampleData.modelWithStaleLeague(repositoryRoot: url)
         case .leagueByHand: return try SampleData.modelWithLeagueChosenByHand(repositoryRoot: url)
@@ -546,7 +548,8 @@ let narrowWindow = CGSize(width: 800, height: 700)
     try ScreenPictures.write(model: sampleModel(root, .league), to: directory, size: tall, variant: nil, screens: [.league])
     try ScreenPictures.write(model: SampleData.emptyModel(), to: directory, size: size, variant: "empty", screens: [.league])
     for (variant, state) in [("noformat", SampleState.leagueNoFormat), ("refused", .leagueRefused),
-                             ("stale", .leagueStale), ("byhand", .leagueByHand)] {
+                             ("stale", .leagueStale), ("byhand", .leagueByHand),
+                             ("europe", .leagueTopDivision)] {
         try ScreenPictures.write(model: sampleModel(root, state), to: directory, size: tall, variant: variant,
                                  screens: [.league])
     }

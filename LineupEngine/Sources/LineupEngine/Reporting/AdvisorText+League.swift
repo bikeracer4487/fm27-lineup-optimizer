@@ -5,6 +5,10 @@ import Foundation
 extension AdvisorText {
     public static func name(_ kind: LeagueLineKind) -> String {
         switch kind {
+        case .title: "title"
+        case .championsLeague: "Champions League"
+        case .europaLeague: "Europa League"
+        case .conferenceLeague: "Conference League"
         case .promotion: "promoted"
         case .bye: "bye"
         case .playOff: "play-offs"
@@ -82,8 +86,17 @@ extension AdvisorText {
     /// Said under the three numbers while the saved format is in use and the fields show something else (a blank field,
     /// or numbers that were refused), in the words `LeagueFormatError.tooMany`'s sentence uses.
     public static func formatInUseLine(_ format: LeagueFormat) -> String {
-        "The table is still read with \(format.promoted) promoted, \(format.playOffs) in the play-offs and "
-            + "\(format.relegated) relegated."
+        "The table is still read with \(formatCounts(format))."
+    }
+
+    /// A format's numbers in words: "1 promoted, 6 in the play-offs and 4 relegated", or for a top division "4 in the
+    /// Champions League, 2 in the Europa League, 1 in the Conference League and 3 relegated".
+    static func formatCounts(_ format: LeagueFormat) -> String {
+        guard format.europeanPlaces > 0 else {
+            return "\(format.promoted) promoted, \(format.playOffs) in the play-offs and \(format.relegated) relegated"
+        }
+        return "\(format.championsLeague) in the Champions League, \(format.europaLeague) in the Europa League, "
+            + "\(format.conferenceLeague) in the Conference League and \(format.relegated) relegated"
     }
 
     /// The key to the mark beside a side within the margin: "Within 6 points of you" (3 with one match left).
@@ -96,7 +109,7 @@ extension AdvisorText {
     public static let orderWorkedOutLine = "The paste had no Position column, so the order of the table was worked out from "
         + "points, goal difference, goals scored and name, not taken from the game."
 
-    public static let noFormatLine = "Enter how many teams are promoted, in the play-offs and relegated, to read where you stand."
+    public static let noFormatLine = "Enter how many teams are promoted, in the play-offs and relegated, or take the European places in a top division, to read where you stand."
 
     public static let noTableLines = [
         "No league table has been pasted.",
@@ -151,6 +164,10 @@ extension AdvisorText {
     /// What the club has above the line ("your play-off place") and what it is short of below it ("a play-off place").
     private static func held(_ kind: LeagueLineKind) -> String {
         switch kind {
+        case .title: "first place"
+        case .championsLeague: "your Champions League place"
+        case .europaLeague: "your Europa League place"
+        case .conferenceLeague: "your Conference League place"
         case .promotion: "your promotion place"
         case .bye: "your bye"
         case .playOff: "your play-off place"
@@ -160,6 +177,10 @@ extension AdvisorText {
 
     private static func wanted(_ kind: LeagueLineKind) -> String {
         switch kind {
+        case .title: "the title"
+        case .championsLeague: "a Champions League place"
+        case .europaLeague: "a Europa League place"
+        case .conferenceLeague: "a Conference League place"
         case .promotion: "automatic promotion"
         case .bye: "a bye"
         case .playOff: "a play-off place"
@@ -178,6 +199,10 @@ extension AdvisorText {
             switch reading.state {
             case .safe, .outOfReach:
                 switch kind {
+                case .title: return "The title is certain."
+                case .championsLeague: return "Your Champions League place is safe."
+                case .europaLeague: return "Your Europa League place is safe."
+                case .conferenceLeague: return "Your Conference League place is safe."
                 case .promotion: return "Promotion is certain."
                 case .bye: return "Your bye is safe."
                 case .playOff: return "Your play-off place is safe."

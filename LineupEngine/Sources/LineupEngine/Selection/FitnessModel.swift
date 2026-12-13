@@ -475,7 +475,10 @@ public enum FitnessModel {
         let importance = parameters.importanceRules.value
         for (name, base) in [("leagueBase", importance.leagueBase), ("leagueTitleRaceBase", importance.leagueTitleRaceBase),
                              ("leagueMidTableBase", importance.leagueMidTableBase),
-                             ("leagueNothingToPlayForBase", importance.leagueNothingToPlayForBase), ("cupBase", importance.cupBase),
+                             ("leagueNothingToPlayForBase", importance.leagueNothingToPlayForBase),
+                             ("championsLeagueBase", importance.championsLeagueBase),
+                             ("europaLeagueBase", importance.europaLeagueBase),
+                             ("conferenceLeagueBase", importance.conferenceLeagueBase), ("cupBase", importance.cupBase),
                              ("minorCupBase", importance.minorCupBase), ("friendlyBase", importance.friendlyBase),
                              ("unsetBase", importance.unsetBase)] where !base.isFinite {
             found.append("importanceRules \(name) is \(base), not a finite number")

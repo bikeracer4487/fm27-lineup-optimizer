@@ -68,14 +68,25 @@ public struct LeagueScreen: View {
         }
     }
 
-    /// The three numbers, each with its label, and the bye line under them; then why a draft was refused, and which
-    /// numbers the table is still read with while the fields show something else.
+    /// The three numbers, each with its label, then a top division's three European places, and the bye line under
+    /// them; then why a draft was refused, and which numbers the table is still read with while the fields show
+    /// something else.
     private func format(_ content: LeagueScreenContent) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.s) {
             HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xl) {
                 numberField(AppModel.promotedLabel, .promoted)
                 numberField(AppModel.playOffsLabel, .playOffs)
                 numberField(AppModel.relegatedLabel, .relegated)
+            }
+            // The lead-in on a line of its own, so the three fields fit the smallest window as the first three do.
+            Text(AppModel.europeanPlacesLabel)
+                .font(Theme.Typeface.text(Theme.TypeSize.small))
+                .foregroundStyle(Theme.Colour.mutedInk)
+                .padding(.top, Theme.Spacing.xs)
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xl) {
+                numberField(AppModel.championsLeagueLabel, .championsLeague)
+                numberField(AppModel.europaLeagueLabel, .europaLeague)
+                numberField(AppModel.conferenceLeagueLabel, .conferenceLeague)
             }
             if let bye = content.byeLine {
                 Text(bye)
