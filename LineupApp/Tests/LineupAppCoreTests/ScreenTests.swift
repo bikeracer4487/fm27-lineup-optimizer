@@ -2,14 +2,14 @@ import Testing
 @testable import LineupAppCore
 
 @Suite struct ScreenTests {
-    @Test func theFifteenScreensComeInOrderWithContractsAfterPlayerRemovalAndScoutingAfterContracts() {
+    @Test func theFourteenScreensComeInOrderWithScoutingAfterPlayerRemoval() {
         #expect(Screen.allCases == [.squad, .tactics, .fixtures, .league, .matchSelection, .elevens, .rest, .training, .removal,
-                                    .contracts, .scouting, .loans, .loanRecord, .loanFit, .settings])
+                                    .scouting, .loans, .loanRecord, .loanFit, .settings])
     }
 
     @Test func eachScreenHasItsTitle() {
         #expect(Screen.allCases.map(\.title) == ["Squad", "Tactics", "Fixtures", "League", "Match Selection", "Elevens", "Rest",
-                                                 "Training", "Player Removal", "Contracts", "Scouting", "Loans",
+                                                 "Training", "Player Removal", "Scouting", "Loans",
                                                  "Loan record", "Loan fit", "Settings"])
     }
 
@@ -33,7 +33,7 @@ import Testing
         #expect(Screen.matchSelection.id == "matchSelection")
         #expect(Screen.removal.id == "removal")
         #expect(Screen.scouting.id == "scouting")
-        #expect(Screen.contracts.id == "contracts")
+        #expect(!Screen.allCases.contains { $0.id == "contracts" })
         #expect(Set(Screen.allCases.map(\.id)).count == Screen.allCases.count)
     }
 }

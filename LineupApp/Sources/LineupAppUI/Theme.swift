@@ -746,20 +746,10 @@ public enum Theme {
         public static let nameLines = 2
     }
 
-    // MARK: Contracts
+    // MARK: Wage figures
 
-    /// The Contracts screen: the club's three figures, the three lists (to renew, not recommended, not being renewed)
-    /// and each player's row.
-    public enum Contracts {
-        /// The space between the screen's parts: the club's figures, the list, those not recommended for renewal,
-        /// those not being renewed and the evidence note.
-        public static let partGap: CGFloat = 32
-        /// The screen is no wider than this, so a row's button stays near its name on a wide window.
-        public static let columnMaximumWidth: CGFloat = 940
-        /// How far a player's lines sit in from his name, so they read as his.
-        public static let rowIndent: CGFloat = 16
-        /// The most lines a player's name wraps to.
-        public static let nameLines = 2
+    /// The club's three wage figures over Scouting's candidates.
+    public enum WageFigures {
         /// Between one club figure, with its label, and the next on their row.
         public static let figureGap: CGFloat = 20
         /// An amount typed as digits: room for ten digits with their commas, "1,234,567,890".

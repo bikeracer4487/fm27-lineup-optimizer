@@ -30,7 +30,7 @@ Run every advisor:
       --fixtures Tests/LineupEngineTests/Fixtures/plans/sample-fixtures-with-competitions.json \
       --history Tests/LineupEngineTests/Fixtures/plans/sample-history.json --as-of 2026-11-13
 
-`advise` also takes `--standings`, `--league-situation`, `--league-table` with `--league-format`, and (with `plan`) `--fitness-readings`; what each does, and the sample files to try them with, are in `docs/notes/engine.md`, "The command line's options".
+`advise` also takes `--league-situation`, `--league-table` with `--league-format`, and (with `plan`) `--fitness-readings`; what each does, and the sample files to try them with, are in `docs/notes/engine.md`, "The command line's options".
 
 Judge players pasted from FMRTE's search grid (`--candidates` is a saved paste, here the captured search of 109 players at other clubs; the captured U21 is the owner's own, so it is left out whole as candidates):
 

@@ -1393,22 +1393,20 @@ public struct EngineParameters: Sendable {
             growthRules: Parameter(
                 GrowthRules(caps: [0.70, 0.75, 0.85, 0.95, 1.00], tierChances: GrowthRules.tierTable,
                             neutralFacilities: 10, stallDays: 183, stallWithinPoints: 2, stallUpToAge: 24,
-                            abilityKeptDays: 400, captaincyLeadership: 9),
+                            abilityKeptDays: 400),
                 .derived,
                 source: "the caps are FM27, read from save files by caiograco; the tier table and the score it is rolled "
                     + "on are carried over from FM24 and a video (docs/Research/fm27-progression-tier-ca-cap.md, "
-                    + "section 2, which also gives captaincyLeadership, the Leadership of 9 from which captaincy adds to the roll's score, "
-                    + "carried over from FM24); the stall's six months (183 days), two points and age of 24, the neutral level of "
+                    + "section 2); the stall's six months (183 days), two points and age of 24, the neutral level of "
                     + "facilities and the 400 days a reading is kept are this tool's estimate, with no test behind them"),
             wageRangeRules: Parameter(
-                WageRangeRules(lastYearMonths: 12, approachMonths: 6, keyPlayerShare: 0.075, starterShare: 0.043,
-                               backupShare: 0.027, fewestWages: 3),
+                WageRangeRules(keyPlayerShare: 0.075, starterShare: 0.043, backupShare: 0.027, fewestWages: 3),
                 .derived,
                 source: "docs/Research/fm27-contract-wage-demands.md: no test in any version says what a player asks. "
-                    + "approachMonths is the game's rule (carried over from FM26, official). keyPlayerShare, starterShare "
+                    + "keyPlayerShare, starterShare "
                     + "and backupShare are one author's rule of thumb on Sports Interactive's site for FM23 (30% of the "
-                    + "wage budget to each of 4 key players, 7 starters and 11 backups). lastYearMonths and fewestWages "
-                    + "are the design's choice of 25 November 2026"),
+                    + "wage budget to each of 4 key players, 7 starters and 11 backups). fewestWages "
+                    + "is the design's choice of 25 November 2026"),
             declineRules: Parameter(
                 DeclineRules(steps: [DeclineStep(fromAge: 30, points: 3), DeclineStep(fromAge: 32, points: 6),
                                      DeclineStep(fromAge: 35, points: 9)], seasons: 2),

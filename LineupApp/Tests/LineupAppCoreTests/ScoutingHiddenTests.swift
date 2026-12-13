@@ -131,7 +131,7 @@ import LineupEngine
         try FileManager.default.removeItem(at: file)
         let reopened = t.reopened()
         #expect(reopened.notices.isEmpty)
-        #expect(reopened.scouting == ScoutingState())
+        #expect(reopened.scouting.hidden.isEmpty && reopened.scouting.limits == .none)
         #expect(FileManager.default.fileExists(atPath: file.path))
     }
 
@@ -229,7 +229,7 @@ import LineupEngine
         let reopened = t.reopened()
         #expect(reopened.notices.count == 1)
         #expect(try #require(reopened.notices.first).text.hasPrefix("Your hidden candidates could not be read as saved data"))
-        #expect(reopened.scouting == ScoutingState())
+        #expect(reopened.scouting.hidden.isEmpty && reopened.scouting.limits == .none)
         #expect(FileManager.default.fileExists(atPath: t.directory.appendingPathComponent("scouting.unreadable-1.json").path))
         try ScoutingSetup.putCandidates(t)
         reopened.pasteCandidates()

@@ -18,7 +18,7 @@ public struct FixtureEditing: Identifiable, Equatable, Sendable {
 /// a fixture being edited and the fixture whose suggested importance's reasons are shown, the Elevens screen's view,
 /// tactic and slot, the Player Removal screen's filter and the rows opened or closed, and the Training screen's tab,
 /// the Scouting screen's tab, tactic,
-/// order, opened rows and rest part and the Contracts screen's "Not renewing" part.
+/// order, opened rows and rest part.
 @MainActor @Observable public final class Navigation {
     public var screen: Screen? { didSet { remember() } }
     /// The fixture shown. While nil, or once it has left the plan, `MatchPresentation.initialFixture`.
@@ -66,11 +66,6 @@ public struct FixtureEditing: Identifiable, Equatable, Sendable {
     public var loanRecordMeasure: LoanRecordMeasure = .ability
     public var loanRecordOpen: Set<PlayerID> = []
     public var loanRecordFocus: PlayerID?
-    /// Whether the Contracts screen's "Not renewing" part is open. In memory only: closed at every launch.
-    public var contractsDismissedOpen = false
-    /// Whether the Contracts screen's "Not recommended for renewal" part is open. In memory only: closed at every
-    /// launch.
-    public var contractsNotRecommendedOpen = false
     /// The tab each area last showed, and the eleven last looked at on the Elevens tab. In memory only. They are kept
     /// whenever the screen or one of its two views changes, by a pill, a tab or a button on another screen.
     @ObservationIgnored private var lastTab: [Area: AreaTab] = [:]
@@ -94,7 +89,7 @@ public struct FixtureEditing: Identifiable, Equatable, Sendable {
         case .retraining: trainingView = .retraining
         case .individual: trainingView = .individual
         case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .scouting, .removal, .loans, .loanRecord,
-             .contracts, .loanFit:
+             .loanFit:
             break
         }
         screen = tab.screen
@@ -132,7 +127,7 @@ public struct FixtureEditing: Identifiable, Equatable, Sendable {
                 loanRecordFocus = player
             }
         case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .retraining, .individual,
-             .scouting, .removal, .loans, .contracts, .loanFit:
+             .scouting, .removal, .loans, .loanFit:
             break
         }
         show(link.tab)

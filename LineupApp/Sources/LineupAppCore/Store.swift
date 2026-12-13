@@ -13,10 +13,9 @@ public enum StoreFile: String, CaseIterable, Sendable {
     case league
     /// A fitness reading of every player at each import, and the day to measure his jadedness trend from.
     case fitness
-    /// The pasted players hidden on the Scouting screen: a name and a potential ability each.
+    /// The pasted players hidden on the Scouting screen (a name and a potential ability each) and the club's wage
+    /// figures.
     case scouting
-    /// The club's wage figures, the figures agents asked and the players not being renewed.
-    case contracts
     /// The owner's loan entries: full games a season, the league a player is established at, and each loan's club,
     /// first day seen and league.
     case loans
@@ -37,7 +36,6 @@ public enum StoreFile: String, CaseIterable, Sendable {
         case .league: "your league table"
         case .fitness: "your fitness readings"
         case .scouting: "your hidden candidates"
-        case .contracts: "your contract figures"
         case .loans: "your loan entries"
         case .loanFit: "your loan fit settings"
         }
@@ -57,7 +55,6 @@ public enum StoreFile: String, CaseIterable, Sendable {
         case .league: "the league starts with no table"
         case .fitness: "the readings start empty"
         case .scouting: "the list starts empty"
-        case .contracts: "nothing is entered"
         case .loans: "nothing is entered"
         case .loanFit: "each club starts on 4-4-2"
         }
@@ -76,7 +73,6 @@ public enum StoreFile: String, CaseIterable, Sendable {
         case .league: "league table"
         case .fitness: "fitness readings"
         case .scouting: "hidden candidates"
-        case .contracts: "contract figures"
         case .loans: "loan entries"
         case .loanFit: "loan fit settings"
         }
@@ -85,11 +81,11 @@ public enum StoreFile: String, CaseIterable, Sendable {
     /// Whether the file not being there beside the others is worth a notice. Without the drafts file there are simply
     /// no unsaved changes, without the training file no retraining choices, and without the marks file nobody marked,
     /// without the league file no table, without the fitness file no reading, without the scouting file nobody hidden,
-    /// and without the contracts file nothing entered, as for an app saved before the file existed.
+    /// as for an app saved before the file existed.
     var isNoticedWhenMissing: Bool {
         switch self {
         case .settings, .tactics, .fixtures, .history, .squad: true
-        case .drafts, .training, .marks, .league, .fitness, .scouting, .contracts, .loans, .loanFit: false
+        case .drafts, .training, .marks, .league, .fitness, .scouting, .loans, .loanFit: false
         }
     }
 }
@@ -163,6 +159,11 @@ public struct Store: Sendable {
 
     private struct VersionOnly: Decodable { var version: Int }
 
+    private struct LeftBehind<Value: Decodable>: Decodable {
+        var version: Int
+        var value: Value
+    }
+
     private func url(_ file: StoreFile) -> URL {
         directory.appendingPathComponent("\(file.rawValue).json")
     }
@@ -175,6 +176,16 @@ public struct Store: Sendable {
     /// Whether the file is on disk, readable or not.
     func exists(_ file: StoreFile) -> Bool {
         FileManager.default.fileExists(atPath: url(file).path)
+    }
+
+    /// The value of a file an earlier version of the app kept and this one no longer does, named without ".json";
+    /// nil when it is not there or cannot be read as saved data. The file is only read: never moved, written or
+    /// noticed.
+    func readLeftBehind<Value: Decodable>(_ name: String, as: Value.Type) -> Value? {
+        guard let data = try? Data(contentsOf: directory.appendingPathComponent("\(name).json")),
+              let kept = try? JSONDecoder().decode(LeftBehind<Value>.self, from: data),
+              kept.version >= 1, kept.version <= Self.currentVersion else { return nil }
+        return kept.value
     }
 
     public func load<Value: Codable>(_ file: StoreFile, as: Value.Type, otherwise fresh: Value) -> Loaded<Value> {

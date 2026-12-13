@@ -27,13 +27,12 @@ public enum ScreenPictures {
     /// "match-…". With a tactic slot, the Tactics editor is drawn with that slot selected; Match Selection is drawn
     /// as `matchStart` says, the Elevens screen as `elevensStart` says, Player Removal as `removalStart` says,
     /// Fixtures as `fixturesStart` says, Training as `trainingStart` says, Scouting as `scoutingStart` says,
-    /// Contracts as `contractsStart` says, and the Loan record as `loanRecordStart` says.
+    /// and the Loan record as `loanRecordStart` says.
     @MainActor public static func write(
         model: AppModel, to directory: URL, size: CGSize, variant: String? = nil, screens: [Screen] = Screen.allCases,
         tacticSlot: TacticSlot? = nil, matchStart: MatchStart = MatchStart(), elevensStart: ElevensStart = ElevensStart(),
         removalStart: RemovalStart = RemovalStart(), fixturesStart: FixturesStart = FixturesStart(),
         trainingStart: TrainingStart = TrainingStart(), scoutingStart: ScoutingStart = ScoutingStart(),
-        contractsStart: ContractsStart = ContractsStart(),
         loanRecordStart: LoanRecordStart = LoanRecordStart(), squadSelection: PlayerID? = nil, scrolledTo: CGFloat = 0
     ) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -45,8 +44,7 @@ public enum ScreenPictures {
                 let png = try draw(RootView(model: model, showing: screen, tacticSlot: tacticSlot, matchStart: matchStart,
                                             elevensStart: elevensStart, removalStart: removalStart,
                                             fixturesStart: fixturesStart, trainingStart: trainingStart,
-                                            scoutingStart: scoutingStart,
-                                            contractsStart: contractsStart, loanRecordStart: loanRecordStart,
+                                            scoutingStart: scoutingStart, loanRecordStart: loanRecordStart,
                                             squadSelection: squadSelection),
                                    size: size, appearance: appearance.name, name: name, scrolledTo: scrolledTo)
                 do {
@@ -117,7 +115,7 @@ public enum ScreenPictures {
     static func pictureName(of screen: Screen) -> String {
         switch screen {
         case .matchSelection: "match"
-        case .squad, .tactics, .fixtures, .league, .elevens, .rest, .training, .removal, .contracts, .scouting,
+        case .squad, .tactics, .fixtures, .league, .elevens, .rest, .training, .removal, .scouting,
              .loans, .loanRecord, .loanFit, .settings:
             screen.rawValue
         }

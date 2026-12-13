@@ -35,15 +35,12 @@ public struct RootView: View {
     ///   - trainingStart: the tab the Training screen opens with.
     ///   - scoutingStart: the tab and the order the Scouting screen opens with, and whether every candidate's row, the
     ///     rest part, every group's "more players" line and the hidden players' list are open.
-    ///   - contractsStart: whether the Contracts screen's players not recommended for renewal and those not being
-    ///     renewed are open.
     ///   - loanRecordStart: the Loan record's measure, and whether every player's months are open.
     ///   - squadSelection: the player whose panel the Squad screen opens with.
     public init(model: AppModel, showing screen: Screen = .squad, tacticSlot: TacticSlot? = nil,
                 matchStart: MatchStart = MatchStart(), elevensStart: ElevensStart = ElevensStart(),
                 removalStart: RemovalStart = RemovalStart(), fixturesStart: FixturesStart = FixturesStart(),
                 trainingStart: TrainingStart = TrainingStart(), scoutingStart: ScoutingStart = ScoutingStart(),
-                contractsStart: ContractsStart = ContractsStart(),
                 loanRecordStart: LoanRecordStart = LoanRecordStart(), squadSelection: PlayerID? = nil) {
         self.model = model
         self.tacticSlot = tacticSlot
@@ -75,8 +72,6 @@ public struct RootView: View {
         if scoutingStart.allOpen || scoutingStart.hiddenOpen {
             navigation.scoutingHiddenOpen = true
         }
-        navigation.contractsNotRecommendedOpen = contractsStart.notRecommendedOpen
-        navigation.contractsDismissedOpen = contractsStart.dismissedOpen
         navigation.loanRecordMeasure = loanRecordStart.measure
         if loanRecordStart.allOpen, case .ready(let report) = model.loanRecordState {
             navigation.loanRecordOpen = Set(report.players.map(\.player))
@@ -135,7 +130,6 @@ struct ScreenView: View {
         case .rest: RestScreen(model: model)
         case .training: TrainingScreen(model: model, navigation: navigation)
         case .removal: RemovalScreen(model: model, navigation: navigation)
-        case .contracts: ContractsScreen(model: model, navigation: navigation)
         case .scouting: ScoutingScreen(model: model, navigation: navigation)
         case .loans: LoansScreen(model: model)
         case .loanRecord: LoanRecordScreen(model: model, navigation: navigation)

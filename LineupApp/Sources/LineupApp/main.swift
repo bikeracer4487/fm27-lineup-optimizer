@@ -205,23 +205,6 @@
 //                                              and for a side within the margin in a fixture the table speaks for,
 //                                              whose suggestion carries the table's base and the battling line
 //                                              ("fixtures-editor-league-battling-…").
-//                                              The Contracts screen is drawn on the contracts sample, with the
-//                                              club's three figures and one agent's figure typed
-//                                              ("contracts-…"), tall enough for the whole list, the lines on
-//                                              those not recommended and not being renewed and the evidence
-//                                              note ("contracts-tall-…"), the same with the players not
-//                                              recommended open ("contracts-notrecommended-open-…") and with
-//                                              the players not being renewed open
-//                                              ("contracts-dismissed-open-…"), with every listed player set
-//                                              aside but the one renewed at the owner's choice, so his row is
-//                                              first ("contracts-wanted-…"), with nothing typed
-//                                              ("contracts-nofigures-…", as tall), with everyone listed set
-//                                              aside, so nobody is listed and the pill has no count
-//                                              ("contracts-empty-…"; no date empties the list, since the plain
-//                                              sample has no contract end days and the contracts sample's
-//                                              player with no contract is listed on any day), with no squad
-//                                              ("contracts-notready-…") and
-//                                              in the smallest window ("contracts-small-…").
 //                                              The Loan record is drawn on the sample's kept imports from
 //                                              July, read before it is drawn ("loanRecord-…"), on the sum of
 //                                              the attributes ("loanRecord-attributes-…"), tall with every
@@ -783,14 +766,14 @@ let narrowWindow = CGSize(width: 800, height: 700)
 }
 
 /// The Squad screen with the player panel open: a young player with a reach, a stalled one and one growing (the
-/// contracts sample's readings), a player of 29 or over, a loanee, with no usable tactic, and in the smallest window.
+/// growth sample's readings), a player of 29 or over, a loanee, with no usable tactic, and in the smallest window.
 @MainActor func drawPlayerPanel(_ root: String, to directory: URL, size: CGSize) throws {
     let url = URL(fileURLWithPath: root, isDirectory: true)
     func sample(_ make: (URL) throws -> AppModel) -> AppModel {
         do { return try make(url) } catch { fail("\(error)") }
     }
     let young = sampleModel(root, .youngPlayers)
-    let contracts = sample(SampleData.modelWithContracts)
+    let growth = sample(SampleData.modelWithGrowthReadings)
     let plain = sampleModel(root)
     let loanee = sampleModel(root, .loanee)
     let problem = sampleModel(root, .tacticProblem)
@@ -799,8 +782,8 @@ let narrowWindow = CGSize(width: 800, height: 700)
     let tall = CGSize(width: size.width, height: size.height * 2)
     let pictures: [(String, AppModel, String, CGSize)] = [
         ("panel-young", young, "Brayden Daniel", tall),
-        ("panel-stalled", contracts, SampleData.contractsStalledName, tall),
-        ("panel-growing", contracts, SampleData.contractsGrowingName, size),
+        ("panel-stalled", growth, SampleData.growthStalledName, tall),
+        ("panel-growing", growth, SampleData.growthGrowingName, size),
         ("panel-older", plain, older, tall),
         ("panel-loanee", loanee, SampleData.loaneeName, size),
         ("panel-no-tactic", problem, older, size),
@@ -892,51 +875,6 @@ let narrowWindow = CGSize(width: 800, height: 700)
                              variant: "shared", screens: [.loans])
 }
 
-/// The Contracts screen: see the usage at the top.
-@MainActor func drawContracts(_ root: String, to directory: URL, size: CGSize) throws {
-    let url = URL(fileURLWithPath: root, isDirectory: true)
-    func sample(_ make: (URL) throws -> AppModel) -> AppModel {
-        do { return try make(url) } catch { fail("\(error)") }
-    }
-    let filled = sample(SampleData.modelWithContracts)
-    try ScreenPictures.write(model: filled, to: directory, size: size, variant: nil, screens: [.contracts])
-    // Tall enough for the whole list, those not being renewed and the evidence note.
-    let tall = CGSize(width: size.width, height: size.height * 7.5)
-    try ScreenPictures.write(model: filled, to: directory, size: tall, variant: "tall", screens: [.contracts])
-    // Taller still, for the players not recommended with their reasons.
-    try ScreenPictures.write(model: filled, to: directory, size: CGSize(width: size.width, height: size.height * 8),
-                             variant: "notrecommended-open", screens: [.contracts],
-                             contractsStart: ContractsStart(notRecommendedOpen: true))
-    try ScreenPictures.write(model: filled, to: directory, size: tall, variant: "dismissed-open", screens: [.contracts],
-                             contractsStart: ContractsStart(dismissedOpen: true))
-    // The player renewed at the owner's choice is last in the list, by his worth: everyone else listed is set aside,
-    // so his row is the first on the screen.
-    let wanted = sample(SampleData.modelWithContracts)
-    let wantedID = samplePlayer(SampleData.contractsWantedName, in: wanted)
-    if case .ready(let sheet) = wanted.contractsSheet {
-        for row in sheet.rows where row.id != wantedID { wanted.dismissContract(row.id) }
-    }
-    guard case .ready(let wantedSheet) = wanted.contractsSheet, wantedSheet.rows.map(\.id) == [wantedID],
-          wantedSheet.rows.first?.wantedLine != nil else {
-        fail("The contracts sample does not list \(SampleData.contractsWantedName) alone, at the owner's choice.")
-    }
-    try ScreenPictures.write(model: wanted, to: directory, size: size, variant: "wanted", screens: [.contracts])
-    try ScreenPictures.write(model: sample(SampleData.modelWithContractsNoFigures), to: directory, size: tall,
-                             variant: "nofigures", screens: [.contracts])
-    try ScreenPictures.write(model: filled, to: directory, size: Theme.Layout.minimumWindow, variant: "small",
-                             screens: [.contracts])
-    // Nobody listed. The plain sample's squads have no contract end days, so their months left do not move with the
-    // date, and the contracts sample's player with no contract is listed on any day: so everyone listed is set aside.
-    let empty = sample(SampleData.modelWithContractsNoFigures)
-    if case .ready(let sheet) = empty.contractsSheet {
-        for row in sheet.rows { empty.dismissContract(row.id) }
-    }
-    guard empty.contractsCount == nil else { fail("The contracts sample still lists players after all were set aside.") }
-    try ScreenPictures.write(model: empty, to: directory, size: size, variant: "empty", screens: [.contracts])
-    try ScreenPictures.write(model: SampleData.emptyModel(), to: directory, size: size, variant: "notready",
-                             screens: [.contracts])
-}
-
 /// Draws the pictures and returns the process's exit status.
 @MainActor func drawPictures(to path: String, sampleDataRoot: String?) -> Int32 {
     do {
@@ -956,7 +894,7 @@ let narrowWindow = CGSize(width: 800, height: 700)
             // The left back has the most reasons in the first fixture.
             try ScreenPictures.write(model: sampleModel(root), to: directory, size: size,
                                      screens: Screen.allCases.filter {
-                                         ![.tactics, .training, .fixtures, .scouting, .contracts, .loanRecord].contains($0)
+                                         ![.tactics, .training, .fixtures, .scouting, .loanRecord].contains($0)
                                      },
                                      matchStart: MatchStart(slot: .D_L))
             // Scrolled into the table, so its headings are at the top of the list with the rows passing beneath them.
@@ -1013,7 +951,6 @@ let narrowWindow = CGSize(width: 800, height: 700)
             try drawRemoval(root, to: directory, size: size)
             try drawScouting(root, to: directory, size: size)
             try drawLeague(root, to: directory, size: size)
-            try drawContracts(root, to: directory, size: size)
             try drawLoanRecord(root, to: directory, size: size)
             try drawLoanFit(root, to: directory, size: size)
         } else {
@@ -1041,8 +978,6 @@ let narrowWindow = CGSize(width: 800, height: 700)
     }
     let plain = sampleModel(root)
     let young = sampleModel(root, .youngPlayers)
-    let contracts = sample(SampleData.modelWithContracts)
-    let everyContract = ContractsStart(notRecommendedOpen: true, dismissedOpen: true)
     let trends = sampleModel(root, .fallingTrends)
     let candidates = sampleModel(root, .candidates)
     let crowded = sampleModel(root, .crowdedCandidates)
@@ -1066,8 +1001,6 @@ let narrowWindow = CGSize(width: 800, height: 700)
         ("elevens-depth", { RootView(model: plain, showing: .elevens, elevensStart: ElevensStart(view: .depth)) }),
         ("removal-open", { RootView(model: plain, showing: .removal, removalStart: RemovalStart(allOpen: true)) }),
         ("removal-young-open", { RootView(model: young, showing: .removal, removalStart: RemovalStart(allOpen: true)) }),
-        ("contracts-sample", { RootView(model: contracts, showing: .contracts) }),
-        ("contracts-sample-open", { RootView(model: contracts, showing: .contracts, contractsStart: everyContract) }),
         ("rest-trend", { RootView(model: trends, showing: .rest) }),
         ("training-individual", { RootView(model: plain, showing: .training, trainingStart: TrainingStart(view: .individual)) }),
         ("squad-panel", { RootView(model: young, showing: .squad, squadSelection: samplePlayer("Brayden Daniel", in: young)) }),
