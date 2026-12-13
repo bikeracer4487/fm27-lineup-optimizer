@@ -291,8 +291,10 @@ public enum SampleData {
         guard let last = model.fixtures.last else {
             throw SampleDataError(description: "The sample model has no fixtures.")
         }
-        for (week, letter) in ["F", "G", "H", "I", "J", "K", "L"].enumerated() {
-            model.addFixture(date: last.date.adding(days: 7 * (week + 1)), opponent: "Opponent \(letter)", importance: .medium)
+        // The first of them has a name that takes two lines on a note: confirmed and of medium importance, its note is
+        // the tallest there is (five lines of words and "Confirmed").
+        for (week, name) in ["F Wanderers", "G", "H", "I", "J", "K", "L"].enumerated() {
+            model.addFixture(date: last.date.adding(days: 7 * (week + 1)), opponent: "Opponent \(name)", importance: .medium)
         }
         for _ in 0..<6 {
             guard let next = model.fixtures.first(where: { model.canConfirm($0.id) }) else {

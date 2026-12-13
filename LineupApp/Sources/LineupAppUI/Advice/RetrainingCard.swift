@@ -3,7 +3,8 @@ import SwiftUI
 
 /// One recommended retraining on a card: his name and age, what to learn, what it covers, his familiarity now, his
 /// reasons with a green plus (how long it takes among them), his cautions, the evidence note, and the buttons to accept it or turn
-/// it down beside the words, or under them when the card is narrow.
+/// it down at the card's top corner, or under the words when the card is too narrow for both. The card's width decides
+/// which, never the length of its sentences, so every card on the screen has its buttons in the same place.
 struct RetrainingCard: View {
     let card: RecommendationCard
     let accept: () -> Void
@@ -12,8 +13,11 @@ struct RetrainingCard: View {
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .top, spacing: Theme.Spacing.xl) {
+                // The words ask for a set width and take what is left, wrapping: a long sentence does not push the
+                // buttons under them.
                 details
-                Spacer(minLength: 0)
+                    .frame(minWidth: Theme.Training.cardWordsMinimumWidth, idealWidth: Theme.Training.cardWordsMinimumWidth,
+                           maxWidth: .infinity, alignment: .leading)
                 buttons
             }
             VStack(alignment: .leading, spacing: Theme.Spacing.l) {

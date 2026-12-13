@@ -133,7 +133,8 @@ private struct IndividualTrainingName: View {
 }
 
 /// One hidden player: his name and slot, what is set and since when, and the two buttons, at the end of the row or
-/// under the rest when narrow.
+/// under the rest when narrow. The row's width decides which, not the length of what is set, so every row has its
+/// buttons in the same place; a long setting wraps.
 private struct IndividualTrainingHiddenRowView: View {
     let row: IndividualTrainingHiddenRow
     let changeFocus: () -> Void
@@ -157,7 +158,12 @@ private struct IndividualTrainingHiddenRowView: View {
                             .foregroundStyle(Theme.Colour.mutedInk)
                     }
                 }
+                .frame(minWidth: Theme.Training.individualHiddenSettingsWidth,
+                       idealWidth: Theme.Training.individualHiddenSettingsWidth, maxWidth: .infinity, alignment: .leading)
             }
+            // The words take the room before the buttons ahead of the gap between them, so they wrap no sooner than
+            // they must.
+            .layoutPriority(1)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(row.spokenText)
         } trailing: {

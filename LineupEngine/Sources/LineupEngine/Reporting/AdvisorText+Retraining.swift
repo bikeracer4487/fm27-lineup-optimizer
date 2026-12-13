@@ -32,7 +32,8 @@ extension AdvisorText {
         return lines
     }
 
-    /// The cautions a retraining may carry, as Training's recommendations word them.
+    /// The cautions a retraining may carry, as Training's recommendations word them. The first is said once over the
+    /// list of suggestions, since it is true of every estimate; the others on the suggestion they apply to.
     public static let retrainingTimingsCaution = "Timings are estimates from earlier versions of the game; none is published for FM27"
     public static let mayNeverBeNatural = "He may never become natural there"
     public static let lowVersatilityCaution = "Low Versatility: this may take 18 months or more"

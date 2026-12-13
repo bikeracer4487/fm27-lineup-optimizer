@@ -643,6 +643,8 @@ public enum Theme {
         public static let nameWidth: CGFloat = 250
         /// The most lines a name wraps to.
         public static let nameLines = 2
+        /// The least a recommendation card's words keep beside its buttons; on a narrower card the buttons go under.
+        public static let cardWordsMinimumWidth: CGFloat = 380
         /// The track from 1 to 20: its bar, the marks for where he started and where he is now, and the solid line.
         public static let trackWidth: CGFloat = 300
         public static let trackHeight: CGFloat = 8
@@ -675,6 +677,9 @@ public enum Theme {
         /// The tab's parts are no wider than its six columns and the gaps between them.
         public static let individualMaximumWidth: CGFloat = individualNameWidth + individualSlotWidth + individualFocusWidth
             + 2 * individualRoleWidth + individualSetWidth + 5 * individualColumnGap
+        /// What a hidden player's settings ask for beside his two buttons; they take what is left and wrap. A narrower
+        /// row puts the buttons under.
+        public static let individualHiddenSettingsWidth: CGFloat = 300
         /// A setting's label before it in a narrow window, room for the longest: "Out of Possession role".
         public static let individualLabelWidth: CGFloat = 160
     }

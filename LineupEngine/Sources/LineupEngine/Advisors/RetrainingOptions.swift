@@ -59,8 +59,8 @@ public struct RetrainingSuggestion: Equatable, Sendable {
     public var benefit: Double { firstElevenGain + secondElevenGain }
     /// The estimate of how long he takes to be solid there (`Training.estimatedWeeks`); nil where it gives none.
     public let weeks: Int?
-    /// What to bear in mind: the benefit is counted as a natural, which a player rated low there may never be; the
-    /// timings are older games'; a player of low Versatility learns slowly.
+    /// What to bear in mind: the benefit is counted as a natural, which a player rated low there may never be; a
+    /// player of low Versatility learns slowly.
     public let cautions: [String]
 }
 
@@ -242,8 +242,9 @@ public enum RetrainingOptions {
                 guard first + second > gainNoise else { continue }
                 let weeks = (try? Training.estimatedWeeks(for: player, learning: position, from: rated, parameters: parameters))
                     .flatMap { $0 }.flatMap { $0 > 0 ? $0 : nil }
+                // That the timings are older games' is true of every estimate, so it is said once over the list
+                // (`AdvisorText.retrainingTimingsCaution`), not among each suggestion's cautions.
                 var cautions: [String] = []
-                if weeks != nil { cautions.append(AdvisorText.retrainingTimingsCaution) }
                 if rated < parameters.outOfPositionBelow.value { cautions.append(AdvisorText.mayNeverBeNatural) }
                 if let versatility = player.attributes[.versatility],
                    versatility < parameters.learnabilityRules.value.lowVersatilityBelow {

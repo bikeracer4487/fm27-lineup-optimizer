@@ -21,6 +21,9 @@ public struct RecommendationCard: Identifiable, Equatable, Sendable {
     public let cautions: [String]
     /// The evidence note in brackets: "(FM26-era numbers)"; nil for FM27 evidence.
     public let noteText: String?
+    /// Whether one of his reasons is an estimate of the weeks it takes: the list then carries the engine's caution
+    /// about the timings once, over the cards.
+    public let hasTimingEstimate: Bool
 
     /// The card as said to assistive technology.
     public var spokenText: String {
@@ -44,6 +47,7 @@ public struct RecommendationCard: Identifiable, Equatable, Sendable {
         cautions = suggestion.cautions
         spokenNote = nil
         noteText = nil
+        hasTimingEstimate = suggestion.weeks != nil
     }
 
     init(_ recommendation: RetrainingRecommendation) {
@@ -57,6 +61,8 @@ public struct RecommendationCard: Identifiable, Equatable, Sendable {
         cautions = recommendation.cautions
         spokenNote = AdvisorText.note(for: recommendation.basis)
         noteText = spokenNote.map { "(\($0))" }
+        // A recommendation for cover carries the caution among its own.
+        hasTimingEstimate = false
     }
 }
 
@@ -177,6 +183,16 @@ public enum TrainingPart: Identifiable, Equatable, Sendable {
     }
 
     /// The muted line the part shows in place of rows when it has none; nil when it has some.
+    /// A line under the heading that is true of every row: for the recommendations with an estimate of the weeks, the
+    /// engine's caution that the timings are older games'.
+    public var noteText: String? {
+        switch self {
+        case .recommended(let cards, _):
+            cards.contains(where: \.hasTimingEstimate) ? AdvisorText.retrainingTimingsCaution : nil
+        case .underWay, .recruit, .everyPlayer, .turnedDown: nil
+        }
+    }
+
     public var emptyText: String? {
         switch self {
         case .recommended(_, let emptyText): emptyText

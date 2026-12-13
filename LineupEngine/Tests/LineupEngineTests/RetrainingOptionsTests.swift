@@ -152,7 +152,9 @@ import Testing
         let best = try #require(try report(players).top.first)
         // Rated 1 there: the benefit is counted as a natural, which he may never be.
         #expect(best.cautions.contains("He may never become natural there"))
-        #expect(best.cautions.contains("Timings are estimates from earlier versions of the game; none is published for FM27"))
+        // What is true of every estimate is said once over the list, not on every card (the owner, 13 December 2026).
+        #expect(best.weeks != nil)
+        #expect(!best.cautions.contains(AdvisorText.retrainingTimingsCaution))
         #expect(!best.cautions.contains { $0.hasPrefix("Low Versatility") })
         var stiff = players
         stiff[stiff.count - 1].attributes[.versatility] = 1

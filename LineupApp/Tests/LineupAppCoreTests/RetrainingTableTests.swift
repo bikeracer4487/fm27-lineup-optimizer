@@ -184,6 +184,22 @@ import LineupEngine
         #expect(cards.contains { !$0.cautions.isEmpty })
     }
 
+    @Test func theTimingsCautionIsSaidOnceOverTheCardsAndOnNone() throws {
+        let t = try TestModel()
+        let model = try squad(t)
+        let part = model.trainingParts[0]
+        guard case .recommended(let cards, _) = part else {
+            Issue.record("the first part is not the recommendations")
+            return
+        }
+        #expect(cards.contains { $0.hasTimingEstimate })
+        #expect(part.noteText == AdvisorText.retrainingTimingsCaution)
+        #expect(!cards.contains { $0.cautions.contains(AdvisorText.retrainingTimingsCaution) })
+        // With no card that carries an estimate there is nothing to caution, and the other parts have no note.
+        #expect(TrainingPart.recommended([], emptyText: TrainingPresentation.nothingToRecommend).noteText == nil)
+        #expect(model.trainingParts.dropFirst().allSatisfy { $0.noteText == nil })
+    }
+
     @Test func aPositionHeIsNaturalAtOrMayNotTrainAtCannotBeChosen() throws {
         let t = try TestModel()
         let model = try squad(t)

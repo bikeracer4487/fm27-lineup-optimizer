@@ -34,9 +34,15 @@ struct FixtureStrip: View {
         HStack(alignment: .top, spacing: Theme.Match.noteGap) {
             ForEach(Array(cells.enumerated()), id: \.element.id) { index, cell in
                 Button { choose(cell.id) } label: {
-                    FixtureNote(cell: cell, isChosen: cell.id == chosen, tilt: NoteTilt.degrees(at: index))
-                        .frame(minWidth: Theme.Match.noteMinimumWidth,
-                               maxWidth: fillsWidth ? Theme.Match.noteMaximumWidth : Theme.Match.noteMinimumWidth)
+                    let note = FixtureNote(cell: cell, isChosen: cell.id == chosen, tilt: NoteTilt.degrees(at: index))
+                    if fillsWidth {
+                        note.frame(minWidth: Theme.Match.noteMinimumWidth, maxWidth: Theme.Match.noteMaximumWidth)
+                    } else {
+                        // A set width, not a least and a most: the scrolling row is measured with no width offered,
+                        // and a note with a least and a most then gives the height of its words on one line each, so a
+                        // name on two lines pushed "Confirmed" off the foot of the note.
+                        note.frame(width: Theme.Match.noteMinimumWidth)
+                    }
                 }
                 .buttonStyle(.plain)
                 .help(cell.id == chosen ? "The match shown" : "Show this match")

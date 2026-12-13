@@ -102,6 +102,9 @@ private struct TrainingPartView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
             BoardHeading(part.heading, size: Theme.TypeSize.boardTitle)
+            if let note = part.noteText {
+                CautionLine(note)
+            }
             if let empty = part.emptyText {
                 Text(empty)
                     .font(Theme.Typeface.text(Theme.TypeSize.body))
