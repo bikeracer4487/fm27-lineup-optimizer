@@ -102,6 +102,8 @@ public struct SampleDataError: Error, Equatable, CustomStringConvertible {
 }
 
 public enum SampleData {
+    /// The first-team player the sample makes solid at defensive midfield (15, from the capture's 10).
+    static let coverAtDefensiveMidfieldName = "Scott Pollock"
     /// The date the sample squads were exported, used as today and as the import date.
     static let date = Day(year: 2026, month: 11, day: 13)!
     /// The captures come from a team grid with no club column, so the club is named.
@@ -1777,6 +1779,17 @@ public enum SampleData {
             settings.clubName = clubName
             model.update(settings)
         }
+        // Cover at defensive midfield, so the Loans tab has players to loan: Scott Pollock, 10 there in the capture, is
+        // given 15. Solid cover starts at 15 again since 12 December 2026, and without him both defensive midfield
+        // slots are thin and the two young players the sample loans out are held there as cover.
+        guard var firstTeam = model.squad.book.current[.firstTeam],
+              let pollock = firstTeam.firstIndex(where: { $0.name == coverAtDefensiveMidfieldName }) else {
+            throw SampleDataError(description: "The sample has no player called \(coverAtDefensiveMidfieldName) to cover defensive midfield.")
+        }
+        firstTeam[pollock].familiarity[.defensiveMidfielder] = 15
+        _ = model.squad.book.apply(ImportResult(grid: "sample", players: firstTeam, warnings: [],
+                                                money: model.squad.book.money ?? .weeklyPounds), to: .firstTeam)
+        model.save(.squad)
 
         // The fixtures come before the tactic, so the fixtures are planned only once there is a tactic to plan them with.
         for fixture in try decode([SampleFixture].self, "plans/sample-fixtures-with-competitions.json") {

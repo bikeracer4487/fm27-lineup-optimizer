@@ -66,7 +66,9 @@ import LineupEngine
         let legacy = Data(#"{"version": 1, "value": {"players": {}}}"#.utf8)
         try legacy.write(to: t.directory.appendingPathComponent("offers.json"))
         let before = try files(in: t.directory)
-        let player = try #require(t.model.players.first).id
+        // An injured player: a mark favours a player in the less important fixtures, so it can change the plan, which
+        // is saved with the fixtures; a player who cannot be picked changes none.
+        let player = try #require(t.model.players.first { $0.isInjured }).id
         t.model.setMark(.toSell, for: player)
         let after = try files(in: t.directory)
         #expect(after["marks.json"] != before["marks.json"])

@@ -387,7 +387,7 @@ import LineupEngine
         #expect(carroll.countsAsCover && carroll.alsoNeeded == nil)
         let humphries = try #require(centre.options.first { $0.name == "Evan Humphries" })
         #expect(humphries.squadText == "First team")
-        #expect(humphries.ratingText == "103.0")
+        #expect(humphries.ratingText == "101.4")
         #expect(humphries.familiarityText == "14 / 14")
         #expect(humphries.alsoNeeded == "Also needed at left back")
         #expect(humphries.unavailable == nil)
