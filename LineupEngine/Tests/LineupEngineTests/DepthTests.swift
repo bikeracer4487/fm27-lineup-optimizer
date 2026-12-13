@@ -68,14 +68,14 @@ import Testing
         }
     }
 
-    @Test func solidStartsAtTenAndAnOptionShortOfItIsNoCover() throws {
+    @Test func solidStartsAtFifteenAndAnOptionShortOfItIsNoCover() throws {
         let second = named(.AM_C, "second")
-        let ten = try depth(try shipped(squad { if $0.name == second { $0.familiarity[.attackingMidCentral] = 10 } }), .AM_C)
-        #expect(ten.options.first { $0.name == second }?.isSolid == true && ten.cover == 2)
-        let nine = try depth(try shipped(squad { if $0.name == second { $0.familiarity[.attackingMidCentral] = 9 } }), .AM_C)
-        let option = try #require(nine.options.first { $0.name == second })
+        let fifteen = try depth(try shipped(squad { if $0.name == second { $0.familiarity[.attackingMidCentral] = 15 } }), .AM_C)
+        #expect(fifteen.options.first { $0.name == second }?.isSolid == true && fifteen.cover == 2)
+        let fourteen = try depth(try shipped(squad { if $0.name == second { $0.familiarity[.attackingMidCentral] = 14 } }), .AM_C)
+        let option = try #require(fourteen.options.first { $0.name == second })
         #expect(!option.isSolid && !option.countsAsCover && !option.isBelowCoverShare)
-        #expect(nine.cover == 1 && nine.isThin)
+        #expect(fourteen.cover == 1 && fourteen.isThin)
     }
 
     @Test func aWholeSquadOfOptionsAddsNoCover() throws {

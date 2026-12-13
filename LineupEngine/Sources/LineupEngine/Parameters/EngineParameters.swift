@@ -818,7 +818,8 @@ public struct EngineParameters: Sendable {
         let retrainingLinesSource = "docs/superpowers/specs/2026-12-02-fm27-retraining-by-choice-design.md section 5: the owner "
             + "chooses who learns a position and asked that Match Selection follow it; the lines carried over from FM26 (10, "
             + "15 and 18) dated from when a rating under 10 was unplayable, and FM27 Match Lab's Studies 35 and 38 found any "
-            + "rating playable at a cost of at most 0.75 attribute points. This design's call of 2 December 2026, the owner's to change"
+            + "rating playable at a cost of at most 0.75 attribute points (1.28 by Study 47, 12 December 2026). This design's call of "
+            + "2 December 2026, the owner's to change"
         let sharpnessNeedSource = "docs/Research/match-sharpness.md"
         func steps(_ pairs: [(Int, Double)]) -> [ConsecutiveStartStep] { pairs.map { ConsecutiveStartStep(starts: $0.0, factor: $0.1) } }
         return EngineParameters(
@@ -1081,13 +1082,14 @@ public struct EngineParameters: Sendable {
                 source: "an adjustment that costs a player less than one rating point is not given as the reason he was left out"),
             depthCoverFamiliarity: Parameter(
                 1, .fm27Measured,
-                source: "FM27 Match Lab, Studies 35 and 38: any outfield player covers any outfield slot for 0.75 attribute points or less "
-                    + "(a position rating of 5 and one of 1 cost the same), so no rating is too low to be an option; the owner's choice of "
-                    + "2 December 2026"),
+                source: "FM27 Match Lab, Study 47: any outfield player covers any outfield slot for 1.28 attribute points or less "
+                    + "(a position rating of 5 costs 1.24 and one of 1 costs 1.28), so no rating is too low to be an option; the owner's "
+                    + "choice of 2 December 2026, made on Studies 35 and 38 (0.75 or less) and kept"),
             depthSolidFamiliarity: Parameter(
-                10, .fm27Measured,
-                source: "FM27 Match Lab, Studies 35 and 38: a position rating of 10 costs 0.5 attribute points and one of 15 costs 0.25, so 15 "
-                    + "was stricter than the game; the owner's choice of 2 December 2026"),
+                15, .fm27Measured,
+                source: "FM27 Match Lab, Study 47: a position rating of 15 costs 0.30 attribute points and one of 10 costs 1.04, nearly a "
+                    + "stranger's 1.28, so 10 (the line from 2 December 2026, when Studies 35 and 38 put 10 at 0.5) was laxer than the "
+                    + "game; the owner's choice of 12 December 2026"),
             depthThinBelow: Parameter(2, .derived, source: "design spec 8.7's starting rule: fewer than two is thin"),
             depthCoverShare: Parameter(
                 0.80, .carriedOverFM26,
