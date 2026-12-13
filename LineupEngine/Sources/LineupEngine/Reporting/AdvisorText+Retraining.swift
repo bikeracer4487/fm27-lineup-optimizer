@@ -13,20 +13,8 @@ extension AdvisorText {
     /// of how long he would take, when there is one.
     public static func retrainingReasons(_ suggestion: RetrainingSuggestion) -> [String] {
         let position = PositionText.plain(suggestion.choice.position)
-        func figure(_ gain: Double) -> String { String(format: "%.1f", abs(gain)) }
-        func shows(_ gain: Double) -> Bool { figure(gain) != "0.0" }
-        let first = suggestion.firstElevenGain, second = suggestion.secondElevenGain
-        func verb(_ gain: Double) -> String { gain > 0 ? "lift" : "lower" }
-        let effect: String
-        switch (shows(first), shows(second)) {
-        case (true, true):
-            // The second eleven's verb is written only when it differs from the first's.
-            let again = verb(second) == verb(first) ? "" : "\(verb(second)) "
-            effect = "\(verb(first)) the first eleven's ratings by \(figure(first)) in all and \(again)the second eleven's by \(figure(second))"
-        case (true, false): effect = "\(verb(first)) the first eleven's ratings by \(figure(first)) in all"
-        case (false, true): effect = "\(verb(second)) the second eleven's ratings by \(figure(second)) in all"
-        case (false, false): effect = "lift the two elevens' ratings a little"
-        }
+        let effect = gainEffect(first: suggestion.firstElevenGain, second: suggestion.secondElevenGain)
+            ?? "lift the two elevens' ratings a little"
         // With a retraining under way counted as finished, the gains are what he adds on top of it.
         let lead = suggestion.countsUnderWay ? "With the retrainings under way finished, as a natural" : "As a natural"
         var lines = ["\(lead) at \(position) he would \(effect)"]
@@ -45,6 +33,71 @@ extension AdvisorText {
     /// Whose pace a measured figure of weeks is: "at the pace of 6 of your retrainings of players of 20 or under".
     public static func measuredPace(count: Int, band: AgeBand, after: Int?) -> String {
         "at the pace of \(count) of your retrainings of players of \(name(band, after: after))"
+    }
+
+    /// What a player natural at a position would do to the two elevens' total ratings: "lift the first eleven's ratings
+    /// by 0.7 in all and the second eleven's by 3.1"; nil when neither figure shows.
+    static func gainEffect(first: Double, second: Double) -> String? {
+        func figure(_ gain: Double) -> String { String(format: "%.1f", abs(gain)) }
+        func shows(_ gain: Double) -> Bool { figure(gain) != "0.0" }
+        func verb(_ gain: Double) -> String { gain > 0 ? "lift" : "lower" }
+        switch (shows(first), shows(second)) {
+        case (true, true):
+            // The second eleven's verb is written only when it differs from the first's.
+            let again = verb(second) == verb(first) ? "" : "\(verb(second)) "
+            return "\(verb(first)) the first eleven's ratings by \(figure(first)) in all and \(again)the second eleven's by \(figure(second))"
+        case (true, false): return "\(verb(first)) the first eleven's ratings by \(figure(first)) in all"
+        case (false, true): return "\(verb(second)) the second eleven's ratings by \(figure(second)) in all"
+        case (false, false): return nil
+        }
+    }
+
+    /// A retraining under way in three lines: whether to go on (nil when it has reached solid and still adds), what he
+    /// would add as a natural, and where he stands today. `isCaution` when the verdict is to consider stopping.
+    public static func underWayLines(_ row: RetrainingUnderWay) -> (verdict: String?, isCaution: Bool, worth: String, today: String) {
+        let place = PositionText.plain(row.choice.position)
+        func weeks(_ n: Int) -> String { "\(n) \(n == 1 ? "week" : "weeks")" }
+        func figure(_ value: Double) -> String { String(format: "%.1f", value) }
+
+        let verdict: String?
+        switch row.verdict {
+        case nil: verdict = nil
+        case .keepGoing?:
+            switch (row.weeksLeft, row.weeksBasis) {
+            case (let left?, .ownPace?): verdict = "Keep going: about \(weeks(left)) to solid at his pace."
+            case (let left?, .measured(let count, let band, let after)?):
+                verdict = "Keep going: about \(weeks(left)) to solid, \(measuredPace(count: count, band: band, after: after))."
+            case (let left?, .estimate?):
+                verdict = "Keep going: about \(weeks(left)) to solid, by the estimate from earlier versions of the game."
+            case (_, _): verdict = "Keep going."
+            }
+        case .nothingToGain?:
+            verdict = "Consider stopping: as a natural at \(place) he would lift neither eleven."
+        case .overtaken(let by, let gap, let nearer)?:
+            let off = nearer > 0 ? "is \(weeks(nearer)) nearer to solid" : "is no further from solid"
+            verdict = "Consider stopping: \(by), also learning \(place), would rate \(figure(gap)) higher there as a natural and \(off)."
+        case .stalled?:
+            verdict = "Consider stopping: his rating there has not moved; check in the game that he is training there."
+        }
+        let isCaution: Bool
+        switch row.verdict {
+        case .nothingToGain?, .overtaken?, .stalled?: isCaution = true
+        case .keepGoing?, nil: isCaution = false
+        }
+
+        let lead = row.countsOthers ? "With the other retrainings under way finished, as a natural" : "As a natural"
+        let worth = gainEffect(first: row.firstElevenGain, second: row.secondElevenGain)
+            .map { "\(lead) at \(place) he would \($0)" } ?? "\(lead) at \(place) he would add nothing to either eleven"
+
+        let standing: String
+        switch row.placeToday {
+        case .first: standing = "first choice there"
+        case .second: standing = "second choice there"
+        case .neither: standing = "in neither eleven there"
+        }
+        let today = "Today he rates \(figure(row.ratingNow)) at \(place) (familiarity \(row.familiarity)), \(standing); "
+            + "as a natural he would rate \(figure(row.ratingIfNatural))."
+        return (verdict, isCaution, worth, today)
     }
 
     /// A player already learning the position a suggestion is for: which of the two would rate higher there as a
