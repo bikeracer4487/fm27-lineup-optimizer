@@ -165,7 +165,10 @@ public enum NotConsideredReason: Equatable, Sendable {
     case tooOld(consideredToAge: Int)
     /// His current ability has reached his potential: a loan cannot grow him, at any age.
     case atPotential
-    case firstChoice(SlotID), neededAsCover(SlotID), gettingMatches
+    case firstChoice(SlotID), neededAsCover(SlotID)
+    /// Second choice at a slot where cover is thin, though he does not count as cover there himself.
+    case nextWhereThin(SlotID)
+    case gettingMatches
     /// On a youth contract and younger than the age given, from which one can be loaned out (`Removal.youthContractLoanBar`).
     case youthContract(loanFromAge: Int)
     /// Player Removal advises moving him on.
@@ -269,7 +272,7 @@ public enum LoanOut {
     /// Where a player of the club's own, here and not on loan, stands. Throws `RatingError.missingAttribute` for a
     /// considered player without Professionalism.
     public static func placement(for player: Player, prospect: LoanOutProspect, gettingMatches: Bool,
-                                 firstChoiceAt: SlotID?, neededAt: SlotID?, inputs: LoanOutInputs, asOf: Day, rules: LoanOutRules,
+                                 firstChoiceAt: SlotID?, neededAt: SlotID?, nextWhereThin: SlotID? = nil, inputs: LoanOutInputs, asOf: Day, rules: LoanOutRules,
                                  renewAtMonthsOrFewer: Int) throws -> LoanOutPlacement {
         if player.age > rules.considerToAge.value {
             return .notConsidered(.tooOld(consideredToAge: rules.considerToAge.value))
@@ -279,6 +282,7 @@ public enum LoanOut {
         }
         if let firstChoiceAt { return .notConsidered(.firstChoice(firstChoiceAt)) }
         if let neededAt { return .notConsidered(.neededAsCover(neededAt)) }
+        if let nextWhereThin { return .notConsidered(.nextWhereThin(nextWhereThin)) }
         if gettingMatches { return .notConsidered(.gettingMatches) }
         if player.currentAbility >= player.potentialAbility { return .notConsidered(.atPotential) }
         guard let professionalism = player.attributes[.professionalism] else {
@@ -556,9 +560,7 @@ public enum LoanOut {
     /// Whether he is home-grown at the club: `rule.seasons` whole years there before `rule.beforeAge`, from FMRTE's
     /// join date (month/day/year) and his age today; unknown when the date is missing or does not read.
     public static func homeGrown(joined: String?, age: Int, asOf: Day, rule: HomeGrownRule) -> HomeGrownReading {
-        let fields = (joined ?? "").trimmingCharacters(in: .whitespaces).split(separator: "/").map { Int($0) }
-        guard fields.count == 3, let month = fields[0], let day = fields[1], let year = fields[2],
-              let date = Day(year: year, month: month, day: day), date <= asOf else { return .unknown }
+        guard let date = Day(fmrteDate: joined), date <= asOf else { return .unknown }
         var years = 0
         while date.adding(months: 12 * (years + 1)) <= asOf { years += 1 }
         let before = max(0, years - max(0, age - rule.beforeAge))

@@ -168,7 +168,7 @@ import Testing
         }
         #expect(play(.firstChoice) == "He is first choice here.")
         #expect(play(.startedEnough) == "He is getting his matches here.")
-        #expect(play(.solidSecondChoice) == "He is second choice here, and too few matches are confirmed to count his starts.")
+        #expect(play(.solidSecondChoice) == "He is second choice here, and too few matches he could play in are confirmed to count his starts.")
         #expect(why(.loanForMatches)
                 == "He is worth developing and is not getting matches here: a loan gives him matches. See Loans for where and on what terms.")
     }
@@ -182,13 +182,13 @@ import Testing
         // Too few matches confirmed: his starts were not counted.
         #expect(why(.develop, .youthContract, .tooFewConfirmed)
                 == "He has no solid place in the first or second eleven, and is too young to be loaned out on a "
-                    + "youth contract. Too few matches are confirmed to count his starts.")
+                    + "youth contract. Too few matches he could play in are confirmed to count his starts.")
         #expect(why(.develop, .shortContract, .tooFewConfirmed)
                 == "He has no solid place in the first or second eleven: renew his contract before a loan. "
-                    + "Too few matches are confirmed to count his starts.")
+                    + "Too few matches he could play in are confirmed to count his starts.")
         #expect(why(.loanForMatches, nil, .tooFewConfirmed)
                 == "He is worth developing and has no solid place in the first or second eleven: a loan gives him "
-                    + "matches. Too few matches are confirmed to count his starts. See Loans for where and on what terms.")
+                    + "matches. Too few matches he could play in are confirmed to count his starts. See Loans for where and on what terms.")
         // Counted, and he started too few: today's sentences.
         #expect(why(.develop, .youthContract, .startedTooFew)
                 == "He is not getting matches here, and is too young to be loaned out on a youth contract.")
@@ -230,7 +230,7 @@ import Testing
         let cases: [(MatchesHereBasis, String)] = [
             (.firstChoice, "He is first choice here."),
             (.startedEnough, "He is getting his matches here."),
-            (.solidSecondChoice, "He is second choice here, and too few matches are confirmed to count his starts."),
+            (.solidSecondChoice, "He is second choice here, and too few matches he could play in are confirmed to count his starts."),
         ]
         for (basis, sentence) in cases {
             // Worth developing, or with no level: as before.
@@ -566,11 +566,14 @@ import Testing
     @Test func matchesHereCountedOrNot() {
         #expect(AdvisorText.matchesHere(MatchesHere(starts: 1, matches: 9, basis: .startedTooFew))
                 == "He has started 1 of the last 9 matches here.")
+        // Some left out: he was injured or not yet at the club.
+        #expect(AdvisorText.matchesHere(MatchesHere(starts: 1, matches: 6, missed: 3, basis: .startedTooFew))
+                == "He has started 1 of the last 6 matches here he could play in.")
         #expect(AdvisorText.matchesHere(MatchesHere(starts: 0, matches: 3, basis: .solidSecondChoice))
-                == "Too few matches are confirmed to count his starts.")
+                == "Too few matches he could play in are confirmed to count his starts.")
         // A first choice is counted whatever is confirmed; with nothing confirmed there is nothing to count.
         #expect(AdvisorText.matchesHere(MatchesHere(starts: 0, matches: 0, basis: .firstChoice))
-                == "Too few matches are confirmed to count his starts.")
+                == "Too few matches he could play in are confirmed to count his starts.")
     }
 
     // MARK: A young player's lines
@@ -660,8 +663,8 @@ import Testing
         }
         // The why still says the starts were not counted, once.
         let solid = AdvisorText.youngLines(young(.play, .solidSecondChoice), names: names)
-        #expect(solid.last == "He is second choice here, and too few matches are confirmed to count his starts.")
-        #expect(solid.filter { $0.contains("too few matches are confirmed") || $0.contains("Too few matches") }.count == 1)
+        #expect(solid.last == "He is second choice here, and too few matches he could play in are confirmed to count his starts.")
+        #expect(solid.filter { $0.contains("too few matches he could play in are confirmed") || $0.contains("Too few matches") }.count == 1)
     }
 
     @Test func aYoungPlayersLinesLeaveOutAStandingHeHasNot() throws {

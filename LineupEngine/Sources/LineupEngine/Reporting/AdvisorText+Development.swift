@@ -225,11 +225,13 @@ extension AdvisorText {
         return "\(his) is below \(rivalAbility(rival))."
     }
 
-    /// "He has started 1 of the last 9 matches here."; when they are not counted, or none is confirmed, that too few are.
+    /// "He has started 1 of the last 9 matches here.", with "he could play in" when some were left out because he was
+    /// injured or not yet at the club; when they are not counted, or none is confirmed, that too few are.
     public static func matchesHere(_ matches: MatchesHere) -> String {
         guard matches.isCounted, matches.matches > 0 else { return tooFewToCount }
         return "He has started \(matches.starts) of the last \(matches.matches) "
-            + "\(matches.matches == 1 ? "match" : "matches") here."
+            + "\(matches.matches == 1 ? "match" : "matches") here"
+            + (matches.missed > 0 ? " he could play in." : ".")
     }
 
     /// The lines that show a young player's outlook and advice, in order: how his reach was worked out, where he stands
@@ -291,7 +293,7 @@ extension AdvisorText {
     /// For a player not worth developing whom the Loans advice would loan out.
     public static let loanForValueLine = "A loan could raise his value: see Loans."
 
-    private static let tooFewToCount = "Too few matches are confirmed to count his starts."
+    private static let tooFewToCount = "Too few matches he could play in are confirmed to count his starts."
 
     /// His starts were not counted: too few matches confirmed, and no solid place to decide it for him.
     private static func startsNotCounted(_ basis: MatchesHereBasis?) -> Bool {
@@ -309,7 +311,7 @@ extension AdvisorText {
         case .firstChoice?: reason = "He is first choice here."
         case .startedEnough?: reason = "He is getting his matches here."
         case .solidSecondChoice?:
-            reason = "He is second choice here, and too few matches are confirmed to count his starts."
+            reason = "He is second choice here, and too few matches he could play in are confirmed to count his starts."
         // Player Removal keeps a player to play only on the three above; an advice built otherwise is said plainly.
         case .startedTooFew?, .tooFewConfirmed?, nil: return "Nothing here says he should go"
         }

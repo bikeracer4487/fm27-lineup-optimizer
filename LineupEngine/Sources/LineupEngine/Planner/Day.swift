@@ -14,6 +14,13 @@ public struct Day: Hashable, Comparable, Codable, Sendable {
         self.epochDays = Day.daysFromCivil(year: year, month: month, day: day)
     }
 
+    /// A date as FMRTE writes it, month/day/year ("8/23/2031"); nil when it is missing or does not read.
+    init?(fmrteDate text: String?) {
+        let fields = (text ?? "").trimmingCharacters(in: .whitespaces).split(separator: "/").map { Int($0) }
+        guard fields.count == 3, let month = fields[0], let day = fields[1], let year = fields[2] else { return nil }
+        self.init(year: year, month: month, day: day)
+    }
+
     /// Accepts exactly `YYYY-MM-DD`; nil otherwise.
     public init?(iso: String) {
         let bytes = Array(iso.utf8)

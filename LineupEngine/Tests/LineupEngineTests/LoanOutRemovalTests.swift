@@ -12,11 +12,12 @@ import Testing
 
     func report(_ players: [Player], entries: [PlayerID: LoanOutEntry] = [:],
                 clubLeague: String? = "Sky Bet League One", history: StartHistory = StartHistory([]),
-                growth: GrowthContext = .unknown) throws -> RemovalReport {
+                readings: [PlayerID: [FitnessReading]] = [:], squad: [Player]? = nil,
+                parameters: EngineParameters? = nil, growth: GrowthContext = .unknown) throws -> RemovalReport {
         let loans = LoanOutInputs(entries: entries, leagues: try LoanLeagueCatalog.bundled(), clubLeague: clubLeague)
-        return try Removal.report(tactic: tactic, players: try PlannerFixture.squad() + players, ownClub: "Oxford City",
-                                  money: .weeklyPounds, history: history, asOf: asOf, retraining: [],
-                                  catalog: catalog, profile: profile, parameters: parameters, loans: loans,
+        return try Removal.report(tactic: tactic, players: try squad ?? PlannerFixture.squad() + players, ownClub: "Oxford City",
+                                  money: .weeklyPounds, history: history, readings: readings, asOf: asOf, retraining: [],
+                                  catalog: catalog, profile: profile, parameters: parameters ?? self.parameters, loans: loans,
                                   growth: growth)
     }
 
@@ -159,6 +160,108 @@ import Testing
         let older = young("Older", age: 26, ability: 120)
         let report = try report([older], history: history(startedBy: older.id))
         #expect(report.loanOut.notConsidered.first { $0.player == older.id }?.reason == .tooOld(consideredToAge: 25))
+    }
+
+    /// The lines Depth draws today, which list a player at a slot he is unfamiliar with, and growth with no ceiling
+    /// below potential.
+    var todaysLines: EngineParameters {
+        var q = EngineParameters.fm27
+        q.growthRules = parameters.growthRules
+        return q
+    }
+
+    /// A left winger's slot asks for attacking midfield left with the ball and left midfield without it: he is natural
+    /// in one and 9 in the other, so he is never cover there by Depth's rule.
+    func wideMan(age: Int, all: Int = 13) throws -> Player {
+        var lad = young("Lad", age: age, all: all, ability: 120)
+        let slot = try #require(try tactic.assignments(catalog: catalog).first { $0.slot == .AM_L })
+        try #require(slot.ipPosition != slot.oopPosition)
+        lad.familiarity = Dictionary(uniqueKeysWithValues: Position.allCases.map { ($0, 1) })
+        lad.familiarity[slot.oopPosition] = 20
+        lad.familiarity[slot.ipPosition] = 9
+        return lad
+    }
+
+    /// The fixture's squad without its second left winger, so only the first choice is cover there.
+    func squadThinOnTheLeft() throws -> [Player] {
+        try PlannerFixture.squad().filter { $0.id != PlannerFixture.id(.AM_L, "second") }
+    }
+
+    /// The owner's finding of 12 December 2026: his second choice at left midfield, 20 at left back and 9 at left
+    /// midfield, was offered a loan because he does not count as cover there, though cover there was thin for that very
+    /// reason. The next man at a thin slot stays, injured or not, whatever his age and purpose.
+    @Test func theNextManAtAThinSlotIsNotLoanedOut() throws {
+        for (age, injured) in [(19, false), (19, true), (24, false)] {
+            var lad = try wideMan(age: age)
+            lad.isInjured = injured
+            let report = try report([], squad: try squadThinOnTheLeft() + [lad], parameters: todaysLines)
+            let advice = try advice(lad.id, in: report)
+            try #require(advice.tier == .second(.AM_L))
+            #expect(advice.neededAt == nil, "he is not cover by Depth's rule")
+            #expect(report.loanOut.notConsidered.first { $0.player == lad.id }?.reason == .nextWhereThin(.AM_L),
+                    "\(age) \(injured)")
+            #expect(!report.loanOut.loanOut.map(\.player).contains(lad.id), "\(age) \(injured)")
+            // Player Removal says the same of one it has young players' advice for.
+            if age == 19 {
+                #expect(advice.action == .monitor && advice.watchReason == .neededForCover)
+            }
+        }
+    }
+
+    /// One too young to be loaned on a youth contract is kept for that reason, which comes first, in Player Removal too.
+    @Test func aYouthContractComesBeforeTheNextManAtAThinSlot() throws {
+        var lad = try wideMan(age: 16)
+        lad.contractType = .youth
+        let report = try report([], history: history(startedBy: PlayerID(key: "other")),
+                                squad: try squadThinOnTheLeft() + [lad], parameters: todaysLines)
+        let advice = try advice(lad.id, in: report)
+        try #require(advice.tier == .second(.AM_L))
+        #expect(report.loanOut.notConsidered.first { $0.player == lad.id }?.reason == .youthContract(loanFromAge: 17))
+        #expect(advice.action == .develop && advice.keepReason == .youthContract)
+    }
+
+    /// The same player where cover is enough without him is not held back by the rule.
+    @Test func whereCoverIsEnoughTheNextManCanStillBeLoaned() throws {
+        // A third man who covers the slot, rated below him.
+        let slot = try #require(try tactic.assignments(catalog: catalog).first { $0.slot == .AM_L })
+        let third = Player.fixture(name: "Third", age: 30, all: 12,
+                                   familiarity: [slot.ipPosition: 20, slot.oopPosition: 20])
+        let lad = try wideMan(age: 19, all: 14)
+        let report = try report([], squad: try squadThinOnTheLeft() + [lad, third], parameters: todaysLines)
+        try #require(try advice(lad.id, in: report).tier == .second(.AM_L))
+        #expect(report.loanOut.loanOut.map(\.player).contains(lad.id))
+    }
+
+    /// One too far below the first choice to be cover, whatever his familiarity, is not held back by it either.
+    @Test func aNextManBelowTheCoverShareCanStillBeLoaned() throws {
+        let lad = try wideMan(age: 19, all: 8)
+        // Nobody else is left to be the second left winger.
+        let seconds = Set(SlotID.allCases.map { PlannerFixture.id($0, "second") })
+        let others = try PlannerFixture.squad().filter { !seconds.contains($0.id) }
+        let report = try report([], squad: others + [lad], parameters: todaysLines)
+        let advice = try advice(lad.id, in: report)
+        guard case .second? = advice.tier else { Issue.record("not in the second eleven"); return }
+        #expect(report.loanOut.notConsidered.first { $0.player == lad.id } == nil)
+        #expect(report.loanOut.loanOut.map(\.player).contains(lad.id))
+    }
+
+    /// A second choice at a slot with cover enough, who does not play, can still be offered a loan; injured through
+    /// those matches, he is not judged on them.
+    @Test func aSecondChoiceWithCoverBehindHimIsJudgedOnTheMatchesHeCouldPlay() throws {
+        var lad = young("Lad", age: 19, all: 13, ability: 120)
+        lad.familiarity[.defenderLeft] = 20
+        // A third who covers the slot too, so nobody there is needed.
+        var third = young("Third", age: 30, all: 12)
+        third.familiarity[.defenderLeft] = 20
+        let players = [lad, third]
+        let benched = history(startedBy: PlayerID(key: "other"))
+        let fit = try report(players, history: benched)
+        try #require(fit.advice.first { $0.player == lad.id }?.tier == .second(.D_L))
+        #expect(fit.loanOut.loanOut.map(\.player).contains(lad.id))
+        let injured = FitnessReading(day: asOf.adding(days: -50), jadedness: 0, condition: 0.7, sharpness: 0.35,
+                                     isInjured: true, includes: [])
+        let hurt = try report(players, history: benched, readings: [lad.id: [injured]])
+        #expect(hurt.loanOut.notConsidered.first { $0.player == lad.id }?.reason == .gettingMatches)
     }
 
     @Test func theFirstElevenIsNotConsidered() throws {

@@ -80,6 +80,7 @@ import Testing
                 == "On a youth contract, which can be loaned out only from 17; he can be sold or released.")
         #expect(AdvisorText.loanNotConsidered(.firstChoice(.D_L)) == "First choice at left back.")
         #expect(AdvisorText.loanNotConsidered(.neededAsCover(.D_L)) == "Needed as cover at left back.")
+        #expect(AdvisorText.loanNotConsidered(.nextWhereThin(.M_L)) == "Next in line at left midfield, where cover is thin.")
         #expect(AdvisorText.loanNotConsidered(.gettingMatches) == "Getting his matches here.")
         #expect(AdvisorText.loanNotConsidered(.advisedToLeave) == "Player Removal advises moving him on.")
     }

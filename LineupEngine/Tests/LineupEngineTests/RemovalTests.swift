@@ -1583,7 +1583,7 @@ import Testing
         for age in [19, 16] {
             let (players, id) = try weakSecond(age: age, potential: 40)
             let sentences = ["He is getting his matches here.",
-                             "He is second choice here, and too few matches are confirmed to count his starts."]
+                             "He is second choice here, and too few matches he could play in are confirmed to count his starts."]
             for (history, sentence) in zip([sixMatches(starting: id, starts: 2), []], sentences) {
                 let a = try #require(try report(players, history: history).advice.first { $0.player == id })
                 try #require(a.outlook?.level == .markedlyLower && a.tier == .second(.D_L))
@@ -1716,7 +1716,7 @@ import Testing
         #expect(a.matchesHere == MatchesHere(starts: 0, matches: 0, basis: .solidSecondChoice))
         #expect(a.action == .play)
         #expect(AdvisorText.why(a.action, for: a)
-                == "He is second choice here, and too few matches are confirmed to count his starts.")
+                == "He is second choice here, and too few matches he could play in are confirmed to count his starts.")
         // The same second choice at a slot he is not solid at (familiarity 14) is a stand-in: not getting matches.
         let standIn = try advice(secondID, in: try squad(changing: secondID) { p in
             p.age = 19; p.potentialAbility = 100; p.monthsLeft = 24

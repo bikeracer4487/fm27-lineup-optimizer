@@ -605,6 +605,80 @@ import Testing
                                 history(starts: 2, of: 6, player: standIn)).isEnough)
     }
 
+    // MARK: Matches he could not play in
+
+    /// A reading `daysAgo` days before `day`.
+    func reading(_ daysAgo: Int, injured: Bool, includes: [FixtureID] = []) -> FitnessReading {
+        FitnessReading(day: day.adding(days: -daysAgo), jadedness: 0, condition: 1, sharpness: 1, isInjured: injured,
+                       includes: includes)
+    }
+
+    func matchesHere(_ player: Player, _ tiers: SquadTiers, _ history: StartHistory,
+                     readings: [FitnessReading]) throws -> MatchesHere {
+        try Development.matchesHere(for: player, assignments: assignments, tiers: tiers, history: history,
+                                    readings: readings, asOf: day, parameters: parameters)
+    }
+
+    /// A solid second choice injured throughout is not judged on matches he could not play in: his place decides.
+    @Test func matchesMissedInjuredAreNotCounted() throws {
+        let p = player("Injured", slots: [.D_L])
+        let t = tiers(second: [.D_L: p], ratings: [(p, .D_L, 50)])
+        let h = history(starts: 0, of: 8, player: p)
+        #expect(try matchesHere(p, t, h, readings: [reading(20, injured: true), reading(1, injured: true)])
+                == MatchesHere(starts: 0, matches: 0, missed: 8, basis: .solidSecondChoice))
+        // Fit throughout, or with no reading from before the matches, every match counts.
+        for readings in [[reading(20, injured: false)], []] {
+            #expect(try matchesHere(p, t, h, readings: readings)
+                    == MatchesHere(starts: 0, matches: 8, basis: .startedTooFew))
+        }
+    }
+
+    /// The last reading before each match decides. The matches are 1 to 8 days ago.
+    @Test func matchesSinceHeRecoveredAreCounted() throws {
+        let p = player("Back", slots: [.D_L])
+        let t = tiers(ratings: [(p, .D_L, 50)])
+        let h = history(starts: 2, of: 8, player: p)
+        // Injured until six days ago: the match that day was played before its reading, whose import included it.
+        let back = [reading(20, injured: true), reading(6, injured: false, includes: [FixtureID("m5")])]
+        let five = try matchesHere(p, t, h, readings: back)
+        #expect(five == MatchesHere(starts: 2, matches: 5, missed: 3, basis: .tooFewConfirmed))
+        // A reading that day from before the match counts the match: six, and two of six is enough.
+        let six = try matchesHere(p, t, h, readings: [reading(20, injured: true), reading(6, injured: false)])
+        #expect(six == MatchesHere(starts: 2, matches: 6, missed: 2, basis: .startedEnough))
+        // The order the readings are held in does not matter.
+        #expect(try matchesHere(p, t, h, readings: back.reversed()) == five)
+    }
+
+    /// A match he started is one he could play in, whatever the reading before it said.
+    @Test func aMatchHeStartedAlwaysCounts() throws {
+        let p = player("Started", slots: [.D_L])
+        let t = tiers(ratings: [(p, .D_L, 50)])
+        #expect(try matchesHere(p, t, history(starts: 2, of: 8, player: p), readings: [reading(20, injured: true)])
+                == MatchesHere(starts: 2, matches: 2, missed: 6, basis: .tooFewConfirmed))
+    }
+
+    /// Leaving matches out never turns enough into too few: a third of all of them is still enough.
+    @Test func aThirdOfEveryMatchIsEnoughWhateverHeMissed() throws {
+        let p = player("Starter", slots: [.D_L])
+        let t = tiers(ratings: [(p, .D_L, 50)])
+        #expect(try matchesHere(p, t, history(starts: 3, of: 8, player: p), readings: [reading(20, injured: true)])
+                == MatchesHere(starts: 3, matches: 8, basis: .startedEnough))
+    }
+
+    /// Matches from before he joined are left out; the day he joined counts. With no date, every match does.
+    @Test func matchesBeforeHeJoinedAreNotCounted() throws {
+        var p = player("Signing", slots: [.D_L])
+        let t = tiers(second: [.D_L: p], ratings: [(p, .D_L, 50)])
+        let h = history(starts: 0, of: 8, player: p)
+        let joined = day.adding(days: -2)
+        let firstOfMonth = try #require(Day(year: joined.year, month: joined.month, day: 1))
+        p.extras["JoinedClubDate"] = "\(joined.month)/\(firstOfMonth.days(to: joined) + 1)/\(joined.year)"
+        #expect(try matchesHere(p, t, h, readings: [])
+                == MatchesHere(starts: 0, matches: 2, missed: 6, basis: .solidSecondChoice))
+        p.extras["JoinedClubDate"] = nil
+        #expect(try matchesHere(p, t, h, readings: []) == MatchesHere(starts: 0, matches: 8, basis: .startedTooFew))
+    }
+
     @Test func aMissingFamiliarityAtHisSecondChoiceSlotIsAnError() {
         var second = player("Second", slots: [.D_L])
         second.familiarity[assignment(.ST_C).ipPosition] = nil

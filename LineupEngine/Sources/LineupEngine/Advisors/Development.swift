@@ -100,12 +100,16 @@ public enum MatchesHereBasis: String, CaseIterable, Sendable {
 /// Whether a young player is getting enough matches at this club.
 public struct MatchesHere: Equatable, Sendable {
     public let starts: Int
+    /// The matches his starts are counted over.
     public let matches: Int
+    /// The confirmed matches left out of `matches` because he could not play in them (`Development.couldPlay`).
+    public let missed: Int
     public let basis: MatchesHereBasis
 
-    public init(starts: Int, matches: Int, basis: MatchesHereBasis) {
+    public init(starts: Int, matches: Int, missed: Int = 0, basis: MatchesHereBasis) {
         self.starts = starts
         self.matches = matches
+        self.missed = missed
         self.basis = basis
     }
 
@@ -235,22 +239,47 @@ public enum Development {
         return second.compared > first.compared + roundingNoise && !fallsShort(second.comparedAbility, of: first)
     }
 
+    /// Whether he could have played in a confirmed match: he started it, or he was at the club (`joined`, nil when not
+    /// known) and the last of his `readings` from before it, one of that day whose import did not include it among them,
+    /// does not say he was injured. With no reading from before it he is taken to have been fit.
+    static func couldPlay(_ player: PlayerID, in lineup: ConfirmedLineup, joined: Day?, readings: [FitnessReading]) -> Bool {
+        if lineup.starters.values.contains(player) { return true }
+        if let joined, lineup.date < joined { return false }
+        let before = readings.filter {
+            $0.day < lineup.date || ($0.day == lineup.date && !$0.includes.contains(lineup.fixture))
+        }
+        return before.max { $0.day < $1.day }?.isInjured != true
+    }
+
     /// A first choice at any slot has enough, whatever he has started. Otherwise, with at least
     /// `matchesHereMinimumConfirmed` matches confirmed in the last `matchesHereWindowDays` days up to and including
-    /// `asOf`, he has enough when he started `matchesHereShare` of them. With fewer, they are not counted: a second choice
+    /// `asOf`, he has enough when he started `matchesHereShare` of them. Those he could not play in, injured or not yet at
+    /// the club (`couldPlay`, from his `readings` and the day he joined), are left out, except that the share of every
+    /// match is always enough. With fewer left than the minimum, they are not counted: a second choice
     /// at a slot he is solid at (`depthSolidFamiliarity` in both phases, Depth's line) has enough, and anyone else does
     /// not: a stand-in, such as an outfield player who is the second eleven's goalkeeper, a backup, or a player the tiers
     /// did not rate. `assignments` are the tactic's.
     /// Throws `RatingError.missingFamiliarity` for a second choice without a familiarity at his slot's positions.
     /// The parameters must have passed `FitnessModel.problems(in:)`.
     public static func matchesHere(for player: Player, assignments: [SlotAssignment], tiers: SquadTiers,
-                                   history: StartHistory, asOf: Day, parameters: EngineParameters) throws -> MatchesHere {
+                                   history: StartHistory, readings: [FitnessReading] = [], asOf: Day,
+                                   parameters: EngineParameters) throws -> MatchesHere {
         let window = parameters.matchesHereWindowDays.value
+        let minimum = parameters.matchesHereMinimumConfirmed.value
+        let confirmed = history.lineups(inDays: window, endingOn: asOf)
         let starts = history.starts(of: player.id, inDays: window, endingOn: asOf)
-        let matches = history.matches(inDays: window, endingOn: asOf)
+        func startedEnough(of matches: Int) -> Bool {
+            Double(starts) + roundingNoise >= parameters.matchesHereShare.value * Double(matches)
+        }
         let tier = tiers.tier(of: player.id)
-        if case .first = tier { return MatchesHere(starts: starts, matches: matches, basis: .firstChoice) }
-        guard matches >= parameters.matchesHereMinimumConfirmed.value else {
+        if case .first = tier { return MatchesHere(starts: starts, matches: confirmed.count, basis: .firstChoice) }
+        if confirmed.count >= minimum, startedEnough(of: confirmed.count) {
+            return MatchesHere(starts: starts, matches: confirmed.count, basis: .startedEnough)
+        }
+        let joined = Day(fmrteDate: player.extras["JoinedClubDate"])
+        let matches = confirmed.filter { couldPlay(player.id, in: $0, joined: joined, readings: readings) }.count
+        let missed = confirmed.count - matches
+        guard matches >= minimum else {
             var isSolidSecond = false
             if case .second(let slot)? = tier, let assignment = assignments.first(where: { $0.slot == slot }) {
                 func familiarity(_ position: Position) throws -> Int {
@@ -263,10 +292,11 @@ public enum Development {
                 let ip = try familiarity(assignment.ipPosition), oop = try familiarity(assignment.oopPosition)
                 isSolidSecond = ip >= solidFrom && oop >= solidFrom
             }
-            return MatchesHere(starts: starts, matches: matches, basis: isSolidSecond ? .solidSecondChoice : .tooFewConfirmed)
+            return MatchesHere(starts: starts, matches: matches, missed: missed,
+                               basis: isSolidSecond ? .solidSecondChoice : .tooFewConfirmed)
         }
-        let enough = Double(starts) + roundingNoise >= parameters.matchesHereShare.value * Double(matches)
-        return MatchesHere(starts: starts, matches: matches, basis: enough ? .startedEnough : .startedTooFew)
+        return MatchesHere(starts: starts, matches: matches, missed: missed,
+                           basis: startedEnough(of: matches) ? .startedEnough : .startedTooFew)
     }
 
     private static func isDeveloping(_ player: Player, ownClub: String?, parameters: EngineParameters) -> Bool {

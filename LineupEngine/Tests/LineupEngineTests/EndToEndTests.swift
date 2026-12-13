@@ -690,7 +690,7 @@ import Testing
         #expect(watched.tier == .second(.AM_R) && watched.watchReason == nil)
         #expect(watched.outlook?.level == .couldMakeSecond && watched.action == .play)
         #expect(AdvisorText.why(watched.action, for: watched)
-                == "He is second choice here, and too few matches are confirmed to count his starts.")
+                == "He is second choice here, and too few matches he could play in are confirmed to count his starts.")
         // An outfield player who is the second eleven's goalkeeper is not getting his matches because of it.
         var standIns = 0
         for player in young {
@@ -705,13 +705,16 @@ import Testing
         // The first-team 23-year-old attacking midfielder, Ewan Clark: with the injured Fernando Forestieri kept in the
         // elevens he is second choice at a defensive midfield slot (the right since 3 December 2026, the left until then),
         // a slot he is not solid at, so he is kept to develop and told his starts are not counted. Since 3 December 2026
-        // the U21's Brayden Daniel, now second choice at left back, is in the same case; they are the only two on the
-        // captures.
+        // the U21's Brayden Daniel is second choice at left back, where cover is thin; since 12 December 2026 that is
+        // reason to keep him as cover there, so Clark is the only one on the captures.
         let notCounted = removal.advice.filter { $0.action == .develop && $0.matchesHere?.basis == .tooFewConfirmed }
         let clark = try #require(young.first { $0.name == "Ewan Clark" })
         let daniel = try #require(young.first { $0.name == "Brayden Daniel" })
-        #expect(Set(notCounted.map(\.player)) == [clark.id, daniel.id] && notCounted.count == 2)
-        #expect(removal.advice.first { $0.player == daniel.id }?.tier == .second(.D_L))
+        #expect(notCounted.map(\.player) == [clark.id])
+        let danielAdvice = try #require(removal.advice.first { $0.player == daniel.id })
+        #expect(danielAdvice.tier == .second(.D_L) && danielAdvice.matchesHere?.basis == .tooFewConfirmed)
+        #expect(danielAdvice.action == .monitor && danielAdvice.watchReason == .neededForCover)
+        #expect(removal.loanOut.notConsidered.first { $0.player == daniel.id }?.reason == .nextWhereThin(.D_L))
         let clarkAdvice = try #require(removal.advice.first { $0.player == clark.id })
         #expect(clarkAdvice.tier == .second(.DM_R) && clarkAdvice.action == .develop)
     }

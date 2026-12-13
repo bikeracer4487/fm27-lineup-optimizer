@@ -23,11 +23,14 @@ public struct AdvisorsRequest: Sendable {
     public var growth: GrowthContext
     /// The owner's loan entries, the leagues and the club's league, for the Loans advice in Player Removal.
     public var loans: LoanOutInputs
+    /// The readings kept at each import, by player, for whether he was fit for each confirmed match; empty when none
+    /// are kept.
+    public var readings: [PlayerID: [FitnessReading]]
 
     public init(primary: Tactic, tactics: [Tactic], players: [Player], ownClub: String?, history: StartHistory,
                 asOf: Day, training: TrainingTable, accepted: [Retraining], rejected: Set<RetrainingChoice>,
                 trends: FitnessTrends = .none, justPlayed: Set<PlayerID> = [], growth: GrowthContext = .unknown,
-                loans: LoanOutInputs = .none) {
+                loans: LoanOutInputs = .none, readings: [PlayerID: [FitnessReading]] = [:]) {
         self.primary = primary
         self.tactics = tactics
         self.players = players
@@ -41,6 +44,7 @@ public struct AdvisorsRequest: Sendable {
         self.justPlayed = justPlayed
         self.growth = growth
         self.loans = loans
+        self.readings = readings
     }
 }
 
@@ -84,7 +88,7 @@ public enum Advisors {
                                    training: request.training, trends: request.trends,
                                    justPlayed: request.justPlayed, parameters: parameters)
         let removal = try Removal.report(players: players, ownClub: ownClub, money: money, history: request.history,
-                                         asOf: request.asOf, retraining: request.accepted,
+                                         readings: request.readings, asOf: request.asOf, retraining: request.accepted,
                                          assignments: try request.primary.assignments(catalog: catalog),
                                          elevens: primary.elevens, depth: primary.depth, parameters: parameters,
                                          loans: request.loans, growth: request.growth)

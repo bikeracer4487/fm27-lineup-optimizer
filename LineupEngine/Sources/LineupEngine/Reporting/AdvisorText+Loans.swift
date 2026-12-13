@@ -109,6 +109,7 @@ extension AdvisorText {
             "On a youth contract, which can be loaned out only from \(fromAge); he can be sold or released."
         case .firstChoice(let slot): "First choice at \(PositionText.plain(slot))."
         case .neededAsCover(let slot): "Needed as cover at \(PositionText.plain(slot))."
+        case .nextWhereThin(let slot): "Next in line at \(PositionText.plain(slot)), where cover is thin."
         case .gettingMatches: "Getting his matches here."
         case .advisedToLeave: "Player Removal advises moving him on."
         }

@@ -149,7 +149,7 @@ import LineupEngine
 
     @Test func theAdviceIsHandedTheEntries() throws {
         let t = try listing()
-        let id = try someone(t.model)
+        let id = try #require(t.model.players.first { $0.name == "Ewan Clark" }).id
         #expect(try loans(t.model).loanOut.first { $0.player == id }?.staying.fromOwner == false)
         t.model.setFullGames(text: "20", for: id)
         let advice = try loans(t.model).loanOut.first { $0.player == id }

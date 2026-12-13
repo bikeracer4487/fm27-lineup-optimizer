@@ -302,12 +302,16 @@ let fitnessReadings = options.fitnessReadings.map { path in
     decode([String: [FitnessReading]].self, read(path), file: path, what: "fitness readings")
 }
 
+/// The readings by player; empty with none given.
+let readingsByPlayer = Dictionary((fitnessReadings ?? [:]).map { (PlayerID(key: $0.key), $0.value) },
+                                  uniquingKeysWith: { first, _ in first })
+
 /// The trend the readings show as of `--as-of`, each player's squad being the one he is in now; nothing measured with no
 /// readings, or when the fitness parameters are not valid (the plan or the advice reports those itself).
 func measuredTrends(_ players: [Player], parameters: EngineParameters) -> FitnessTrends {
-    guard let fitnessReadings, FitnessModel.problems(in: parameters).isEmpty else { return .none }
+    guard fitnessReadings != nil, FitnessModel.problems(in: parameters).isEmpty else { return .none }
     return FitnessTrend.rates(
-        readings: Dictionary(fitnessReadings.map { (PlayerID(key: $0.key), $0.value) }, uniquingKeysWith: { first, _ in first }),
+        readings: readingsByPlayer,
         confirmed: history, squads: Dictionary(players.map { ($0.id, $0.squad) }, uniquingKeysWith: { first, _ in first }),
         asOf: options.asOf!, measureFrom: nil, parameters: parameters)
 }
@@ -368,7 +372,7 @@ do {
             do {
                 leaving = try Removal.report(
                     tactic: tactic, players: book.allPlayers, ownClub: ownClub, money: book.moneyStyle,
-                    history: StartHistory(history), asOf: options.asOf!, retraining: [], catalog: catalog,
+                    history: StartHistory(history), readings: readingsByPlayer, asOf: options.asOf!, retraining: [], catalog: catalog,
                     profile: profile, parameters: parameters).advisedToLeave
             } catch {
                 FileHandle.standardError.write(Data(("Player Removal could not be worked out, so nobody is left out of the "
@@ -391,7 +395,8 @@ do {
             primary: tactic, tactics: [tactic], players: players, ownClub: ownClub, history: StartHistory(history),
             asOf: options.asOf!, training: options.settings.training, accepted: [], rejected: [],
             trends: measuredTrends(players, parameters: parameters),
-            loans: LoanOutInputs(entries: [:], leagues: try LoanLeagueCatalog.bundled(), clubLeague: options.clubLeague)),
+            loans: LoanOutInputs(entries: [:], leagues: try LoanLeagueCatalog.bundled(), clubLeague: options.clubLeague),
+            readings: readingsByPlayer),
             // Money is shown as the squads given wrote it; of several, the last one given decides the period.
             money: book.moneyStyle, catalog: catalog, profile: profile, parameters: parameters)
         // The squad that stays: the command line takes no marks, so only loans in and Player Removal's advice count.

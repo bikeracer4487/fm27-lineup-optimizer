@@ -129,7 +129,7 @@ public enum LoansPresentation {
 
 /// The reasons for not considering a player, without their slots, in the engine's order.
 enum NotConsideredGroup: String, CaseIterable {
-    case tooOld, youthContract, firstChoice, neededAsCover, gettingMatches, atPotential, advisedToLeave
+    case tooOld, youthContract, firstChoice, neededAsCover, nextWhereThin, gettingMatches, atPotential, advisedToLeave
 
     init(_ reason: NotConsideredReason) {
         switch reason {
@@ -138,6 +138,7 @@ enum NotConsideredGroup: String, CaseIterable {
         case .atPotential: self = .atPotential
         case .firstChoice: self = .firstChoice
         case .neededAsCover: self = .neededAsCover
+        case .nextWhereThin: self = .nextWhereThin
         case .gettingMatches: self = .gettingMatches
         case .advisedToLeave: self = .advisedToLeave
         }
@@ -150,6 +151,7 @@ enum NotConsideredGroup: String, CaseIterable {
         case .atPotential: "At his potential ability"
         case .firstChoice: "First choice at a slot"
         case .neededAsCover: "Needed as cover"
+        case .nextWhereThin: "Next in line where cover is thin"
         case .gettingMatches: "Getting his matches here"
         case .advisedToLeave: "Player Removal advises moving him on"
         }

@@ -182,15 +182,16 @@ public enum Removal {
     /// own first-team players, so a large youth squad on low wages does not move them; with no first-team player, the
     /// rules that need them do not apply. Money is written in `money`, the style of the squads the players came from.
     /// A player with an outlook (`Development.outlooks`, from `retraining` and the elevens with injured players kept in)
-    /// is scored on his reach, and whether he gets matches here is read from `history` up to `asOf`.
+    /// is scored on his reach, and whether he gets matches here is read from `history` up to `asOf`, leaving out those his
+    /// `readings` (the ones kept at each import) show he was injured for.
     /// Throws `PlanError.badParameters` when `FitnessModel.problems(in:)` finds problems, what
     /// `Elevens.report` throws, and `RatingError.missingAttribute` for an assessed player without Consistency, Important
     /// Matches, Injury Proneness, Professionalism, Ambition, Controversy, Temperament or Determination. Throws what
     /// `Depth.report`, `Tactic.assignments(catalog:)`, `Development.outlooks`, `Development.matchesHere` and
     /// `Renewal.worths` throw.
     public static func report(tactic: Tactic, players: [Player], ownClub: String?, money: MoneyStyle,
-                              history: StartHistory, asOf: Day, retraining: [Retraining],
-                              catalog: RoleCatalog, profile: RatingProfile,
+                              history: StartHistory, readings: [PlayerID: [FitnessReading]] = [:], asOf: Day,
+                              retraining: [Retraining], catalog: RoleCatalog, profile: RatingProfile,
                               parameters: EngineParameters, loans: LoanOutInputs = .none,
                               growth: GrowthContext = .unknown) throws -> RemovalReport {
         let problems = FitnessModel.problems(in: parameters)
@@ -199,7 +200,7 @@ public enum Removal {
                                          profile: profile, parameters: parameters)
         let depth = try Depth.report(tactic: tactic, players: players, ownClub: ownClub, elevens: elevens, catalog: catalog,
                                      profile: profile, parameters: parameters)
-        return try report(players: players, ownClub: ownClub, money: money, history: history, asOf: asOf,
+        return try report(players: players, ownClub: ownClub, money: money, history: history, readings: readings, asOf: asOf,
                           retraining: retraining, assignments: try tactic.assignments(catalog: catalog),
                           elevens: elevens, depth: depth, parameters: parameters, loans: loans, growth: growth)
     }
@@ -208,8 +209,8 @@ public enum Removal {
     /// keeps injured players in), and the tactic's `assignments`. The caller has checked the parameters with
     /// `FitnessModel.problems(in:)`. Throws `RatingError.missingAttribute` as above, and what `Development.outlooks`,
     /// `Development.matchesHere` and `Renewal.worths` throw.
-    static func report(players: [Player], ownClub: String?, money: MoneyStyle, history: StartHistory, asOf: Day,
-                       retraining: [Retraining], assignments: [SlotAssignment], elevens: ElevensReport,
+    static func report(players: [Player], ownClub: String?, money: MoneyStyle, history: StartHistory,
+                       readings: [PlayerID: [FitnessReading]] = [:], asOf: Day, retraining: [Retraining], assignments: [SlotAssignment], elevens: ElevensReport,
                        depth depthReport: DepthReport, parameters: EngineParameters, loans: LoanOutInputs = .none,
                        growth: GrowthContext = .unknown) throws -> RemovalReport {
         let tiers = elevens.tiers
@@ -254,7 +255,7 @@ public enum Removal {
             let outlook = outlooks[player.id]
             let matchesHere = outlook == nil ? nil
                 : try Development.matchesHere(for: player, assignments: assignments, tiers: tiers, history: history,
-                                              asOf: asOf, parameters: parameters)
+                                              readings: readings[player.id] ?? [], asOf: asOf, parameters: parameters)
             let tier = tiers.tier(of: player.id)
             var firstChoiceAt: SlotID?
             if case .first(let slot)? = tier { firstChoiceAt = slot }
@@ -263,7 +264,7 @@ public enum Removal {
             let startsForLoan = try matchesHere
                 ?? (player.age <= parameters.loanOutRules.value.considerToAge.value
                     ? Development.matchesHere(for: player, assignments: assignments, tiers: tiers, history: history,
-                                              asOf: asOf, parameters: parameters)
+                                              readings: readings[player.id] ?? [], asOf: asOf, parameters: parameters)
                     : nil)
             // Whether a loan is judged on match points or playing time reads his reach estimate: his outlook's, or for
             // one past the ages it covers, worked out here. A player too old to be considered is turned away before
@@ -273,13 +274,19 @@ public enum Removal {
             let placement = try LoanOut.placement(
                 for: player, prospect: LoanOutProspect(outlook: outlook, nextSeasonGrowth: nextSeasonGrowth), gettingMatches: startsForLoan?.isEnough ?? false,
                 firstChoiceAt: firstChoiceAt, neededAt: squad.need(of: player.id, tier: tier)?.slot,
+                nextWhereThin: squad.nextWhereThin(player.id, tier: tier),
                 inputs: loans, asOf: asOf,
                 rules: parameters.loanOutRules.value, renewAtMonthsOrFewer: parameters.loanForMatchesMonthsAbove.value)
             var loan: LoanOutAdvice?
-            if case .advice(let found) = placement { loan = found }
+            var isNextWhereThin = false
+            switch placement {
+            case .advice(let found): loan = found
+            case .notConsidered(.nextWhereThin): isNextWhereThin = true
+            case .notConsidered: break
+            }
             let one = Self.advice(for: player, traits: traits[player.id]!, outlook: outlook, matchesHere: matchesHere,
-                                  worth: worths[player.id], loan: loan, squad: squad, money: money,
-                                  parameters: parameters)
+                                  worth: worths[player.id], loan: loan, isNextWhereThin: isNextWhereThin, squad: squad,
+                                  money: money, parameters: parameters)
             if advisesLeaving(one.level, one.action) {
                 leaving.insert(player.id)
                 wagesAtStake += player.wagePerWeek
@@ -345,10 +352,11 @@ public enum Removal {
     /// A player with an outlook is scored on one line in place of the elevens, weakest and ability lines: the better of
     /// his place in the elevens and his reach. His Professionalism and Ambition add no line, since his reach already
     /// counts them. His advice is the young players' (`youngAction`), and rests also on the evidence of the estimate
-    /// behind his outlook.
+    /// behind his outlook. `isNextWhereThin`: the Loans advice keeps him as the next man at a thin slot, so he is needed
+    /// as cover here too.
     private static func advice(for player: Player, traits: Traits, outlook: Outlook?, matchesHere: MatchesHere?,
-                               worth: RenewalWorth?, loan: LoanOutAdvice?, squad: SquadFacts, money: MoneyStyle,
-                               parameters: EngineParameters) -> RemovalAdvice {
+                               worth: RenewalWorth?, loan: LoanOutAdvice?, isNextWhereThin: Bool, squad: SquadFacts,
+                               money: MoneyStyle, parameters: EngineParameters) -> RemovalAdvice {
         let rules = parameters.removalRules.value
         var reasons = Reasons()
         var evidence = [parameters.removalRules.evidence, parameters.removalLevels.evidence]
@@ -543,7 +551,8 @@ public enum Removal {
         case .medium, .keep:
             if let outlook, let matchesHere {
                 let young = youngAction(player, outlook: outlook, matchesHere: matchesHere, inEither: inEither,
-                                        thinCover: neededAt != nil, youthContractBarsLoan: loanBar != nil, loan: loan,
+                                        thinCover: neededAt != nil || isNextWhereThin,
+                                        youthContractBarsLoan: loanBar != nil, loan: loan,
                                         parameters: parameters)
                 (action, keepReason, watchReason) = (young.action, young.keepReason, young.watchReason)
                 loanForValue = !isWorthDeveloping(outlook) && loan?.loanHimOut == true
@@ -561,7 +570,7 @@ public enum Removal {
 
         // Where he is needed rests on Depth's line only where it shows: a replacement to sign first, or a young
         // player watched as needed for cover.
-        if neededAt != nil, advisesLeaving(level, action) || watchReason == .neededForCover {
+        if watchReason == .neededForCover || neededAt != nil && advisesLeaving(level, action) {
             evidence.append(parameters.depthThinBelow.evidence)
         }
 
@@ -746,6 +755,17 @@ public enum Removal {
                 }
             }
             return nil
+        }
+
+        /// The slot where he is second choice and cover is thin, injured or not: the next man there, good enough to be
+        /// cover (Depth's cover share) though not solid enough in both phases to count as it (`need` finds one who is).
+        /// A loan would leave the slot thinner still. Nil when he is no option there, as an outfield player who is the
+        /// second eleven's goalkeeper is not.
+        func nextWhereThin(_ player: PlayerID, tier: SquadTier?) -> SlotID? {
+            guard case .second(let home)? = tier, let slot = depth.first(where: { $0.slot == home }), slot.isThin,
+                  let option = slot.options.first(where: { $0.player == player }), !option.isBelowCoverShare
+            else { return nil }
+            return home
         }
     }
 

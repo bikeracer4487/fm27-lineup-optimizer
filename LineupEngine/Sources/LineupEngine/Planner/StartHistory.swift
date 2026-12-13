@@ -44,7 +44,7 @@ public struct StartHistory: Sendable {
     }
 
     /// The lineups dated from `days − 1` days before `day` to `day`.
-    private func lineups(inDays days: Int, endingOn day: Day) -> [ConfirmedLineup] {
+    func lineups(inDays days: Int, endingOn day: Day) -> [ConfirmedLineup] {
         let first = day.adding(days: -(days - 1))
         return lineups.filter { $0.date >= first && $0.date <= day }
     }

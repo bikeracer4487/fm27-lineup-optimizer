@@ -63,7 +63,8 @@ extension AppModel {
             primary: primary.tactic, tactics: tactics.map(\.tactic).filter { unusableSentence($0) == nil },
             players: players, ownClub: ownClub, history: StartHistory(history.map(\.lineup)), asOf: asOf,
             training: settings.plan.training, accepted: retrainingForPlan, rejected: training.rejected,
-            trends: fitnessTrends, justPlayed: justPlayed, growth: growthContext, loans: loanInputs)
+            trends: fitnessTrends, justPlayed: justPlayed, growth: growthContext, loans: loanInputs,
+            readings: fitness.readings)
         do {
             return .ready(try Advisors.report(request, money: squad.book.moneyStyle, catalog: catalog, profile: profile,
                                               parameters: planParameters))

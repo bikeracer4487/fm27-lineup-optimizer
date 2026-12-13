@@ -610,7 +610,7 @@ import Testing
         // With no standing, no line for it.
         let unplaced = try #require(sheet.young.first { $0.id.key == "n" })
         #expect(unplaced.lines == [AdvisorText.reachWorking(try #require(cases[4].outlook).estimate),
-                                   "He is second choice here, and too few matches are confirmed to count his starts."])
+                                   "He is second choice here, and too few matches he could play in are confirmed to count his starts."])
         #expect(unplaced.spokenText == "Nob, Age 18, Keep and play. " + unplaced.lines.joined(separator: " "))
     }
 

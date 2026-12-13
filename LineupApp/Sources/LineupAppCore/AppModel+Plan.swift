@@ -350,7 +350,8 @@ extension AppModel {
         do {
             return try Removal.report(
                 tactic: primary.tactic, players: players, ownClub: ownClub, money: squad.book.moneyStyle,
-                history: StartHistory(history.map(\.lineup)), asOf: asOf, retraining: retrainingForPlan,
+                history: StartHistory(history.map(\.lineup)), readings: fitness.readings, asOf: asOf,
+                retraining: retrainingForPlan,
                 catalog: catalog, profile: profile, parameters: planParameters, loans: loanInputs,
                 growth: growthContext).advisedToLeave
         } catch {
