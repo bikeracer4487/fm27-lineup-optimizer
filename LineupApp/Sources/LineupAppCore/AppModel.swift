@@ -195,6 +195,8 @@ public struct AppEnvironment: Sendable {
     @ObservationIgnored var timesIndividualTrainingWorkedOut = 0
     /// How many times the retraining table has been worked out.
     @ObservationIgnored var timesRetrainingOptionsWorkedOut = 0
+    /// How often the review of the retrainings under way has been worked out; the tests read it.
+    @ObservationIgnored var timesRetrainingReviewWorkedOut = 0
     /// How many times the held candidates have been judged.
     @ObservationIgnored var timesCandidatesJudged = 0
     @ObservationIgnored let store: Store

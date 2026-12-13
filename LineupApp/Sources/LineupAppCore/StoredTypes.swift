@@ -336,19 +336,27 @@ public struct TrainingState: Equatable, Codable, Sendable {
     /// For a player, the focuses moved on from that were offered again because an attribute fell, in the order found;
     /// his row says so until he is set again.
     public var individualFocusesOfferedAgain: [PlayerID: [FocusOfferedAgain]]
+    /// The retrainings stopped or replaced after they had been read on two days or more, in the order they ended, each
+    /// with its readings: the Record tab counts them beside those under way.
+    public var past: [PastRetraining]
+    /// The paces of the owner's retrainings by age band, as the Record tab last worked them out from the kept imports;
+    /// the Retraining tab's weeks use them.
+    public var paces: RetrainingPaces
 
     /// `accepted` is kept in `order`, as decoding keeps it, so a state equals its own round trip.
     public init(accepted: [Retraining] = [], rejected: Set<RetrainingChoice> = [],
                 observations: [RetrainingChoice: [FamiliarityObservation]] = [:], names: [PlayerID: String] = [:],
                 individualSet: [PlayerID: IndividualTrainingMark] = [:], individualPast: [PastIndividualTraining] = [],
                 individualFocusesMovedOn: [PlayerID: [SpentFocus]] = [:],
-                individualFocusesOfferedAgain: [PlayerID: [FocusOfferedAgain]] = [:]) {
+                individualFocusesOfferedAgain: [PlayerID: [FocusOfferedAgain]] = [:],
+                past: [PastRetraining] = [], paces: RetrainingPaces = .none) {
         self.accepted = accepted.sorted { Self.order(Self.choice($0), Self.choice($1)) }
         self.rejected = rejected; self.observations = observations; self.names = names
         self.individualSet = individualSet
         self.individualPast = individualPast
         self.individualFocusesMovedOn = individualFocusesMovedOn
         self.individualFocusesOfferedAgain = individualFocusesOfferedAgain
+        self.past = past; self.paces = paces
     }
 
     /// Takes a reading on `day` of each of `players` who is set, as `IndividualTrainingMark.record` does.
@@ -393,9 +401,31 @@ public struct TrainingState: Equatable, Codable, Sendable {
         observations[choice] = list
     }
 
-    /// Keeps a name only for a player in an accepted or rejected pair.
+    /// Ends the accepted retraining of the pair on `day`: it is forgotten as accepted and, when it was read on two days
+    /// or more, kept as past with its readings. One stopped before a second reading leaves nothing, so an acceptance
+    /// taken straight back is not kept.
+    mutating func end(_ choice: RetrainingChoice, on day: Day) {
+        guard let retraining = accepted.first(where: { Self.choice($0) == choice }) else { return }
+        let seen = observations[choice] ?? []
+        if seen.count >= 2 {
+            past.append(PastRetraining(player: retraining.player, position: retraining.position,
+                                       acceptedOn: retraining.acceptedOn, endedOn: day, observations: seen))
+        }
+        accepted.removeAll { Self.choice($0) == choice }
+        observations[choice] = nil
+    }
+
+    /// Every retraining the Record tab counts: those under way, with their readings, then the past.
+    var everyRetraining: [PastRetraining] {
+        accepted.map {
+            PastRetraining(player: $0.player, position: $0.position, acceptedOn: $0.acceptedOn, endedOn: nil,
+                           observations: observations[Self.choice($0)] ?? [])
+        } + past
+    }
+
+    /// Keeps a name only for a player in an accepted or rejected pair, or with a past retraining.
     mutating func forgetUnusedNames() {
-        let held = Set(accepted.map(\.player)).union(rejected.map(\.player))
+        let held = Set(accepted.map(\.player)).union(rejected.map(\.player)).union(past.map(\.player))
         names = names.filter { held.contains($0.key) }
     }
 
@@ -407,7 +437,7 @@ public struct TrainingState: Equatable, Codable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case accepted, rejected, observations, names, individualSet, individualPast, individualFocusesMovedOn
-        case individualFocusesOfferedAgain
+        case individualFocusesOfferedAgain, past, paces
     }
 
     public init(from decoder: any Decoder) throws {
@@ -423,6 +453,9 @@ public struct TrainingState: Equatable, Codable, Sendable {
         individualFocusesMovedOn = try c.decodeIfPresent([PlayerID: [SpentFocus]].self, forKey: .individualFocusesMovedOn) ?? [:]
         individualFocusesOfferedAgain = try c.decodeIfPresent([PlayerID: [FocusOfferedAgain]].self,
                                                                forKey: .individualFocusesOfferedAgain) ?? [:]
+        // Absent from a file saved before the retraining record (13 December 2026).
+        past = try c.decodeIfPresent([PastRetraining].self, forKey: .past) ?? []
+        paces = try c.decodeIfPresent(RetrainingPaces.self, forKey: .paces) ?? .none
     }
 
     /// Every list is written in `order`, because neither a set nor a dictionary keyed by pairs has a fixed order.
@@ -438,5 +471,7 @@ public struct TrainingState: Equatable, Codable, Sendable {
         try c.encode(individualPast, forKey: .individualPast)
         try c.encode(individualFocusesMovedOn, forKey: .individualFocusesMovedOn)
         try c.encode(individualFocusesOfferedAgain, forKey: .individualFocusesOfferedAgain)
+        try c.encode(past, forKey: .past)
+        try c.encode(paces, forKey: .paces)
     }
 }

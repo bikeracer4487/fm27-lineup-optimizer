@@ -255,6 +255,116 @@ import LineupEngine
         #expect(t.reopened().training == TrainingState())
     }
 
+    // MARK: Past retrainings and the paces (13 December 2026)
+
+    /// Accepts `choice` and reads it again `days` later, as an import would.
+    private func acceptAndRead(_ t: TestModel, _ choice: RetrainingChoice, after days: Int, familiarity: Int) {
+        t.model.accept(choice)
+        t.model.changeTraining(replanning: false) { $0.record(familiarity, for: choice, on: today.adding(days: days)) }
+        t.input.uptime += AppModel.trainingActionInterval * 2
+    }
+
+    private func on(_ t: TestModel, day days: Int) {
+        var settings = t.model.settings
+        settings.currentDate = today.adding(days: days)
+        t.model.update(settings)
+    }
+
+    @Test func aStoppedRetrainingWithReadingsOnTwoDaysIsKeptAsPast() throws {
+        let t = try TestModel()
+        try t.importFirstTeam()
+        let choice = try learner(t.model)
+        let name = try #require(t.model.players.first { $0.id == choice.player }).name
+        let first = try #require(familiarity(t.model, choice.player, choice.position))
+        acceptAndRead(t, choice, after: 50, familiarity: first + 2)
+        on(t, day: 60)
+        t.model.stopRetraining(choice)
+        #expect(t.model.training.accepted.isEmpty && t.model.training.observations.isEmpty)
+        #expect(t.model.training.past == [PastRetraining(
+            player: choice.player, position: choice.position, acceptedOn: today, endedOn: today.adding(days: 60),
+            observations: [observation(0, first), observation(50, first + 2)])])
+        // His name stays with it.
+        #expect(t.model.training.names == [choice.player: name])
+        #expect(t.reopened().training == t.model.training)
+    }
+
+    @Test func aRetrainingStoppedBeforeASecondReadingLeavesNothing() throws {
+        let t = try TestModel()
+        try t.importFirstTeam()
+        let choice = try learner(t.model)
+        t.model.accept(choice)
+        t.input.uptime += AppModel.trainingActionInterval * 2
+        on(t, day: 60)
+        t.model.stopRetraining(choice)
+        #expect(t.model.training == TrainingState())
+    }
+
+    @Test func acceptingAnotherPositionKeepsTheFirstAsPast() throws {
+        let t = try TestModel()
+        try t.importFirstTeam()
+        let first = try learner(t.model)
+        let second = RetrainingChoice(
+            player: first.player, position: try #require(Position.allCases.first { $0 != first.position }))
+        let rated = try #require(familiarity(t.model, first.player, first.position))
+        acceptAndRead(t, first, after: 30, familiarity: rated + 1)
+        on(t, day: 45)
+        t.model.accept(second)
+        #expect(t.model.training.accepted.map(\.position) == [second.position])
+        #expect(t.model.training.past.map(\.position) == [first.position])
+        #expect(t.model.training.past.first?.endedOn == today.adding(days: 45))
+        #expect(t.model.training.past.first?.observations.count == 2)
+        #expect(t.model.training.observations[first] == nil)
+    }
+
+    @Test func aTrainingFileFromBeforeThePastWasKeptReadsWithNoneAndNoPaces() throws {
+        let earlier = TrainingState(accepted: [Retraining(player: alice, position: .defenderLeft, acceptedOn: today)],
+                                    names: [alice: "Alice"])
+        var object = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(earlier)) as? [String: Any])
+        #expect(object.removeValue(forKey: "past") != nil && object.removeValue(forKey: "paces") != nil)
+        let read = try JSONDecoder().decode(TrainingState.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(read == earlier && read.past.isEmpty && read.paces == .none)
+    }
+
+    @Test func thePastAndThePacesRoundTrip() throws {
+        let state = TrainingState(
+            names: [alice: "Alice"],
+            past: [PastRetraining(player: alice, position: .striker, acceptedOn: today, endedOn: today.adding(days: 70),
+                                  observations: [observation(0, 3), observation(70, 6)])],
+            paces: RetrainingPaces(bands: [BandPace(band: AgeBand(upToAge: 20), count: 5, pointsPerWeek: 0.2,
+                                                    estimatedPointsPerWeek: 0.5)]))
+        let read = try JSONDecoder().decode(TrainingState.self, from: JSONEncoder().encode(state))
+        #expect(read == state)
+        // A name is kept for a player with only a past retraining.
+        var kept = state
+        kept.forgetUnusedNames()
+        #expect(kept.names == [alice: "Alice"])
+    }
+
+    @Test func theReviewHasAnEntryForEachRetrainingUnderWayAndIsWorkedOutOnce() throws {
+        let t = try TestModel()
+        try t.importFirstTeam()
+        try t.importU21()
+        var settings = t.model.settings
+        settings.clubName = "Oxford City"
+        t.model.update(settings)
+        #expect(t.model.retrainingReview.isEmpty)   // no tactic yet: the advice is not ready
+        t.model.addTactic(named: "4-2-3-1")
+        #expect(t.model.retrainingReview.isEmpty)   // nothing under way
+        guard case .ready(let options) = t.model.retrainingOptions else { Issue.record("no options"); return }
+        let choice = try #require(options.top.first).choice
+        t.model.accept(choice)
+        let review = t.model.retrainingReview
+        #expect(review.map(\.choice) == [choice])
+        #expect(review.first?.verdict == .keepGoing)
+        let count = t.model.timesRetrainingReviewWorkedOut
+        _ = t.model.retrainingReview
+        _ = t.model.retrainingOptions
+        #expect(t.model.timesRetrainingReviewWorkedOut == count)
+        t.input.uptime += AppModel.trainingActionInterval * 2
+        t.model.stopRetraining(choice)
+        #expect(t.model.retrainingReview.isEmpty)
+    }
+
     @Test func eachChangeReplansAndAChangeThatChangesNothingDoesNot() throws {
         let t = try TestModel()
         try t.importFirstTeam()

@@ -122,4 +122,6 @@ struct AdviceCache {
     var individualTraining: IndividualTrainingState?
     /// The retraining table and top list for the primary tactic.
     var retrainingOptions: RetrainingOptionsState?
+    /// What each retraining under way is worth, for the primary tactic.
+    var retrainingReview: [RetrainingUnderWay]?
 }

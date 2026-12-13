@@ -29,7 +29,9 @@ extension AppModel {
                 options = .ready(try RetrainingOptions.report(
                     tactic: primary.tactic, players: squad.book.allPlayers, ownClub: ownClub, elevens: report.elevens,
                     accepted: retrainingForPlan, rejected: training.rejected, leaving: report.removal.advisedToLeave,
-                    catalog: catalog, profile: profile, parameters: planParameters))
+                    weeksToSolid: Dictionary(retrainingReview.compactMap { row in row.weeksLeft.map { (row.choice, $0) } },
+                                             uniquingKeysWith: { first, _ in first }),
+                    paces: training.paces, catalog: catalog, profile: profile, parameters: planParameters))
             } catch {
                 options = .failed([ErrorDescriptions.describe(error)])
             }
@@ -38,6 +40,33 @@ extension AppModel {
         }
         adviceCache?.retrainingOptions = options
         return options
+    }
+
+    /// What each retraining under way is worth and whether to go on with it (`RetrainingReview`), for the primary
+    /// tactic, from the advice's elevens, each retraining's readings and the paces of the owner's own retrainings.
+    /// Empty while the advice is not ready, with nothing under way, or where the engine refuses. Worked out when first
+    /// read after a replan, and kept until the next.
+    public var retrainingReview: [RetrainingUnderWay] {
+        guard case .ready(let report) = adviceState, let primary = primaryTactic else { return [] }
+        _ = training.paces   // observed: a new reading of the record changes the weeks
+        if let kept = adviceCache?.retrainingReview { return kept }
+        timesRetrainingReviewWorkedOut += 1
+        let accepted = retrainingForPlan
+        let players = Dictionary(squad.book.allPlayers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var progress: [RetrainingChoice: RetrainingProgress] = [:]
+        for retraining in accepted {
+            guard let player = players[retraining.player] else { continue }
+            let choice = TrainingState.choice(retraining)
+            progress[choice] = RetrainingTracker.progress(
+                of: retraining, observations: training.observations[choice] ?? [], player: player, paces: training.paces,
+                parameters: planParameters)
+        }
+        let review = accepted.isEmpty ? [] : (try? RetrainingReview.report(
+            tactic: primary.tactic, players: squad.book.allPlayers, ownClub: ownClub, elevens: report.elevens,
+            accepted: accepted, progress: progress, leaving: report.removal.advisedToLeave, paces: training.paces,
+            catalog: catalog, profile: profile, parameters: planParameters)) ?? []
+        adviceCache?.retrainingReview = review
+        return review
     }
 
     /// Chooses, for the player, the position the figure in `column` of the retraining table stands for: he starts
@@ -268,7 +297,7 @@ extension AppModel {
 
     /// Accepts the retraining, dated with the game's current date, with the player's familiarity at the position in the
     /// squads now as its first observation. A player learns one position at a time, so an earlier acceptance of his is
-    /// replaced and its observations forgotten. A rejection of the same pair is cleared. Accepting a pair already
+    /// replaced: it ends today, and is kept as past when it had been read on two days. A rejection of the same pair is cleared. Accepting a pair already
     /// accepted keeps its date and observations and only clears a rejection. A notice says what was accepted. Nothing
     /// happens for a player in no squad, or within `trainingActionInterval` of the last training action.
     public func accept(_ choice: RetrainingChoice) {
@@ -282,9 +311,8 @@ extension AppModel {
             let today = settings.currentDate
             changeTraining { state in
                 for replaced in state.accepted where replaced.player == choice.player {
-                    state.observations[TrainingState.choice(replaced)] = nil
+                    state.end(TrainingState.choice(replaced), on: today)
                 }
-                state.accepted.removeAll { $0.player == choice.player }
                 state.accepted.append(Retraining(player: choice.player, position: choice.position, acceptedOn: today))
                 state.rejected.remove(choice)
                 state.names[choice.player] = player.name
@@ -308,15 +336,14 @@ extension AppModel {
         }
     }
 
-    /// Forgets the acceptance and its observations, and takes away the notice an accepting or turning down showed, which
-    /// may no longer hold; nothing within `trainingActionInterval` of the last training action.
+    /// Ends the acceptance today, the game's date: it is kept as past with its readings when it had been read on two
+    /// days, and otherwise forgotten. Takes away the notice an accepting or turning down showed, which may no longer
+    /// hold; nothing within `trainingActionInterval` of the last training action.
     public func stopRetraining(_ choice: RetrainingChoice) {
         trainingAction {
             clearTrainingNotice()
-            changeTraining { state in
-                state.accepted.removeAll { TrainingState.choice($0) == choice }
-                state.observations[choice] = nil
-            }
+            let today = settings.currentDate
+            changeTraining { $0.end(choice, on: today) }
         }
     }
 
