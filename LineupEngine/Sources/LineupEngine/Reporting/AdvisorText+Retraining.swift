@@ -19,13 +19,16 @@ extension AdvisorText {
         let lead = suggestion.countsUnderWay ? "With the retrainings under way finished, as a natural" : "As a natural"
         var lines = ["\(lead) at \(position) he would \(effect)"]
         lines += suggestion.rivals.map { retrainingRivalLine($0, position: suggestion.choice.position) }
-        if let weeks = suggestion.weeks {
-            switch suggestion.weeksBasis {
-            case .measured(let count, let band, let after)?:
-                lines.append("About \(weeks) \(weeks == 1 ? "week" : "weeks") to be solid there, \(measuredPace(count: count, band: band, after: after))")
-            case .ownPace?, .estimate?, nil:
-                lines.append("About \(weeks) weeks to be rated 10 there, at his age and Versatility")
-            }
+        switch (suggestion.weeks, suggestion.weeksBasis) {
+        case (let weeks?, .measured(let count, let band, let after)?):
+            lines.append("About \(weeks) \(weeks == 1 ? "week" : "weeks") to be solid there, \(measuredPace(count: count, band: band, after: after))")
+        case (let weeks?, .ownPace?), (let weeks?, .estimate?), (let weeks?, nil):
+            lines.append("About \(weeks) \(weeks == 1 ? "week" : "weeks") to be solid there, at his age and Versatility")
+        case (nil, .measured(let count, let band, let after)?):
+            // The band's middle pace is nothing: no weeks can be given, and the card says why.
+            lines.append("No weeks are given: half or more of your \(count) retrainings of players of \(name(band, after: after)) gained nothing")
+        case (nil, .ownPace?), (nil, .estimate?), (nil, nil):
+            break
         }
         return lines
     }
@@ -63,13 +66,23 @@ extension AdvisorText {
         switch row.verdict {
         case nil: verdict = nil
         case .keepGoing?:
+            let going: String
             switch (row.weeksLeft, row.weeksBasis) {
-            case (let left?, .ownPace?): verdict = "Keep going: about \(weeks(left)) to solid at his pace."
+            case (let left?, .ownPace?): going = "Keep going: about \(weeks(left)) to solid at his pace."
             case (let left?, .measured(let count, let band, let after)?):
-                verdict = "Keep going: about \(weeks(left)) to solid, \(measuredPace(count: count, band: band, after: after))."
+                going = "Keep going: about \(weeks(left)) to solid, \(measuredPace(count: count, band: band, after: after))."
             case (let left?, .estimate?):
-                verdict = "Keep going: about \(weeks(left)) to solid, by the estimate from earlier versions of the game."
-            case (_, _): verdict = "Keep going."
+                going = "Keep going: about \(weeks(left)) to solid, by the estimate from earlier versions of the game."
+            case (_, _): going = "Keep going."
+            }
+            // He adds nothing on top of the others, but the one ahead of him is further off: better later.
+            if let later = row.betterLater {
+                let off = later.weeksFurther.map { "but is \(weeks($0)) further from solid." }
+                    ?? "how far he is from solid is not known yet."
+                verdict = "\(going) \(later.name), also learning \(place), would rate \(figure(later.ratingGap)) higher there as a natural"
+                    + (later.weeksFurther == nil ? "; " : " ") + off
+            } else {
+                verdict = going
             }
         case .nothingToGain?:
             verdict = "Consider stopping: as a natural at \(place) he would lift neither eleven."

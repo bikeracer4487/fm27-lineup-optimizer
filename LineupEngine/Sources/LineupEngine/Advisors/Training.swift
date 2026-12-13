@@ -231,19 +231,22 @@ public enum Training {
     /// The weeks a retraining of `player` at `position` should take to reach solid from `familiarity`, and where the
     /// figure comes from. Where the owner's own retrainings of players of his age band give a measured pace
     /// (`RetrainingPaces.measured`), it is the points still to gain over that pace, rounded up; with a measured pace of
-    /// nothing, or already at solid, there is no figure. Otherwise it is the carried-over estimate
-    /// (`estimatedWeeks`), nil where that gives none or nothing above 0.
+    /// nothing (half or more of them gained nothing) there are no weeks, and the basis says whose pace gave none.
+    /// Otherwise it is the carried-over estimate (`estimatedWeeks`). Nil when he is already at solid, or the estimate
+    /// gives none or nothing above 0.
     public static func weeksToSolid(for player: Player, learning position: Position, from familiarity: Int,
                                     paces: RetrainingPaces, parameters: EngineParameters) throws
-        -> (weeks: Int, basis: WeeksBasis)? {
+        -> (weeks: Int?, basis: WeeksBasis)? {
         let rules = parameters.retrainingRecordRules.value
         if let band = paces.measured(forAge: player.age, rules: rules) {
             let solid = parameters.depthSolidFamiliarity.value
-            guard band.pointsPerWeek > 0, familiarity < solid else { return nil }
-            let weeks = (Double(solid - familiarity) / band.pointsPerWeek - roundingNoise).rounded(.up)
-            guard weeks.isFinite, weeks < Double(Int.max) else { return nil }
+            guard familiarity < solid else { return nil }
             let before = paces.bands.firstIndex(of: band).flatMap { $0 > 0 ? paces.bands[$0 - 1].band.upToAge : nil }
-            return (max(1, Int(weeks)), .measured(count: band.count, band: band.band, after: before))
+            let basis = WeeksBasis.measured(count: band.count, band: band.band, after: before)
+            guard band.pointsPerWeek > 0 else { return (nil, basis) }
+            let weeks = (Double(solid - familiarity) / band.pointsPerWeek - roundingNoise).rounded(.up)
+            guard weeks.isFinite, weeks < Double(Int.max) else { return (nil, basis) }
+            return (max(1, Int(weeks)), basis)
         }
         guard let weeks = try estimatedWeeks(for: player, learning: position, from: familiarity, parameters: parameters),
               weeks > 0 else { return nil }

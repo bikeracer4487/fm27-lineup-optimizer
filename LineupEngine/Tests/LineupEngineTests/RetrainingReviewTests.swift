@@ -187,6 +187,90 @@ import Testing
         #expect(weaker.verdict == .keepGoing)
     }
 
+    // MARK: Who is ahead of him (the review's fixes, 13 December 2026)
+
+    @Test func aLearnersStandingIsHisOwnPaceThenTheFallbackAndReachedIsNoWeeksOff() {
+        let fallback: (weeks: Int?, basis: WeeksBasis)? = (30, .estimate)
+        let own = RetrainingReview.standing(read: improving(weeksToSolid: 9), familiarity: 3, solid: 12) { fallback }
+        #expect(own.weeksLeft == 9 && own.basis == .ownPace && own.hasOwnPace && own.toSolid == 9 && !own.isAtSolid)
+        let none = RetrainingReview.standing(read: nil, familiarity: 3, solid: 12) { fallback }
+        #expect(none.weeksLeft == 30 && none.basis == .estimate && !none.hasOwnPace && none.toSolid == 30)
+        // Reached, by the tracker or by his rating: nothing left, and he counts as having got there at a pace.
+        let reached = RetrainingProgress(state: .reached, start: 8, latest: 13, weeks: 20, gainedPerWeek: 0.25, weeksToSolid: nil)
+        for standing in [RetrainingReview.standing(read: reached, familiarity: 13, solid: 12) { fallback },
+                         RetrainingReview.standing(read: nil, familiarity: 12, solid: 12) { fallback }] {
+            #expect(standing.weeksLeft == nil && standing.basis == nil && standing.isAtSolid)
+            #expect(standing.hasOwnPace && standing.toSolid == 0)
+        }
+        // Stalled: no pace of his own, the fallback's weeks.
+        let stalled = RetrainingProgress(state: .stalled, start: 1, latest: 1, weeks: 8, gainedPerWeek: 0, weeksToSolid: nil)
+        let stuck = RetrainingReview.standing(read: stalled, familiarity: 1, solid: 12) { fallback }
+        #expect(!stuck.hasOwnPace && stuck.weeksLeft == 30)
+        // No figure from anywhere.
+        let unknown = RetrainingReview.standing(read: nil, familiarity: 3, solid: 12) { nil }
+        #expect(unknown.weeksLeft == nil && unknown.toSolid == nil && !unknown.hasOwnPace && !unknown.isAtSolid)
+    }
+
+    @Test func theOneAheadOvertakesWhenNoFurtherOffAndIsNamedAsLaterWhenFurther() {
+        typealias Rival = RetrainingReview.Rival
+        func ahead(mine: Int?, _ rivals: [Rival]) -> RetrainingReview.Ahead? {
+            RetrainingReview.ahead(of: 100, toSolid: mine, among: rivals)
+        }
+        let better = Rival(name: "Better", rating: 102, hasOwnPace: true, toSolid: 10)
+        #expect(ahead(mine: 22, [better]) == .overtaker(name: "Better", gap: 2, nearer: 12))
+        #expect(ahead(mine: 10, [better]) == .overtaker(name: "Better", gap: 2, nearer: 0))
+        // Further off: better later, not a reason to stop.
+        #expect(ahead(mine: 4, [better]) == .later(name: "Better", gap: 2, further: 6))
+        // One who has reached solid is no weeks off.
+        #expect(ahead(mine: 22, [Rival(name: "Done", rating: 101, hasOwnPace: true, toSolid: 0)])
+            == .overtaker(name: "Done", gap: 1, nearer: 22))
+        // No pace of his own, or no figure: later, how far not known.
+        #expect(ahead(mine: 22, [Rival(name: "New", rating: 105, hasOwnPace: false, toSolid: 8)])
+            == .later(name: "New", gap: 5, further: nil))
+        #expect(ahead(mine: 22, [Rival(name: "New", rating: 105, hasOwnPace: true, toSolid: nil)])
+            == .later(name: "New", gap: 5, further: nil))
+        // His own weeks not known: nobody can be said to be no further off.
+        #expect(ahead(mine: nil, [better]) == .later(name: "Better", gap: 2, further: nil))
+        // Nobody rates higher: nobody is ahead.
+        #expect(ahead(mine: 22, [Rival(name: "Worse", rating: 99, hasOwnPace: true, toSolid: 1)]) == nil)
+        #expect(ahead(mine: 22, [Rival(name: "Level", rating: 100, hasOwnPace: true, toSolid: 1)]) == nil)
+        #expect(ahead(mine: 22, []) == nil)
+        // An overtaker comes before a better one who is later; among overtakers the best.
+        let best = Rival(name: "Best", rating: 109, hasOwnPace: true, toSolid: 40)
+        let good = Rival(name: "Good", rating: 104, hasOwnPace: true, toSolid: 5)
+        #expect(ahead(mine: 22, [best, better, good]) == .overtaker(name: "Good", gap: 4, nearer: 17))
+        #expect(ahead(mine: 4, [better, best]) == .later(name: "Best", gap: 9, further: 36))
+    }
+
+    @Test func aBetterButSlowerLearnerIsNamedOnTheRowOfTheOneToldToKeepGoing() throws {
+        let (players, a, b) = try betterAndMiddling()
+        let progress = [choice(a): improving(weeksToSolid: 40), choice(b): improving(weeksToSolid: 22)]
+        let rows = try review(players, [learning(a), learning(b)], progress: progress)
+        #expect(rows[0].betterLater == nil)
+        let later = try #require(rows[1].betterLater)
+        #expect(rows[1].verdict == .keepGoing && later.name == "Outsider A" && later.ratingGap > 0 && later.weeksFurther == 18)
+        // With no readings of the better one yet, how far he is is not known.
+        let unread = try review(players, [learning(a), learning(b)], progress: [choice(b): improving(weeksToSolid: 22)])
+        #expect(unread[1].betterLater?.name == "Outsider A" && unread[1].betterLater?.weeksFurther == nil)
+        // One who still adds on top of the others has nobody named.
+        #expect(try review(players, [learning(b)], progress: progress).first?.betterLater == nil)
+    }
+
+    @Test func keepGoingNamesTheBetterLearnerWhoIsLater() {
+        func line(_ further: Int?) -> String? {
+            AdvisorText.underWayLines(RetrainingUnderWay(
+                choice: RetrainingChoice(player: PlayerID(key: "r"), position: .defenderRight), name: "Ross", slot: .D_R,
+                firstElevenGain: 0, secondElevenGain: 0, countsOthers: true, ratingNow: 96.31, ratingIfNatural: 104.02,
+                familiarity: 5, placeToday: .neither, weeksLeft: 22, weeksBasis: .ownPace, verdict: .keepGoing,
+                betterLater: BetterLater(name: "Jaden Dixon", ratingGap: 1.94, weeksFurther: further))).verdict
+        }
+        #expect(line(18) == "Keep going: about 22 weeks to solid at his pace. Jaden Dixon, also learning right back, "
+            + "would rate 1.9 higher there as a natural but is 18 weeks further from solid.")
+        #expect(line(1)?.hasSuffix("but is 1 week further from solid.") == true)
+        #expect(line(nil) == "Keep going: about 22 weeks to solid at his pace. Jaden Dixon, also learning right back, "
+            + "would rate 1.9 higher there as a natural; how far he is from solid is not known yet.")
+    }
+
     @Test func aStalledRetrainingIsToldSoAndNothingToGainComesFirst() throws {
         let a = outsider("Outsider A", all: 17)
         let stalled = RetrainingProgress(state: .stalled, start: 1, latest: 1, weeks: 8, gainedPerWeek: 0, weeksToSolid: nil)

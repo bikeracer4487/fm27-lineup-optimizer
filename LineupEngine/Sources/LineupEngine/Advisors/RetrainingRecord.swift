@@ -33,8 +33,9 @@ public struct RetrainingReading: Equatable, Sendable {
     public let familiarity: [Position: Int]
 }
 
-/// A run of rises in one player's rating at one position, from the reading before the first rise to the last rise:
-/// mostly a position learnt by playing it.
+/// A run of rises in one player's rating at one position, from the reading before the first rise to the last rise,
+/// each rise within `spellGapDays` of the one before and between readings no further apart than that: mostly a
+/// position learnt by playing it.
 public struct RetrainingSpell: Equatable, Sendable {
     public let player: PlayerID
     public let name: String
@@ -263,6 +264,14 @@ public enum RetrainingRecord {
                 for (before, after) in zip(series, series.dropFirst()) {
                     guard let was = before.familiarity[position], let now = after.familiarity[position] else { continue }
                     if now > was {
+                        // Between readings further apart than the gap (a player back from a loan), when he gained is
+                        // not known: the rise is in no spell, and ends the one before it.
+                        if before.day.days(to: after.day) > rules.spellGapDays {
+                            close()
+                            continue
+                        }
+                        // A rise that comes later than the gap after the last one starts a new spell.
+                        if let spell = open, spell.end.day.days(to: after.day) > rules.spellGapDays { close() }
                         if open == nil { open = (before, was, after, now) } else { open?.end = after; open?.to = now }
                     } else if let spell = open, spell.end.day.days(to: after.day) > rules.spellGapDays {
                         close()

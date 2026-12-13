@@ -53,7 +53,7 @@ public enum RetrainingTracker {
         let expected: Int?
         if paces.measured(forAge: player.age, rules: rules) != nil {
             expected = (try? Training.weeksToSolid(for: player, learning: retraining.position, from: start, paces: paces,
-                                                   parameters: parameters)).flatMap { $0 }?.weeks
+                                                   parameters: parameters)).flatMap { $0 }.flatMap { $0.weeks }
         } else {
             expected = (try? Training.estimatedWeeks(for: player, learning: retraining.position, from: start,
                                                      parameters: parameters)).flatMap { $0 }

@@ -79,6 +79,34 @@ import Testing
         #expect(both.map { [$0.from, $0.to] } == [[4, 7], [1, 4]])   // the newest first
     }
 
+    @Test func aRiseMoreThanEightWeeksAfterTheLastStartsANewSpell() throws {
+        // Flat at day 40, then a rise at day 70: 63 days after the last rise. The first spell (two points) is not
+        // listed; the second runs from the flat reading before its rise.
+        let found = try spells([(0, 1), (7, 3), (40, 3), (70, 6)])
+        #expect(found.map { [$0.from, $0.to] } == [[3, 6]])
+        #expect(found.first?.start == day(40) && found.first?.end == day(70))
+        // 56 days after the last rise is still the same spell.
+        #expect(try spells([(0, 1), (7, 3), (40, 3), (63, 6)]).map { [$0.from, $0.to] } == [[1, 6]])
+    }
+
+    @Test func aRiseBetweenReadingsMoreThanEightWeeksApartIsInNoSpell() throws {
+        // A player back from a loan: nothing read of him for 120 days. When in them he gained is not known.
+        #expect(try spells([(0, 1), (14, 4), (134, 8)]).map { [$0.from, $0.to] } == [[1, 4]])
+        #expect(try spells([(0, 1), (120, 5)]).isEmpty)
+        // A spell can start again after it.
+        #expect(try spells([(0, 1), (120, 5), (134, 8)]).map { [$0.from, $0.to] } == [[5, 8]])
+    }
+
+    @Test func aPlayerInTwoSquadsImportsOnOneDayIsReadFromTheLater() {
+        let readings = RetrainingRecord.readings(from: [
+            SquadSnapshot(squad: .u21, day: day(0), order: 1, takenAt: Date(timeIntervalSince1970: 100), includes: [],
+                          players: [player("Alice", 2)]),
+            SquadSnapshot(squad: .firstTeam, day: day(0), order: 1, takenAt: Date(timeIntervalSince1970: 200), includes: [],
+                          players: [player("Alice", 5)]),
+        ], ownClub: "Oxford City")
+        #expect(readings.map { $0.familiarity[.defenderLeft] } == [5])
+    }
+
     @Test func aFallInsideASpellDoesNotEndItAndTheGainIsTheLastLessTheFirst() throws {
         let found = try spells([(0, 2), (7, 4), (14, 3), (21, 6)])
         #expect(found.map { [$0.from, $0.to] } == [[2, 6]])
@@ -248,7 +276,7 @@ import Testing
         #expect(AdvisorText.bandStanding(BandPace(band: band, count: 5, pointsPerWeek: 0.2, estimatedPointsPerWeek: nil), rules: rules)
             == "Sets the weeks for players of this age")
         #expect(AdvisorText.bandStanding(BandPace(band: band, count: 5, pointsPerWeek: 0, estimatedPointsPerWeek: nil), rules: rules)
-            == "None of them gained a point, so no weeks are given for players of this age")
+            == "Half or more of them gained nothing, so no weeks are given for players of this age")
         let intro = AdvisorText.retrainingRecordIntro(rules)
         #expect(intro.count == 3 && intro[1].contains("6 weeks or more") && intro[1].contains("has 5")
             && intro[2].contains("3 points or more"))

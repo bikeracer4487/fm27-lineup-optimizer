@@ -12,6 +12,19 @@ public enum RetrainingVerdict: Equatable, Sendable {
     case stalled
 }
 
+/// Another learner of the same position who would rate higher there as a natural but is further from solid, or whose
+/// distance is not known: named on the row of one told to keep going though he adds nothing on top of the others.
+public struct BetterLater: Equatable, Sendable {
+    public let name: String
+    public let ratingGap: Double
+    /// How many weeks further from solid he is; nil when either's weeks are not known or he has no pace of his own.
+    public let weeksFurther: Int?
+
+    public init(name: String, ratingGap: Double, weeksFurther: Int?) {
+        self.name = name; self.ratingGap = ratingGap; self.weeksFurther = weeksFurther
+    }
+}
+
 /// Where a learner stands today at a slot that uses the position he is learning.
 public enum PlaceToday: Equatable, Sendable { case first, second, neither }
 
@@ -39,14 +52,17 @@ public struct RetrainingUnderWay: Equatable, Sendable {
     public let weeksBasis: WeeksBasis?
     /// Nil for a retraining that has reached solid and still adds something: its own words stand.
     public let verdict: RetrainingVerdict?
+    /// With a verdict to keep going for one who adds nothing on top of the others: the better learner of his position
+    /// who is further off, so both go on (the owner's case: a younger player now and a better one later).
+    public let betterLater: BetterLater?
 
     public init(choice: RetrainingChoice, name: String, slot: SlotID, firstElevenGain: Double, secondElevenGain: Double,
                 countsOthers: Bool, ratingNow: Double, ratingIfNatural: Double, familiarity: Int, placeToday: PlaceToday,
-                weeksLeft: Int?, weeksBasis: WeeksBasis?, verdict: RetrainingVerdict?) {
+                weeksLeft: Int?, weeksBasis: WeeksBasis?, verdict: RetrainingVerdict?, betterLater: BetterLater? = nil) {
         self.choice = choice; self.name = name; self.slot = slot; self.firstElevenGain = firstElevenGain
         self.secondElevenGain = secondElevenGain; self.countsOthers = countsOthers; self.ratingNow = ratingNow
         self.ratingIfNatural = ratingIfNatural; self.familiarity = familiarity; self.placeToday = placeToday
-        self.weeksLeft = weeksLeft; self.weeksBasis = weeksBasis; self.verdict = verdict
+        self.weeksLeft = weeksLeft; self.weeksBasis = weeksBasis; self.verdict = verdict; self.betterLater = betterLater
     }
 }
 
@@ -61,9 +77,11 @@ public enum RetrainingReview {
     /// **The gains** are the two elevens' totals with every such retraining finished, less the totals with every one
     /// but his: what he adds on top of the others.
     ///
-    /// **The verdict** is `verdict(alone:onTop:state:overtaker:)`'s. The overtaker handed to it is the best of the
-    /// other learners of his position who would rate higher as a natural at his slot, has a pace of his own (readings
-    /// with a gain) and is no further from solid.
+    /// **The verdict** is `verdict(alone:onTop:state:overtaker:)`'s, a learner at solid counting as reached whatever
+    /// the tracker holds. Who is ahead of him is `ahead(of:toSolid:among:)`'s, among the other learners of his
+    /// position by their rating as naturals at his slot: an overtaker is handed to the verdict; one who is better but
+    /// later is named on the row (`betterLater`) when the verdict is to keep going and he lifts neither eleven on top
+    /// of the others.
     public static func report(tactic: Tactic, players: [Player], ownClub: String?, elevens: ElevensReport,
                               accepted: [Retraining], progress: [RetrainingChoice: RetrainingProgress],
                               leaving: Set<PlayerID> = [], paces: RetrainingPaces = .none, catalog: RoleCatalog,
@@ -86,9 +104,7 @@ public enum RetrainingReview {
             let natural: [(offset: Int, slot: SlotID, rating: Double)]
             let best: (offset: Int, slot: SlotID, rating: Double)
             let familiarity: Int
-            let weeksLeft: Int?
-            let basis: WeeksBasis?
-            let hasOwnPace: Bool
+            let standing: Standing
         }
         var learners: [Learner] = []
         for retraining in accepted where !leaving.contains(retraining.player) {
@@ -101,20 +117,13 @@ public enum RetrainingReview {
                 throw RatingError.missingFamiliarity(player: player.name, position: retraining.position)
             }
             let choice = RetrainingChoice(player: player.id, position: retraining.position)
-            let read = progress[choice]
-            var weeksLeft: Int?
-            var basis: WeeksBasis?
-            var ownPace = false
-            if read?.state == .reached || familiarity >= parameters.depthSolidFamiliarity.value {
-                weeksLeft = nil
-            } else if let own = read?.weeksToSolid, (read?.gainedPerWeek ?? 0) > 0 {
-                (weeksLeft, basis, ownPace) = (own, .ownPace, true)
-            } else if let figure = try Training.weeksToSolid(for: player, learning: retraining.position, from: familiarity,
-                                                             paces: paces, parameters: parameters) {
-                (weeksLeft, basis) = (figure.weeks, figure.basis)
+            let standing = try Self.standing(read: progress[choice], familiarity: familiarity,
+                                             solid: parameters.depthSolidFamiliarity.value) {
+                try Training.weeksToSolid(for: player, learning: retraining.position, from: familiarity, paces: paces,
+                                          parameters: parameters)
             }
             learners.append(Learner(choice: choice, player: player, natural: natural, best: best,
-                                    familiarity: familiarity, weeksLeft: weeksLeft, basis: basis, hasOwnPace: ownPace))
+                                    familiarity: familiarity, standing: standing))
         }
 
         let counted = learners.map(\.choice)
@@ -138,33 +147,99 @@ public enum RetrainingReview {
                 place = .neither
             }
 
-            // The best of the others learning his position who would rate higher at his slot, has a pace of his own and
-            // is no further from solid.
-            var overtaker: (name: String, gap: Double, nearer: Int)?
-            for other in learners where other.choice.player != learner.choice.player
-                && other.choice.position == learner.choice.position && other.hasOwnPace {
-                guard let rating = other.natural.first(where: { $0.slot == learner.best.slot })?.rating,
-                      rating > learner.best.rating, let theirs = other.weeksLeft else { continue }
-                if let mine = learner.weeksLeft, theirs > mine { continue }
-                let gap = rating - learner.best.rating
-                if overtaker.map({ gap > $0.gap }) ?? true {
-                    overtaker = (other.player.name, gap, learner.weeksLeft.map { $0 - theirs } ?? 0)
-                }
+            let rivals = learners.compactMap { other -> Rival? in
+                guard other.choice.player != learner.choice.player, other.choice.position == learner.choice.position,
+                      let rating = other.natural.first(where: { $0.slot == learner.best.slot })?.rating else { return nil }
+                return Rival(name: other.player.name, rating: rating, hasOwnPace: other.standing.hasOwnPace,
+                             toSolid: other.standing.toSolid)
             }
+            let ahead = Self.ahead(of: learner.best.rating, toSolid: learner.standing.toSolid, among: rivals)
+            var overtaker: (name: String, gap: Double, nearer: Int)?
+            if case .overtaker(let name, let gap, let nearer)? = ahead { overtaker = (name, gap, nearer) }
 
             let verdict = Self.verdict(alone: (alone.first - none.first, alone.second - none.second),
-                                       onTop: (first, second), state: progress[learner.choice]?.state,
+                                       onTop: (first, second),
+                                       state: learner.standing.isAtSolid ? .reached : progress[learner.choice]?.state,
                                        overtaker: overtaker)
+            var betterLater: BetterLater?
+            if verdict == .keepGoing, first <= noise, second <= noise, case .later(let name, let gap, let further)? = ahead {
+                betterLater = BetterLater(name: name, ratingGap: gap, weeksFurther: further)
+            }
 
             rows.append(RetrainingUnderWay(
                 choice: learner.choice, name: learner.player.name, slot: learner.best.slot,
                 firstElevenGain: abs(first) <= noise ? 0 : first, secondElevenGain: abs(second) <= noise ? 0 : second,
                 countsOthers: counted.count > 1,
                 ratingNow: tiers.ratings[learner.player.id]?[learner.best.slot] ?? 0, ratingIfNatural: learner.best.rating,
-                familiarity: learner.familiarity, placeToday: place, weeksLeft: learner.weeksLeft, weeksBasis: learner.basis,
-                verdict: verdict))
+                familiarity: learner.familiarity, placeToday: place, weeksLeft: learner.standing.weeksLeft,
+                weeksBasis: learner.standing.basis, verdict: verdict, betterLater: betterLater))
         }
         return rows
+    }
+
+    /// How far a learner has to go, and whether the figure is his own.
+    struct Standing: Equatable {
+        /// What his row shows: nil once he is at solid, or with no figure.
+        let weeksLeft: Int?
+        let basis: WeeksBasis?
+        /// His readings give a pace, or he has reached solid.
+        let hasOwnPace: Bool
+        let isAtSolid: Bool
+        /// The weeks compared between learners: 0 at solid, nil with no figure.
+        let toSolid: Int?
+    }
+
+    /// At solid (the tracker says reached, or his rating is there): nothing left, and he counts as having a pace, since
+    /// he got there. Else his own pace when his readings have a gain. Else `fallback`'s weeks (the owner's pace for his
+    /// age band, or the carried-over estimate), which are not a pace of his own.
+    static func standing(read: RetrainingProgress?, familiarity: Int, solid: Int,
+                         fallback: () throws -> (weeks: Int?, basis: WeeksBasis)?) rethrows -> Standing {
+        if read?.state == .reached || familiarity >= solid {
+            return Standing(weeksLeft: nil, basis: nil, hasOwnPace: true, isAtSolid: true, toSolid: 0)
+        }
+        if let own = read?.weeksToSolid, (read?.gainedPerWeek ?? 0) > 0 {
+            return Standing(weeksLeft: own, basis: .ownPace, hasOwnPace: true, isAtSolid: false, toSolid: own)
+        }
+        let weeks = try fallback().flatMap { figure in figure.weeks.map { ($0, figure.basis) } }
+        return Standing(weeksLeft: weeks?.0, basis: weeks?.1, hasOwnPace: false, isAtSolid: false, toSolid: weeks?.0)
+    }
+
+    /// Another learner of the position, as a learner is compared with him: his rating as a natural at the learner's
+    /// slot, whether he has a pace of his own, and his weeks to solid.
+    struct Rival: Equatable {
+        let name: String
+        let rating: Double
+        let hasOwnPace: Bool
+        let toSolid: Int?
+    }
+
+    enum Ahead: Equatable {
+        /// Better, and no further from solid: `nearer` weeks nearer (0 or more).
+        case overtaker(name: String, gap: Double, nearer: Int)
+        /// Better, but further off (`further` weeks) or how far is not known (nil).
+        case later(name: String, gap: Double, further: Int?)
+    }
+
+    /// Who is ahead of a learner rated `rating` as a natural with `mine` weeks to solid. Only one who would rate higher
+    /// is. **An overtaker** has a pace of his own and weeks no more than the learner's, both known; of several, the
+    /// best, the first in `rivals` among equals. With none, the best of the better ones is **later**: by how many weeks
+    /// when both figures are known and he has a pace of his own, else not known. A learner whose own weeks are not
+    /// known is overtaken by nobody: nobody can be said to be no further off.
+    static func ahead(of rating: Double, toSolid mine: Int?, among rivals: [Rival]) -> Ahead? {
+        var overtaker: (rival: Rival, nearer: Int)?
+        var best: Rival?
+        for rival in rivals where rival.rating > rating {
+            if best.map({ rival.rating > $0.rating }) ?? true { best = rival }
+            guard rival.hasOwnPace, let theirs = rival.toSolid, let mine, theirs <= mine else { continue }
+            if overtaker.map({ rival.rating > $0.rival.rating }) ?? true { overtaker = (rival, mine - theirs) }
+        }
+        if let overtaker {
+            return .overtaker(name: overtaker.rival.name, gap: overtaker.rival.rating - rating, nearer: overtaker.nearer)
+        }
+        guard let best else { return nil }
+        var further: Int?
+        if best.hasOwnPace, let theirs = best.toSolid, let mine, theirs > mine { further = theirs - mine }
+        return .later(name: best.name, gap: best.rating - rating, further: further)
     }
 
     /// Whether to go on, the first that holds. **Nothing to gain:** alone, with no other retraining counted, he would

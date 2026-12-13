@@ -111,7 +111,7 @@ import Testing
         #expect(AdvisorText.retrainingReasons(measured).last
             == "About 55 weeks to be solid there, at the pace of 6 of your retrainings of players of 20 or under")
         #expect(AdvisorText.retrainingReasons(estimated).last
-            == "About \(try #require(estimated.weeks)) weeks to be rated 10 there, at his age and Versatility")
+            == "About \(try #require(estimated.weeks)) weeks to be solid there, at his age and Versatility")
     }
 
     @Test func aBandWithoutFiveLeavesTheCarriedOverEstimate() throws {
@@ -123,8 +123,11 @@ import Testing
 
     @Test func aMeasuredPaceOfNothingGivesNoWeeks() throws {
         let none = try suggestion(age: 19, paces: paces(young: 0))
-        #expect(none.weeks == nil && none.weeksBasis == nil)
-        #expect(AdvisorText.retrainingReasons(none).count == 1)
+        #expect(none.weeks == nil && none.weeksBasis == .measured(count: 6, band: AgeBand(upToAge: 20), after: nil))
+        // The card says why it gives no weeks.
+        #expect(AdvisorText.retrainingReasons(none).last
+            == "No weeks are given: half or more of your 6 retrainings of players of 20 or under gained nothing")
+        #expect(AdvisorText.retrainingReasons(none).count == 2)
     }
 
     @Test func theRivalLineSaysWhoIsBetterAndHowFarOffHeIs() {

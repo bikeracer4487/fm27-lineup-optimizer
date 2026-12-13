@@ -53,7 +53,7 @@ extension AdvisorText {
         if band.count == 0 { return "None yet: \(stands)" }
         if band.count < rules.bandMinimum { return "\(band.count) of the \(rules.bandMinimum) needed: \(stands)" }
         return band.pointsPerWeek > 0 ? "Sets the weeks for players of this age"
-            : "None of them gained a point, so no weeks are given for players of this age"
+            : "Half or more of them gained nothing, so no weeks are given for players of this age"
     }
 
     /// The notice naming the kept imports that could not be read, which the record leaves out.

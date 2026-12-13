@@ -12,8 +12,10 @@ import Testing
     @Test func theBenefitIsSaidForEachEleven() {
         #expect(AdvisorText.retrainingReasons(suggestion(first: 1.24, second: 0.83)) == [
             "As a natural at left back he would lift the first eleven's ratings by 1.2 in all and the second eleven's by 0.8",
-            "About 14 weeks to be rated 10 there, at his age and Versatility",
+            "About 14 weeks to be solid there, at his age and Versatility",
         ])
+        #expect(AdvisorText.retrainingReasons(suggestion(first: 1.24, second: 0.83, weeks: 1)).last
+            == "About 1 week to be solid there, at his age and Versatility")
         #expect(AdvisorText.retrainingReasons(suggestion(first: 0, second: 2.06, weeks: nil))
             == ["As a natural at left back he would lift the second eleven's ratings by 2.1 in all"])
         // What one eleven gains the other may lose, when he moves up.

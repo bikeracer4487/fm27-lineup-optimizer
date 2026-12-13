@@ -59,7 +59,8 @@ public struct RetrainingSuggestion: Equatable, Sendable {
     public var benefit: Double { firstElevenGain + secondElevenGain }
     /// How long he should take to be solid there (`Training.weeksToSolid`); nil where there is no figure.
     public let weeks: Int?
-    /// Where `weeks` comes from; nil with none.
+    /// Where `weeks` comes from; with no weeks, `.measured` when the pace of the owner's own retrainings of his age
+    /// band gave none, else nil.
     public let weeksBasis: WeeksBasis?
     /// What to bear in mind: the benefit is counted as a natural, which a player rated low there may never be; a
     /// player of low Versatility learns slowly.
@@ -75,7 +76,7 @@ public struct RetrainingSuggestion: Equatable, Sendable {
                 cautions: [String], countsUnderWay: Bool = false, rivals: [RetrainingRival] = []) {
         self.choice = choice; self.name = name; self.age = age; self.squad = squad; self.familiarity = familiarity
         self.slots = slots; self.firstElevenGain = firstElevenGain; self.secondElevenGain = secondElevenGain
-        self.weeks = weeks; self.weeksBasis = weeks == nil ? nil : (weeksBasis ?? .estimate)
+        self.weeks = weeks; self.weeksBasis = weeksBasis ?? (weeks == nil ? nil : .estimate)
         self.cautions = cautions; self.countsUnderWay = countsUnderWay; self.rivals = rivals
     }
 }
@@ -259,7 +260,7 @@ public enum RetrainingOptions {
                 // From the owner's own retrainings where his age band has a measured pace, else the carried-over estimate.
                 let toSolid = (try? Training.weeksToSolid(for: player, learning: position, from: rated, paces: paces,
                                                           parameters: parameters)).flatMap { $0 }
-                let weeks = toSolid?.weeks
+                let weeks = toSolid.flatMap { $0.weeks }
                 // That the timings are older games' is true of every estimate, so it is said once over the list
                 // (`AdvisorText.retrainingTimingsCaution`), not among each suggestion's cautions.
                 var cautions: [String] = []
