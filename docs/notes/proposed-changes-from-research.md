@@ -601,3 +601,13 @@ The research is in `docs/Research/fm27-individual-training-focuses-and-roles.md`
 - **Now:** for a player likely to keep developing, the Loans tab looks only at leagues at or above his established level and costs a running loan below it at the ratio's floor; for every player it offers leagues in the tier where his ability makes him a comfortable starter (from 110 for League One, from 90 for League Two and the National League) and the tier below it, never a stronger one.
 - **Evidence (L3, the engine's arithmetic on the save's starts):** 5 of the 13 loanees with an established level were loaned below it and made 67 to 99 points a month, Riley Owen and Sammy Bagan at 5.2 starts a month among them; none of the 13 reached 150, and only the two moved up a level reached 125. Loans below the comfortable-starter line fell under 3 starts a month 3 times in 14, those at or above it once in 21; all 6 League One loanees were below its line and gave a median of 3.2 starts a month, against 3.8 to 4.4 in the leagues below. 21 of the 35 starting-status loans reached 125 points a month.
 - **Change:** none. The points are the FM24 code's prediction, not a reading of FM27, and whether they showed in growth against staying at home is the Loan record tab's measure as its seasons fill in.
+
+## From the owner's reading on loans and value (13 December 2026)
+
+**P42. Stop advising a loan to raise a player's value (built 13 December 2026).**
+
+**Sources:** the owner's reading, in several places he did not name, that loaning a player out has no effect on his value or on how easily he sells; `docs/Research/fm27-loans-playing-time-development-value.md` (9 December 2026: a loan does not raise the value of a plateaued player of 24 to 35, value being priced from the table of the nation whose club holds his contract; no FM27 evidence of any loan-driven rise).
+
+- **Change:** the Loans tab advises a loan only to develop a player the club wants back. A player not worth developing here is listed under "Not considered" with "Not worth developing here, and a loan does not raise his value."; the oldest age considered is 23 again; Player Removal no longer says "A loan could raise his value: see Loans."
+- **Kept:** the playing-time test for a player worth developing whose growth over the next season is under 5 (the owner's decision), and the check on loans already running at any age.
+- **Open:** nothing measured says whether ability gained on a loan lifts a young player's price; the report's better routes to a sale (contract length, selling before 31, the asking price under the buyer's limit, a loan with an obligation) are not in the app.
