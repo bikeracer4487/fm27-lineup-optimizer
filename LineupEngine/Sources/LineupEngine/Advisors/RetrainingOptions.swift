@@ -62,6 +62,33 @@ public struct RetrainingSuggestion: Equatable, Sendable {
     /// What to bear in mind: the benefit is counted as a natural, which a player rated low there may never be; a
     /// player of low Versatility learns slowly.
     public let cautions: [String]
+    /// Whether a retraining under way was taken as finished in the elevens the gains are counted from, so the gains
+    /// are what he adds on top of it.
+    public let countsUnderWay: Bool
+    /// The players already learning the position, in the order their retrainings were handed in.
+    public let rivals: [RetrainingRival]
+
+    public init(choice: RetrainingChoice, name: String, age: Int, squad: Squad, familiarity: Int, slots: [SlotID],
+                firstElevenGain: Double, secondElevenGain: Double, weeks: Int?, cautions: [String],
+                countsUnderWay: Bool = false, rivals: [RetrainingRival] = []) {
+        self.choice = choice; self.name = name; self.age = age; self.squad = squad; self.familiarity = familiarity
+        self.slots = slots; self.firstElevenGain = firstElevenGain; self.secondElevenGain = secondElevenGain
+        self.weeks = weeks; self.cautions = cautions; self.countsUnderWay = countsUnderWay; self.rivals = rivals
+    }
+}
+
+/// A player already learning the position a suggestion is for, set beside the suggested player.
+public struct RetrainingRival: Equatable, Sendable {
+    public let player: PlayerID
+    public let name: String
+    /// His rating as a natural less the suggested player's, at the slot where the suggested player would rate best.
+    public let ratingGap: Double
+    /// How far he is from solid; nil when not known.
+    public let weeksToSolid: Int?
+
+    public init(player: PlayerID, name: String, ratingGap: Double, weeksToSolid: Int?) {
+        self.player = player; self.name = name; self.ratingGap = ratingGap; self.weeksToSolid = weeksToSolid
+    }
 }
 
 public struct RetrainingOptionsReport: Equatable, Sendable {
@@ -81,9 +108,9 @@ public enum RetrainingOptions {
     /// How many retrainings the top list holds at most.
     static let listed = 5
     /// The game's highest position rating: a natural.
-    private static let natural = 20
+    private static let natural = RetrainingWorth.natural
     /// A gain in rating points no larger than this is the noise of a sum.
-    private static let gainNoise = 1e-6
+    private static let gainNoise = RetrainingWorth.gainNoise
 
     /// The table and the top list for `tactic`, whose elevens for these players are `elevens`. A player out on loan is
     /// left out; one with an accepted retraining (`accepted`) is in the table and not in the top list, and nor is one
@@ -95,10 +122,16 @@ public enum RetrainingOptions {
     /// rating at that one position set to 20: the rise in each eleven's total rating. Largest benefit first, then the
     /// first eleven's rise, then name and position; only benefits above 0 are listed, and a player once, at his best.
     ///
+    /// **Retrainings under way are counted as finished** (13 December 2026, the owner's choice): each accepted
+    /// retraining of a player the elevens rate, who is not in `leaving`, is taken as natural at its position in the
+    /// ratings the benefits are counted from, so a suggestion's gains are what he adds on top of them, and one for a
+    /// position somebody is already learning names him (`RetrainingRival`), with `weeksToSolid` for how far off he is.
+    /// With none under way everything is as it was.
+    ///
     /// Throws what `Tactic.assignments` throws, and `RatingError` for a player with missing data.
     public static func report(tactic: Tactic, players: [Player], ownClub: String?, elevens: ElevensReport,
                               accepted: [Retraining], rejected: Set<RetrainingChoice>, leaving: Set<PlayerID> = [],
-                              catalog: RoleCatalog, profile: RatingProfile,
+                              weeksToSolid: [RetrainingChoice: Int] = [:], catalog: RoleCatalog, profile: RatingProfile,
                               parameters: EngineParameters) throws -> RetrainingOptionsReport {
         let assignments = try tactic.assignments(catalog: catalog)
         let engine = RatingEngine(profile: profile, parameters: parameters, configuration: .fm27)
@@ -176,36 +209,15 @@ public enum RetrainingOptions {
             return a.name != b.name ? a.name < b.name : a.player.key < b.player.key
         }
 
-        // The top list. The two elevens are solved as `SquadTiers.compute` solves them, from the ratings it already
-        // made: a candidate changes only his own ratings at the slots that use the position, so nothing else is rated
-        // again.
+        // The top list, counted from the elevens with every retraining under way taken as finished.
         let tiers = elevens.tiers
-        let eligible = trainable.filter { tiers.ratings[$0.id] != nil }
-        let index = Dictionary(uniqueKeysWithValues: eligible.enumerated().map { ($0.element.id, $0.offset) })
-        // values[slot][candidate], slots in the tactic's order.
-        let values: [[Double]] = assignments.map { assignment in
-            eligible.map { tiers.ratings[$0.id]?[assignment.slot] ?? 0 }
-        }
-        /// The first and the second eleven's total rating for these values.
-        func totals(_ values: [[Double]]) -> (first: Double, second: Double) {
-            let firstChoice = AssignmentSolver.maximise(values: values.map { $0.map { Optional($0) } })
-            var used = Set<Int>()
-            var first = 0.0
-            for (slot, choice) in firstChoice.enumerated() {
-                guard let choice else { continue }
-                first += values[slot][choice]
-                used.insert(choice)
-            }
-            let remaining = eligible.indices.filter { !used.contains($0) }
-            let secondChoice = AssignmentSolver.maximise(values: values.map { row in remaining.map { Optional(row[$0]) } })
-            var second = 0.0
-            for (slot, choice) in secondChoice.enumerated() {
-                guard let choice else { continue }
-                second += values[slot][remaining[choice]]
-            }
-            return (first, second)
-        }
-        let now = totals(values)
+        let worth = RetrainingWorth(assignments: assignments, trainable: trainable, tiers: tiers, engine: engine,
+                                    parameters: parameters)
+        let counted = accepted.filter { worth.place(of: $0.player) != nil && !leaving.contains($0.player) }
+            .map { RetrainingChoice(player: $0.player, position: $0.position) }
+        let values = try worth.values(learnt: counted)
+        let now = worth.totals(values)
+        let byID = Dictionary(trainable.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         // The positions the tactic uses, in the order its slots first use them.
         var positions: [Position] = []
         for assignment in assignments {
@@ -216,7 +228,7 @@ public enum RetrainingOptions {
 
         var suggestions: [RetrainingSuggestion] = []
         for player in trainable where learning[player.id] == nil && !leaving.contains(player.id) {
-            guard let candidate = index[player.id] else { continue }
+            guard let candidate = worth.place(of: player.id) else { continue }
             let held = tiers.slot(of: player.id).flatMap { tiers.ratings[player.id]?[$0.slot] }
             for position in positions {
                 let choice = RetrainingChoice(player: player.id, position: position)
@@ -236,7 +248,7 @@ public enum RetrainingOptions {
                     if second.map({ rating > $0 }) ?? true || held.map({ rating > $0 }) ?? false { couldEnter = true }
                 }
                 guard couldEnter else { continue }
-                let after = totals(changed)
+                let after = worth.totals(changed)
                 let first = after.first - now.first, second = after.second - now.second
                 // More than the last bits of a sum: two elevens that only swap equal slots are no gain.
                 guard first + second > gainNoise else { continue }
@@ -250,10 +262,21 @@ public enum RetrainingOptions {
                    versatility < parameters.learnabilityRules.value.lowVersatilityBelow {
                     cautions.append(AdvisorText.lowVersatilityCaution)
                 }
+                // Those already learning the position, set beside him at the slot where he would rate best.
+                var rivals: [RetrainingRival] = []
+                if let best = using.max(by: { changed[$0.offset][candidate] < changed[$1.offset][candidate] }) {
+                    for other in counted where other.position == position && other.player != player.id {
+                        guard let rival = byID[other.player], mayTrain(rival, at: best.element) else { continue }
+                        let rating = try engine.rating(for: asNatural(rival, at: [position]), in: best.element).value
+                        rivals.append(RetrainingRival(player: rival.id, name: rival.name,
+                                                      ratingGap: rating - changed[best.offset][candidate],
+                                                      weeksToSolid: weeksToSolid[other]))
+                    }
+                }
                 suggestions.append(RetrainingSuggestion(
                     choice: choice, name: player.name, age: player.age, squad: player.squad, familiarity: rated,
                     slots: using.map(\.element.slot), firstElevenGain: first, secondElevenGain: second, weeks: weeks,
-                    cautions: cautions))
+                    cautions: cautions, countsUnderWay: !counted.isEmpty, rivals: rivals))
             }
         }
         suggestions.sort { a, b in

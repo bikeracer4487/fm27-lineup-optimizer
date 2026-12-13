@@ -8,12 +8,87 @@ import Testing
     let profile = try! RatingProfile.standard()
 
     func report(_ players: [Player], accepted: [Retraining] = [], rejected: Set<RetrainingChoice> = [],
-                leaving: Set<PlayerID> = [], ownClub: String? = "Oxford City") throws -> RetrainingOptionsReport {
+                leaving: Set<PlayerID> = [], weeksToSolid: [RetrainingChoice: Int] = [:],
+                ownClub: String? = "Oxford City") throws -> RetrainingOptionsReport {
         let elevens = try Elevens.report(tactic: tactic, players: players, ownClub: ownClub, catalog: catalog,
                                          profile: profile, parameters: .fm27)
         return try RetrainingOptions.report(tactic: tactic, players: players, ownClub: ownClub, elevens: elevens,
-                                            accepted: accepted, rejected: rejected, leaving: leaving, catalog: catalog, profile: profile,
+                                            accepted: accepted, rejected: rejected, leaving: leaving,
+                                            weeksToSolid: weeksToSolid, catalog: catalog, profile: profile,
                                             parameters: .fm27)
+    }
+
+    // MARK: Retrainings under way are counted as finished (13 December 2026)
+
+    /// The squad with two outsiders, the first the better: what each would learn first, alone.
+    private func twoOutsiders() throws -> (players: [Player], a: Player, b: Player) {
+        let a = outsider("Outsider A", all: 17), b = outsider("Outsider B", all: 16)
+        return (try PlannerFixture.squad() + [a, b], a, b)
+    }
+
+    /// Every position of the tactic but `position`, as choices of `player` to turn down, so he is judged at it alone.
+    private func allBut(_ position: Position, for player: Player) throws -> Set<RetrainingChoice> {
+        let positions = Set(try tactic.assignments(catalog: catalog).flatMap { [$0.ipPosition, $0.oopPosition] })
+        return Set(positions.filter { $0 != position }.map { RetrainingChoice(player: player.id, position: $0) })
+    }
+
+    @Test func withNothingUnderWayASuggestionIsAsBefore() throws {
+        let (players, a, _) = try twoOutsiders()
+        let r = try report(players)
+        let first = try #require(r.top.first { $0.choice.player == a.id })
+        #expect(!first.countsUnderWay && first.rivals.isEmpty)
+        #expect(r.top.allSatisfy { !$0.countsUnderWay && $0.rivals.isEmpty })
+        #expect(AdvisorText.retrainingReasons(first)[0].hasPrefix("As a natural at "))
+    }
+
+    @Test func aRetrainingUnderWayIsCountedAsFinished() throws {
+        let (players, a, b) = try twoOutsiders()
+        // Striker: the tactic has one slot for it, so a second learner cannot simply take the slot beside the first.
+        let position = Position.striker
+        // The second outsider judged at that one position, before and after the first is accepted for it.
+        let only = try allBut(position, for: b)
+        let before = try #require(try report(players, rejected: only).top.first { $0.choice.player == b.id })
+        let learning = Retraining(player: a.id, position: position, acceptedOn: day)
+        let weeks = [RetrainingChoice(player: a.id, position: position): 12]
+        let after = try report(players, accepted: [learning], rejected: only, weeksToSolid: weeks)
+        // The learner is not suggested, as before.
+        #expect(!after.top.contains { $0.choice.player == a.id })
+        // He still lifts the second eleven, but adds less on top of a better player who is taken as finished.
+        let second = try #require(after.top.first { $0.choice.player == b.id })
+        #expect(second.benefit < before.benefit && second.firstElevenGain < before.firstElevenGain)
+        #expect(second.countsUnderWay)
+        #expect(second.rivals.map(\.name) == ["Outsider A"])
+        #expect(second.rivals[0].player == a.id && second.rivals[0].ratingGap > 0 && second.rivals[0].weeksToSolid == 12)
+        let reasons = AdvisorText.retrainingReasons(second)
+        #expect(reasons[0].hasPrefix("With the retrainings under way finished, as a natural at striker he would "))
+        #expect(reasons[1] == AdvisorText.retrainingRivalLine(second.rivals[0], position: .striker))
+        // Everyone else's suggestion says the retraining was counted, and names no rival at another position.
+        #expect(after.top.allSatisfy { $0.countsUnderWay })
+        #expect(after.top.filter { $0.choice.position != position }.allSatisfy { $0.rivals.isEmpty })
+    }
+
+    @Test func aLearnerWhoIsLeavingIsNotCounted() throws {
+        let (players, a, b) = try twoOutsiders()
+        let position = Position.striker
+        let only = try allBut(position, for: b)
+        let before = try #require(try report(players, rejected: only).top.first { $0.choice.player == b.id })
+        let leaving = try report(players, accepted: [Retraining(player: a.id, position: position, acceptedOn: day)],
+                                 rejected: only, leaving: [a.id])
+        let second = try #require(leaving.top.first { $0.choice.player == b.id })
+        #expect(second.benefit == before.benefit && !second.countsUnderWay && second.rivals.isEmpty)
+    }
+
+    @Test func theRivalLineSaysWhoIsBetterAndHowFarOffHeIs() {
+        let id = PlayerID(key: "a")
+        func rival(_ gap: Double, _ weeks: Int?) -> RetrainingRival {
+            RetrainingRival(player: id, name: "Jaden Dixon", ratingGap: gap, weeksToSolid: weeks)
+        }
+        #expect(AdvisorText.retrainingRivalLine(rival(-1.94, 55), position: .midfielderRight)
+            == "Jaden Dixon is already learning right midfield: as a natural he would rate 1.9 lower there, and is about 55 weeks from solid.")
+        #expect(AdvisorText.retrainingRivalLine(rival(3.0, 1), position: .striker)
+            == "Jaden Dixon is already learning striker: as a natural he would rate 3.0 higher there, and is about 1 week from solid.")
+        #expect(AdvisorText.retrainingRivalLine(rival(0.04, nil), position: .striker)
+            == "Jaden Dixon is already learning striker: as a natural he would rate the same there.")
     }
 
     func named(_ slot: SlotID, _ tier: String) -> String { PlannerFixture.name(slot, tier) }

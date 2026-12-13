@@ -27,9 +27,23 @@ extension AdvisorText {
         case (false, true): effect = "\(verb(second)) the second eleven's ratings by \(figure(second)) in all"
         case (false, false): effect = "lift the two elevens' ratings a little"
         }
-        var lines = ["As a natural at \(position) he would \(effect)"]
+        // With a retraining under way counted as finished, the gains are what he adds on top of it.
+        let lead = suggestion.countsUnderWay ? "With the retrainings under way finished, as a natural" : "As a natural"
+        var lines = ["\(lead) at \(position) he would \(effect)"]
+        lines += suggestion.rivals.map { retrainingRivalLine($0, position: suggestion.choice.position) }
         if let weeks = suggestion.weeks { lines.append("About \(weeks) weeks to be rated 10 there, at his age and Versatility") }
         return lines
+    }
+
+    /// A player already learning the position a suggestion is for: which of the two would rate higher there as a
+    /// natural, and how far he is from solid when that is known. A gap that shows as 0.0 is "the same".
+    public static func retrainingRivalLine(_ rival: RetrainingRival, position: Position) -> String {
+        let place = PositionText.plain(position)
+        let figure = String(format: "%.1f", abs(rival.ratingGap))
+        let compared = figure == "0.0" ? "the same" : "\(figure) \(rival.ratingGap > 0 ? "higher" : "lower")"
+        let lead = "\(rival.name) is already learning \(place): as a natural he would rate \(compared) there"
+        guard let weeks = rival.weeksToSolid else { return lead + "." }
+        return "\(lead), and is about \(weeks) \(weeks == 1 ? "week" : "weeks") from solid."
     }
 
     /// The cautions a retraining may carry, as Training's recommendations word them. The first is said once over the
