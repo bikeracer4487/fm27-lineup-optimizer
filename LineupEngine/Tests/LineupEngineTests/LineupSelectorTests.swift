@@ -1047,14 +1047,16 @@ import Testing
     }
 
     @Test func onTheShippedCurveAManAPointBetterIsNotWorthThePlaceAtTen() throws {
-        // 1.04 attribute points at 10: the natural keeps the place. On the straight line it cost 0.5 and he lost it.
+        // 1.026 attribute points at 10 at a striker's slot (the curve's 0.57 times 1.8): the natural keeps the place. On
+        // the straight line it cost 0.5 and he lost it.
         let shipped = LineupSelector(catalog: try RoleCatalog.fm27(), profile: try RatingProfile.carriedOver(), parameters: .fm27)
         #expect(pick(try shipped.select(request(withABetterStriker(ratedAtStriker: 10))), .ST_C)?.player == id("Striker"))
         #expect(pick(try selector.select(request(withABetterStriker(ratedAtStriker: 10))), .ST_C)?.player == id("Better Striker"))
     }
 
     @Test func onTheShippedCurveAManAPointBetterIsStillWorthThePlaceAtFifteen() throws {
-        // 0.30 attribute points at 15, and 0.25 on the straight line: he starts under both.
+        // 0.504 attribute points at 15 at a striker's slot (0.28 times 1.8), and 0.25 on the straight line: he starts
+        // under both.
         let shipped = LineupSelector(catalog: try RoleCatalog.fm27(), profile: try RatingProfile.carriedOver(), parameters: .fm27)
         #expect(pick(try shipped.select(request(withABetterStriker(ratedAtStriker: 15))), .ST_C)?.player == id("Better Striker"))
         #expect(pick(try selector.select(request(withABetterStriker(ratedAtStriker: 15))), .ST_C)?.player == id("Better Striker"))

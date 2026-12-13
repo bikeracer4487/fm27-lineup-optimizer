@@ -27,17 +27,19 @@ import Testing
         // point on every attribute became a slightly larger share of a rating when the role score's share fell to 0.05
         // and the lab's cells were set (3 December 2026; it was 0.8982, 0.7906, 0.6796, 0.5694, 0.4621, 0.3595, 0.2656).
         // The best eleven moved again when the cost became Study 47's curve, shared between a slot's two phases
-        // (12 December 2026; it was 0.8964, 0.7879, 0.6780, 0.5666, 0.4589, 0.3554, 0.2609).
-        let expected = [1, 0.8958, 0.7869, 0.6767, 0.5650, 0.4572, 0.3535, 0.2594]
+        // (12 December 2026: 0.8958, 0.7869, 0.6767, 0.5650, 0.4572, 0.3535, 0.2594; before, 0.8964, 0.7879, 0.6780,
+        // 0.5666, 0.4589, 0.3554, 0.2609), and came back with the finished study's cost for a real player (13 December
+        // 2026).
+        let expected = [1, 0.8963, 0.7878, 0.6780, 0.5667, 0.4590, 0.3554, 0.2610]
         #expect(scale.shares.count == 8)
         for (got, want) in zip(scale.shares, expected) { #expect(abs(got - want) < 0.0005, "\(scale.shares)") }
     }
 
     /// The "New" column of the jadedness design's table (section 7.3), on the captured squad's scale, to two decimals.
     /// One figure moved when a point on every attribute became a slightly larger share of a rating (3 December 2026):
-    /// a sharp player at 600 is 0.9746, which the table had as 0.98. Another moved with the familiarity cost from Study 47
-    /// (12 December 2026): a sharp player at 850 is 0.9049, which was 0.91.
-    @Test(arguments: [(1.0, 500, 0.99), (1.0, 600, 0.97), (1.0, 700, 0.95), (1.0, 850, 0.90), (1.0, 1000, 0.87),
+    /// a sharp player at 600 is 0.9746, which the table had as 0.98. A sharp player at 850 was 0.9049 for a day, on the
+    /// familiarity cost read from Study 47's first run (12 December 2026), and is 0.9055 on the finished study's.
+    @Test(arguments: [(1.0, 500, 0.99), (1.0, 600, 0.97), (1.0, 700, 0.95), (1.0, 850, 0.91), (1.0, 1000, 0.87),
                       (0.75, 600, 0.84), (0.75, 700, 0.82), (0.75, 1000, 0.78), (0.60, 700, 0.78), (0.60, 1000, 0.78),
                       (0.35, 600, 0.78), (0.35, 300, 0.71)])
     func onTheCapturedSquadAJadedPlayersSharpnessFactor(_ sharpness: Double, _ jadedness: Int, _ expected: Double) throws {
