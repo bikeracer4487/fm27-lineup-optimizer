@@ -11,7 +11,8 @@ public struct CurvePoint: Sendable, Equatable {
     }
 }
 
-/// A level and what it costs, in attribute points. `x` is a fraction of 1, for condition and for sharpness.
+/// A level and what it costs, in attribute points. `x` is a fraction of 1, for condition and for sharpness, and a
+/// position rating for the familiarity cost.
 public struct CostPoint: Sendable, Equatable {
     public let x: Double
     public let points: Double
@@ -144,7 +145,7 @@ public enum FitnessModel {
         }
         found += kickOffProblems(parameters.kickOffSharpness.value)
         if !parameters.familiarityCost.value.isUsable {
-            found.append("familiarityCost needs a cost a point of 0 or more and a rating from 1 to 20 to be held at")
+            found.append("familiarityCost needs a point or more, each at a different rating from 1 to 20, with a cost of 0 or more")
         }
         for (name, curve) in [("conditionRecoveryPerDay", parameters.conditionRecoveryPerDay.value),
                               ("sharpnessGainTaper", parameters.sharpnessGainTaper.value)] where curve.isEmpty {

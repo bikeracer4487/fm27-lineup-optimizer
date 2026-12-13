@@ -9,24 +9,32 @@ public struct FamiliarityStep: Sendable, Equatable {
     }
 }
 
-/// What a position rating below 20 costs a player at that position, in attribute points: `perPoint` for each rating
-/// point below 20, with a rating under `heldAt` read as `heldAt`.
+/// What a position rating costs a player at that position, in attribute points: a curve of measured levels (`x` is the
+/// rating), straight lines between them, held at the end values below the lowest and above the highest. A slot's two
+/// positions share it evenly (`RatingEngine`).
 public struct FamiliarityCost: Sendable, Equatable {
-    public let perPoint: Double
-    public let heldAt: Int
+    public let points: [CostPoint]
 
+    public init(points: [CostPoint]) {
+        self.points = points
+    }
+
+    /// `perPoint` for each rating point below 20, with a rating under `heldAt` read as `heldAt`: the rule until
+    /// 12 December 2026, as the two-point curve it is.
     public init(perPoint: Double, heldAt: Int) {
-        self.perPoint = perPoint
-        self.heldAt = heldAt
+        self.init(points: [CostPoint(x: Double(heldAt), points: perPoint * Double(20 - heldAt)), CostPoint(x: 20, points: 0)])
     }
 
-    /// The cost at `rating`, never below 0.
+    /// The cost at `rating`.
     public func points(at rating: Int) -> Double {
-        max(0, perPoint * Double(20 - max(rating, heldAt)))
+        FitnessModel.cost(points, at: Double(rating))
     }
 
-    /// A cost a point that is a number of 0 or more, held at a rating from 1 to 20.
-    public var isUsable: Bool { perPoint.isFinite && perPoint >= 0 && (1...20).contains(heldAt) }
+    /// A point or more, each at a different rating from 1 to 20, with a cost that is a number of 0 or more.
+    public var isUsable: Bool {
+        !points.isEmpty && Set(points.map(\.x)).count == points.count
+            && points.allSatisfy { (1...20).contains($0.x) && $0.points.isFinite && $0.points >= 0 }
+    }
 }
 
 /// The condition floor of a player prone to injury: from this Injury Proneness he is left out below `floor`, when that
@@ -826,12 +834,20 @@ public struct EngineParameters: Sendable {
                 .carriedOverFM26,
                 source: "\(pythonSource); FM27 Match Lab Study 5 (cap 15 costs 0.26 points per game, cap 10 costs 0.85) is consistent with 0.95 and 0.80"),
             familiarityCost: Parameter(
-                FamiliarityCost(perPoint: 0.05, heldAt: 5), .fm27Measured,
-                source: "FM27 Match Lab, Studies 35 and 38: a position rating costs the same from 5 down, and Study 35's rule holds on real "
-                    + "squads at 0.62 of its size with its terms for the ratings around the slot; the app's own fit of Study 38's 39,927 "
-                    + "replays with the slot's rating alone (tools/lab_scoring) gives 0.047 to 0.051 attribute points a rating point "
-                    + "below 20 (SE 0.005); docs/notes/proposed-changes-from-research.md. Study 44, in play: any size from 0.0375 "
-                    + "to 0.075 plays the same, and smaller sizes lose (0.025 by 0.012 expected points a game, none by 0.062)"),
+                FamiliarityCost(points: [CostPoint(x: 20, points: 0), CostPoint(x: 15, points: 0.30), CostPoint(x: 10, points: 1.04),
+                                         CostPoint(x: 5, points: 1.24), CostPoint(x: 1, points: 1.28)]),
+                .fm27Measured,
+                source: "FM27 Match Lab, Study 47, on FM27 27.2 (read on 12 December 2026 at 24,639 of 25,920 replays, the position "
+                    + "arms complete): the ten outfield starters at 15, 10, 5 and 1 in their slots cost 0.30, 1.04, 1.24 and 1.28 "
+                    + "attribute points a player against natural (SE 0.06), and a starter whose two positions differ pays about half "
+                    + "for either rating at 1 (in possession 0.37, SE 0.16; out of possession 0.58, SE 0.18), so a slot's two "
+                    + "positions share the cost evenly; the owner's 24 saved line-ups fit this at 1.06 of its size (SE 0.25), against "
+                    + "1.76 (SE 0.42) for the 0.05 a rating point held at 5 that stood from 2 December 2026. Study 35 and Study 38, on "
+                    + "27.1 and one man at a time, measured about 60% of it, and Study 47 cannot tell a change in 27.2 from many men "
+                    + "out at once costing more each; Study 44, in play: sizes from 0.0375 to 0.075 a point played the same and smaller "
+                    + "ones lost, so charging too much is the cheaper mistake. Ratings 11 to 14 and 2 to 4 were not measured: the "
+                    + "straight lines are this design's call, the owner's to change; "
+                    + "docs/superpowers/specs/2026-12-12-fm27-familiarity-cost-from-study-47-design.md"),
             defensivePhaseWeightIP: carried(0.5),
             otherPhaseWeightIP: carried(0.7),
             outOfPositionBelow: Parameter(10, .derived, source: "the Competent step of the familiarity table: below it a player is out of position"),

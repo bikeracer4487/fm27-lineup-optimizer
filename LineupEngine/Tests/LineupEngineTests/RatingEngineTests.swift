@@ -86,7 +86,7 @@ import Testing
         return lower
     }
 
-    @Test(arguments: [(18, 0.10), (15, 0.25), (10, 0.50), (5, 0.75), (1, 0.75)])
+    @Test(arguments: [(18, 0.12), (15, 0.30), (12, 0.744), (10, 1.04), (5, 1.24), (1, 1.28)])
     func outOfPositionCostsThatManyPointsOfHisOwnRating(_ familiarity: Int, _ cost: Double) throws {
         let s = try slot(.D_CL)
         let natural = Player.fixture(all: 12, familiarity: [dc: 20])
@@ -119,7 +119,7 @@ import Testing
         let base = try footEngine.rating(for: natural, in: s).inPossession.base
         let lowered = try footEngine.rating(for: oneLower(natural), in: s).inPossession.base
         let out = Player.fixture(attributes: [.leftFoot: 6, .rightFoot: 20], familiarity: [dc: 10])
-        #expect(abs(try footEngine.rating(for: out, in: s).inPossession.value - (base - 0.5 * (base - lowered))) < 1e-9)
+        #expect(abs(try footEngine.rating(for: out, in: s).inPossession.value - (base - 1.04 * (base - lowered))) < 1e-9)
     }
 
     @Test func aRatingOfNothingLosesNothing() throws {
@@ -139,14 +139,19 @@ import Testing
         var unrated = Player.fixture(familiarity: [dc: 1])
         unrated.familiarity[.goalkeeper] = nil
         #expect(try engine.rating(for: keeper, in: s).inPossession.familiarityFactor == 0.10)
-        #expect(try engine.rating(for: almost, in: s).inPossession.familiarityFactor > 0.9)
+        #expect(try engine.rating(for: almost, in: s).inPossession.familiarityFactor > 0.5)
         #expect(try engine.rating(for: unrated, in: s).inPossession.familiarityFactor
                 == engine.rating(for: almost, in: s).inPossession.familiarityFactor)
     }
 
-    @Test func aRuleTheCheckRejectsCostsNothing() throws {
+    @Test(arguments: [FamiliarityCost(perPoint: -1, heldAt: 5), FamiliarityCost(points: []),
+                      FamiliarityCost(points: [CostPoint(x: 10, points: 1), CostPoint(x: 10, points: 2)]),
+                      FamiliarityCost(points: [CostPoint(x: 20, points: 0), CostPoint(x: 1, points: -1)]),
+                      FamiliarityCost(points: [CostPoint(x: 20, points: 0), CostPoint(x: 1, points: .nan)]),
+                      FamiliarityCost(points: [CostPoint(x: 21, points: 0), CostPoint(x: 1, points: 1)])])
+    func aRuleTheCheckRejectsCostsNothing(_ rule: FamiliarityCost) throws {
         var parameters = EngineParameters.fm27
-        parameters.familiarityCost = Parameter(FamiliarityCost(perPoint: -1, heldAt: 5), .derived, source: "test")
+        parameters.familiarityCost = Parameter(rule, .derived, source: "test")
         #expect(FitnessModel.problems(in: parameters).contains { $0.contains("familiarityCost") })
         #expect(!FitnessModel.problems(in: .fm27).contains { $0.contains("familiarityCost") })
         let broken = RatingEngine(profile: Self.carried, parameters: parameters, configuration: .fm27)

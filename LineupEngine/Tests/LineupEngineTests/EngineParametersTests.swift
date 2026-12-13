@@ -90,9 +90,15 @@ import Testing
         #expect(EngineParameters.fm27.outOfPositionBelow.evidence == .derived)
     }
 
-    @Test(arguments: [(20, 0.0), (18, 0.10), (15, 0.25), (10, 0.50), (5, 0.75), (4, 0.75), (1, 0.75)])
-    func familiarityCostFollowsTheLineAndIsHeldAtFive(_ rating: Int, _ points: Double) {
-        #expect(abs(EngineParameters.fm27.familiarityCost.value.points(at: rating) - points) < 1e-12)
+    /// Study 47's levels, straight lines between them (12 and 3 are on a line), held at the ends outside 1...20.
+    @Test(arguments: [(20, 0.0), (18, 0.12), (15, 0.30), (12, 0.744), (10, 1.04), (5, 1.24), (3, 1.26), (1, 1.28), (0, 1.28), (21, 0.0)])
+    func familiarityCostFollowsTheMeasuredCurve(_ rating: Int, _ points: Double) {
+        #expect(abs(EngineParameters.fm27.familiarityCost.value.points(at: rating) - points) < 1e-9)
+    }
+
+    @Test(arguments: [(20, 0.0), (15, 0.25), (5, 0.75), (1, 0.75)])
+    func aSlopeAndAFloorStillMakeACost(_ rating: Int, _ points: Double) {
+        #expect(abs(FamiliarityCost(perPoint: 0.05, heldAt: 5).points(at: rating) - points) < 1e-12)
     }
 
     @Test func theConditionAMatchCostsIsMeasured() {
@@ -107,9 +113,10 @@ import Testing
 
     @Test func familiarityCostIsMeasuredAndNamesItsStudies() {
         let p = EngineParameters.fm27.familiarityCost
-        #expect(p.value == FamiliarityCost(perPoint: 0.05, heldAt: 5))
+        #expect(p.value == FamiliarityCost(points: [CostPoint(x: 20, points: 0), CostPoint(x: 15, points: 0.30),
+            CostPoint(x: 10, points: 1.04), CostPoint(x: 5, points: 1.24), CostPoint(x: 1, points: 1.28)]))
         #expect(p.evidence == .fm27Measured)
-        #expect(p.source.contains("Study 38") && p.source.contains("tools/lab_scoring"))
+        for study in ["Study 47", "Study 35", "Study 38", "Study 44"] { #expect(p.source.contains(study)) }
     }
 
     @Test func theProjectionParametersHaveNoProblems() {
