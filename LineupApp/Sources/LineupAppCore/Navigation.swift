@@ -87,6 +87,7 @@ public struct FixtureEditing: Identifiable, Equatable, Sendable {
             if elevensView == .depth { elevensView = lastEleven }
         case .depth: elevensView = .depth
         case .retraining: trainingView = .retraining
+        case .record: trainingView = .record
         case .individual: trainingView = .individual
         case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .scouting, .removal, .loans, .loanRecord,
              .loanFit:
@@ -126,7 +127,7 @@ public struct FixtureEditing: Identifiable, Equatable, Sendable {
                 loanRecordOpen.insert(player)
                 loanRecordFocus = player
             }
-        case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .retraining, .individual,
+        case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .retraining, .record, .individual,
              .scouting, .removal, .loans, .loanFit:
             break
         }

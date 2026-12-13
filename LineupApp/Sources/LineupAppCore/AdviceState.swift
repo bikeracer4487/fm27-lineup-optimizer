@@ -39,11 +39,12 @@ public enum ElevensView: CaseIterable, Hashable, Sendable {
 
 /// The Training screen's tabs.
 public enum TrainingView: CaseIterable, Hashable, Sendable {
-    case retraining, individual
+    case retraining, record, individual
 
     public var title: String {
         switch self {
         case .retraining: "Retraining"
+        case .record: RetrainingRecordPresentation.title
         case .individual: "Individual"
         }
     }

@@ -22,13 +22,50 @@ extension AdvisorText {
         ]
     }
 
-    /// How one of the owner's retrainings stands.
-    public static func retrainingRunStatus(_ run: RetrainingRun) -> String {
-        run.isUnderWay ? "Under way" : "Ended \(shortDay(run.end))"
+    /// "3 Mar 2031": a day with its year, since the record runs over seasons.
+    public static func recordDay(_ day: Day) -> String {
+        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        let parts = day.iso.split(separator: "-").compactMap { Int($0) }
+        return "\(parts[2]) \(months[parts[1] - 1]) \(parts[0])"
     }
 
-    /// Under a spell that overlapped one of the owner's retrainings.
-    public static let spellWasRetraining = "One of your retrainings"
+    /// A position's name opening a line: "Left back".
+    private static func titled(_ position: Position) -> String {
+        let plain = PositionText.plain(position)
+        return plain.prefix(1).uppercased() + plain.dropFirst()
+    }
+
+    /// Under one of the owner's retrainings: where, and from when to when.
+    public static func retrainingRunNote(_ run: RetrainingRun) -> String {
+        run.isUnderWay ? "\(titled(run.position)), under way since \(recordDay(run.start))"
+            : "\(titled(run.position)), \(recordDay(run.start)) to \(recordDay(run.end))"
+    }
+
+    /// Under a spell: where, from when to when, and whether one of the owner's retrainings overlapped it.
+    public static func retrainingSpellNote(_ spell: RetrainingSpell) -> String {
+        "\(titled(spell.position)), \(recordDay(spell.start)) to \(recordDay(spell.end))"
+            + (spell.wasRetraining ? ", one of your retrainings" : "")
+    }
+
+    /// Under an age band of the owner's retrainings: whether it sets the weeks the Retraining tab gives.
+    public static func bandStanding(_ band: BandPace, rules: RetrainingRecordRules) -> String {
+        let stands = "the estimate from earlier versions of the game stands"
+        if band.count == 0 { return "None yet: \(stands)" }
+        if band.count < rules.bandMinimum { return "\(band.count) of the \(rules.bandMinimum) needed: \(stands)" }
+        return band.pointsPerWeek > 0 ? "Sets the weeks for players of this age"
+            : "None of them gained a point, so no weeks are given for players of this age"
+    }
+
+    /// The notice naming the kept imports that could not be read, which the record leaves out.
+    public static func retrainingRecordUnreadable(_ names: [String]) -> String {
+        let one = names.count == 1
+        return "\(names.count) kept \(one ? "import" : "imports") could not be read and \(one ? "is" : "are") left out of the "
+            + "retraining record: \(names.joined(separator: ", "))."
+    }
+
+    /// With no club known, nobody on loan here can be told from the club's own.
+    public static let retrainingRecordClubNotKnown =
+        "Your club is not known yet: import a squad, or name the club in Settings, to tell your own players from those on loan here."
 
     /// When no retraining has run long enough to count.
     public static func noRetrainingRuns(_ rules: RetrainingRecordRules) -> String {

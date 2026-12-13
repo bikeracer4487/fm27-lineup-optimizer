@@ -43,7 +43,12 @@ public struct RecommendationCard: Identifiable, Equatable, Sendable {
         headline = AdvisorText.learn(suggestion.choice.position)
         coversText = nil
         familiarityText = String(suggestion.familiarity)
-        reasons = AdvisorText.retrainingReasons(suggestion).map { MarkedReason(text: $0, direction: .raised) }
+        // The engine writes a line for each player already learning the position straight after the gain: a
+        // comparison, not a gain, so it is not marked as one.
+        let rivals = suggestion.rivals.count
+        reasons = AdvisorText.retrainingReasons(suggestion).enumerated().map { index, text in
+            MarkedReason(text: text, direction: index >= 1 && index <= rivals ? .unchanged : .raised)
+        }
         cautions = suggestion.cautions
         spokenNote = nil
         noteText = nil

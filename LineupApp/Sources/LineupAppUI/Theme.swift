@@ -792,6 +792,24 @@ public enum Theme {
         public static let clubListWidth: CGFloat = Layout.readingWidth
     }
 
+    // MARK: Retraining record
+
+    /// The Training area's Record tab: the passage, then four tables.
+    public enum RetrainingRecord {
+        /// The space between the tab's parts: the passage and each table.
+        public static let partGap: CGFloat = 32
+        /// The tab is no wider than this, so a row's figures stay near its name on a wide window.
+        public static let columnMaximumWidth: CGFloat = 940
+        /// The tables' columns: the row's name takes what is left, at least this; an age or a count of weeks or
+        /// starts; a figure, with room for "10 to 13" and a three-line heading. Seven of them fit the smallest
+        /// window's board.
+        public static let nameMinimum: CGFloat = 150
+        public static let smallColumn: CGFloat = 52
+        public static let figureColumn: CGFloat = 78
+        /// How far a row's note sits in from its name, so it reads as his.
+        public static let rowIndent: CGFloat = 16
+    }
+
     // MARK: Loan fit
 
     /// The Loan fit tab: the row of controls, the formation's tokens, the verdict, the depth charts and the eleven.

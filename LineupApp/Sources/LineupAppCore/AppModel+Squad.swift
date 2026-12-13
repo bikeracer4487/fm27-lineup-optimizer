@@ -74,6 +74,7 @@ extension AppModel {
         let snapshotOrder = keepSnapshot(of: target, on: date)
         // What the Loan record read is out of date with this import.
         forgetLoanRecord()
+        forgetRetrainingRecord()
         recordFitness(after: target, on: date)
         // The new figures include every match played before the import, for this squad's players.
         if history.contains(where: { $0.awaitingImport.contains(target) }) {

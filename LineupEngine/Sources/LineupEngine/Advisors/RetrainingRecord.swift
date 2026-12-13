@@ -49,6 +49,13 @@ public struct RetrainingSpell: Equatable, Sendable {
     /// One of the owner's retrainings at the position overlaps it.
     public let wasRetraining: Bool
     public let pointsPerWeek: Double
+
+    public init(player: PlayerID, name: String, position: Position, from: Int, to: Int, start: Day, end: Day, age: Int,
+                versatility: Int?, starts: Int, wasRetraining: Bool, pointsPerWeek: Double) {
+        self.player = player; self.name = name; self.position = position; self.from = from; self.to = to
+        self.start = start; self.end = end; self.age = age; self.versatility = versatility; self.starts = starts
+        self.wasRetraining = wasRetraining; self.pointsPerWeek = pointsPerWeek
+    }
 }
 
 /// A retraining the owner accepted, with what was read of it: under way while `endedOn` is nil, else stopped or
@@ -83,6 +90,14 @@ public struct RetrainingRun: Equatable, Sendable {
     /// The pace the carried-over estimate gave it: the points from where he started to solid, over its weeks. Nil for
     /// a player no longer held, an inversion, or a start at solid or above.
     public let estimatedPointsPerWeek: Double?
+
+    public init(player: PlayerID, name: String, position: Position, from: Int, to: Int, start: Day, end: Day, age: Int?,
+                versatility: Int?, starts: Int, isUnderWay: Bool, pointsPerWeek: Double, estimatedPointsPerWeek: Double?) {
+        self.player = player; self.name = name; self.position = position; self.from = from; self.to = to
+        self.start = start; self.end = end; self.age = age; self.versatility = versatility; self.starts = starts
+        self.isUnderWay = isUnderWay; self.pointsPerWeek = pointsPerWeek
+        self.estimatedPointsPerWeek = estimatedPointsPerWeek
+    }
 }
 
 /// An age band: everyone up to `upToAge` who is in no band before it, or everyone older for nil.
@@ -134,6 +149,12 @@ public struct RetrainingRecordReport: Equatable, Sendable {
     /// `runBands`, as the estimates use them.
     public let paces: RetrainingPaces
     public let imports: Int
+
+    public init(runs: [RetrainingRun], runBands: [BandPace], spells: [RetrainingSpell], spellBands: [BandPace],
+                paces: RetrainingPaces, imports: Int) {
+        self.runs = runs; self.runBands = runBands; self.spells = spells; self.spellBands = spellBands
+        self.paces = paces; self.imports = imports
+    }
 }
 
 /// How long learning a position has taken in the owner's save, from the kept imports

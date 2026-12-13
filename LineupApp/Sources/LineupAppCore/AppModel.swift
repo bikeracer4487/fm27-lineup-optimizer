@@ -181,6 +181,15 @@ public struct AppEnvironment: Sendable {
     @ObservationIgnored var loanRecordRun = 0
     /// How many times the kept imports have been read for the Loan record.
     @ObservationIgnored var timesLoanRecordRead = 0
+    /// The retraining record, for the Training area's Record tab: read from the kept imports when the tab asks
+    /// (`AppModel+RetrainingRecord.swift`); an import sets it back to not read.
+    public internal(set) var retrainingRecordState: RetrainingRecordState = .notRead
+    /// What the last read of the kept imports found, kept until the next import.
+    @ObservationIgnored var retrainingRecordReadings: RetrainingRecordReadings?
+    /// Raised at each read and each import, so a read an import overtook is dropped.
+    @ObservationIgnored var retrainingRecordRun = 0
+    /// How often the kept imports have been read for the retraining record; the tests read it.
+    @ObservationIgnored var timesRetrainingRecordRead = 0
     /// Why the last paste on the Scouting screen was refused, in the engine's sentence; nil after a good paste.
     public internal(set) var scoutingPasteProblem: String?
 

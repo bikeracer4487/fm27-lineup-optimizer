@@ -234,4 +234,45 @@ import Testing
         #expect(broken { $0.bandUpToAges = [] }.isEmpty)
         #expect(MemoryLayout<EngineParameters>.size <= 1024)
     }
+
+    // MARK: The Record tab's words
+
+    @Test func theRecordsWordsSayWhenAndWhetherABandSetsTheWeeks() {
+        let rules = EngineParameters.fm27.retrainingRecordRules.value
+        #expect(AdvisorText.recordDay(Day(iso: "2031-03-03")!) == "3 Mar 2031")
+        let band = AgeBand(upToAge: 20)
+        #expect(AdvisorText.bandStanding(BandPace(band: band, count: 0, pointsPerWeek: 0, estimatedPointsPerWeek: nil), rules: rules)
+            == "None yet: the estimate from earlier versions of the game stands")
+        #expect(AdvisorText.bandStanding(BandPace(band: band, count: 2, pointsPerWeek: 0.2, estimatedPointsPerWeek: nil), rules: rules)
+            == "2 of the 5 needed: the estimate from earlier versions of the game stands")
+        #expect(AdvisorText.bandStanding(BandPace(band: band, count: 5, pointsPerWeek: 0.2, estimatedPointsPerWeek: nil), rules: rules)
+            == "Sets the weeks for players of this age")
+        #expect(AdvisorText.bandStanding(BandPace(band: band, count: 5, pointsPerWeek: 0, estimatedPointsPerWeek: nil), rules: rules)
+            == "None of them gained a point, so no weeks are given for players of this age")
+        let intro = AdvisorText.retrainingRecordIntro(rules)
+        #expect(intro.count == 3 && intro[1].contains("6 weeks or more") && intro[1].contains("has 5")
+            && intro[2].contains("3 points or more"))
+        #expect(AdvisorText.noRetrainingRuns(rules) == "None of your retrainings has run 6 weeks yet.")
+        #expect(AdvisorText.retrainingRecordUnreadable(["a.json", "b.json"])
+            == "2 kept imports could not be read and are left out of the retraining record: a.json, b.json.")
+        #expect(AdvisorText.retrainingRecordUnreadable(["a.json"])
+            == "1 kept import could not be read and is left out of the retraining record: a.json.")
+    }
+
+    @Test func aRunsAndASpellsNotesSayWhereWhenAndWhose() throws {
+        let run = RetrainingRun(player: PlayerID(key: "a"), name: "A", position: .striker, from: 3, to: 6,
+                                start: Day(iso: "2030-09-01")!, end: Day(iso: "2031-03-03")!, age: 19, versatility: 12,
+                                starts: 4, isUnderWay: true, pointsPerWeek: 0.11, estimatedPointsPerWeek: 0.5)
+        #expect(AdvisorText.retrainingRunNote(run) == "Striker, under way since 1 Sep 2030")
+        let ended = RetrainingRun(player: run.player, name: "A", position: .defenderLeft, from: 3, to: 6, start: run.start,
+                                  end: run.end, age: 19, versatility: 12, starts: 4, isUnderWay: false, pointsPerWeek: 0.11,
+                                  estimatedPointsPerWeek: nil)
+        #expect(AdvisorText.retrainingRunNote(ended) == "Left back, 1 Sep 2030 to 3 Mar 2031")
+        func spell(_ own: Bool) -> RetrainingSpell {
+            RetrainingSpell(player: run.player, name: "A", position: .striker, from: 3, to: 9, start: run.start, end: run.end,
+                            age: 19, versatility: nil, starts: 0, wasRetraining: own, pointsPerWeek: 0.23)
+        }
+        #expect(AdvisorText.retrainingSpellNote(spell(false)) == "Striker, 1 Sep 2030 to 3 Mar 2031")
+        #expect(AdvisorText.retrainingSpellNote(spell(true)) == "Striker, 1 Sep 2030 to 3 Mar 2031, one of your retrainings")
+    }
 }

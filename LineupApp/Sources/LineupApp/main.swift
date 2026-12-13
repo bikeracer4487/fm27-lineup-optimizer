@@ -300,7 +300,7 @@ enum SampleState {
     case duringOpponentsFetch, afterOpponentsFetch
     case afterConfirmingFirst, midSeason, earlierSeason, summer, bans, bansNotForTheFirst, choices, missedFixture, missedEleven, missedElevenWhileStopped, twoMatchesOnOneDay
     case jadedPlayers, nobodyNeedingRest, beforeRetraining, retrainingUnderWay, retrainingBehind, nothingToRetrain, loanee
-    case individualTrainingSet
+    case individualTrainingSet, retrainingRecord
     case differingSuggestion
     case youngPlayers
     case candidates, refusedCandidates, crowdedCandidates, hiddenCandidates
@@ -342,6 +342,7 @@ enum SampleState {
         case .retrainingUnderWay: return try SampleData.modelWithRetrainingUnderWay(repositoryRoot: url)
         case .individualTrainingSet: return try SampleData.modelWithIndividualTrainingSet(repositoryRoot: url)
         case .retrainingBehind: return try SampleData.modelWithRetrainingBehind(repositoryRoot: url)
+        case .retrainingRecord: return try SampleData.modelWithRetrainingRecord(repositoryRoot: url)
         case .nothingToRetrain: return try SampleData.modelWithNothingToRetrain(repositoryRoot: url)
         case .loanee: return try SampleData.modelWithLoanee(repositoryRoot: url)
         case .differingSuggestion: return try SampleData.modelWithDifferingSuggestion(repositoryRoot: url)
@@ -643,6 +644,54 @@ let narrowWindow = CGSize(width: 800, height: 700)
     try ScreenPictures.write(model: sampleModel(root, .nothingToRetrain), to: directory, size: size, variant: "none",
                              screens: [.training])
     try drawIndividualTraining(root, to: directory, size: size)
+    try drawRetrainingRecord(root, to: directory, size: size)
+}
+
+/// The model with its retraining record read: the read runs off the main actor, so the run loop is turned until it has
+/// ended, for at most 30 seconds.
+@MainActor func readRetrainingRecord(_ model: AppModel) -> AppModel {
+    func ended() -> Bool {
+        switch model.retrainingRecordState {
+        case .notRead, .reading: false
+        case .ready, .failed: true
+        }
+    }
+    Task { await model.readRetrainingRecord() }
+    let deadline = Date().addingTimeInterval(30)
+    while !ended() {
+        guard Date() < deadline else { fail("The sample's retraining record was not read in 30 seconds.") }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+    }
+    return model
+}
+
+/// The Training screen's Record tab: the sample with retrainings ended and under way and positions learnt by playing,
+/// read before it is drawn ("training-record-…"), tall ("training-record-tall-…"), in the smallest window
+/// ("training-record-small-…"), on the plain sample, which has no retraining long enough to count
+/// ("training-record-plain-…"), while the kept imports are read ("training-record-reading-…") and with no club known
+/// ("training-record-empty-…"); and the Retraining tab of the same sample, whose rows and cards use the record's paces
+/// ("training-record-retraining-…").
+@MainActor func drawRetrainingRecord(_ root: String, to directory: URL, size: CGSize) throws {
+    let url = URL(fileURLWithPath: root)
+    let start = TrainingStart(view: .record)
+    let record = readRetrainingRecord(sampleModel(root, .retrainingRecord))
+    let reading: AppModel
+    do { reading = try SampleData.modelReadingRetrainingRecord(repositoryRoot: url) } catch { fail("\(error)") }
+    let pictures: [(String, AppModel, CGSize)] = [
+        ("record", record, size),
+        ("record-tall", record, CGSize(width: size.width, height: size.height * 2.5)),
+        ("record-small", record,
+         CGSize(width: Theme.Layout.minimumWindow.width, height: Theme.Layout.minimumWindow.height * 4)),
+        ("record-plain", readRetrainingRecord(sampleModel(root)), size),
+        ("record-reading", reading, size),
+        ("record-empty", readRetrainingRecord(SampleData.emptyModel()), size),
+    ]
+    for (variant, model, window) in pictures {
+        try ScreenPictures.write(model: model, to: directory, size: window, variant: variant, screens: [.training],
+                                 trainingStart: start)
+    }
+    try ScreenPictures.write(model: record, to: directory, size: CGSize(width: size.width, height: size.height * 3.5),
+                             variant: "record-retraining", screens: [.training])
 }
 
 /// The Training screen's Individual tab: see the usage at the top.
@@ -995,6 +1044,8 @@ let narrowWindow = CGSize(width: 800, height: 700)
     var cases: [(name: String, view: () -> RootView)] = []
     // The Loan record read before it is shown, so its length does not change when the reading ends mid-check.
     let record = readLoanRecord(sampleModel(root))
+    // The retraining record too.
+    let retrainingRecord = readRetrainingRecord(sampleModel(root, .retrainingRecord))
     for screen in Screen.allCases {
         cases.append((screen.rawValue, { RootView(model: screen == .loanRecord ? record : plain, showing: screen) }))
     }
@@ -1006,6 +1057,7 @@ let narrowWindow = CGSize(width: 800, height: 700)
         ("removal-young-open", { RootView(model: young, showing: .removal, removalStart: RemovalStart(allOpen: true)) }),
         ("rest-trend", { RootView(model: trends, showing: .rest) }),
         ("training-individual", { RootView(model: plain, showing: .training, trainingStart: TrainingStart(view: .individual)) }),
+        ("training-record", { RootView(model: retrainingRecord, showing: .training, trainingStart: TrainingStart(view: .record)) }),
         ("squad-panel", { RootView(model: young, showing: .squad, squadSelection: samplePlayer("Brayden Daniel", in: young)) }),
         ("scouting-candidates-open", { RootView(model: candidates, showing: .scouting, scoutingStart: everyCandidate) }),
         ("scouting-crowded-open", { RootView(model: crowded, showing: .scouting, scoutingStart: everyCandidate) }),

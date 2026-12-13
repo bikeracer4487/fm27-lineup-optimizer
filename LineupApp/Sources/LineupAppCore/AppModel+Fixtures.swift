@@ -76,6 +76,7 @@ extension AppModel {
         if before.clubOverride != settings.clubOverride {
             // Who is out on loan and who is loaned in is read against the club.
             forgetLoanRecord()
+            forgetRetrainingRecord()
             dropSpentMarks()
             settleIndividualTraining()
         }

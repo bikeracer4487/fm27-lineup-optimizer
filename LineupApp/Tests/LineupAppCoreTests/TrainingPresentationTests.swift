@@ -132,6 +132,22 @@ import Testing
         #expect(gone[0].verdictText == nil && gone[0].worthText == nil && gone[0].todayText == nil)
     }
 
+    @Test func aCardsLineOnAPlayerAlreadyLearningThePositionIsNotMarkedAsAGain() {
+        let rival = RetrainingRival(player: bob, name: "Bob", ratingGap: 1.9, weeksToSolid: 55)
+        let suggestion = RetrainingSuggestion(
+            choice: RetrainingChoice(player: alice, position: .striker), name: "Alice", age: 19, squad: .firstTeam,
+            familiarity: 1, slots: [.ST_C], firstElevenGain: 0, secondElevenGain: 3.1, weeks: 30, cautions: [],
+            countsUnderWay: true, rivals: [rival])
+        let card = RecommendationCard(suggestion)
+        #expect(card.reasons.map(\.text) == AdvisorText.retrainingReasons(suggestion))
+        #expect(card.reasons.map(\.direction) == [.raised, .unchanged, .raised])
+        // With nobody learning the position every line is marked as before.
+        let alone = RetrainingSuggestion(
+            choice: suggestion.choice, name: "Alice", age: 19, squad: .firstTeam, familiarity: 1, slots: [.ST_C],
+            firstElevenGain: 0, secondElevenGain: 3.1, weeks: 30, cautions: [])
+        #expect(RecommendationCard(alone).reasons.map(\.direction) == [.raised, .raised])
+    }
+
     @Test func theProgressOfARowUsesTheOwnersPaceWhereHisAgeBandHasOne() throws {
         // A right back of 23 learning left back: 1 to 2 in ten weeks is well behind the carried-over estimate, and not
         // behind six of the owner's retrainings of his age that ran at 0.1 a week.

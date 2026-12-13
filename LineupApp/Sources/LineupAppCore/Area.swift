@@ -21,7 +21,7 @@ public enum Area: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .matchDay: [.matchSelection, .fixtures, .league, .rest]
         case .squad: [.players, .tactics, .elevens, .depth]
-        case .training: [.retraining, .individual]
+        case .training: [.retraining, .record, .individual]
         case .transfers: [.scouting, .removal, .loans, .loanRecord, .loanFit]
         }
     }
@@ -32,7 +32,7 @@ public enum Area: String, CaseIterable, Identifiable, Sendable {
 public enum AreaTab: String, CaseIterable, Identifiable, Sendable {
     case matchSelection, fixtures, league, rest
     case players, tactics, elevens, depth
-    case retraining, individual
+    case retraining, record, individual
     case scouting, removal, loans, loanRecord, loanFit
 
     public var id: String { rawValue }
@@ -44,6 +44,7 @@ public enum AreaTab: String, CaseIterable, Identifiable, Sendable {
         case .players: "Players"
         case .depth: ElevensView.depth.title
         case .retraining: TrainingView.retraining.title
+        case .record: TrainingView.record.title
         case .individual: TrainingView.individual.title
         case .matchSelection, .fixtures, .league, .rest, .tactics, .elevens, .scouting, .removal, .loans, .loanRecord,
              .loanFit:
@@ -55,7 +56,7 @@ public enum AreaTab: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .matchSelection, .fixtures, .league, .rest: .matchDay
         case .players, .tactics, .elevens, .depth: .squad
-        case .retraining, .individual: .training
+        case .retraining, .record, .individual: .training
         case .scouting, .removal, .loans, .loanRecord, .loanFit: .transfers
         }
     }
@@ -70,7 +71,7 @@ public enum AreaTab: String, CaseIterable, Identifiable, Sendable {
         case .players: .squad
         case .tactics: .tactics
         case .elevens, .depth: .elevens
-        case .retraining, .individual: .training
+        case .retraining, .record, .individual: .training
         case .scouting: .scouting
         case .removal: .removal
         case .loans: .loans
@@ -98,6 +99,7 @@ public enum AreaTab: String, CaseIterable, Identifiable, Sendable {
         case .training:
             switch trainingView {
             case .retraining: .retraining
+            case .record: .record
             case .individual: .individual
             }
         case .scouting: .scouting
