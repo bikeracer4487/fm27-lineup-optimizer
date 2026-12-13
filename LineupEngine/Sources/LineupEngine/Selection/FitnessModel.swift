@@ -143,6 +143,7 @@ public enum FitnessModel {
                 found.append("\(name) has a cost below 0")
             }
         }
+        found += RetrainingRecord.problems(in: parameters.retrainingRecordRules.value)
         found += kickOffProblems(parameters.kickOffSharpness.value)
         if !parameters.familiarityCost.value.isUsable {
             found.append("familiarityCost needs a point or more, each at a different rating from 1 to 20, with a cost of 0 or more, "

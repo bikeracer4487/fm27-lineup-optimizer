@@ -720,6 +720,8 @@ public struct EngineParameters: Sendable {
     /// A retraining gaining less than this share of the pace its estimate needs, over at least
     /// `retrainingStalledAfterWeeks` weeks, is behind.
     public var retrainingBehindShare: Parameter<Double>
+    /// The numbers behind the record of how long retraining has taken (`RetrainingRecord`).
+    public var retrainingRecordRules: Parameter<RetrainingRecordRules>
     /// The points Player Removal and the loan review give for each rule, apart from the wage rules.
     public var removalRules: Parameter<RemovalRules>
     /// The points Player Removal gives for a high wage outside both elevens.
@@ -1209,6 +1211,16 @@ public struct EngineParameters: Sendable {
                 source: "this design's choice: under half the pace the estimate needs. The owner's two retrainings had gained 3 "
                     + "and 2 points in 21 and 20 weeks by 2 January 2027 in the save, against estimates of 21 and 39 weeks, and were shown "
                     + "as improving"),
+            retrainingRecordRules: Parameter(
+                RetrainingRecordRules(spellGapDays: 56, spellMinimumPoints: 3, spellMinimumDays: 14,
+                                      retrainingMinimumDays: 42, bandMinimum: 5, bandUpToAges: [20, 24, 29]),
+                .derived,
+                source: "this tool's estimate, with no test behind any of them "
+                    + "(docs/superpowers/specs/2026-12-13-fm27-retraining-under-way-record-and-advice-design.md): a spell of rises "
+                    + "ends after eight weeks with none and is listed from three points over two weeks (a single point is "
+                    + "noise: 212 of the 233 rises in the owner's kept imports of 13 December 2026 were of one point); one of "
+                    + "his retrainings counts for a pace from six weeks, as retrainingStalledAfterWeeks; an age band's pace is "
+                    + "used from five retrainings; the bands end at 20, 24 and 29"),
             removalRules: Parameter(
                 RemovalRules(
                     notFullTimePoints: 50, firstElevenPoints: -40, secondElevenPoints: -20, neitherElevenPoints: 15,
