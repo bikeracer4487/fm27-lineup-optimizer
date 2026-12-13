@@ -1,6 +1,15 @@
 import Foundation
 
 /// A player and a position he could learn.
+/// Where a figure of weeks to solid comes from: his own readings, the middle pace of the owner's retrainings of
+/// players of his age band (`count` of them; `after` is the age the band before it ends at, nil for the first), or the
+/// estimate carried over from earlier versions of the game.
+public enum WeeksBasis: Equatable, Sendable {
+    case ownPace
+    case measured(count: Int, band: AgeBand, after: Int?)
+    case estimate
+}
+
 public struct RetrainingChoice: Hashable, Codable, Sendable {
     public let player: PlayerID
     public let position: Position
@@ -217,6 +226,28 @@ public enum Training {
         let (_, difficulty) = try origin(of: player, learning: position, parameters: parameters)
         return try weeks(difficulty, age: player.age, versatility: try attribute(player, .versatility),
                          familiarity: familiarity, parameters: parameters)
+    }
+
+    /// The weeks a retraining of `player` at `position` should take to reach solid from `familiarity`, and where the
+    /// figure comes from. Where the owner's own retrainings of players of his age band give a measured pace
+    /// (`RetrainingPaces.measured`), it is the points still to gain over that pace, rounded up; with a measured pace of
+    /// nothing, or already at solid, there is no figure. Otherwise it is the carried-over estimate
+    /// (`estimatedWeeks`), nil where that gives none or nothing above 0.
+    public static func weeksToSolid(for player: Player, learning position: Position, from familiarity: Int,
+                                    paces: RetrainingPaces, parameters: EngineParameters) throws
+        -> (weeks: Int, basis: WeeksBasis)? {
+        let rules = parameters.retrainingRecordRules.value
+        if let band = paces.measured(forAge: player.age, rules: rules) {
+            let solid = parameters.depthSolidFamiliarity.value
+            guard band.pointsPerWeek > 0, familiarity < solid else { return nil }
+            let weeks = (Double(solid - familiarity) / band.pointsPerWeek - roundingNoise).rounded(.up)
+            guard weeks.isFinite, weeks < Double(Int.max) else { return nil }
+            let before = paces.bands.firstIndex(of: band).flatMap { $0 > 0 ? paces.bands[$0 - 1].band.upToAge : nil }
+            return (max(1, Int(weeks)), .measured(count: band.count, band: band.band, after: before))
+        }
+        guard let weeks = try estimatedWeeks(for: player, learning: position, from: familiarity, parameters: parameters),
+              weeks > 0 else { return nil }
+        return (weeks, .estimate)
     }
 
     /// From 0 to 1: how quickly he is likely to learn a new position. Throws `RatingError.missingAttribute` without

@@ -57,8 +57,10 @@ public struct RetrainingSuggestion: Equatable, Sendable {
     public let firstElevenGain: Double
     public let secondElevenGain: Double
     public var benefit: Double { firstElevenGain + secondElevenGain }
-    /// The estimate of how long he takes to be solid there (`Training.estimatedWeeks`); nil where it gives none.
+    /// How long he should take to be solid there (`Training.weeksToSolid`); nil where there is no figure.
     public let weeks: Int?
+    /// Where `weeks` comes from; nil with none.
+    public let weeksBasis: WeeksBasis?
     /// What to bear in mind: the benefit is counted as a natural, which a player rated low there may never be; a
     /// player of low Versatility learns slowly.
     public let cautions: [String]
@@ -69,11 +71,12 @@ public struct RetrainingSuggestion: Equatable, Sendable {
     public let rivals: [RetrainingRival]
 
     public init(choice: RetrainingChoice, name: String, age: Int, squad: Squad, familiarity: Int, slots: [SlotID],
-                firstElevenGain: Double, secondElevenGain: Double, weeks: Int?, cautions: [String],
-                countsUnderWay: Bool = false, rivals: [RetrainingRival] = []) {
+                firstElevenGain: Double, secondElevenGain: Double, weeks: Int?, weeksBasis: WeeksBasis? = nil,
+                cautions: [String], countsUnderWay: Bool = false, rivals: [RetrainingRival] = []) {
         self.choice = choice; self.name = name; self.age = age; self.squad = squad; self.familiarity = familiarity
         self.slots = slots; self.firstElevenGain = firstElevenGain; self.secondElevenGain = secondElevenGain
-        self.weeks = weeks; self.cautions = cautions; self.countsUnderWay = countsUnderWay; self.rivals = rivals
+        self.weeks = weeks; self.weeksBasis = weeks == nil ? nil : (weeksBasis ?? .estimate)
+        self.cautions = cautions; self.countsUnderWay = countsUnderWay; self.rivals = rivals
     }
 }
 
@@ -131,7 +134,8 @@ public enum RetrainingOptions {
     /// Throws what `Tactic.assignments` throws, and `RatingError` for a player with missing data.
     public static func report(tactic: Tactic, players: [Player], ownClub: String?, elevens: ElevensReport,
                               accepted: [Retraining], rejected: Set<RetrainingChoice>, leaving: Set<PlayerID> = [],
-                              weeksToSolid: [RetrainingChoice: Int] = [:], catalog: RoleCatalog, profile: RatingProfile,
+                              weeksToSolid: [RetrainingChoice: Int] = [:], paces: RetrainingPaces = .none,
+                              catalog: RoleCatalog, profile: RatingProfile,
                               parameters: EngineParameters) throws -> RetrainingOptionsReport {
         let assignments = try tactic.assignments(catalog: catalog)
         let engine = RatingEngine(profile: profile, parameters: parameters, configuration: .fm27)
@@ -252,8 +256,10 @@ public enum RetrainingOptions {
                 let first = after.first - now.first, second = after.second - now.second
                 // More than the last bits of a sum: two elevens that only swap equal slots are no gain.
                 guard first + second > gainNoise else { continue }
-                let weeks = (try? Training.estimatedWeeks(for: player, learning: position, from: rated, parameters: parameters))
-                    .flatMap { $0 }.flatMap { $0 > 0 ? $0 : nil }
+                // From the owner's own retrainings where his age band has a measured pace, else the carried-over estimate.
+                let toSolid = (try? Training.weeksToSolid(for: player, learning: position, from: rated, paces: paces,
+                                                          parameters: parameters)).flatMap { $0 }
+                let weeks = toSolid?.weeks
                 // That the timings are older games' is true of every estimate, so it is said once over the list
                 // (`AdvisorText.retrainingTimingsCaution`), not among each suggestion's cautions.
                 var cautions: [String] = []
@@ -276,7 +282,7 @@ public enum RetrainingOptions {
                 suggestions.append(RetrainingSuggestion(
                     choice: choice, name: player.name, age: player.age, squad: player.squad, familiarity: rated,
                     slots: using.map(\.element.slot), firstElevenGain: first, secondElevenGain: second, weeks: weeks,
-                    cautions: cautions, countsUnderWay: !counted.isEmpty, rivals: rivals))
+                    weeksBasis: toSolid?.basis, cautions: cautions, countsUnderWay: !counted.isEmpty, rivals: rivals))
             }
         }
         suggestions.sort { a, b in

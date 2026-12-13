@@ -41,12 +41,24 @@ public enum RetrainingTracker {
     /// The same, with the estimate worked out for `player`, who is learning the position, from the familiarity of his
     /// first counted observation (`Training.estimatedWeeks`). There is none before anything is read, for an inversion,
     /// or for a player missing Versatility or a familiarity, and then nothing is behind.
+    ///
+    /// With `paces`, the weeks come from the owner's own retrainings where the player's age band has a measured pace
+    /// (`Training.weeksToSolid`): a retraining is then behind against what his own have taken, not against the table
+    /// carried over from earlier versions of the game.
     public static func progress(of retraining: Retraining, observations: [FamiliarityObservation], player: Player,
-                                parameters: EngineParameters) -> RetrainingProgress {
+                                paces: RetrainingPaces = .none, parameters: EngineParameters) -> RetrainingProgress {
         let plain = progress(of: retraining, observations: observations, parameters: parameters)
-        guard let start = plain.start,
-              let expected = try? Training.estimatedWeeks(for: player, learning: retraining.position, from: start,
-                                                          parameters: parameters) else { return plain }
+        guard let start = plain.start else { return plain }
+        let rules = parameters.retrainingRecordRules.value
+        let expected: Int?
+        if paces.measured(forAge: player.age, rules: rules) != nil {
+            expected = (try? Training.weeksToSolid(for: player, learning: retraining.position, from: start, paces: paces,
+                                                   parameters: parameters)).flatMap { $0 }?.weeks
+        } else {
+            expected = (try? Training.estimatedWeeks(for: player, learning: retraining.position, from: start,
+                                                     parameters: parameters)).flatMap { $0 }
+        }
+        guard let expected else { return plain }
         return progress(of: retraining, observations: observations, expectedWeeks: expected, parameters: parameters)
     }
 

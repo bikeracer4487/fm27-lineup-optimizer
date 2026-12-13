@@ -31,8 +31,20 @@ extension AdvisorText {
         let lead = suggestion.countsUnderWay ? "With the retrainings under way finished, as a natural" : "As a natural"
         var lines = ["\(lead) at \(position) he would \(effect)"]
         lines += suggestion.rivals.map { retrainingRivalLine($0, position: suggestion.choice.position) }
-        if let weeks = suggestion.weeks { lines.append("About \(weeks) weeks to be rated 10 there, at his age and Versatility") }
+        if let weeks = suggestion.weeks {
+            switch suggestion.weeksBasis {
+            case .measured(let count, let band, let after)?:
+                lines.append("About \(weeks) \(weeks == 1 ? "week" : "weeks") to be solid there, \(measuredPace(count: count, band: band, after: after))")
+            case .ownPace?, .estimate?, nil:
+                lines.append("About \(weeks) weeks to be rated 10 there, at his age and Versatility")
+            }
+        }
         return lines
+    }
+
+    /// Whose pace a measured figure of weeks is: "at the pace of 6 of your retrainings of players of 20 or under".
+    public static func measuredPace(count: Int, band: AgeBand, after: Int?) -> String {
+        "at the pace of \(count) of your retrainings of players of \(name(band, after: after))"
     }
 
     /// A player already learning the position a suggestion is for: which of the two would rate higher there as a

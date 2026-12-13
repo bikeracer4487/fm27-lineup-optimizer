@@ -78,6 +78,55 @@ import Testing
         #expect(second.benefit == before.benefit && !second.countsUnderWay && second.rivals.isEmpty)
     }
 
+    // MARK: Weeks from the owner's own retrainings (13 December 2026)
+
+    /// A pace of `pace` points a week measured from six retrainings of players of 20 or under, and from two of 21 to 24.
+    private func paces(young pace: Double) -> RetrainingPaces {
+        RetrainingPaces(bands: [BandPace(band: AgeBand(upToAge: 20), count: 6, pointsPerWeek: pace, estimatedPointsPerWeek: 0.4),
+                                BandPace(band: AgeBand(upToAge: 24), count: 2, pointsPerWeek: 0.9, estimatedPointsPerWeek: nil),
+                                BandPace(band: AgeBand(upToAge: 29), count: 0, pointsPerWeek: 0, estimatedPointsPerWeek: nil),
+                                BandPace(band: AgeBand(upToAge: nil), count: 0, pointsPerWeek: 0, estimatedPointsPerWeek: nil)])
+    }
+
+    private func suggestion(age: Int, paces: RetrainingPaces) throws -> RetrainingSuggestion {
+        let young = Player.fixture(name: "Outsider", age: age, all: 16, familiarity: [.midfielderCentral: 20])
+        let players = try PlannerFixture.squad() + [young]
+        let elevens = try Elevens.report(tactic: tactic, players: players, ownClub: "Oxford City", catalog: catalog,
+                                         profile: profile, parameters: .fm27)
+        let r = try RetrainingOptions.report(tactic: tactic, players: players, ownClub: "Oxford City", elevens: elevens,
+                                             accepted: [], rejected: [], paces: paces, catalog: catalog, profile: profile,
+                                             parameters: .fm27)
+        return try #require(r.top.first { $0.choice.player == young.id })
+    }
+
+    @Test func aMeasuredBandSetsTheWeeksAndTheSentenceSaysWhoseTheyAre() throws {
+        let estimated = try suggestion(age: 19, paces: .none)
+        #expect(estimated.weeksBasis == .estimate)
+        let measured = try suggestion(age: 19, paces: paces(young: 0.2))
+        // Rated 1 there: eleven points to solid at 0.2 a week is 55 weeks.
+        let solid = EngineParameters.fm27.depthSolidFamiliarity.value
+        #expect(measured.familiarity == 1 && measured.weeks == Int((Double(solid - 1) / 0.2).rounded(.up)))
+        #expect(measured.weeksBasis == .measured(count: 6, band: AgeBand(upToAge: 20), after: nil))
+        #expect(measured.weeks != estimated.weeks)
+        #expect(AdvisorText.retrainingReasons(measured).last
+            == "About 55 weeks to be solid there, at the pace of 6 of your retrainings of players of 20 or under")
+        #expect(AdvisorText.retrainingReasons(estimated).last
+            == "About \(try #require(estimated.weeks)) weeks to be rated 10 there, at his age and Versatility")
+    }
+
+    @Test func aBandWithoutFiveLeavesTheCarriedOverEstimate() throws {
+        // 22: his band has two retrainings, not five.
+        let unmeasured = try suggestion(age: 22, paces: paces(young: 0.2))
+        let plain = try suggestion(age: 22, paces: .none)
+        #expect(unmeasured.weeks == plain.weeks && unmeasured.weeksBasis == .estimate)
+    }
+
+    @Test func aMeasuredPaceOfNothingGivesNoWeeks() throws {
+        let none = try suggestion(age: 19, paces: paces(young: 0))
+        #expect(none.weeks == nil && none.weeksBasis == nil)
+        #expect(AdvisorText.retrainingReasons(none).count == 1)
+    }
+
     @Test func theRivalLineSaysWhoIsBetterAndHowFarOffHeIs() {
         let id = PlayerID(key: "a")
         func rival(_ gap: Double, _ weeks: Int?) -> RetrainingRival {

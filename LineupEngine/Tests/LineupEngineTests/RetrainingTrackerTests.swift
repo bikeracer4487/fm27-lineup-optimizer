@@ -16,6 +16,27 @@ import Testing
                                    parameters: parameters)
     }
 
+    // MARK: Behind the owner's own pace (13 December 2026)
+
+    @Test func withAMeasuredBandTheBehindTestUsesItsWeeksAndNotTheCarriedOverEstimates() throws {
+        // A right back of 19 learning left back from 1. Six retrainings of his age ran at 0.1 a week: 14 points to the
+        // old solid of 15 take 140 weeks, and half that pace is 0.05 a week. He gained 1 in 10 weeks: not behind.
+        let player = Player.fixture(name: "right back", age: 19, familiarity: [.defenderRight: 20, .defenderLeft: 1])
+        let slow = RetrainingPaces(bands: [BandPace(band: AgeBand(upToAge: 20), count: 6, pointsPerWeek: 0.1,
+                                                    estimatedPointsPerWeek: nil)])
+        let seen = [seen(0, 1), seen(70, 2)]
+        let measured = RetrainingTracker.progress(of: retraining, observations: seen, player: player, paces: slow,
+                                                  parameters: .fm27OnTheOldLines)
+        #expect(measured.expectedWeeks == 140 && measured.state == .improving)
+        // By the carried-over estimate alone the same readings are well behind.
+        let estimated = RetrainingTracker.progress(of: retraining, observations: seen, player: player,
+                                                   parameters: .fm27OnTheOldLines)
+        #expect(estimated.state == .behind && (estimated.expectedWeeks ?? 0) < 140)
+        // Handing in no paces is the carried-over estimate.
+        #expect(RetrainingTracker.progress(of: retraining, observations: seen, player: player, paces: .none,
+                                           parameters: .fm27OnTheOldLines) == estimated)
+    }
+
     // MARK: Behind the estimate
 
     @Test func aGainFarBehindTheEstimateIsBehind() {
