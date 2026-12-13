@@ -365,15 +365,15 @@ import Testing
             #expect(listed[name] != nil, "\(name) is not listed")
             #expect(!(listed[name]?.source.isEmpty ?? true), "\(name) has no source")
         }
-        // The two lines are the lab's: anyone outfield is an option (2 December 2026), and solid starts at 15 again
-        // since Study 47 (12 December 2026).
+        // The two lines are the lab's: anyone outfield is an option (2 December 2026), and solid starts at 12 since the
+        // finished Study 47 (13 December 2026).
         for name in ["depthCoverFamiliarity", "depthSolidFamiliarity"] {
             #expect(listed[name]?.evidence == .fm27Measured && listed[name]?.source.contains("Study 47") == true, "\(name)")
         }
-        #expect(listed["depthSolidFamiliarity"]?.source.contains("12 December 2026") == true)
+        #expect(listed["depthSolidFamiliarity"]?.source.contains("13 December 2026") == true)
         #expect(listed["depthThinBelow"]?.evidence == .derived)
         #expect(EngineParameters.fm27.depthCoverFamiliarity.value == 1)
-        #expect(EngineParameters.fm27.depthSolidFamiliarity.value == 15)
+        #expect(EngineParameters.fm27.depthSolidFamiliarity.value == 12)
         #expect(EngineParameters.fm27.depthThinBelow.value == 2)
         #expect(listed["depthCoverShare"]?.evidence == .carriedOverFM26)
         #expect(listed["depthCoverShare"]?.source.contains("lineup-depth-strategy") == true)

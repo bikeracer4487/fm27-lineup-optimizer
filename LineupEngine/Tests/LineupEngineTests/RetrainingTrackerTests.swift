@@ -123,12 +123,12 @@ import Testing
         #expect(progress([seen(0, 8), seen(28, 14)]).state == .improving)
     }
 
-    @Test func onTheShippedLineARetrainingHasArrivedAtFifteen() {
-        #expect(progress([seen(0, 8), seen(28, 15)], parameters: .shipped).state == .reached)
-        #expect(progress([seen(0, 15)], parameters: .shipped).state == .reached)
-        // 10 to 14 was solid from 2 to 12 December 2026 and is short of it again.
-        #expect(progress([seen(0, 8), seen(28, 12)], parameters: .shipped).state == .improving)
-        #expect(progress([seen(0, 10), seen(28, 14)], parameters: .shipped).state == .improving)
+    @Test func onTheShippedLineARetrainingHasArrivedAtTwelve() {
+        #expect(progress([seen(0, 8), seen(28, 12)], parameters: .shipped).state == .reached)
+        #expect(progress([seen(0, 12)], parameters: .shipped).state == .reached)
+        // Solid was 10 from 2 to 12 December 2026, 15 for a day, and is 12 since 13 December: 11 is short of it.
+        #expect(progress([seen(0, 8), seen(28, 11)], parameters: .shipped).state == .improving)
+        #expect(progress([seen(0, 10), seen(28, 11)], parameters: .shipped).state == .improving)
     }
 
     @Test func noGainOverSixWeeksIsStalled() {

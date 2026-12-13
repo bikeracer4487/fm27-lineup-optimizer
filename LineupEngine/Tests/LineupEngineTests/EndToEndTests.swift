@@ -817,8 +817,10 @@ import Testing
         // of 10: a = 54.4, b = 0.805, an offset of 67.6, R² 0.85. A rating follows ability less closely now: ability counts
         // the technical attributes the role score held and the match does not reward.) Since solid starts at 15 again
         // (12 December 2026) two players with no slot at 15 or over in both phases leave the fit:
-        // a = 60.7, b = 0.685, an offset of 88.6, R² 0.72 over 20 players, so the parameter stays at 90.
-        #expect(fit.count == 20, "a change to the captures that drops players from the fit: \(fit)")
+        // a = 60.7, b = 0.685, an offset of 88.6, R² 0.72 over 20 players. Since solid starts at 12 and the cost is the
+        // finished Study 47's (13 December 2026) the two are back: a = 60.8, b = 0.688, an offset of 88.4, R² 0.72 over
+        // 22 players, so the parameter stays at 90.
+        #expect(fit.count == 22, "a change to the captures that drops players from the fit: \(fit)")
         #expect(fit.b > 0)
         #expect(fit.rSquared >= 0.6)
         #expect(abs(EngineParameters.fm27.ratingAbilityOffset.value - fit.a / fit.b) <= 10)

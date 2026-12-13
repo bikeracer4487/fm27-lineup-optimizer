@@ -833,7 +833,7 @@ public struct EngineParameters: Sendable {
         let retrainingLinesSource = "docs/superpowers/specs/2026-12-02-fm27-retraining-by-choice-design.md section 5: the owner "
             + "chooses who learns a position and asked that Match Selection follow it; the lines carried over from FM26 (10, "
             + "15 and 18) dated from when a rating under 10 was unplayable, and FM27 Match Lab's Studies 35 and 38 found any "
-            + "rating playable at a cost of at most 0.75 attribute points (1.28 by Study 47, 12 December 2026). This design's call of "
+            + "rating playable at a cost of at most 0.75 attribute points (0.85 by the finished Study 47, 13 December 2026). This design's call of "
             + "2 December 2026, the owner's to change"
         let sharpnessNeedSource = "docs/Research/match-sharpness.md"
         func steps(_ pairs: [(Int, Double)]) -> [ConsecutiveStartStep] { pairs.map { ConsecutiveStartStep(starts: $0.0, factor: $0.1) } }
@@ -1108,14 +1108,17 @@ public struct EngineParameters: Sendable {
                 source: "an adjustment that costs a player less than one rating point is not given as the reason he was left out"),
             depthCoverFamiliarity: Parameter(
                 1, .fm27Measured,
-                source: "FM27 Match Lab, Study 47: any outfield player covers any outfield slot for 1.28 attribute points or less "
-                    + "(a position rating of 5 costs 1.24 and one of 1 costs 1.28), so no rating is too low to be an option; the owner's "
-                    + "choice of 2 December 2026, made on Studies 35 and 38 (0.75 or less) and kept"),
+                source: "FM27 Match Lab, Study 47, finished 13 December 2026: a real player covers any outfield slot for 0.85 "
+                    + "attribute points or less before the slot's size (a position rating of 5 costs 0.71 and one of 1 costs 0.85; a "
+                    + "striker's slot 1.8 times that), so no rating is too low to be an option; the owner's choice of 2 December "
+                    + "2026, made on Studies 35 and 38 (0.75 or less) and kept"),
             depthSolidFamiliarity: Parameter(
-                15, .fm27Measured,
-                source: "FM27 Match Lab, Study 47: a position rating of 15 costs 0.30 attribute points and one of 10 costs 1.04, nearly a "
-                    + "stranger's 1.28, so 10 (the line from 2 December 2026, when Studies 35 and 38 put 10 at 0.5) was laxer than the "
-                    + "game; the owner's choice of 12 December 2026"),
+                12, .fm27Measured,
+                source: "FM27 Match Lab, Study 47, finished 13 December 2026 (docs/studies/47-position-ratings-check.md in the Lab): "
+                    + "for a real player the cost rises with no step, 0.28 attribute points at a position rating of 15, 0.37 at 14, "
+                    + "0.41 at 12, 0.57 at 10 and 0.85 at 1, so no line is forced; 12 costs halfway between 15 and 10 and about half "
+                    + "a stranger's cost. The owner's choice of 13 December 2026. It was 10 from 2 December 2026 and 15 on 12 December, "
+                    + "on the study's first run, which read 10 at 1.04"),
             depthThinBelow: Parameter(2, .derived, source: "design spec 8.7's starting rule: fewer than two is thin"),
             depthCoverShare: Parameter(
                 0.80, .carriedOverFM26,
@@ -1305,9 +1308,11 @@ public struct EngineParameters: Sendable {
                     + "one with goalkeeper familiarity under the solid level): a = 61.0, b = 0.686, R² 0.72; the offset a ÷ b is "
                     + "88.8, rounded to the nearest 5 (EndToEndTests.theRatingOffsetIsCloseToTheCapturedSquadsFit). Fitted again "
                     + "on 3 December 2026, when the role score's share became 0.05 and four emphasis cells took the lab's values: "
-                    + "it was 70, from a = 57.0, b = 0.798, R² 0.82 over 20 players under the profile as it then was. Since solid "
-                    + "starts at 15 again and a position rating costs what Study 47 measured (12 December 2026) the same line runs "
-                    + "through 20 players: a = 60.7, b = 0.685, R² 0.72, an offset of 88.6, so it stays at 90"),
+                    + "it was 70, from a = 57.0, b = 0.798, R² 0.82 over 20 players under the profile as it then was. With solid "
+                    + "at 15 and the cost read from Study 47's first run (12 December 2026) the line ran through 20 players: "
+                    + "a = 60.7, b = 0.685, R² 0.72, an offset of 88.6. Since solid starts at 12 and a position rating costs what "
+                    + "the finished Study 47 measured (13 December 2026) it runs through 22 players again: a = 60.8, b = 0.688, "
+                    + "R² 0.72, an offset of 88.4, so it stays at 90"),
             matchesHereShare: Parameter(
                 1.0 / 3, .derived,
                 source: "derived: docs/Research/fm27-development-matches-vs-training.md gives 15 full matches a season as the least "

@@ -63,21 +63,14 @@ import Testing
     }
 
     @Test func aFirstChoiceOutOfPositionIsJudgedByHisRating() throws {
-        // Both left attacking midfielders are gone and a spare striker better than the first choices fills in: what
-        // the slot costs him (1.28 attribute points) leaves him over the weak line, so the slot is no need.
-        func needs(spare level: Int) throws -> ScoutingNeeds {
-            let players = try squad(without: [named(.AM_L, "first"), named(.AM_L, "second")], spares: [level, 12])
-            return try Scouting.needs(tactic: tactic, players: players, ownClub: "Oxford City", going: [], retraining: [],
-                                      catalog: catalog, profile: profile, parameters: parameters)
-        }
-        let strong = try needs(spare: 16)
-        #expect(strong.elevens.first.first { $0.slot == .AM_L }?.isOutOfPosition == true)
-        #expect(!strong.betterPlayers.contains { $0.slot == .AM_L })
-        // One only as good as the first choices falls under it since 12 December 2026: weak by his rating, and still
-        // somebody.
-        let level = try needs(spare: 14)
-        #expect(level.elevens.first.first { $0.slot == .AM_L }?.isOutOfPosition == true)
-        #expect(level.betterPlayers.first { $0.slot == .AM_L }?.kind == .weak)
+        // Both left attacking midfielders are gone and a spare striker as good as the first choices fills in: the slot
+        // costs him 0.68 attribute points (the curve's 0.85 at a rating of 1, times 0.8), which is not weak, so the
+        // slot is no need.
+        let players = try squad(without: [named(.AM_L, "first"), named(.AM_L, "second")], spares: [14, 12])
+        let needs = try Scouting.needs(tactic: tactic, players: players, ownClub: "Oxford City", going: [], retraining: [],
+                                       catalog: catalog, profile: profile, parameters: parameters)
+        #expect(needs.elevens.first.first { $0.slot == .AM_L }?.isOutOfPosition == true)
+        #expect(!needs.betterPlayers.contains { $0.slot == .AM_L })
     }
 
     @Test func anOutfieldPlayerInGoalIsStillNobody() throws {
@@ -88,7 +81,7 @@ import Testing
         #expect(Scouting.secondPlaceIsOpen(at: .GK, in: needs.elevens))
     }
 
-    // MARK: Retraining towards 15
+    // MARK: Retraining towards 12
 
     /// A right back with `left` at D (L), quick to retrain, in the fixture squad without its second left back.
     func training(leftBackFamiliarity left: Int) throws -> (report: TrainingReport, candidate: Player) {
@@ -100,15 +93,15 @@ import Testing
                                     leaving: [], catalog: catalog, profile: profile, parameters: parameters), candidate)
     }
 
-    @Test(arguments: [8, 12, 14])
-    func aPlayerShortOfFifteenIsAdvisedToLearnThePosition(_ left: Int) throws {
+    @Test(arguments: [8, 10, 11])
+    func aPlayerShortOfTwelveIsAdvisedToLearnThePosition(_ left: Int) throws {
         let (report, candidate) = try training(leftBackFamiliarity: left)
         let recommendation = try #require(report.recommendations.first { $0.choice.player == candidate.id })
         #expect(recommendation.choice.position == .defenderLeft && recommendation.currentFamiliarity == left)
     }
 
-    @Test func aPlayerAlreadyAtFifteenIsSolidAndIsNotAdvisedAgain() throws {
-        let (report, candidate) = try training(leftBackFamiliarity: 15)
+    @Test func aPlayerAlreadyAtTwelveIsSolidAndIsNotAdvisedAgain() throws {
+        let (report, candidate) = try training(leftBackFamiliarity: 12)
         #expect(!report.recommendations.contains { $0.choice.player == candidate.id })
         // He is the slot's second player who counts as cover, so the slot is not thin and nothing is asked of anyone.
         #expect(!report.recommendations.contains { $0.needs.contains { $0.slot == .D_L } })
