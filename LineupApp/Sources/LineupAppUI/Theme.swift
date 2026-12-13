@@ -477,8 +477,6 @@ public enum Theme {
         /// The picture of the fixture editor with a suggestion, its reasons and "Use it", or with a pasted squad's
         /// reading or refusal.
         public static let fixtureEditorSuggestionPicture = CGSize(width: 600, height: 620)
-        /// The picture of a mentoring editor on its own: the editor and the board round it.
-        public static let mentoringEditorPicture = CGSize(width: 740, height: 660)
         /// The picture of the two typefaces at each weight.
         public static let typeSpecimenPicture = CGSize(width: 760, height: 640)
         /// The widest a setting's control runs, so a slider is not stretched across a wide window.
@@ -652,6 +650,9 @@ public enum Theme {
         public static let trackMarkLine: CGFloat = 2.5
         public static let solidLineWidth: CGFloat = 3
         public static let solidLineHeight: CGFloat = 26
+        /// The least a retraining under way keeps for its track and sentences between his name and Stop: the track
+        /// with its end figures. On a narrower row they go under his name.
+        public static let underWayWordsMinimumWidth: CGFloat = 360
         /// The marks in the key under the track.
         public static let keyMark: CGFloat = 12
         public static let keySolidHeight: CGFloat = 14
@@ -682,37 +683,6 @@ public enum Theme {
         public static let individualHiddenSettingsWidth: CGFloat = 300
         /// A setting's label before it in a narrow window, room for the longest: "Out of Possession role".
         public static let individualLabelWidth: CGFloat = 160
-    }
-
-    // MARK: Mentoring
-
-    public enum Mentoring {
-        /// The column an arrow's two names take on a group's card and in the arrows sheet, and a member's name and age
-        /// on a recorded group's card: room for the longest pair in the sample squads on one line, "Fernando Forestieri
-        /// → Ludwig Francillette"; a longer pair wraps, never cut.
-        public static let arrowTitleWidth: CGFloat = 290
-        /// The column an arrow's strength and whether it was read take on a card, room for the longest:
-        /// "Significant · expected, not read".
-        public static let arrowStrengthWidth: CGFloat = 215
-        /// The least what an arrow gives keeps beside its strength; below it, it goes under the strength. Every card is
-        /// as wide as the next, so the columns are the same on every card.
-        public static let arrowDetailMinimum: CGFloat = 220
-        /// The most lines a name wraps to.
-        public static let nameLines = 2
-        /// The note saying the hierarchy is old, or that the advice needs it, is no wider than this.
-        public static let noteMaximumWidth: CGFloat = Layout.readingWidth
-        /// The pink band across the top of a card whose group is doing harm or has stopped working.
-        public static let stateNote = Note.warning
-        /// The hierarchy editor, the group editor and the arrows sheet, each a sheet over the Training screen: no
-        /// taller than the smallest window, their rows scrolling.
-        public static let editorSize = CGSize(width: 640, height: 540)
-        /// A player's name and age in an editor's row; a longer name wraps to a second line.
-        public static let editorNameWidth: CGFloat = 230
-        /// Each menu's column in the hierarchy editor, room for the longest choice: "Highly Influential".
-        public static let editorMenuWidth: CGFloat = 170
-        /// The box ticked for a member in the group editor.
-        public static let tickBox: CGFloat = 20
-        public static let tickBoxCornerRadius: CGFloat = 5
     }
 
     // MARK: Player Removal

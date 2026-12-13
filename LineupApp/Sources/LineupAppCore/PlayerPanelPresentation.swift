@@ -3,7 +3,7 @@ import LineupEngine
 
 /// The parts of the player panel, in the order it shows them.
 public enum PanelSectionKind: CaseIterable, Hashable, Sendable {
-    case development, selling, contract, training, mentoring, matchDay
+    case development, selling, contract, training, matchDay
 
     public var title: String {
         switch self {
@@ -11,19 +11,17 @@ public enum PanelSectionKind: CaseIterable, Hashable, Sendable {
         case .selling: "Selling and loans"
         case .contract: "Contract"
         case .training: "Training"
-        case .mentoring: "Mentoring"
         case .matchDay: "Match day"
         }
     }
 }
 
-/// Where a block's link leads, set so the screen opens on him: his squad on Mentoring, the eleven he is in, his first
-/// slot on Depth, his row open on Player Removal.
+/// Where a block's link leads, set so the screen opens on him: the eleven he is in, his first slot on Depth, his row
+/// open on Player Removal.
 public struct PanelLink: Equatable, Sendable {
     public let tab: AreaTab
     /// The tab's name: "Player Removal".
     public let title: String
-    public let squad: Squad?
     public let eleven: ElevensView?
     public let slot: SlotID?
     public let opensRemovalRow: Bool
@@ -31,9 +29,8 @@ public struct PanelLink: Equatable, Sendable {
     /// The link's words: "Player Removal ›".
     public var buttonTitle: String { "\(title) ›" }
 
-    init(_ tab: AreaTab, squad: Squad? = nil, eleven: ElevensView? = nil, slot: SlotID? = nil,
-         opensRemovalRow: Bool = false) {
-        self.tab = tab; title = tab.title; self.squad = squad; self.eleven = eleven; self.slot = slot
+    init(_ tab: AreaTab, eleven: ElevensView? = nil, slot: SlotID? = nil, opensRemovalRow: Bool = false) {
+        self.tab = tab; title = tab.title; self.eleven = eleven; self.slot = slot
         self.opensRemovalRow = opensRemovalRow
     }
 }
@@ -84,8 +81,6 @@ public struct PlayerPanel: Equatable, Sendable {
 }
 
 public enum PlayerPanelPresentation {
-    /// The label before his level in the hierarchy: "Hierarchy: Team Leader".
-    public static let hierarchyLabel = "Hierarchy"
     /// The close button's name; Esc closes the panel too.
     public static let closeTitle = "Close"
     /// The block's title for his individual training.
@@ -144,12 +139,10 @@ extension AppModel {
             add(.selling, sellingBlocks(player, report: report, removal: removal))
             add(.contract, contractBlocks(player))
             add(.training, trainingBlocks(player))
-            add(.mentoring, mentoringBlocks(held))
             let tactic = primaryTactic.map { "\(PanelSectionKind.matchDay.title) · \($0.tactic.name)" }
             add(.matchDay, matchDayBlocks(player, report: report), heading: tactic)
         } else {
             add(.selling, notReadyBlocks(adviceState))
-            add(.mentoring, mentoringBlocks(held))
         }
         return PlayerPanel(player: player, head: head, sections: sections)
     }
@@ -303,40 +296,6 @@ extension AppModel {
                                          lines: [hidden.settingsText] + [hidden.setOnText].compactMap { $0 }, note: nil,
                                          link: individual))
             }
-        }
-        return blocks
-    }
-
-    // MARK: Mentoring
-
-    private func mentoringBlocks(_ player: Player) -> [PanelBlock] {
-        let squad = player.squad
-        let link = PanelLink(.mentoring, squad: squad)
-        let sheet = mentoringSheet(for: squad)
-        if let notReady = sheet.notReady {
-            return [PanelBlock(id: "mentoring", title: nil, stamp: nil, lines: [notReady], note: nil, link: link)]
-        }
-        var blocks: [PanelBlock] = []
-        if !sheet.failures.isEmpty {
-            blocks.append(PanelBlock(id: "mentoring", title: nil, stamp: nil, lines: sheet.failures, note: nil, link: link))
-        }
-        if let needs = sheet.needsHierarchyText {
-            blocks.append(PanelBlock(id: "hierarchy", title: nil, stamp: nil, lines: [needs], note: nil, link: link))
-        } else {
-            let standing = mentoring.dynamics(for: squad)[player.id]?.standing ?? .others
-            blocks.append(PanelBlock(id: "hierarchy", title: nil, stamp: nil,
-                                     lines: ["\(PlayerPanelPresentation.hierarchyLabel): \(AdvisorText.name(standing))"],
-                                     note: nil, link: link))
-        }
-        let arrow = { (line: ArrowLine) in "\(line.titleText) \(line.strengthText): \(line.detailText)" }
-        for card in sheet.yours where card.members.contains(where: { $0.id == player.id }) {
-            blocks.append(PanelBlock(id: "group-\(card.id)", title: card.titleText, stamp: nil,
-                                     lines: [card.sinceText] + card.noticeTexts + card.arrows.map(arrow) + card.warnings,
-                                     note: card.noteText, link: link))
-        }
-        for card in sheet.suggested where card.suggestion.members.contains(where: { $0.player == player.id }) {
-            blocks.append(PanelBlock(id: "suggested-\(card.id)", title: card.titleText, stamp: nil,
-                                     lines: card.arrows.map(arrow) + card.cautions, note: nil, link: link))
         }
         return blocks
     }

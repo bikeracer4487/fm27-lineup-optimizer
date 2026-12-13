@@ -7,7 +7,8 @@ import Testing
         #expect(Area.allCases.map(\.title) == ["Match day", "Squad", "Training", "Transfers"])
         #expect(Area.matchDay.tabs.map(\.title) == ["Match Selection", "Fixtures", "League", "Rest"])
         #expect(Area.squad.tabs.map(\.title) == ["Players", "Tactics", "Elevens", "Depth"])
-        #expect(Area.training.tabs.map(\.title) == ["Retraining", "Mentoring", "Individual"])
+        #expect(Area.training.tabs.map(\.title) == ["Retraining", "Individual"])
+        #expect(TrainingView.allCases.map(\.title) == ["Retraining", "Individual"])
         #expect(Area.transfers.tabs.map(\.title) == ["Scouting", "Player Removal", "Loans", "Loan record", "Contracts", "Loan fit"])
         #expect(Area.allCases.flatMap(\.tabs) == AreaTab.allCases)
         #expect(AreaTab.allCases.allSatisfy { $0.area.tabs.contains($0) })
@@ -20,11 +21,11 @@ import Testing
     }
 
     @Test func theTabShownFollowsTheScreenAndItsView() {
-        #expect(AreaTab.shown(screen: .squad, elevensView: .depth, trainingView: .mentoring) == .players)
-        #expect(AreaTab.shown(screen: .elevens, elevensView: .first, trainingView: .mentoring) == .elevens)
-        #expect(AreaTab.shown(screen: .elevens, elevensView: .second, trainingView: .mentoring) == .elevens)
-        #expect(AreaTab.shown(screen: .elevens, elevensView: .depth, trainingView: .mentoring) == .depth)
-        #expect(AreaTab.shown(screen: .training, elevensView: .depth, trainingView: .mentoring) == .mentoring)
+        #expect(AreaTab.shown(screen: .squad, elevensView: .depth, trainingView: .individual) == .players)
+        #expect(AreaTab.shown(screen: .elevens, elevensView: .first, trainingView: .individual) == .elevens)
+        #expect(AreaTab.shown(screen: .elevens, elevensView: .second, trainingView: .individual) == .elevens)
+        #expect(AreaTab.shown(screen: .elevens, elevensView: .depth, trainingView: .individual) == .depth)
+        #expect(AreaTab.shown(screen: .training, elevensView: .depth, trainingView: .individual) == .individual)
         #expect(AreaTab.shown(screen: .training, elevensView: .depth, trainingView: .individual) == .individual)
     }
 
@@ -81,9 +82,9 @@ import Testing
         let navigation = Navigation()
         navigation.show(Area.training)
         #expect(navigation.tab == .retraining)
-        navigation.trainingView = .mentoring
+        navigation.trainingView = .individual
         navigation.show(Area.squad); navigation.show(Area.training)
-        #expect(navigation.tab == .mentoring)
+        #expect(navigation.tab == .individual)
     }
 
     @Test func theContractsCountIsOnItsTabAndOnTransfers() {

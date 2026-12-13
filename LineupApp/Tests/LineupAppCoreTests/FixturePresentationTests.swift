@@ -1101,14 +1101,13 @@ import Testing
 
     @Test func aPasteLeavesTheSquadBookAsItWas() throws {
         let t = try ready()
-        let squad = t.model.squad, marks = t.model.marks, mentoring = t.model.mentoring, training = t.model.training
+        let squad = t.model.squad, marks = t.model.marks, training = t.model.training
         let squadFile = try Data(contentsOf: t.directory.appendingPathComponent("squad.json"))
         var draft = draft(t)
         t.model.pasteOpponentSquad(into: &draft)
         #expect(draft.opponentReading != nil)
         #expect(t.model.squad == squad)
         #expect(t.model.marks == marks)
-        #expect(t.model.mentoring == mentoring)
         #expect(t.model.training == training)
         #expect(try Data(contentsOf: t.directory.appendingPathComponent("squad.json")) == squadFile)
     }

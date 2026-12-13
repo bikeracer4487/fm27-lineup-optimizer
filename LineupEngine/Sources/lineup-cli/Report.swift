@@ -101,8 +101,6 @@ enum Report {
         let league: [String]
         /// In date order; nil when no fixtures were given.
         let suggestions: [(fixture: Fixture, suggestion: ImportanceSuggestion)]?
-        /// One entry for each squad given, in the order given.
-        let mentoring: [(squad: Squad, result: Result<MentoringReport, Error>)]
     }
 
     /// The lines at the top of the advice and the scouting report: tactic, day, the import summary and its warnings, the
@@ -148,7 +146,6 @@ enum Report {
         out += loans(advice.removal.loanOut, parameters: parameters)
         if !advice.league.isEmpty { out += ["", "=== League ==="] + advice.league.map { "  " + $0 } }
         if let suggestions = advice.suggestions { out += importance(suggestions) }
-        out += mentoring(advice.mentoring)
         return out.joined(separator: "\n") + "\n"
     }
 
@@ -404,41 +401,6 @@ enum Report {
                        + ": set \(fixture.importance.rawValue), suggested \(suggestion.importance.rawValue)"
                        + (fixture.importance == suggestion.importance ? "" : "  *") + mark(suggestion.basis))
             for reason in suggestion.reasons { out.append("        - \(reason)") }
-        }
-        return out
-    }
-
-    private static func mentoring(_ squads: [(squad: Squad, result: Result<MentoringReport, Error>)]) -> [String] {
-        var out: [String] = []
-        for (squad, result) in squads {
-            out += ["", "=== Mentoring: \(squadName(squad)) ==="]
-            let report: MentoringReport
-            switch result {
-            case .failure(let error):
-                out.append("  " + ErrorDescriptions.describe(error))
-                continue
-            case .success(let value): report = value
-            }
-            out.append("  " + AdvisorText.mentoringNote)
-            if report.needsHierarchy { out.append("  " + AdvisorText.mentoringNeedsHierarchy) }
-            if report.suggestions.isEmpty { out.append("  " + AdvisorText.noGroupToSuggest) }
-            for group in report.suggestions {
-                out.append("  " + group.members.map(\.name).joined(separator: ", ") + mark(group.basis))
-                // The command line passes no readings, so every arrow is the guess.
-                for arrow in group.arrows {
-                    let pulls = arrow.pulls.isEmpty
-                        ? AdvisorText.nothingToGain : arrow.pulls.map(AdvisorText.pull).joined(separator: " · ")
-                    out.append("    " + AdvisorText.arrowTitle(arrow) + "   " + AdvisorText.name(arrow.arrow.strength)
-                               + " · " + AdvisorText.expectedNotRead + "   " + pulls)
-                }
-                if !group.isRead { out.append("    " + AdvisorText.setAndRecordArrows) }
-                let names = Dictionary(uniqueKeysWithValues: group.members.map { ($0.player, $0.name) })
-                for caution in group.cautions { out.append("    ! " + AdvisorText.caution(caution, names: names)) }
-            }
-            if !report.notPlaced.isEmpty {
-                out += ["", "  Not placed"]
-                for player in report.notPlaced { out.append("    " + AdvisorText.notPlaced(player)) }
-            }
         }
         return out
     }

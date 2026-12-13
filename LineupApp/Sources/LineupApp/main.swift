@@ -145,33 +145,7 @@
 //                                              down, taller ("training-accepted-…"); with its retraining
 //                                              twenty-one weeks under way and well behind its estimate, and a
 //                                              second that no thin slot needs ("training-behind-…"); and with
-//                                              nothing to list ("training-none-…"). Its Mentoring tab is drawn, taller, with the
-//                                              first team's hierarchy entered so its groups are suggested
-//                                              ("training-mentoring-…"), on the sample with no hierarchy
-//                                              ("training-mentoring-no-hierarchy-…"), with the hierarchy entered
-//                                              five weeks ago ("training-mentoring-stale-…"), empty
-//                                              ("training-mentoring-empty-…"), on the U21s
-//                                              ("training-mentoring-u21-…"), with a group recorded five weeks ago
-//                                              and a member risen since ("training-mentoring-recorded-…"), the same
-//                                              with a harmful arrow from its Team Leader into a junior
-//                                              ("training-mentoring-warning-…"), with a group fourteen weeks old
-//                                              that has stopped working ("training-mentoring-stopped-…"), with a
-//                                              first-team player missing a Pressure value
-//                                              ("training-mentoring-failed-…"), the warning's state in the
-//                                              smallest window's width, tall ("training-mentoring-small-…"),
-//                                              with the arrows of the first suggested group read so it rests on
-//                                              readings beside suggestions on guesses
-//                                              ("training-mentoring-arrows-read-…"), with the recorded group's
-//                                              harmful arrow read as Significant
-//                                              ("training-mentoring-arrows-harm-…"), with its six arrows
-//                                              read as None ("training-mentoring-arrows-none-…"), with the three
-//                                              seniors recorded as a group, which is expected to give nobody
-//                                              anything and which a regrouping would break up
-//                                              ("training-mentoring-regroup-…", and "…-regroup-small-…" in the
-//                                              smallest window's width), the same with its arrows read
-//                                              ("training-mentoring-spent-…"), and with a group ended while it
-//                                              was doing harm, whose three are not suggested again
-//                                              ("training-mentoring-ended-…").
+//                                              nothing to list ("training-none-…").
 //                                              Its Individual tab is drawn on the sample
 //                                              ("training-individual-…"), tall enough for both squads
 //                                              ("training-individual-tall-…"), in the smallest window's width
@@ -183,13 +157,6 @@
 //                                              window's width), the same with the hidden players listed, tall
 //                                              ("training-individual-hidden-…"), and empty
 //                                              ("training-individual-empty-…").
-//                                              Its editors are drawn on their own: the first team's hierarchy
-//                                              as entered ("training-mentoring-hierarchy-editor-…"), the U21s'
-//                                              ("training-mentoring-hierarchy-editor-u21-…"), a new group
-//                                              with two ticked beside a player in the recorded group
-//                                              ("training-mentoring-group-editor-…"), and the arrows of the
-//                                              three first-team players with the longest names, two of them set
-//                                              ("training-mentoring-arrows-sheet-…").
 //                                              The Player Removal screen ("removal-…", its critical and high
 //                                              rows open) is drawn with every row open, tall enough for a
 //                                              medium and a keep row's reasons ("removal-all-open-…"), and
@@ -351,8 +318,7 @@ enum SampleState {
     case jadedPlayers, nobodyNeedingRest, beforeRetraining, retrainingUnderWay, retrainingBehind, nothingToRetrain, loanee
     case individualTrainingSet
     case differingSuggestion
-    case hierarchy, staleHierarchy, mentoringGroup, mentoringWarning, stoppedGroup, mentoringFailure
-    case arrowsRead, harmfulArrow, noInfluence, regrouping, spentGroup, endedGroup, youngPlayers
+    case youngPlayers
     case candidates, refusedCandidates, crowdedCandidates, hiddenCandidates
     case league, leagueNoFormat, leagueRefused, leagueStale, leagueByHand
     case fallingTrends, risingTrends, beforeTrends, restedBeforeLine, injuryProneTired
@@ -395,23 +361,11 @@ enum SampleState {
         case .nothingToRetrain: return try SampleData.modelWithNothingToRetrain(repositoryRoot: url)
         case .loanee: return try SampleData.modelWithLoanee(repositoryRoot: url)
         case .differingSuggestion: return try SampleData.modelWithDifferingSuggestion(repositoryRoot: url)
-        case .hierarchy: return try SampleData.modelWithHierarchy(repositoryRoot: url)
-        case .staleHierarchy: return try SampleData.modelWithStaleHierarchy(repositoryRoot: url)
-        case .mentoringGroup: return try SampleData.modelWithMentoringGroup(repositoryRoot: url)
-        case .mentoringWarning: return try SampleData.modelWithMentoringWarning(repositoryRoot: url)
-        case .stoppedGroup: return try SampleData.modelWithStoppedGroup(repositoryRoot: url)
-        case .mentoringFailure: return try SampleData.modelWithMentoringFailure(repositoryRoot: url)
         case .league: return try SampleData.modelWithLeague(repositoryRoot: url)
         case .leagueNoFormat: return try SampleData.modelWithLeague(repositoryRoot: url, format: false)
         case .leagueRefused: return try SampleData.modelWithRefusedLeaguePaste(repositoryRoot: url)
         case .leagueStale: return try SampleData.modelWithStaleLeague(repositoryRoot: url)
         case .leagueByHand: return try SampleData.modelWithLeagueChosenByHand(repositoryRoot: url)
-        case .arrowsRead: return try SampleData.modelWithArrowsRead(repositoryRoot: url)
-        case .harmfulArrow: return try SampleData.modelWithHarmfulArrow(repositoryRoot: url)
-        case .noInfluence: return try SampleData.modelWithNoInfluence(repositoryRoot: url)
-        case .regrouping: return try SampleData.modelWithRegrouping(repositoryRoot: url)
-        case .endedGroup: return try SampleData.modelWithEndedGroup(repositoryRoot: url)
-        case .spentGroup: return try SampleData.modelWithSpentGroup(repositoryRoot: url)
         case .youngPlayers: return try SampleData.modelWithYoungPlayers(repositoryRoot: url)
         case .candidates: return try SampleData.modelWithCandidates(repositoryRoot: url)
         case .refusedCandidates: return try SampleData.modelWithRefusedCandidates(repositoryRoot: url)
@@ -702,7 +656,6 @@ let narrowWindow = CGSize(width: 800, height: 700)
                              screens: [.training])
     try ScreenPictures.write(model: sampleModel(root, .nothingToRetrain), to: directory, size: size, variant: "none",
                              screens: [.training])
-    try drawMentoring(root, to: directory, size: size)
     try drawIndividualTraining(root, to: directory, size: size)
 }
 
@@ -731,65 +684,6 @@ let narrowWindow = CGSize(width: 800, height: 700)
     try ScreenPictures.write(model: sampleModel(root, .individualTrainingSet), to: directory,
                              size: CGSize(width: size.width, height: size.height * 3.5), variant: "individual-hidden",
                              screens: [.training], trainingStart: TrainingStart(view: .individual, hiddenListed: true))
-}
-
-/// The Training screen's Mentoring tab: see the usage at the top.
-@MainActor func drawMentoring(_ root: String, to directory: URL, size: CGSize) throws {
-    let mentoring = TrainingStart(view: .mentoring)
-    let tall = CGSize(width: size.width, height: size.height * 2)
-    let pictures: [(String, AppModel, CGSize, TrainingStart)] = [
-        ("mentoring", sampleModel(root, .hierarchy), tall, mentoring),
-        ("mentoring-no-hierarchy", sampleModel(root), tall, mentoring),
-        ("mentoring-stale", sampleModel(root, .staleHierarchy), tall, mentoring),
-        ("mentoring-empty", SampleData.emptyModel(), size, mentoring),
-        ("mentoring-u21", sampleModel(root, .hierarchy), size, TrainingStart(view: .mentoring, squad: .u21)),
-        ("mentoring-recorded", sampleModel(root, .mentoringGroup), tall, mentoring),
-        ("mentoring-warning", sampleModel(root, .mentoringWarning), tall, mentoring),
-        ("mentoring-stopped", sampleModel(root, .stoppedGroup), tall, mentoring),
-        ("mentoring-failed", sampleModel(root, .mentoringFailure), size, mentoring),
-        ("mentoring-small", sampleModel(root, .mentoringWarning),
-         CGSize(width: Theme.Layout.minimumWindow.width, height: Theme.Layout.minimumWindow.height * 4), mentoring),
-        ("mentoring-arrows-read", sampleModel(root, .arrowsRead), tall, mentoring),
-        ("mentoring-arrows-harm", sampleModel(root, .harmfulArrow), tall, mentoring),
-        ("mentoring-arrows-none", sampleModel(root, .noInfluence), tall, mentoring),
-        ("mentoring-regroup", sampleModel(root, .regrouping), tall, mentoring),
-        ("mentoring-spent", sampleModel(root, .spentGroup), tall, mentoring),
-        ("mentoring-ended", sampleModel(root, .endedGroup), tall, mentoring),
-        ("mentoring-regroup-small", sampleModel(root, .regrouping),
-         CGSize(width: Theme.Layout.minimumWindow.width, height: Theme.Layout.minimumWindow.height * 4), mentoring),
-    ]
-    for (variant, model, window, start) in pictures {
-        try ScreenPictures.write(model: model, to: directory, size: window, variant: variant, screens: [.training],
-                                 trainingStart: start)
-    }
-
-    // The editors on their own: the first team's hierarchy as entered, the U21s' with nothing entered, and a new
-    // first-team group beside the recorded one, two ticked next to a player in that group.
-    let entered = sampleModel(root, .hierarchy)
-    try ScreenPictures.writeMentoringEditor(model: entered, editing: .hierarchy(.firstTeam), to: directory,
-                                            name: "training-mentoring-hierarchy-editor")
-    try ScreenPictures.writeMentoringEditor(model: entered, editing: .hierarchy(.u21), to: directory,
-                                            name: "training-mentoring-hierarchy-editor-u21")
-    let recorded = sampleModel(root, .mentoringGroup)
-    var draft = MentoringGroupDraft(squad: .firstTeam)
-    let choices = recorded.memberChoices(for: draft)
-    guard let taken = choices.firstIndex(where: { $0.unavailableText != nil }) else {
-        fail("The sample's recorded group has no member in the first team's list.")
-    }
-    for choice in choices.suffix(from: max(0, taken - 2)).filter(\.canToggle).prefix(2) { draft.toggle(choice.id) }
-    try ScreenPictures.writeMentoringEditor(model: recorded, editing: .group(draft), to: directory,
-                                            name: "training-mentoring-group-editor")
-
-    // The arrows of the three first-team players with the longest names, so the longest pair shows, the first two set.
-    let longest = (entered.squad.book.current[.firstTeam] ?? []).sorted {
-        ($1.name.count, $0.name) < ($0.name.count, $1.name)
-    }.prefix(3).map(\.id)
-    var arrows = entered.arrowsDraft(for: .firstTeam, members: longest)
-    for (row, strength) in zip(entered.arrowRows(for: arrows), [ArrowStrength.light, .average]) {
-        arrows.strengths[row.id] = strength
-    }
-    try ScreenPictures.writeMentoringEditor(model: entered, editing: .arrows(arrows), to: directory,
-                                            name: "training-mentoring-arrows-sheet")
 }
 
 /// The Player Removal screen with every row open, with a loanee, with two players marked, and with young players: see
@@ -1150,7 +1044,6 @@ let narrowWindow = CGSize(width: 800, height: 700)
     let contracts = sample(SampleData.modelWithContracts)
     let everyContract = ContractsStart(notRecommendedOpen: true, dismissedOpen: true)
     let trends = sampleModel(root, .fallingTrends)
-    let mentoring = sampleModel(root, .mentoringGroup)
     let candidates = sampleModel(root, .candidates)
     let crowded = sampleModel(root, .crowdedCandidates)
     let everyCandidate = ScoutingStart(view: .candidates, allOpen: true)
@@ -1176,7 +1069,6 @@ let narrowWindow = CGSize(width: 800, height: 700)
         ("contracts-sample", { RootView(model: contracts, showing: .contracts) }),
         ("contracts-sample-open", { RootView(model: contracts, showing: .contracts, contractsStart: everyContract) }),
         ("rest-trend", { RootView(model: trends, showing: .rest) }),
-        ("training-mentoring", { RootView(model: mentoring, showing: .training, trainingStart: TrainingStart(view: .mentoring)) }),
         ("training-individual", { RootView(model: plain, showing: .training, trainingStart: TrainingStart(view: .individual)) }),
         ("squad-panel", { RootView(model: young, showing: .squad, squadSelection: samplePlayer("Brayden Daniel", in: young)) }),
         ("scouting-candidates-open", { RootView(model: candidates, showing: .scouting, scoutingStart: everyCandidate) }),

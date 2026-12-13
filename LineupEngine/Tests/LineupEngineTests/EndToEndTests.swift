@@ -735,54 +735,6 @@ import Testing
         #expect(removal.loanOut.notConsidered.first { $0.player == clark.id }?.reason == .nextWhereThin(.DM_R))
     }
 
-    @Test func mentoringRunsOnTheCapturedSquads() throws {
-        let book = try realBook()
-        let asOf = Day(year: 2026, month: 11, day: 13)!
-        let q = EngineParameters.fm27
-        let ownClub = book.ownClub(override: ownClubName)
-        func report(_ squad: Squad, dynamics: [PlayerID: PlayerDynamics] = [:]) throws -> MentoringReport {
-            let request = MentoringRequest(
-                squad: squad, players: book.allPlayers, ownClub: ownClub, dynamics: dynamics,
-                dynamicsUpdatedOn: nil, groups: [], readings: [:], arrows: [], names: [:], leaving: [], asOf: asOf)
-            return try Mentoring.report(request, parameters: q)
-        }
-        /// The squad's players not out on loan who belong to the club and are below a ceiling.
-        func candidates(_ squad: Squad) -> Set<PlayerID> {
-            Set(book.allPlayers.filter { player in
-                guard player.squad == squad, case .own = book.loanStatus(of: player, override: ownClubName) else { return false }
-                return Mentoring.counted(q).contains { attribute in
-                    (player.attributes[attribute] ?? 0) < (q.mentoringCeilings.value[attribute] ?? 0)
-                }
-            }.map(\.id))
-        }
-
-        // With no levels and no readings every guess is None.
-        for squad in [Squad.firstTeam, .u21] {
-            let result = try report(squad)
-            #expect(result.needsHierarchy)
-            #expect(result.suggestions.isEmpty)
-            #expect(Set(result.notPlaced.map(\.player)) == candidates(squad))
-            #expect(result.notPlaced.allSatisfy { $0.reason == .noInfluence })
-        }
-
-        let present = book.allPlayers.filter { player in
-            guard player.squad == .firstTeam else { return false }
-            if case .loanedOut = book.loanStatus(of: player, override: ownClubName) { return false }
-            return true
-        }
-        let eldest = present.sorted { $0.age != $1.age ? $0.age > $1.age : $0.id.key < $1.id.key }.prefix(3)
-        let leaders = Dictionary(uniqueKeysWithValues: eldest.map { ($0.id, PlayerDynamics(standing: .teamLeader)) })
-        let led = try report(.firstTeam, dynamics: leaders)
-        #expect(!led.needsHierarchy)
-        #expect(!led.suggestions.isEmpty)
-        let keys = Set(present.map(\.id))
-        let members = led.suggestions.flatMap { $0.members.map(\.player) }
-        #expect(Set(members).count == members.count, "no player is in two groups")
-        #expect(members.allSatisfy(keys.contains), "every member is of the first team")
-        for group in led.suggestions { #expect(Set(group.members.map(\.player)).count == Mentoring.groupSize) }
-        #expect(Set(members).isDisjoint(with: led.notPlaced.map(\.player)))
-    }
-
     /// A straight line, rating = a + b × ability, fitted by least squares to each outfield player's best rating over the
     /// slots where he is solid in both phases, with injured players kept in: the fit `ratingAbilityOffset` is set from.
     private func capturedRatingFit() throws -> (a: Double, b: Double, rSquared: Double, count: Int) {

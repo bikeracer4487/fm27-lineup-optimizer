@@ -18,7 +18,7 @@ usage: lineup-cli select --grids <fmrte config or grids snapshot> --tactic <tact
        lineup-cli advise --grids <fmrte config or grids snapshot> --tactic <tactic.json> --as-of <YYYY-MM-DD>
                          [--first-team <paste.tsv>] [--u21 <paste.tsv>] [--u18 <paste.tsv>] [--own-club <name>]
                          [--history <confirmed.json>] [--fixtures <fixtures.json>] [--training <5 choices>]
-                         [--profile fm27|four-tactic|carried-over] [--standings <standings.json>]
+                         [--profile fm27|four-tactic|carried-over]
                          [--fitness-readings <readings.json>]
                          [--league-situation title-race|in-contention|mid-table|nothing-to-play-for]
                          [--league-table <paste.tsv> --league-format <promoted>,<play-offs>,<relegated>]
@@ -40,8 +40,7 @@ usage: lineup-cli select --grids <fmrte config or grids snapshot> --tactic <tact
        advise prints the advisors' reports for the --tactic tactic as of --as-of: the first and second elevens, depth
        at each slot, who needs rest, who could retrain to cover thin slots, which focus and roles to set for each player
        in individual training, who to sell, loan out or release, and the
-       loan review; with --fixtures, a suggested importance beside each fixture's own; then, for each squad given,
-       the mentoring groups suggested and the players left without one.
+       loan review; with --fixtures, a suggested importance beside each fixture's own.
        advise also prints a Scouting part after Depth: the needs of the squad that stays, with players on loan to the club
        and those Player Removal advises to move on counted as gone. The command line takes no marks to sell or loan out.
        advise also prints a Loans part after Player Removal: whom to loan out, to which tier of league and with what
@@ -53,10 +52,6 @@ usage: lineup-cli select --grids <fmrte config or grids snapshot> --tactic <tact
        who could pass a first choice where there is no need, and the rest, each with how he would stand today, his
        reach, cautions and other slots. With every pasted player
        already held it says so and exits with a failure. Wages and asking prices are in the candidates' paste's own currency and period.
-       --standings is a JSON object from a player's key to {"standing": "teamLeader|highlyInfluential|influential|others",
-       "socialGroup"?: "core|others|secondary:<name>"}: the hierarchy as the game's Dynamics screen shows it. Without it
-       nobody stands above Others and no group is suggested. The command line takes no arrow readings: every arrow it
-       shows is this tool's guess from the levels, and says so.
        --league-situation says where the club stands in the league, which sets how much each league match in --fixtures
        is worth to the suggested importance: title-race (title race or relegation fight), in-contention,
        mid-table or nothing-to-play-for. It is the choice by hand and wins over the table; without it, a league match
@@ -104,7 +99,6 @@ struct Options {
     var profileIDs = profileChoices["fm27"]!
     var fixtures: String?
     var history: String?
-    var standings: String?
     var fitnessReadings: String?
     var candidates: String?
     var leagueSituation: LeagueSituation?
@@ -134,8 +128,8 @@ func parse(_ arguments: [String]) throws -> Options {
     let allowed = switch command {
     case .select: shared + ["--importance"]
     case .plan: shared + ["--fixtures", "--history", "--as-of", "--training", "--stability", "--saving", "--horizon", "--development", "--fitness-readings"]
-    case .advise: shared + ["--fixtures", "--history", "--as-of", "--training", "--standings", "--league-situation", "--league-table", "--league-format", "--fitness-readings", "--club-league"]
-    case .scout: shared + ["--fixtures", "--history", "--as-of", "--training", "--standings", "--league-situation", "--candidates"]
+    case .advise: shared + ["--fixtures", "--history", "--as-of", "--training", "--league-situation", "--league-table", "--league-format", "--fitness-readings", "--club-league"]
+    case .scout: shared + ["--fixtures", "--history", "--as-of", "--training", "--league-situation", "--candidates"]
     }
     let name = command.rawValue
     while let flag = args.popFirst() {
@@ -161,7 +155,6 @@ func parse(_ arguments: [String]) throws -> Options {
             options.profileIDs = ids
         case "--fixtures": options.fixtures = value
         case "--history": options.history = value
-        case "--standings": options.standings = value
         case "--fitness-readings": options.fitnessReadings = value
         case "--candidates": options.candidates = value
         case "--league-situation":
@@ -294,9 +287,7 @@ let pastes = options.pastes.map { (squad: $0.squad, path: $0.path, text: readTex
 let fixtureEntries = options.fixtures.map { path in decode([FixtureEntry].self, read(path), file: path, what: "fixtures") }
 let history = options.history.map { path in decode([ConfirmedLineup].self, read(path), file: path, what: "history") } ?? []
 
-let standings = options.standings.map { path in
-    decode([String: PlayerDynamics].self, read(path), file: path, what: "standings")
-}
+
 
 let fitnessReadings = options.fitnessReadings.map { path in
     decode([String: [FitnessReading]].self, read(path), file: path, what: "fitness readings")
@@ -436,16 +427,6 @@ do {
                                                             parameters: parameters))
                 }
             }
-            let dynamics = Dictionary(uniqueKeysWithValues: (standings ?? [:]).map { (PlayerID(key: $0.key), $0.value) })
-            let names = Dictionary(players.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
-            // A mentoring error for one squad stops that squad's advice only.
-            let mentoring = imports.map { imported in
-                let request = MentoringRequest(
-                    squad: imported.squad, players: players, ownClub: ownClub, dynamics: dynamics, dynamicsUpdatedOn: nil,
-                    groups: [], readings: [:], arrows: [], names: names, leaving: advisors.removal.advisedToLeave,
-                    asOf: options.asOf!)
-                return (squad: imported.squad, result: Result { try Mentoring.report(request, parameters: parameters) })
-            }
             let individual = try IndividualTraining.report(
                 tactic: tactic, players: players, ownClub: ownClub, elevens: advisors.elevens, accepted: [],
                 catalog: catalog, training: try TrainingCatalog.fm27(), profile: profile, parameters: parameters)
@@ -453,7 +434,7 @@ do {
                 asOf: options.asOf!, profile: profile, trainingTable: options.settings.training, history: history,
                 elevens: advisors.elevens, depth: advisors.depth, rest: advisors.rest,
                 trends: fitnessReadings == nil ? nil : advisors.trends, training: advisors.training,
-                individual: individual, removal: advisors.removal, scouting: scouting, league: leagueLines, suggestions: suggestions, mentoring: mentoring),
+                individual: individual, removal: advisors.removal, scouting: scouting, league: leagueLines, suggestions: suggestions),
                 parameters: parameters)
         } else {
             // The paste is read as a first-team paste with the same grids; its players are judged, not added to the book.

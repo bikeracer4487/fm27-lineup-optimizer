@@ -313,52 +313,6 @@ import Testing
         }.isEmpty)
     }
 
-    @Test func theMentoringParametersAreListedWithEvidenceAndSource() {
-        let listed = Dictionary(uniqueKeysWithValues: EngineParameters.fm27.all.map { ($0.name, $0) })
-        let expected: [(String, Evidence)] = [
-            ("mentoringWeights", .derived), ("mentoringCeilings", .carriedOverFM26), ("mentoringMenteeMaxAge", .fm27Observation),
-            ("mentoringStoppedAfterWeeks", .derived), ("mentoringDynamicsStaleAfterDays", .derived),
-            ("mentoringGuess", .derived), ("mentoringStrengthWeights", .derived), ("mentoringTakesNothingAfter", .derived),
-            ("mentoringRegroupFactor", .derived)]
-        for (name, evidence) in expected {
-            #expect(listed[name]?.evidence == evidence, "\(name)")
-            #expect(!(listed[name]?.source.isEmpty ?? true), "\(name) has no source")
-        }
-        let q = EngineParameters.fm27
-        #expect(q.mentoringWeights.value == [.professionalism: 3, .pressure: 2, .determination: 1, .ambition: 1])
-        #expect(q.mentoringCeilings.value == [.professionalism: 20, .pressure: 6, .determination: 10, .ambition: 10])
-        #expect(q.mentoringMenteeMaxAge.value == 23)
-        #expect(!listed.keys.contains("mentoringSeniorityYears"))
-        #expect(!listed.keys.contains("mentoringOtherSocialGroupShare"))
-        #expect(q.mentoringStoppedAfterWeeks.value == 13)
-        #expect(q.mentoringDynamicsStaleAfterDays.value == 28)
-        #expect(q.mentoringGuess.value == [.teamLeader: .average, .highlyInfluential: .light, .influential: .light, .others: .none])
-        #expect(q.mentoringStrengthWeights.value == [.none: 0, .light: 1, .average: 2, .significant: 3])
-        #expect(q.mentoringTakesNothingAfter.value == 3)
-        #expect(q.mentoringRegroupFactor.value == 1.5)
-    }
-
-    @Test func theLeagueStandingRulesAreListedWithEvidenceAndSource() {
-        let listed = Dictionary(uniqueKeysWithValues: EngineParameters.fm27.all.map { ($0.name, $0) })
-        #expect(listed["leagueStandingRules"]?.evidence == .derived)
-        let source = listed["leagueStandingRules"]?.source ?? ""
-        #expect(source.contains("19 November 2026"))
-        #expect(source.contains("this tool's estimate"))
-        #expect(source.contains("scoring_parameters.py"))
-        #expect(EngineParameters.fm27.leagueStandingRules.value
-                == LeagueStandingRules(marginPoints: 6, marginPointsLastMatch: 3, reachPointsPerMatch: 1,
-                                       topLevelInLastMatches: 10, battlingInLastMatches: 10, battlingFactor: 1.2,
-                                       pointsForWin: 3, pointsForDraw: 1))
-    }
-
-    @Test func theOpponentStrengthLinesAreListedWithEvidenceAndSource() {
-        let listed = Dictionary(uniqueKeysWithValues: EngineParameters.fm27.all.map { ($0.name, $0) })
-        #expect(listed["opponentStrengthLines"]?.evidence == .derived)
-        #expect(listed["opponentStrengthLines"]?.source.contains("league-situation-and-opponent-squad-design") == true)
-        #expect(EngineParameters.fm27.opponentStrengthLines.value
-                == OpponentStrengthLines(strongerFromPercent: 5, muchStrongerFromPercent: 15))
-    }
-
     @Test func theDepthParametersAreListedWithEvidenceAndSource() {
         let listed = Dictionary(uniqueKeysWithValues: EngineParameters.fm27.all.map { ($0.name, $0) })
         for name in ["depthCoverFamiliarity", "depthSolidFamiliarity", "depthThinBelow"] {

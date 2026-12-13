@@ -195,17 +195,6 @@ import Testing
         }
     }
 
-    @Test func mentoringShowsHisGroup() throws {
-        let model = try sample(SampleData.modelWithMentoringGroup)
-        let sheet = model.mentoringSheet(for: .firstTeam)
-        let card = try #require(sheet.yours.first)
-        for member in card.members {
-            let section = blocks(try panel(model, member.id), .mentoring)
-            #expect(section.contains { $0.title == card.titleText })
-            #expect(section.allSatisfy { $0.link?.tab == .mentoring && $0.link?.squad == .firstTeam })
-        }
-    }
-
     @Test func matchDayShowsHisPlaceInTheElevens() throws {
         let model = try sample()
         guard case .ready(let elevens, let depth) = model.elevens(for: nil) else { Issue.record("not ready"); return }

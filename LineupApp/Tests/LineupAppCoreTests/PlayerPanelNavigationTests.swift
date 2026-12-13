@@ -60,12 +60,6 @@ import Testing
         #expect(model.panelPlayer(navigation)?.player == player)
     }
 
-    @Test func followingMentoringShowsHisSquad() throws {
-        let navigation = Navigation()
-        navigation.follow(PanelLink(.mentoring, squad: .u21), rows: [])
-        #expect(navigation.tab == .mentoring && navigation.mentoringSquad == .u21)
-    }
-
     @Test func followingTheSecondElevenShowsIt() throws {
         let navigation = Navigation()
         navigation.follow(PanelLink(.elevens, eleven: .second), rows: [])

@@ -13,27 +13,11 @@ public struct FixtureEditing: Identifiable, Equatable, Sendable {
     }
 }
 
-/// What the Mentoring tab has open for editing: a squad's hierarchy, a group being added or changed, or the arrows of
-/// three players being recorded.
-public enum MentoringEditing: Identifiable, Equatable, Sendable {
-    case hierarchy(Squad)
-    case group(MentoringGroupDraft)
-    case arrows(ArrowsDraft)
-
-    public var id: String {
-        switch self {
-        case .hierarchy(let squad): "hierarchy-\(squad.rawValue)"
-        case .group(let draft): "group-\(draft.id.uuidString)"
-        case .arrows(let draft): "arrows-\(draft.id.uuidString)"
-        }
-    }
-}
-
 /// What the owner has chosen to look at, kept while the app is open so it survives a change of screen: the screen,
 /// Match Selection's fixture, selected pick and view, the squad table's filter, search and sort, the tactic shown,
 /// a fixture being edited and the fixture whose suggested importance's reasons are shown, the Elevens screen's view,
 /// tactic and slot, the Player Removal screen's filter and the rows opened or closed, and the Training screen's tab,
-/// the squad its Mentoring tab shows and what that tab has open for editing, the Scouting screen's tab, tactic,
+/// the Scouting screen's tab, tactic,
 /// order, opened rows and rest part and the Contracts screen's "Not renewing" part.
 @MainActor @Observable public final class Navigation {
     public var screen: Screen? { didSet { remember() } }
@@ -62,13 +46,10 @@ public enum MentoringEditing: Identifiable, Equatable, Sendable {
     /// The Player Removal screen's filter, and the rows the owner has opened or closed.
     public var removalFilter: RemovalFilter = .all
     public var removalDisclosure = RemovalDisclosure()
-    /// The Training screen's tab, the squad the Mentoring tab is asked to show (`MentoringPresentation.squadShown`
-    /// decides the one shown), and what it has open for editing (nil: nothing).
+    /// The Training screen's tab.
     public var trainingView: TrainingView = .retraining { didSet { remember() } }
     /// Whether the Individual tab lists the players hidden as set.
     public var individualHiddenListed = false
-    public var mentoringSquad: Squad = .firstTeam
-    public var mentoringEditing: MentoringEditing?
     /// The Scouting screen's tab, its tactic (nil: the primary), the order of its candidates, the candidates' rows
     /// opened to show their other slots, whether the rest part is open, the groups whose "more players" line is open
     /// (by the group's id, so a change of order or tactic leaves a group's line as it was), and whether the hidden
@@ -111,7 +92,6 @@ public enum MentoringEditing: Identifiable, Equatable, Sendable {
             if elevensView == .depth { elevensView = lastEleven }
         case .depth: elevensView = .depth
         case .retraining: trainingView = .retraining
-        case .mentoring: trainingView = .mentoring
         case .individual: trainingView = .individual
         case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .scouting, .removal, .loans, .loanRecord,
              .contracts, .loanFit:
@@ -129,12 +109,11 @@ public enum MentoringEditing: Identifiable, Equatable, Sendable {
         squadSelection = nil
     }
 
-    /// Follows a link of the player panel: sets what the screen needs to open on him (his squad on Mentoring, the
+    /// Follows a link of the player panel: sets what the screen needs to open on him (the
     /// eleven he is in and the primary tactic on Elevens, his slot on Depth, every level and his row open on Player
     /// Removal, `rows` being the removal sheet's, his months open and scrolled to on the Loan record), then shows the
     /// tab.
     public func follow(_ link: PanelLink, rows: [RemovalRow]) {
-        if let squad = link.squad { mentoringSquad = squad }
         switch link.tab {
         case .elevens:
             elevensTacticID = nil
@@ -152,7 +131,7 @@ public enum MentoringEditing: Identifiable, Equatable, Sendable {
                 loanRecordOpen.insert(player)
                 loanRecordFocus = player
             }
-        case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .retraining, .mentoring, .individual,
+        case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .retraining, .individual,
              .scouting, .removal, .loans, .contracts, .loanFit:
             break
         }

@@ -110,9 +110,6 @@ public struct AppEnvironment: Sendable {
     /// The players the owner has marked to sell or to loan out. Changed only through `setMark(_:for:)` and
     /// `dropSpentMarks()`.
     public internal(set) var marks: [PlayerID: SaleMark]
-    /// The hierarchy, the mentoring groups and the personality readings. Changed only through `changeMentoring`, which
-    /// saves it; the plan does not use it, so it does not replan.
-    public private(set) var mentoring: MentoringState
     /// The league table, its format and the day it was pasted. Changed only through `pasteLeagueTable()`,
     /// `removeLeagueTable()` and `setLeagueFormatDraft(_:)`, which save it; none of them plans.
     public internal(set) var league: LeagueState
@@ -155,12 +152,6 @@ public struct AppEnvironment: Sendable {
     @ObservationIgnored var adviceCache: AdviceCache?
     /// Changed by every replan, so whatever read the advice is drawn again once there is new advice to work out.
     private(set) var adviceGeneration = 0
-    /// Changed by every change to the mentoring state, as `adviceGeneration` is by a replan, so the mentoring advice
-    /// is worked out again when next read.
-    private(set) var mentoringGeneration = 0
-    /// The mentoring advice by squad, with the game's date it was worked out for; cleared by every replan and every
-    /// change to the mentoring state (see `mentoringAdvice(for:)`).
-    @ObservationIgnored var mentoringCache: [Squad: (asOf: Day, advice: MentoringAdvice)] = [:]
     /// The holiday-level Rest advice and the `adviceGeneration` it was worked out for (see `holidayAdvice`).
     @ObservationIgnored var holidayCache: (generation: Int, advice: [RestAdvice]?)?
     /// The players of the last paste on the Scouting screen, held in memory only: never saved, so gone when the app
@@ -210,8 +201,6 @@ public struct AppEnvironment: Sendable {
     @ObservationIgnored var timesIndividualTrainingWorkedOut = 0
     /// How many times the retraining table has been worked out.
     @ObservationIgnored var timesRetrainingOptionsWorkedOut = 0
-    /// How many times one squad's mentoring advice has been worked out.
-    @ObservationIgnored var timesMentoringWorkedOut = 0
     /// How many times the held candidates have been judged.
     @ObservationIgnored var timesCandidatesJudged = 0
     @ObservationIgnored let store: Store
@@ -246,7 +235,6 @@ public struct AppEnvironment: Sendable {
         let drafts = store.load(.drafts, as: [StoredTactic].self, otherwise: [])
         let training = store.load(.training, as: TrainingState.self, otherwise: TrainingState())
         let marks = store.load(.marks, as: [PlayerID: SaleMark].self, otherwise: [:])
-        let mentoring = store.load(.mentoring, as: MentoringState.self, otherwise: MentoringState())
         let league = store.load(.league, as: LeagueState.self, otherwise: LeagueState())
         let fitness = store.load(.fitness, as: FitnessState.self, otherwise: FitnessState())
         let scouting = store.load(.scouting, as: ScoutingState.self, otherwise: ScoutingState())
@@ -267,7 +255,6 @@ public struct AppEnvironment: Sendable {
         self.squad = squad.value
         self.training = training.value
         self.marks = marks.value
-        self.mentoring = mentoring.value
         self.league = league.value
         self.fitness = fitness.value
         self.scouting = scouting.value
@@ -284,7 +271,7 @@ public struct AppEnvironment: Sendable {
             : drafts.value.filter { saved[$0.id] != nil && saved[$0.id] != $0.tactic }
         self.tacticDrafts = Dictionary(kept.map { ($0.id, TacticDraft($0.tactic)) }, uniquingKeysWith: { first, _ in first })
         self.notices = [settings.notice, tactics.notice, fixtures.notice, history.notice, squad.notice, drafts.notice,
-                        training.notice, marks.notice, mentoring.notice, league.notice, fitness.notice, scouting.notice,
+                        training.notice, marks.notice, league.notice, fitness.notice, scouting.notice,
                         contracts.notice, loans.notice, loanFit.notice, leaguesNotice]
             .compactMap { $0 }.map(Notice.init(text:))
         self.lastImport = nil
@@ -295,18 +282,12 @@ public struct AppEnvironment: Sendable {
                                             (.fixtures, fixtures.replaceOnDisk), (.history, history.replaceOnDisk),
                                             (.squad, squad.replaceOnDisk),
                                             (.drafts, drafts.replaceOnDisk || kept.count != drafts.value.count),
-                                            (.training, training.replaceOnDisk), (.marks, marks.replaceOnDisk), (.mentoring, mentoring.replaceOnDisk),
+                                            (.training, training.replaceOnDisk), (.marks, marks.replaceOnDisk),
                                             (.league, league.replaceOnDisk), (.fitness, fitness.replaceOnDisk),
                                             (.scouting, scouting.replaceOnDisk),
                                             (.contracts, contracts.replaceOnDisk), (.loans, loans.replaceOnDisk),
                                             (.loanFit, loanFit.replaceOnDisk)]
         for (file, replace) in replaced where replace { save(file) }
-        // A state saved before personality was read at each import has no reading: start from the squads held.
-        if self.mentoring.readings.isEmpty {
-            for (squad, day) in self.squad.importedOn.sorted(by: { $0.key.rawValue < $1.key.rawValue }) {
-                recordPersonality(after: squad, on: day)
-            }
-        }
         // A state saved before fitness was read at each import has no reading: start from the squads held. Not when the
         // file could be neither read nor moved aside, which is never written over.
         if self.fitness.readings.isEmpty && !store.isLeftUnread(.fitness) {
@@ -345,7 +326,6 @@ public struct AppEnvironment: Sendable {
             case .drafts: try store.save(savedDrafts, to: .drafts)
             case .training: try store.save(training, to: .training)
             case .marks: try store.save(marks, to: .marks)
-            case .mentoring: try store.save(mentoring, to: .mentoring)
             case .league: try store.save(league, to: .league)
             case .fitness: try store.save(fitness, to: .fitness)
             case .scouting: try store.save(scouting, to: .scouting)
@@ -374,7 +354,6 @@ public struct AppEnvironment: Sendable {
         timesPlanned += 1
         planState = rememberingElevens(workedOutPlan())
         adviceCache = nil
-        mentoringCache = [:]
         adviceGeneration &+= 1
     }
 
@@ -411,19 +390,6 @@ public struct AppEnvironment: Sendable {
         training = state
         save(.training)
         if replanning { replan() }
-    }
-
-    /// Applies `change` to the mentoring state and, if it changed anything, keeps the groups in order, saves it and
-    /// tells the advice to be worked out again. Does not replan: the plan does not use mentoring.
-    func changeMentoring(_ change: (inout MentoringState) -> Void) {
-        var state = mentoring
-        change(&state)
-        state.groups.sort(by: MentoringState.order)
-        guard state != mentoring else { return }
-        mentoring = state
-        save(.mentoring)
-        mentoringCache = [:]
-        mentoringGeneration &+= 1
     }
 
     func notice(_ text: String) {

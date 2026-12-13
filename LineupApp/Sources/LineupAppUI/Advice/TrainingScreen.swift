@@ -2,24 +2,18 @@ import LineupAppCore
 import LineupEngine
 import SwiftUI
 
-/// Where the Training screen starts: which tab, the squad the Mentoring tab is asked to show, and what that tab has
-/// open for editing. The app starts with the defaults; the pictures choose.
+/// Where the Training screen starts: which tab. The app starts with the defaults; the pictures choose.
 public struct TrainingStart: Sendable {
     public var view: TrainingView
-    public var squad: Squad
-    public var editing: MentoringEditing?
     /// Whether the Individual tab lists the players hidden as set.
     public var hiddenListed: Bool
 
-    public init(view: TrainingView = .retraining, squad: Squad = .firstTeam, editing: MentoringEditing? = nil,
-                hiddenListed: Bool = false) {
-        self.view = view; self.squad = squad; self.editing = editing; self.hiddenListed = hiddenListed
+    public init(view: TrainingView = .retraining, hiddenListed: Bool = false) {
+        self.view = view; self.hiddenListed = hiddenListed
     }
 }
 
-/// The Training screen: its heading with the three tabs beside it and, on Mentoring, the squad menu at the end of the
-/// row, then the chosen tab, scrolling down. The heading row is there whatever the advice's state, so Mentoring, which
-/// needs no tactic, can always be reached.
+/// The Training screen: the chosen tab, scrolling down. Its tabs are the Training area's, above (`AreaTabsRow`).
 public struct TrainingScreen: View {
     let model: AppModel
     @Bindable var navigation: Navigation
@@ -33,12 +27,7 @@ public struct TrainingScreen: View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: Theme.Spacing.l) {
                 switch navigation.trainingView {
-                case .retraining, .individual: EmptyView()
-                case .mentoring: squadMenu
-                }
-                switch navigation.trainingView {
                 case .retraining: RetrainingTab(model: model)
-                case .mentoring: MentoringTab(model: model, navigation: navigation)
                 case .individual: IndividualTrainingTab(model: model, navigation: navigation)
                 }
             }
@@ -47,20 +36,6 @@ public struct TrainingScreen: View {
         }
     }
 
-    /// The squad the Mentoring tab shows. The screen's three tabs are the Training area's, above (`AreaTabsRow`).
-    private var squadMenu: some View {
-        let imported = model.importedSquads
-        return Picker(MentoringPresentation.squadMenuLabel, selection: Binding(
-            get: { MentoringPresentation.squadShown(navigation.mentoringSquad, imported: imported) },
-            set: { navigation.mentoringSquad = $0 })) {
-            ForEach(MentoringPresentation.squadChoices(imported: imported), id: \.self) { squad in
-                Text(MentoringPresentation.squadTitle(squad))
-                    .tag(squad)
-            }
-        }
-        .font(Theme.Typeface.text())
-        .fixedSize()
-    }
 }
 
 /// Who to retrain for the thin slots, and how the retrainings under way are going: four parts down the screen. While
@@ -192,8 +167,11 @@ private struct UnderWayRow: View {
             HStack(alignment: .top, spacing: Theme.Spacing.xl) {
                 identity
                     .frame(width: Theme.Training.nameWidth, alignment: .leading)
+                // The track and its sentences ask for a set width and take what is left, wrapping: a long sentence
+                // does not send this row's track and button under his name while the other rows keep theirs beside.
                 progress
-                Spacer(minLength: 0)
+                    .frame(minWidth: Theme.Training.underWayWordsMinimumWidth,
+                           idealWidth: Theme.Training.underWayWordsMinimumWidth, maxWidth: .infinity, alignment: .leading)
                 stopButton
             }
             VStack(alignment: .leading, spacing: Theme.Spacing.m) {

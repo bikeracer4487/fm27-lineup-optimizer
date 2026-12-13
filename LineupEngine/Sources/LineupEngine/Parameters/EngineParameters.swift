@@ -775,27 +775,6 @@ public struct EngineParameters: Sendable {
     public var scoutingWeakShare: Parameter<Double>
     /// The numbers behind a fixture's suggested importance.
     public var importanceRules: Parameter<ImportanceSuggestionRules>
-    /// What each attribute is worth, per point, when weighing what an arrow gives its target.
-    /// Only the order in which groups are suggested depends on these.
-    public var mentoringWeights: Parameter<[Attribute: Int]>
-    /// The value past which an attribute adds nothing to what it is worth.
-    public var mentoringCeilings: Parameter<[Attribute: Int]>
-    /// The guess gives an arrow above None only into a player this age or younger.
-    public var mentoringMenteeMaxAge: Parameter<Int>
-    /// A recorded group in which no member with an arrow above None into him has changed in this many weeks is
-    /// reviewed as stopped.
-    public var mentoringStoppedAfterWeeks: Parameter<Int>
-    /// The standings and social groups the owner entered are called stale after this many days.
-    public var mentoringDynamicsStaleAfterDays: Parameter<Int>
-    /// The arrow guessed from a source at each level into a player young enough to be a mentee, when none is read.
-    public var mentoringGuess: Parameter<[Standing: ArrowStrength]>
-    /// What each strength of arrow counts for. Only the order in which groups are suggested depends on these.
-    public var mentoringStrengthWeights: Parameter<[ArrowStrength: Int]>
-    /// A player is taken to take nothing once this many different seniors (Influential or above) show him None.
-    public var mentoringTakesNothingAfter: Parameter<Int>
-    /// A regrouping is shown only when the groups it would make count for at least this many times what the recorded
-    /// groups it breaks up count for, by the count that orders the suggestions.
-    public var mentoringRegroupFactor: Parameter<Double>
     /// How much stronger or weaker than the owner's squad a pasted opponent squad must be, as whole percentages of the
     /// owner's best-eleven total, to read as stronger or weaker and as much stronger or much weaker.
     public var opponentStrengthLines: Parameter<OpponentStrengthLines>
@@ -1361,37 +1340,6 @@ public struct EngineParameters: Sendable {
                     + "league values (title race or relegation 100, contention 80, mid-table 60, dead rubber 20); the old table gave "
                     + "100 only in the last ten league matches, and here the owner says when. A fixture does not carry the stage of "
                     + "a cup, so cup lies between its early round and quarter-final"),
-            mentoringWeights: Parameter(
-                [.professionalism: 3, .pressure: 2, .determination: 1, .ambition: 1], .derived,
-                source: "this design's choice: they only order which group is suggested first"),
-            mentoringCeilings: Parameter(
-                [.professionalism: 20, .pressure: 6, .determination: 10, .ambition: 10], .carriedOverFM26,
-                source: "docs/Research/fm27-mentoring.md findings 9 to 11 and section 5: Pressure matters below about 6 "
-                    + "(FM24 test; FM27 measured Pressure 1), Ambition and Determination little above 10 (FM24 and older)"),
-            mentoringMenteeMaxAge: Parameter(
-                23, .fm27Observation,
-                source: "the owner's readings of 14 November 2026: of four players of 24 and over, one took Light from two "
-                    + "seniors and the others nothing in eight tries; the line at 23 is this design's"),
-            mentoringStoppedAfterWeeks: Parameter(
-                13, .derived, source: "this design's choice, from the research's three months, taken as thirteen weeks"),
-            mentoringDynamicsStaleAfterDays: Parameter(28, .derived, source: "this design's choice"),
-            mentoringGuess: Parameter(
-                [.teamLeader: .average, .highlyInfluential: .light, .influential: .light, .others: .none], .derived,
-                source: "the owner's readings of the game's mentoring arrows, 14 November 2026 "
-                    + "(Fixtures/mentoring/arrow-readings-2026-11-14.json): 6 of the 8 arrows his two Team Leaders gave were "
-                    + "Average or Significant, 1 of 18 from every other senior was, and a player at Others gave none; "
-                    + "the guess for a pair not read is this design's"),
-            mentoringStrengthWeights: Parameter(
-                [.none: 0, .light: 1, .average: 2, .significant: 3], .derived,
-                source: "this design's choice: they only order which group is suggested first"),
-            mentoringTakesNothingAfter: Parameter(
-                3, .derived,
-                source: "this design's choice; in the owner's readings of 14 November 2026 one player took nothing from four "
-                    + "seniors and another from four"),
-            mentoringRegroupFactor: Parameter(
-                1.5, .derived,
-                source: "this design's choice: a regrouping often rests on arrows not yet read, and the guess agreed with "
-                    + "104 of the owner's 124 readings of 14 November 2026, so a small difference is not shown"),
             opponentStrengthLines: Parameter(
                 OpponentStrengthLines(strongerFromPercent: 5, muchStrongerFromPercent: 15), .derived,
                 source: "this design's choice (docs/superpowers/specs/2026-11-15-fm27-league-situation-and-opponent-squad-design.md): "

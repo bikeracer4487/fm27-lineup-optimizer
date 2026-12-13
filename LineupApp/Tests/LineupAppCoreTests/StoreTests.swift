@@ -574,26 +574,23 @@ import LineupEngine
         }
     }
 
-    @Test func aMissingMentoringFileIsNotNoticedBesideOthers() throws {
-        try withStore { store, _ in
-            try store.save(settings, to: .settings)
-            let loaded = store.load(.mentoring, as: MentoringState.self, otherwise: MentoringState())
-            #expect(loaded.value == MentoringState())
-            #expect(loaded.notice == nil)
-            #expect(loaded.replaceOnDisk)
-        }
-    }
-
-    @Test func anUnreadableMentoringFileIsKeptAsideWithANotice() throws {
-        try withStore { store, dir in
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            try Data(#"{"version": 1, "value": "wrong"}"#.utf8).write(to: dir.appendingPathComponent("mentoring.json"))
-            let loaded = store.load(.mentoring, as: MentoringState.self, otherwise: MentoringState())
-            #expect(loaded.value == MentoringState())
-            #expect(try #require(loaded.notice).hasPrefix("Your mentoring groups and hierarchy could not be read"))
-            #expect(try #require(loaded.notice).contains("the list starts empty"))
-            expectKeptAside(dir, original: "mentoring.json", kept: "mentoring.unreadable-1.json")
-        }
+    /// The Mentoring tab was removed on 13 December 2026: the file it kept is no longer one of the app's, so one left
+    /// by an earlier version is neither read, noticed, moved nor written over, and none is made.
+    @MainActor @Test func aMentoringFileFromAnEarlierVersionIsLeftAlone() throws {
+        #expect(!StoreFile.allCases.contains { $0.rawValue == "mentoring" })
+        let t = try TestModel()
+        let file = t.directory.appendingPathComponent("mentoring.json")
+        let kept = Data(#"{"version": 1, "value": {"groups": []}}"#.utf8)
+        try kept.write(to: file)
+        let model = t.reopened()
+        #expect(model.notices.isEmpty)
+        #expect(try Data(contentsOf: file) == kept)
+        let names = try FileManager.default.contentsOfDirectory(atPath: t.directory.path)
+        #expect(names.filter { $0.hasPrefix("mentoring") } == ["mentoring.json"])
+        // A fresh directory gets no mentoring file.
+        let fresh = try TestModel()
+        _ = fresh.model.notices
+        #expect(!FileManager.default.fileExists(atPath: fresh.directory.appendingPathComponent("mentoring.json").path))
     }
 
     @Test func settingsFileWithoutFacilitiesLoadsAsNotSet() throws {

@@ -32,8 +32,7 @@ public struct RootView: View {
     ///   - elevensStart: the view and slot the Elevens screen opens with.
     ///   - removalStart: whether the Player Removal screen opens with every row open.
     ///   - fixturesStart: the fixture whose suggestion's reasons the Fixtures screen opens with shown.
-    ///   - trainingStart: the tab, the Mentoring tab's squad and what it has open for editing, the Training screen
-    ///     opens with.
+    ///   - trainingStart: the tab the Training screen opens with.
     ///   - scoutingStart: the tab and the order the Scouting screen opens with, and whether every candidate's row, the
     ///     rest part, every group's "more players" line and the hidden players' list are open.
     ///   - contractsStart: whether the Contracts screen's players not recommended for renewal and those not being
@@ -63,8 +62,6 @@ public struct RootView: View {
             navigation.toggleReasons(of: fixture)
         }
         navigation.trainingView = trainingStart.view
-        navigation.mentoringSquad = trainingStart.squad
-        navigation.mentoringEditing = trainingStart.editing
         navigation.individualHiddenListed = trainingStart.hiddenListed
         navigation.scoutingView = scoutingStart.view
         navigation.scoutingOrder = scoutingStart.order

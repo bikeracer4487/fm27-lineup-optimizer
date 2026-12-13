@@ -258,7 +258,7 @@ import LineupEngine
         let t = try ScoutingSetup.ready()
         _ = t.model.adviceState
         let files = try ScoutingSetup.storeFiles(t)
-        let squad = t.model.squad, marks = t.model.marks, plan = t.model.planState, mentoring = t.model.mentoring
+        let squad = t.model.squad, marks = t.model.marks, plan = t.model.planState
         let training = t.model.training
         try ScoutingSetup.paste(t)
         #expect(t.model.scoutingPaste?.players.count == 6)
@@ -271,7 +271,6 @@ import LineupEngine
         #expect(t.model.squad == squad)
         #expect(t.model.marks == marks)
         #expect(t.model.planState == plan)
-        #expect(t.model.mentoring == mentoring)
         #expect(t.model.training == training)
     }
 

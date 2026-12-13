@@ -21,7 +21,7 @@ public enum Area: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .matchDay: [.matchSelection, .fixtures, .league, .rest]
         case .squad: [.players, .tactics, .elevens, .depth]
-        case .training: [.retraining, .mentoring, .individual]
+        case .training: [.retraining, .individual]
         case .transfers: [.scouting, .removal, .loans, .loanRecord, .contracts, .loanFit]
         }
     }
@@ -32,19 +32,18 @@ public enum Area: String, CaseIterable, Identifiable, Sendable {
 public enum AreaTab: String, CaseIterable, Identifiable, Sendable {
     case matchSelection, fixtures, league, rest
     case players, tactics, elevens, depth
-    case retraining, mentoring, individual
+    case retraining, individual
     case scouting, removal, loans, loanRecord, contracts, loanFit
 
     public var id: String { rawValue }
 
     /// The tab's name: its screen's, so that a sentence naming a screen names its tab, except the Squad screen's, which
-    /// reads "Players" under the Squad area; Depth and Training's three take their view's name.
+    /// reads "Players" under the Squad area; Depth and Training's take their view's name.
     public var title: String {
         switch self {
         case .players: "Players"
         case .depth: ElevensView.depth.title
         case .retraining: TrainingView.retraining.title
-        case .mentoring: TrainingView.mentoring.title
         case .individual: TrainingView.individual.title
         case .matchSelection, .fixtures, .league, .rest, .tactics, .elevens, .scouting, .removal, .loans, .loanRecord,
              .contracts, .loanFit:
@@ -56,7 +55,7 @@ public enum AreaTab: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .matchSelection, .fixtures, .league, .rest: .matchDay
         case .players, .tactics, .elevens, .depth: .squad
-        case .retraining, .mentoring, .individual: .training
+        case .retraining, .individual: .training
         case .scouting, .removal, .loans, .loanRecord, .contracts, .loanFit: .transfers
         }
     }
@@ -71,7 +70,7 @@ public enum AreaTab: String, CaseIterable, Identifiable, Sendable {
         case .players: .squad
         case .tactics: .tactics
         case .elevens, .depth: .elevens
-        case .retraining, .mentoring, .individual: .training
+        case .retraining, .individual: .training
         case .scouting: .scouting
         case .removal: .removal
         case .loans: .loans
@@ -100,7 +99,6 @@ public enum AreaTab: String, CaseIterable, Identifiable, Sendable {
         case .training:
             switch trainingView {
             case .retraining: .retraining
-            case .mentoring: .mentoring
             case .individual: .individual
             }
         case .scouting: .scouting
@@ -130,7 +128,7 @@ extension AppModel {
     public static func title(_ tab: AreaTab, count: Int?) -> String {
         switch tab {
         case .contracts: count.map { "\(tab.title) \($0)" } ?? tab.title
-        case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .elevens, .depth, .retraining, .mentoring,
+        case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .elevens, .depth, .retraining,
              .individual, .scouting, .removal, .loans, .loanRecord, .loanFit: tab.title
         }
     }
@@ -139,7 +137,7 @@ extension AppModel {
     public static func accessibilityLabel(_ tab: AreaTab, count: Int?) -> String {
         switch tab {
         case .contracts: count.map { "\(tab.title), \(players($0))" } ?? tab.title
-        case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .elevens, .depth, .retraining, .mentoring,
+        case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .elevens, .depth, .retraining,
              .individual, .scouting, .removal, .loans, .loanRecord, .loanFit: tab.title
         }
     }
