@@ -88,8 +88,6 @@ public struct RemovalAdvice: Equatable, Sendable {
     public let keepReason: KeepReason?
     /// Why a young player is watched; with `monitor` for a player with an outlook only.
     public let watchReason: WatchReason?
-    /// He is not worth developing here, and the Loans advice is to loan him out to raise his value.
-    public let loanForValue: Bool
     /// He is on a youth contract that has not run out (one with 0 months left is read as no contract): where a
     /// full-time contract would be terminated, he is released.
     public let onYouthContract: Bool
@@ -259,20 +257,13 @@ public enum Removal {
             let tier = tiers.tier(of: player.id)
             var firstChoiceAt: SlotID?
             if case .first(let slot)? = tier { firstChoiceAt = slot }
-            // Loans are considered past the ages young players' reach covers, so their starts are counted here too;
-            // Player Removal's own advice keeps `matchesHere`, which only those with an outlook have.
-            let startsForLoan = try matchesHere
-                ?? (player.age <= parameters.loanOutRules.value.considerToAge.value
-                    ? Development.matchesHere(for: player, assignments: assignments, tiers: tiers, history: history,
-                                              readings: readings[player.id] ?? [], asOf: asOf, parameters: parameters)
-                    : nil)
             // Whether a loan is judged on match points or playing time reads his reach estimate: his outlook's, or for
             // one past the ages it covers, worked out here. A player too old to be considered is turned away before
             // his growth is read, so none is worked out for him.
             let nextSeasonGrowth = try LoanOut.nextSeasonGrowth(for: player, outlook: outlook, parameters: parameters,
                                                                 growth: growth)
             let placement = try LoanOut.placement(
-                for: player, prospect: LoanOutProspect(outlook: outlook, nextSeasonGrowth: nextSeasonGrowth), gettingMatches: startsForLoan?.isEnough ?? false,
+                for: player, prospect: LoanOutProspect(outlook: outlook, nextSeasonGrowth: nextSeasonGrowth), gettingMatches: matchesHere?.isEnough ?? false,
                 firstChoiceAt: firstChoiceAt, neededAt: squad.need(of: player.id, tier: tier)?.slot,
                 nextWhereThin: squad.nextWhereThin(player.id, tier: tier),
                 inputs: loans, asOf: asOf,
@@ -535,7 +526,6 @@ public enum Removal {
         let action: RemovalAction
         var keepReason: KeepReason?
         var watchReason: WatchReason?
-        var loanForValue = false
         switch level {
         case .high, .critical:
             if outOfContract {
@@ -555,7 +545,6 @@ public enum Removal {
                                         youthContractBarsLoan: loanBar != nil, loan: loan,
                                         parameters: parameters)
                 (action, keepReason, watchReason) = (young.action, young.keepReason, young.watchReason)
-                loanForValue = !isWorthDeveloping(outlook) && loan?.loanHimOut == true
                 evidence += young.evidence
             } else {
                 action = level == .keep ? .keep : .monitor
@@ -577,7 +566,7 @@ public enum Removal {
         return RemovalAdvice(player: player.id, name: player.name, level: level, action: action, score: score,
                              reasons: reasons.list, tier: tier, neededAt: neededAt, worth: worth, outlook: outlook,
                              matchesHere: matchesHere,
-                             keepReason: keepReason, watchReason: watchReason, loanForValue: loanForValue,
+                             keepReason: keepReason, watchReason: watchReason,
                              onYouthContract: onYouthContract, youthContractLoanFromAge: loanBar,
                              isFalseProspect: isFalseProspect,
                              isMentor: isMentor, releaseCost: releaseCost, mutualCost: mutualCost,

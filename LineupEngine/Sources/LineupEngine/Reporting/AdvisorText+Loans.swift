@@ -3,12 +3,9 @@ import Foundation
 /// The Loans tab's words (docs/superpowers/specs/2026-12-04-fm27-loans-tab-design.md, section 7).
 extension AdvisorText {
     /// "Loan him out to develop him: England only".
-    public static func loanHeading(_ purpose: LoanOutPurpose, englandOnly: Bool) -> String {
-        let why = switch purpose {
-        case .develop: "to develop him"
-        case .raiseValue: "to raise his value"
-        }
-        return "Loan him out \(why): " + (englandOnly ? "England only" : "abroad allowed")
+    /// A loan is advised for one purpose, to develop a player the club wants back.
+    public static func loanHeading(englandOnly: Bool) -> String {
+        "Loan him out to develop him: " + (englandOnly ? "England only" : "abroad allowed")
     }
 
     /// "Tier 6 · Sky Bet League Two, Enterprise National"; Tier 7 named by description.
@@ -103,8 +100,9 @@ extension AdvisorText {
     public static func loanNotConsidered(_ reason: NotConsideredReason) -> String {
         switch reason {
         case .tooOld(let age):
-            "\(age + 1) or over: a loan adds little growth; loan him for fitness, value or squad space, not development."
-        case .atPotential: "At his potential ability: a loan cannot grow him, so it cannot raise his value that way."
+            "\(age + 1) or over: a loan adds little growth; loan him for fitness or squad space, not development."
+        case .atPotential: "At his potential ability: a loan cannot grow him."
+        case .notWorthDeveloping: "Not worth developing here, and a loan does not raise his value."
         case .youthContract(let fromAge):
             "On a youth contract, which can be loaned out only from \(fromAge); he can be sold or released."
         case .firstChoice(let slot): "First choice at \(PositionText.plain(slot))."
@@ -203,7 +201,7 @@ extension AdvisorText {
         }
         var lines: [String] = []
         if advice.loanHimOut {
-            lines += [loanHeading(advice.purpose, englandOnly: advice.englandOnly), judgement]
+            lines += [loanHeading(englandOnly: advice.englandOnly), judgement]
             if let optimal = advice.optimal, let first = optimal.options.first {
                 lines += ["Optimal tier: " + loanTierLine(optimal), loanStatusLine, starts(first)]
             }

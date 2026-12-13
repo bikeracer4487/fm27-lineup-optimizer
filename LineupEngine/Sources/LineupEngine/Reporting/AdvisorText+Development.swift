@@ -256,7 +256,6 @@ extension AdvisorText {
         // Every line here is a sentence; a why written for the table without a full stop gains one.
         let reason = why(advice.action, for: advice)
         lines.append(reason.hasSuffix(".") ? reason : reason + ".")
-        if advice.loanForValue { lines.append(loanForValueLine) }
         return lines
     }
 
@@ -289,9 +288,6 @@ extension AdvisorText {
             : "He is worth developing and is not getting matches here: a loan gives him matches."
         return reason + " See Loans for where and on what terms."
     }
-
-    /// For a player not worth developing whom the Loans advice would loan out.
-    public static let loanForValueLine = "A loan could raise his value: see Loans."
 
     private static let tooFewToCount = "Too few matches he could play in are confirmed to count his starts."
 

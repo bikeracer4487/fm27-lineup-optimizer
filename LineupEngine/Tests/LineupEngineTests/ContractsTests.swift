@@ -99,7 +99,7 @@ import Testing
             a.player != id ? a : RemovalAdvice(
                 player: a.player, name: a.name, level: a.level, action: a.action, score: a.score, reasons: a.reasons,
                 tier: a.tier, neededAt: need, worth: a.worth, outlook: a.outlook, matchesHere: a.matchesHere,
-                keepReason: a.keepReason, watchReason: a.watchReason, loanForValue: a.loanForValue,
+                keepReason: a.keepReason, watchReason: a.watchReason,
                 onYouthContract: a.onYouthContract, youthContractLoanFromAge: a.youthContractLoanFromAge, isFalseProspect: a.isFalseProspect, isMentor: a.isMentor,
                 releaseCost: a.releaseCost, mutualCost: a.mutualCost, basis: a.basis)
         }

@@ -108,11 +108,11 @@ import Testing
     }
 
     func removal(action: RemovalAction = .sell, release: Int?, mutual: Int?, matchesHere: MatchesHere? = nil,
-                 keepReason: KeepReason? = nil, watchReason: WatchReason? = nil, loanForValue: Bool = false,
+                 keepReason: KeepReason? = nil, watchReason: WatchReason? = nil,
                  onYouthContract: Bool = false) -> RemovalAdvice {
         RemovalAdvice(player: PlayerID(key: "p"), name: "P", level: .high, action: action, score: 10, reasons: [],
                       tier: nil, neededAt: nil, worth: nil, outlook: nil, matchesHere: matchesHere, keepReason: keepReason, watchReason: watchReason,
-                      loanForValue: loanForValue, onYouthContract: onYouthContract, youthContractLoanFromAge: nil, isFalseProspect: false,
+                      onYouthContract: onYouthContract, youthContractLoanFromAge: nil, isFalseProspect: false,
                       isMentor: false, releaseCost: release, mutualCost: mutual, basis: .derived)
     }
 
@@ -213,7 +213,7 @@ import Testing
         let watched = RemovalAdvice(
             player: PlayerID(key: "young"), name: "Young", level: .keep, action: .monitor, score: 0, reasons: [],
             tier: nil, neededAt: nil, worth: nil, outlook: outlook(level, at: slot), matchesHere: MatchesHere(starts: 0, matches: 6, basis: .startedTooFew),
-            keepReason: nil, watchReason: reason, loanForValue: false, onYouthContract: false, youthContractLoanFromAge: nil,
+            keepReason: nil, watchReason: reason, onYouthContract: false, youthContractLoanFromAge: nil,
             isFalseProspect: false, isMentor: false, releaseCost: nil, mutualCost: nil, basis: .derived)
         return AdvisorText.why(.monitor, for: watched)
     }
@@ -223,7 +223,7 @@ import Testing
             let playing = RemovalAdvice(
                 player: PlayerID(key: "young"), name: "Young", level: .keep, action: .play, score: 0, reasons: [],
                 tier: nil, neededAt: nil, worth: nil, outlook: outlook(level), matchesHere: MatchesHere(starts: 3, matches: 6, basis: basis),
-                keepReason: nil, watchReason: nil, loanForValue: false, onYouthContract: false, youthContractLoanFromAge: nil,
+                keepReason: nil, watchReason: nil, onYouthContract: false, youthContractLoanFromAge: nil,
                 isFalseProspect: false, isMentor: false, releaseCost: nil, mutualCost: nil, basis: .derived)
             return AdvisorText.why(.play, for: playing)
         }
@@ -586,7 +586,7 @@ import Testing
         RemovalAdvice(player: PlayerID(key: "young"), name: "Young", level: .keep, action: action, score: 0, reasons: [],
                       tier: nil, neededAt: nil, worth: nil, outlook: standingOutlook(smith: rival),
                       matchesHere: basis.map { MatchesHere(starts: 1, matches: 9, basis: $0) }, keepReason: keepReason,
-                      watchReason: nil, loanForValue: false, onYouthContract: false, youthContractLoanFromAge: nil, isFalseProspect: false,
+                      watchReason: nil, onYouthContract: false, youthContractLoanFromAge: nil, isFalseProspect: false,
                       isMentor: false, releaseCost: nil, mutualCost: nil, basis: .derived)
     }
 

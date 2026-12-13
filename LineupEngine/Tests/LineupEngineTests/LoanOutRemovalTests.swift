@@ -52,14 +52,16 @@ import Testing
         #expect(report.loanOut.betterStaying.map(\.player) == [lad.id])
     }
 
-    @Test func aValueLoanLeavesRemovalsVerdictAndPointsToLoans() throws {
+    /// A loan does not raise a player's value (the owner's decision of 13 December 2026), so one not worth developing
+    /// is offered none.
+    @Test func aPlayerNotWorthDevelopingIsNotLoanedOut() throws {
         // Attributes of 10 against the first choices' 14: cover at best, so not worth developing.
         let lad = young("Lad", age: 19, all: 10)
         let report = try report([lad])
-        let advice = try advice(lad.id, in: report)
-        #expect(advice.action != .loanForMatches)
-        #expect(advice.loanForValue)
-        #expect(report.loanOut.loanOut.first { $0.player == lad.id }?.purpose == .raiseValue)
+        #expect(try advice(lad.id, in: report).action != .loanForMatches)
+        #expect(!report.loanOut.loanOut.map(\.player).contains(lad.id))
+        #expect(!report.loanOut.betterStaying.map(\.player).contains(lad.id))
+        #expect(report.loanOut.notConsidered.first { $0.player == lad.id }?.reason == .notWorthDeveloping)
     }
 
     @Test func removalLoansExactlyWhomLoansLoansOut() throws {
@@ -69,7 +71,7 @@ import Testing
         for advice in report.advice where advice.action == .loanForMatches {
             #expect(report.loanOut.loanOut.map(\.player).contains(advice.player))
         }
-        for loan in report.loanOut.loanOut where loan.purpose == .develop && !loan.renewFirst {
+        for loan in report.loanOut.loanOut where !loan.renewFirst {
             #expect(try self.advice(loan.player, in: report).action == .loanForMatches)
         }
         #expect(!report.loanOut.loanOut.isEmpty)
@@ -105,13 +107,6 @@ import Testing
 
     // MARK: Judged by growth (the owner's rule of 8 December 2026)
 
-    @Test func aPlayerOf24WithLittleRoomIsLoanedForPlayingTime() throws {
-        let player = young("Room", age: 24, ability: 100, potential: 102)
-        let report = try report([player], entries: [player.id: LoanOutEntry(establishedLeague: "Sky Bet League One")])
-        let loan = try #require(report.loanOut.loanOut.first { $0.player == player.id })
-        #expect(loan.judgement == .playingTime(growth: 2))
-    }
-
     @Test func aYoungPlayerStillGrowingKeepsThePointsRule() throws {
         let player = young("Growing", age: 19, ability: 100, potential: 170)
         let report = try report([player], entries: [player.id: LoanOutEntry(establishedLeague: "Sky Bet League One")])
@@ -130,7 +125,7 @@ import Testing
     }
 
     @Test func aConsideredPlayerWithoutAmbitionNamesHim() throws {
-        var player = young("NoAmbition", age: 24, ability: 100, potential: 150)
+        var player = young("NoAmbition", age: 19, ability: 100, potential: 150)
         player.attributes[.ambition] = nil
         #expect(throws: RatingError.missingAttribute(player: "NoAmbition", attribute: .ambition)) {
             try report([player])
@@ -145,21 +140,22 @@ import Testing
         })
     }
 
-    /// Starts are counted at every age a loan is considered, not only at the ages young players' reach covers: a
-    /// player of 24 or 25 who starts a third of the matches is getting his matches (the owner's finding of 6 December
-    /// 2026, when two of his second eleven at 24 and 25 were offered a loan).
-    @Test func startsAreCountedAtEveryAgeConsidered() throws {
-        for age in [23, 24, 25] {
-            let lad = young("Lad", age: age, ability: 120)
-            let started = try report([lad], history: history(startedBy: lad.id))
-            #expect(started.loanOut.notConsidered.first { $0.player == lad.id }?.reason == .gettingMatches,
-                    "age \(age)")
-            let benched = try report([lad])
-            #expect(benched.loanOut.loanOut.map(\.player).contains(lad.id), "age \(age)")
-        }
-        let older = young("Older", age: 26, ability: 120)
+    /// Starts are counted to the oldest age a loan is considered at; past it he is too old whatever he starts (24 and
+    /// 25 were considered from 5 to 13 December 2026, for loans to raise value).
+    @Test func startsAreCountedToTheAgeConsidered() throws {
+        let lad = young("Lad", age: 23, ability: 120)
+        let started = try report([lad], history: history(startedBy: lad.id))
+        #expect(started.loanOut.notConsidered.first { $0.player == lad.id }?.reason == .gettingMatches)
+        #expect(try report([lad]).loanOut.loanOut.map(\.player).contains(lad.id))
+        let older = young("Older", age: 24, ability: 120)
         let report = try report([older], history: history(startedBy: older.id))
-        #expect(report.loanOut.notConsidered.first { $0.player == older.id }?.reason == .tooOld(consideredToAge: 25))
+        #expect(report.loanOut.notConsidered.first { $0.player == older.id }?.reason == .tooOld(consideredToAge: 23))
+    }
+
+    /// A loan already running is checked at any age.
+    @Test func aLoaneeOf24IsStillChecked() throws {
+        let away = young("Away", age: 24, ability: 100, potential: 102, loanedTo: "Barnet")
+        #expect(try report([away]).loanOut.outOnLoan.map(\.player) == [away.id])
     }
 
     /// The lines Depth draws today, which list a player at a slot he is unfamiliar with, and growth with no ceiling
@@ -189,9 +185,9 @@ import Testing
 
     /// The owner's finding of 12 December 2026: his second choice at left midfield, 20 at left back and 9 at left
     /// midfield, was offered a loan because he does not count as cover there, though cover there was thin for that very
-    /// reason. The next man at a thin slot stays, injured or not, whatever his age and purpose.
+    /// reason. The next man at a thin slot stays, injured or not, at any age a loan is considered at.
     @Test func theNextManAtAThinSlotIsNotLoanedOut() throws {
-        for (age, injured) in [(19, false), (19, true), (24, false)] {
+        for (age, injured) in [(19, false), (19, true), (23, false)] {
             var lad = try wideMan(age: age)
             lad.isInjured = injured
             let report = try report([], squad: try squadThinOnTheLeft() + [lad], parameters: todaysLines)
@@ -267,7 +263,8 @@ import Testing
     @Test func theFirstElevenIsNotConsidered() throws {
         let report = try report([])
         let first = PlannerFixture.id(.D_L, "first")
-        #expect(report.loanOut.notConsidered.first { $0.player == first }?.reason == .firstChoice(.D_L))
+        // The fixture's first choice is past the oldest age considered, the reason that comes first.
+        #expect(report.loanOut.notConsidered.first { $0.player == first }?.reason == .tooOld(consideredToAge: 23))
         let young = young("Starter", age: 19, ability: 200)
         var starter = young
         starter.attributes = Dictionary(uniqueKeysWithValues: Attribute.allCases.map { ($0, 20) })

@@ -6,10 +6,9 @@ import Testing
     let points = LoanOutRules.fm27.matchPoints.value
     func league(_ name: String) throws -> LoanLeague { try #require(try LoanLeagueCatalog.bundled().league(named: name)) }
 
-    @Test func theHeadingSaysWhyAndWhere() {
-        #expect(AdvisorText.loanHeading(.develop, englandOnly: true) == "Loan him out to develop him: England only")
-        #expect(AdvisorText.loanHeading(.raiseValue, englandOnly: false)
-            == "Loan him out to raise his value: abroad allowed")
+    @Test func theHeadingSaysWhere() {
+        #expect(AdvisorText.loanHeading(englandOnly: true) == "Loan him out to develop him: England only")
+        #expect(AdvisorText.loanHeading(englandOnly: false) == "Loan him out to develop him: abroad allowed")
     }
 
     @Test func aTierNamesItsLeagues() throws {
@@ -72,10 +71,11 @@ import Testing
     }
 
     @Test func eachReasonNotConsideredHasASentence() {
-        #expect(AdvisorText.loanNotConsidered(.tooOld(consideredToAge: 25))
-            == "26 or over: a loan adds little growth; loan him for fitness, value or squad space, not development.")
-        #expect(AdvisorText.loanNotConsidered(.atPotential)
-            == "At his potential ability: a loan cannot grow him, so it cannot raise his value that way.")
+        #expect(AdvisorText.loanNotConsidered(.tooOld(consideredToAge: 23))
+            == "24 or over: a loan adds little growth; loan him for fitness or squad space, not development.")
+        #expect(AdvisorText.loanNotConsidered(.atPotential) == "At his potential ability: a loan cannot grow him.")
+        #expect(AdvisorText.loanNotConsidered(.notWorthDeveloping)
+            == "Not worth developing here, and a loan does not raise his value.")
         #expect(AdvisorText.loanNotConsidered(.youthContract(loanFromAge: 17))
                 == "On a youth contract, which can be loaned out only from 17; he can be sold or released.")
         #expect(AdvisorText.loanNotConsidered(.firstChoice(.D_L)) == "First choice at left back.")

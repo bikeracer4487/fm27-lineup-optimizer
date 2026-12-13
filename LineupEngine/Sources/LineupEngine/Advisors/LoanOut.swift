@@ -86,8 +86,6 @@ public enum LoanJudgement: Equatable, Sendable {
     }
 }
 
-public enum LoanOutPurpose: String, Sendable { case develop, raiseValue }
-
 public enum HomeGrownReading: Equatable, Sendable {
     case yes
     case no(yearsBefore21: Int)
@@ -143,7 +141,6 @@ public struct LoanOutAdvice: Equatable, Sendable {
     public let ability: Int
     public let positionsText: String
     public let loanHimOut: Bool
-    public let purpose: LoanOutPurpose
     public let optimal: TierOption?
     public let minimum: TierOption?
     public let stretchTier: Int?
@@ -165,6 +162,10 @@ public enum NotConsideredReason: Equatable, Sendable {
     case tooOld(consideredToAge: Int)
     /// His current ability has reached his potential: a loan cannot grow him, at any age.
     case atPotential
+    /// His prospect is not worth developing here (`LoanOutProspect.worthDeveloping` false): a loan is advised only to
+    /// develop a player the club wants back, since a loan does not raise a player's value (the owner's decision of 13
+    /// December 2026, docs/superpowers/specs/2026-12-13-fm27-no-loans-for-value-design.md). Checked last.
+    case notWorthDeveloping
     case firstChoice(SlotID), neededAsCover(SlotID)
     /// Second choice at a slot where cover is thin, though he does not count as cover there himself.
     case nextWhereThin(SlotID)
@@ -285,6 +286,7 @@ public enum LoanOut {
         if let nextWhereThin { return .notConsidered(.nextWhereThin(nextWhereThin)) }
         if gettingMatches { return .notConsidered(.gettingMatches) }
         if player.currentAbility >= player.potentialAbility { return .notConsidered(.atPotential) }
+        if !prospect.worthDeveloping { return .notConsidered(.notWorthDeveloping) }
         guard let professionalism = player.attributes[.professionalism] else {
             throw RatingError.missingAttribute(player: player.name, attribute: .professionalism)
         }
@@ -350,7 +352,6 @@ public enum LoanOut {
         let advice = LoanOutAdvice(
             player: player.id, name: player.name, age: player.age, ability: player.currentAbility,
             positionsText: player.positionsText, loanHimOut: loanHimOut,
-            purpose: prospect.worthDeveloping ? .develop : .raiseValue,
             optimal: optimal, minimum: minimum, stretchTier: comfortable > 1 ? comfortable - 1 : nil,
             englandOnly: englandOnly, projectedFirstAt: englandOnly ? projected : nil, homeGrown: homeGrown,
             staying: staying, established: established, establishedUnlisted: establishedUnlisted,
