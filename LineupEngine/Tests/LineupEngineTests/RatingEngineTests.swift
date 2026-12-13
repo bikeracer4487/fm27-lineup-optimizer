@@ -86,7 +86,8 @@ import Testing
         return lower
     }
 
-    @Test(arguments: [(18, 0.12), (15, 0.30), (12, 0.744), (10, 1.04), (5, 1.24), (1, 1.28)])
+    /// The curve times 0.8, the size of a slot that is not a striker's.
+    @Test(arguments: [(18, 0.0896), (15, 0.224), (12, 0.3632), (10, 0.456), (5, 0.568), (1, 0.68)])
     func outOfPositionCostsThatManyPointsOfHisOwnRating(_ familiarity: Int, _ cost: Double) throws {
         let s = try slot(.D_CL)
         let natural = Player.fixture(all: 12, familiarity: [dc: 20])
@@ -116,20 +117,71 @@ import Testing
     }
 
     @Test func halfTheCostIsWhatOnePhaseAtOneCosts() throws {
-        // 0.64 attribute points: the mean of 1.28 and 0, read on each phase's own rating
+        // 0.34 attribute points: the mean of 0.85 and 0, times the slot's 0.8, read on each phase's own rating
         let s = try slot(.AM_L), natural = Player.fixture(familiarity: [aml: 20, ml: 20])
         let base = try engine.rating(for: natural, in: s).value, lowered = try engine.rating(for: oneLower(natural), in: s).value
         let out = try engine.rating(for: Player.fixture(familiarity: [aml: 20, ml: 1]), in: s).value
         #expect(lowered < base)
-        #expect(abs(out - (base - 0.64 * (base - lowered))) < 1e-9)
+        #expect(abs(out - (base - 0.34 * (base - lowered))) < 1e-9)
     }
 
     @Test func aSlotOfOnePositionLosesTheCurvesCostInBothPhases() throws {
         let s = try slot(.D_CL), natural = Player.fixture(familiarity: [dc: 20])
         let base = try engine.rating(for: natural, in: s).value, lowered = try engine.rating(for: oneLower(natural), in: s).value
         let out = try engine.rating(for: Player.fixture(familiarity: [dc: 10]), in: s)
-        #expect(abs(out.value - (base - 1.04 * (base - lowered))) < 1e-9)
+        #expect(abs(out.value - (base - 0.456 * (base - lowered))) < 1e-9)
         #expect(out.inPossession.familiarityFactor < 1 && out.outOfPossession.familiarityFactor < 1)
+    }
+
+    /// The attribute points a phase lost to his position ratings: what it lost, over what one point on every
+    /// attribute is worth to it.
+    func pointsLost(_ phase: PhaseRating, oneLower: PhaseRating) -> Double {
+        (phase.base - phase.value) / (phase.base - oneLower.base)
+    }
+
+    @Test(arguments: [(15, 0.504), (10, 1.026), (1, 1.53)])
+    func aStrikersSlotCostsOnePointEightTimesTheCurve(_ familiarity: Int, _ cost: Double) throws {
+        let s = try slot(.ST_C), st = Position.striker
+        #expect(s.ipPosition == st && s.oopPosition == st)
+        let lower = try engine.rating(for: oneLower(Player.fixture(all: 12, familiarity: [st: 20])), in: s)
+        let r = try engine.rating(for: Player.fixture(all: 12, familiarity: [st: familiarity]), in: s)
+        #expect(abs(pointsLost(r.inPossession, oneLower: lower.inPossession) - cost) < 1e-9)
+        #expect(abs(pointsLost(r.outOfPossession, oneLower: lower.outOfPossession) - cost) < 1e-9)
+    }
+
+    @Test func aNaturalAtAStrikersSlotKeepsHisWholeRating() throws {
+        let r = try engine.rating(for: Player.fixture(all: 12, familiarity: [.striker: 20]), in: try slot(.ST_C))
+        #expect(r.inPossession.familiarityFactor == 1.0 && r.outOfPossession.familiarityFactor == 1.0)
+        #expect(r.inPossession.value == r.inPossession.base)
+    }
+
+    @Test func theInPossessionPositionDecidesTheSize() throws {
+        // A slot that is striker with the ball and attacking midfield centre without it, and the reverse. His ratings
+        // are 10 at both, so the shared cost is the curve's 0.57 either way.
+        let st = try slot(.ST_C), amc = try slot(.AM_C), striker = Position.striker, am = Position.attackingMidCentral
+        let forward = SlotAssignment(slot: .ST_C, ipPosition: st.ipPosition, ipRole: st.ipRole,
+                                     oopSlot: .AM_C, oopPosition: amc.oopPosition, oopRole: amc.oopRole)
+        let dropping = SlotAssignment(slot: .AM_C, ipPosition: amc.ipPosition, ipRole: amc.ipRole,
+                                      oopSlot: .ST_C, oopPosition: st.oopPosition, oopRole: st.oopRole)
+        let natural = Player.fixture(all: 12, familiarity: [striker: 20, am: 20])
+        let out = Player.fixture(all: 12, familiarity: [striker: 10, am: 10])
+        for (assignment, size) in [(forward, 1.8), (dropping, 0.8)] {
+            let lower = try engine.rating(for: oneLower(natural), in: assignment)
+            let r = try engine.rating(for: out, in: assignment)
+            #expect(abs(pointsLost(r.inPossession, oneLower: lower.inPossession) - size * 0.57) < 1e-9)
+            #expect(abs(pointsLost(r.outOfPossession, oneLower: lower.outOfPossession) - size * 0.57) < 1e-9)
+        }
+    }
+
+    @Test func sizesOfOneLeaveTheCurveAsItIs() throws {
+        var parameters = EngineParameters.fm27
+        let shipped = parameters.familiarityCost.value
+        parameters.familiarityCost = Parameter(FamiliarityCost(points: shipped.points, atStriker: 1, elsewhere: 1), .derived, source: "test")
+        let plain = RatingEngine(profile: Self.carried, parameters: parameters, configuration: .fm27)
+        let s = try slot(.ST_C), st = Position.striker
+        let lower = try plain.rating(for: oneLower(Player.fixture(all: 12, familiarity: [st: 20])), in: s)
+        let r = try plain.rating(for: Player.fixture(all: 12, familiarity: [st: 10]), in: s)
+        #expect(abs(pointsLost(r.inPossession, oneLower: lower.inPossession) - 0.57) < 1e-9)
     }
 
     @Test func aPhaseRatedNothingLosesNothingAndTheOtherStillPays() throws {
@@ -151,7 +203,7 @@ import Testing
         let base = try footEngine.rating(for: natural, in: s).inPossession.base
         let lowered = try footEngine.rating(for: oneLower(natural), in: s).inPossession.base
         let out = Player.fixture(attributes: [.leftFoot: 6, .rightFoot: 20], familiarity: [dc: 10])
-        #expect(abs(try footEngine.rating(for: out, in: s).inPossession.value - (base - 1.04 * (base - lowered))) < 1e-9)
+        #expect(abs(try footEngine.rating(for: out, in: s).inPossession.value - (base - 0.456 * (base - lowered))) < 1e-9)
     }
 
     @Test func aRatingOfNothingLosesNothing() throws {
