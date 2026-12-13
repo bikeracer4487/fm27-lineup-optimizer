@@ -364,7 +364,9 @@ public enum LoanOut {
     /// His growth over the next season as the loan advice reads it, for `judgement(growth:rules:)`: his outlook's
     /// estimate when he has one, else his reach estimate when he is `considerToAge` or younger, else 0 (a player too
     /// old to be considered is turned away before his growth is read). Player Removal and the Loan fit tab both use
-    /// it, so their judgements never differ. Throws what `Reach.estimate` throws.
+    /// it, so their judgements never differ for a player the advice considers. A loan already running is judged from
+    /// his reach estimate at any age (`Removal.report`), so past `considerToAge` the Loan fit tab asks on playing time
+    /// where the running check may ask on match points. Throws what `Reach.estimate` throws.
     public static func nextSeasonGrowth(for player: Player, outlook: Outlook?, parameters: EngineParameters,
                                         growth: GrowthContext) throws -> Double {
         if let outlook { return outlook.estimate.nextSeasonGrowth }

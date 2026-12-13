@@ -152,6 +152,15 @@ import Testing
         #expect(report.loanOut.notConsidered.first { $0.player == older.id }?.reason == .tooOld(consideredToAge: 23))
     }
 
+    /// A player whose current ability is not known has no outlook, so he reads as not worth developing here (a limit
+    /// the design of 13 December 2026 accepts).
+    @Test func aPlayerWithNoOutlookIsNotWorthDeveloping() throws {
+        let unknown = young("Unknown", age: 19, ability: 0)
+        let report = try report([unknown])
+        try #require(try advice(unknown.id, in: report).outlook == nil)
+        #expect(report.loanOut.notConsidered.first { $0.player == unknown.id }?.reason == .notWorthDeveloping)
+    }
+
     /// A loan already running is checked at any age.
     @Test func aLoaneeOf24IsStillChecked() throws {
         let away = young("Away", age: 24, ability: 100, potential: 102, loanedTo: "Barnet")

@@ -36,11 +36,11 @@ import Testing
     let developing = LoanOutProspect(worthDeveloping: true, couldPassFirstAt: nil, nextSeasonGrowth: 10)
 
     func place(_ player: Player, prospect: LoanOutProspect? = nil, gettingMatches: Bool = false,
-               firstChoiceAt: SlotID? = nil, neededAt: SlotID? = nil,
+               firstChoiceAt: SlotID? = nil, neededAt: SlotID? = nil, nextWhereThin: SlotID? = nil,
                entries: [PlayerID: LoanOutEntry] = [:], leagues: LoanLeagueCatalog? = nil,
                rules: LoanOutRules? = nil) throws -> LoanOutPlacement {
         try LoanOut.placement(for: player, prospect: prospect ?? developing, gettingMatches: gettingMatches,
-                              firstChoiceAt: firstChoiceAt, neededAt: neededAt, inputs: try inputs(entries, leagues: leagues), asOf: asOf, rules: rules ?? self.rules,
+                              firstChoiceAt: firstChoiceAt, neededAt: neededAt, nextWhereThin: nextWhereThin, inputs: try inputs(entries, leagues: leagues), asOf: asOf, rules: rules ?? self.rules,
                               renewAtMonthsOrFewer: 12)
     }
 
@@ -218,6 +218,7 @@ import Testing
         #expect(try place(youth(age: 16), prospect: notWorth) == .notConsidered(.youthContract(loanFromAge: 17)))
         #expect(try place(lad(), prospect: notWorth, firstChoiceAt: .D_L) == .notConsidered(.firstChoice(.D_L)))
         #expect(try place(lad(), prospect: notWorth, neededAt: .M_C) == .notConsidered(.neededAsCover(.M_C)))
+        #expect(try place(lad(), prospect: notWorth, nextWhereThin: .AM_L) == .notConsidered(.nextWhereThin(.AM_L)))
         #expect(try place(lad(), prospect: notWorth, gettingMatches: true) == .notConsidered(.gettingMatches))
         #expect(try place(lad(potential: 104), prospect: notWorth) == .notConsidered(.atPotential))
     }

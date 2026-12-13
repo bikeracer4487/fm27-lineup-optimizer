@@ -52,6 +52,6 @@ For the player worth developing whose growth is under 5, the owner was offered m
 
 ## Limits
 
-- Loan fit reads a player's growth through the same age limit (`LoanOut.nextSeasonGrowth`), so a player of 24 or 25 chosen there is asked on playing time, as one of 26 or over is today. Nothing else in Loan fit changes.
+- Loan fit reads a player's growth through the same age limit (`LoanOut.nextSeasonGrowth`), so a player of 24 or 25 chosen there is asked on playing time, as one of 26 or over is today. Nothing else in Loan fit changes. A loan already running is judged from his reach estimate at any age, so at 24 and 25 Loan fit and the running check can differ, as they could from 26 before.
 - A player of 23 or under with no outlook (his current ability is not known) reads as not worth developing here. Before this change he was offered a loan to raise his value, so he was never offered one to develop him.
 - The owner's sources of 13 December were not supplied; the notes cite his report of 9 December and record his reading as the reason for the change.
