@@ -67,6 +67,9 @@ private struct RetrainingTab: View {
                     .frame(maxWidth: Theme.Training.columnMaximumWidth, alignment: .leading)
             }
         }
+        // The weeks on this tab use the paces of the owner's own retrainings, which the record works out from the kept
+        // imports: read when the tab opens and after an import while it shows, off the main actor, as the Record tab does.
+        .task(id: model.retrainingRecordIsUnread) { await model.retrainingRecordShown() }
     }
 }
 
