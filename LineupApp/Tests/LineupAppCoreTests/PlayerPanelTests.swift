@@ -133,7 +133,7 @@ import Testing
         for skipped in report.removal.loanOut.notConsidered {
             let block = blocks(try panel(model, skipped.player), .selling).first { $0.link?.tab == .loans }
             #expect(block?.title == LoansPresentation.notConsideredHeading)
-            #expect(block?.lines == [NotConsideredGroup(skipped.reason).label])
+            #expect(block?.lines == [NotConsideredGroup.label(for: skipped.reason)])
         }
     }
 

@@ -212,7 +212,7 @@ extension AppModel {
                                      link: PanelLink(.loans)))
         } else if let skipped = report.removal.loanOut.notConsidered.first(where: { $0.player == player }) {
             blocks.append(PanelBlock(id: "loans", title: LoansPresentation.notConsideredHeading, stamp: nil,
-                                     lines: [NotConsideredGroup(skipped.reason).label], note: nil, link: PanelLink(.loans)))
+                                     lines: [NotConsideredGroup.label(for: skipped.reason)], note: nil, link: PanelLink(.loans)))
         }
         return blocks
     }

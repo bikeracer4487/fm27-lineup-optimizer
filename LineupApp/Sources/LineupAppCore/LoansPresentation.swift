@@ -112,7 +112,8 @@ public enum LoansPresentation {
         let groups = NotConsideredGroup.allCases.compactMap { group -> LoansRow? in
             let members = report.notConsidered.filter { NotConsideredGroup($0.reason) == group }
             guard !members.isEmpty else { return nil }
-            return LoansRow(id: group.rawValue, player: nil, title: "\(group.label) (\(members.count))",
+            return LoansRow(id: group.rawValue, player: nil,
+                            title: "\(NotConsideredGroup.label(for: members[0].reason)) (\(members.count))",
                             lines: [members.map(\.name).joined(separator: ", ")], fullGames: nil,
                             fullGamesPlaceholder: placeholder, established: nil, loanLeague: nil)
         }
@@ -129,13 +130,15 @@ public enum LoansPresentation {
 
 /// The reasons for not considering a player, without their slots, in the engine's order.
 enum NotConsideredGroup: String, CaseIterable {
-    case tooOld, youthContract, firstChoice, neededAsCover, nextWhereThin, gettingMatches, atPotential, advisedToLeave
+    case tooOld, youthContract, firstChoice, neededAsCover, nextWhereThin, gettingMatches, atPotential,
+         notWorthDeveloping, advisedToLeave
 
     init(_ reason: NotConsideredReason) {
         switch reason {
         case .tooOld: self = .tooOld
         case .youthContract: self = .youthContract
         case .atPotential: self = .atPotential
+        case .notWorthDeveloping: self = .notWorthDeveloping
         case .firstChoice: self = .firstChoice
         case .neededAsCover: self = .neededAsCover
         case .nextWhereThin: self = .nextWhereThin
@@ -144,11 +147,13 @@ enum NotConsideredGroup: String, CaseIterable {
         }
     }
 
-    var label: String {
-        switch self {
-        case .tooOld: "26 or over"
-        case .youthContract: "On a youth contract, under 17"
+    /// A group's plain label; the ages in it are the engine's, read from the reason.
+    static func label(for reason: NotConsideredReason) -> String {
+        switch reason {
+        case .tooOld(let age): "\(age + 1) or over"
+        case .youthContract(let fromAge): "On a youth contract, under \(fromAge)"
         case .atPotential: "At his potential ability"
+        case .notWorthDeveloping: "Not worth developing here"
         case .firstChoice: "First choice at a slot"
         case .neededAsCover: "Needed as cover"
         case .nextWhereThin: "Next in line where cover is thin"

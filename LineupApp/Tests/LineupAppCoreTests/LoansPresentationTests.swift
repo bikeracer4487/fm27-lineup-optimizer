@@ -40,7 +40,7 @@ import LineupEngine
     @Test func theSectionsAreInOrderAndEmptyOnesLeftOut() throws {
         let t = try listing()
         let sheet = t.model.loansSheet(try report(t.model))
-        #expect(sheet.sections.map(\.title) == ["Loan him out (2)", "Out on loan (1)", "Not considered (21)"])
+        #expect(sheet.sections.map(\.title) == ["Loan him out (1)", "Out on loan (1)", "Not considered (22)"])
         #expect(sheet.foot == AdvisorText.loansFoot)
         #expect(sheet.clubLeagueLine == nil)
     }
@@ -113,8 +113,11 @@ import LineupEngine
     @Test func notConsideredIsOneRowAReason() throws {
         let t = try listing()
         let rows = t.model.loansSheet(try report(t.model)).sections[2].rows
-        #expect(rows.map(\.title) == ["26 or over (10)", "First choice at a slot (4)", "Needed as cover (1)",
-                                      "Next in line where cover is thin (1)", "Getting his matches here (3)", "Player Removal advises moving him on (2)"])
+        #expect(rows.map(\.title) == ["24 or over (12)", "First choice at a slot (3)", "Needed as cover (1)",
+                                      "Next in line where cover is thin (1)", "Getting his matches here (2)",
+                                      "Not worth developing here (1)", "Player Removal advises moving him on (2)"])
+        // 19, with a reach no better than cover: offered a loan "to raise his value" until 13 December 2026.
+        #expect(rows[5].lines == ["Tyrae Njogu"])
         #expect(rows.first?.lines.first?.hasPrefix("Alfie Potter, Canice Carroll") == true)
         // Second choice at left back, where only the first choice is cover.
         #expect(rows[3].lines == ["Brayden Daniel"])
@@ -122,11 +125,18 @@ import LineupEngine
 
     /// The groups of reasons, in the engine's order, with their plain labels.
     @Test func eachReasonHasItsGroup() {
-        #expect(NotConsideredGroup(.tooOld(consideredToAge: 25)).label == "26 or over")
-        #expect(NotConsideredGroup(.youthContract(loanFromAge: 17)).label == "On a youth contract, under 17")
-        #expect(NotConsideredGroup(.nextWhereThin(.M_L)).label == "Next in line where cover is thin")
-        #expect(NotConsideredGroup(.atPotential).label == "At his potential ability")
-        #expect(NotConsideredGroup.allCases.firstIndex(of: .gettingMatches)! < NotConsideredGroup.allCases.firstIndex(of: .atPotential)!)
+        // The ages are the engine's: the label follows the reason, whatever the limit is set to.
+        #expect(NotConsideredGroup.label(for: .tooOld(consideredToAge: 23)) == "24 or over")
+        #expect(NotConsideredGroup.label(for: .tooOld(consideredToAge: 25)) == "26 or over")
+        #expect(NotConsideredGroup.label(for: .youthContract(loanFromAge: 17)) == "On a youth contract, under 17")
+        #expect(NotConsideredGroup.label(for: .youthContract(loanFromAge: 18)) == "On a youth contract, under 18")
+        #expect(NotConsideredGroup.label(for: .nextWhereThin(.M_L)) == "Next in line where cover is thin")
+        #expect(NotConsideredGroup.label(for: .atPotential) == "At his potential ability")
+        #expect(NotConsideredGroup.label(for: .notWorthDeveloping) == "Not worth developing here")
+        let order = NotConsideredGroup.allCases
+        #expect(order.firstIndex(of: .gettingMatches)! < order.firstIndex(of: .atPotential)!)
+        #expect(order.firstIndex(of: .atPotential)! < order.firstIndex(of: .notWorthDeveloping)!)
+        #expect(order.firstIndex(of: .notWorthDeveloping)! < order.firstIndex(of: .advisedToLeave)!)
     }
 
     @Test func withNoLeagueTabTheSheetSaysSo() throws {

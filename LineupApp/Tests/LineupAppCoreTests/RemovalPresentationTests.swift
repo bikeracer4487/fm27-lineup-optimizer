@@ -12,7 +12,7 @@ import Testing
                         neededAt: RemovalNeed? = nil) -> RemovalAdvice {
         RemovalAdvice(player: PlayerID(key: key), name: name, level: level, action: action, score: score, reasons: reasons,
                       tier: nil, neededAt: neededAt, worth: nil, outlook: nil, matchesHere: nil, keepReason: nil, watchReason: nil,
-                      loanForValue: false, onYouthContract: false, youthContractLoanFromAge: nil,
+                      onYouthContract: false, youthContractLoanFromAge: nil,
                       isFalseProspect: false, isMentor: false, releaseCost: release, mutualCost: mutual, basis: basis)
     }
 
@@ -548,7 +548,7 @@ import Testing
         return RemovalAdvice(player: PlayerID(key: key), name: name, level: level, action: action, score: score,
                              reasons: [], tier: tier, neededAt: nil, worth: nil, outlook: outlook,
                              matchesHere: MatchesHere(starts: 1, matches: 9, basis: basis), keepReason: keepReason,
-                             watchReason: nil, loanForValue: false, onYouthContract: onYouthContract,
+                             watchReason: nil, onYouthContract: onYouthContract,
                              youthContractLoanFromAge: loanFromAge, isFalseProspect: false, isMentor: false, releaseCost: nil, mutualCost: nil, basis: .derived)
     }
 
