@@ -3,7 +3,10 @@ import Testing
 @testable import LineupEngine
 
 @Suite struct LineupSelectorTests {
-    let selector = LineupSelector(catalog: try! RoleCatalog.fm27(), profile: try! RatingProfile.carriedOver(), parameters: .fm27)
+    /// The scenarios run on the familiarity cost they were written on (`fm27OnTheStraightLineCost`); "The shipped
+    /// familiarity cost" runs on the shipped one.
+    static let scenario = EngineParameters.fm27OnTheStraightLineCost
+    let selector = LineupSelector(catalog: try! RoleCatalog.fm27(), profile: try! RatingProfile.carriedOver(), parameters: scenario)
     let tactic = try! JSONDecoder().decode(Tactic.self, from: Fixtures.data("tactics/sample-4231.json"))
 
     /// One natural player per slot of the sample tactic: familiarity 20 at the positions the slot
@@ -420,7 +423,7 @@ import Testing
     // MARK: - Thresholds come from the parameters
 
     func selector(_ change: (inout EngineParameters) -> Void) throws -> LineupSelector {
-        var parameters = EngineParameters.fm27
+        var parameters = Self.scenario
         change(&parameters)
         return LineupSelector(catalog: try RoleCatalog.fm27(), profile: try RatingProfile.carriedOver(), parameters: parameters)
     }
@@ -959,7 +962,7 @@ import Testing
 
     @Test func aPairingWorthZeroStillFillsASlot() throws {
         // With the lowest familiarity step at factor 0, an outfielder in goal is worth exactly 0.
-        var parameters = EngineParameters.fm27
+        var parameters = Self.scenario
         parameters.familiaritySteps = Parameter(
             parameters.familiaritySteps.value.dropLast() + [FamiliarityStep(minimum: 0, factor: 0)],
             .derived, source: "test: zero lowest familiarity step")
@@ -1035,6 +1038,28 @@ import Testing
         #expect(throws: TacticError.self) { try selector.select(req) }
     }
 
+    // MARK: - The shipped familiarity cost
+
+    /// The eleven naturals and a striker one point better on every attribute, rated `rating` at striker: he is worth the
+    /// place only where that rating costs him under one attribute point.
+    func withABetterStriker(ratedAtStriker rating: Int) -> [Player] {
+        squad(Player.fixture(name: "Better Striker", all: 11, familiarity: [.striker: rating]))
+    }
+
+    @Test func onTheShippedCurveAManAPointBetterIsNotWorthThePlaceAtTen() throws {
+        // 1.04 attribute points at 10: the natural keeps the place. On the straight line it cost 0.5 and he lost it.
+        let shipped = LineupSelector(catalog: try RoleCatalog.fm27(), profile: try RatingProfile.carriedOver(), parameters: .fm27)
+        #expect(pick(try shipped.select(request(withABetterStriker(ratedAtStriker: 10))), .ST_C)?.player == id("Striker"))
+        #expect(pick(try selector.select(request(withABetterStriker(ratedAtStriker: 10))), .ST_C)?.player == id("Better Striker"))
+    }
+
+    @Test func onTheShippedCurveAManAPointBetterIsStillWorthThePlaceAtFifteen() throws {
+        // 0.30 attribute points at 15, and 0.25 on the straight line: he starts under both.
+        let shipped = LineupSelector(catalog: try RoleCatalog.fm27(), profile: try RatingProfile.carriedOver(), parameters: .fm27)
+        #expect(pick(try shipped.select(request(withABetterStriker(ratedAtStriker: 15))), .ST_C)?.player == id("Better Striker"))
+        #expect(pick(try selector.select(request(withABetterStriker(ratedAtStriker: 15))), .ST_C)?.player == id("Better Striker"))
+    }
+
     // MARK: - Profiles
 
     @Test func theSelectorUsesTheProfileItIsGiven() throws {
@@ -1048,7 +1073,7 @@ import Testing
                                       familiarity: [.striker: 20])
         let players = squad(fast, finisher).filter { $0.name != "Striker" }
         let carried = try selector.select(request(players))
-        let fm27 = try LineupSelector(catalog: RoleCatalog.fm27(), profile: RatingProfile.engineTests(), parameters: .fm27)
+        let fm27 = try LineupSelector(catalog: RoleCatalog.fm27(), profile: RatingProfile.engineTests(), parameters: Self.scenario)
             .select(request(players))
         #expect(pick(carried, .ST_C)?.player == id("Finishing Striker"))
         #expect(pick(fm27, .ST_C)?.player == id("Fast Striker"))

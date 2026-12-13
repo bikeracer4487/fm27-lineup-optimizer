@@ -1279,7 +1279,9 @@ public struct EngineParameters: Sendable {
                     + "one with goalkeeper familiarity under the solid level): a = 61.0, b = 0.686, R² 0.72; the offset a ÷ b is "
                     + "88.8, rounded to the nearest 5 (EndToEndTests.theRatingOffsetIsCloseToTheCapturedSquadsFit). Fitted again "
                     + "on 3 December 2026, when the role score's share became 0.05 and four emphasis cells took the lab's values: "
-                    + "it was 70, from a = 57.0, b = 0.798, R² 0.82 over 20 players under the profile as it then was"),
+                    + "it was 70, from a = 57.0, b = 0.798, R² 0.82 over 20 players under the profile as it then was. Since solid "
+                    + "starts at 15 again and a position rating costs what Study 47 measured (12 December 2026) the same line runs "
+                    + "through 20 players: a = 60.7, b = 0.685, R² 0.72, an offset of 88.6, so it stays at 90"),
             matchesHereShare: Parameter(
                 1.0 / 3, .derived,
                 source: "derived: docs/Research/fm27-development-matches-vs-training.md gives 15 full matches a season as the least "
