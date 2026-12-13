@@ -10,30 +10,45 @@ public struct FamiliarityStep: Sendable, Equatable {
 }
 
 /// What a position rating costs a player at that position, in attribute points: a curve of measured levels (`x` is the
-/// rating), straight lines between them, held at the end values below the lowest and above the highest. A slot's two
-/// positions share it evenly (`RatingEngine`).
+/// rating), straight lines between them, held at the end values below the lowest and above the highest, and a size for
+/// the slot (`atStriker` where the slot's in-possession position is striker, `elsewhere` at every other outfield
+/// slot). A slot's two positions share the cost evenly (`RatingEngine`).
 public struct FamiliarityCost: Sendable, Equatable {
     public let points: [CostPoint]
+    /// What multiplies the curve at a slot whose in-possession position is striker.
+    public let atStriker: Double
+    /// What multiplies the curve at every other outfield slot.
+    public let elsewhere: Double
 
-    public init(points: [CostPoint]) {
+    public init(points: [CostPoint], atStriker: Double, elsewhere: Double) {
         self.points = points
+        self.atStriker = atStriker
+        self.elsewhere = elsewhere
     }
 
-    /// `perPoint` for each rating point below 20, with a rating under `heldAt` read as `heldAt`: the rule until
-    /// 12 December 2026, as the two-point curve it is.
+    /// `perPoint` for each rating point below 20, with a rating under `heldAt` read as `heldAt`, the same at every
+    /// slot: the rule until 12 December 2026, as the two-point curve it is.
     public init(perPoint: Double, heldAt: Int) {
-        self.init(points: [CostPoint(x: Double(heldAt), points: perPoint * Double(20 - heldAt)), CostPoint(x: 20, points: 0)])
+        self.init(points: [CostPoint(x: Double(heldAt), points: perPoint * Double(20 - heldAt)), CostPoint(x: 20, points: 0)],
+                  atStriker: 1, elsewhere: 1)
     }
 
-    /// The cost at `rating`.
+    /// The curve's cost at `rating`, before the slot's size.
     public func points(at rating: Int) -> Double {
         FitnessModel.cost(points, at: Double(rating))
     }
 
-    /// A point or more, each at a different rating from 1 to 20, with a cost that is a number of 0 or more.
+    /// The slot's size, by its in-possession position.
+    public func size(at position: Position) -> Double {
+        position == .striker ? atStriker : elsewhere
+    }
+
+    /// A point or more, each at a different rating from 1 to 20, with a cost that is a number of 0 or more, and two
+    /// sizes that are numbers above 0.
     public var isUsable: Bool {
         !points.isEmpty && Set(points.map(\.x)).count == points.count
             && points.allSatisfy { (1...20).contains($0.x) && $0.points.isFinite && $0.points >= 0 }
+            && [atStriker, elsewhere].allSatisfy { $0.isFinite && $0 > 0 }
     }
 }
 
@@ -836,20 +851,31 @@ public struct EngineParameters: Sendable {
                 .carriedOverFM26,
                 source: "\(pythonSource); FM27 Match Lab Study 5 (cap 15 costs 0.26 points per game, cap 10 costs 0.85) is consistent with 0.95 and 0.80"),
             familiarityCost: Parameter(
-                FamiliarityCost(points: [CostPoint(x: 20, points: 0), CostPoint(x: 15, points: 0.30), CostPoint(x: 10, points: 1.04),
-                                         CostPoint(x: 5, points: 1.24), CostPoint(x: 1, points: 1.28)]),
+                FamiliarityCost(points: [CostPoint(x: 20, points: 0), CostPoint(x: 15, points: 0.28), CostPoint(x: 10, points: 0.57),
+                                         CostPoint(x: 5, points: 0.71), CostPoint(x: 1, points: 0.85)],
+                                atStriker: 1.8, elsewhere: 0.8),
                 .fm27Measured,
-                source: "FM27 Match Lab, Study 47, on FM27 27.2 (read on 12 December 2026 at 24,639 of 25,920 replays, the position "
-                    + "arms complete): the ten outfield starters at 15, 10, 5 and 1 in their slots cost 0.30, 1.04, 1.24 and 1.28 "
-                    + "attribute points a player against natural (SE 0.06), and a starter whose two positions differ pays about half "
-                    + "for either rating at 1 (in possession 0.37, SE 0.16; out of possession 0.58, SE 0.18), so a slot's two "
-                    + "positions share the cost evenly; the owner's 24 saved line-ups fit this at 1.06 of its size (SE 0.25), against "
-                    + "1.76 (SE 0.42) for the 0.05 a rating point held at 5 that stood from 2 December 2026. Study 35 and Study 38, on "
-                    + "27.1 and one man at a time, measured about 60% of it, and Study 47 cannot tell a change in 27.2 from many men "
-                    + "out at once costing more each; Study 44, in play: sizes from 0.0375 to 0.075 a point played the same and smaller "
-                    + "ones lost, so charging too much is the cheaper mistake. Ratings 11 to 14 and 2 to 4 were not measured: the "
-                    + "straight lines are this design's call, the owner's to change; "
-                    + "docs/superpowers/specs/2026-12-12-fm27-familiarity-cost-from-study-47-design.md"),
+                source: "FM27 Match Lab, Study 47, finished 13 December 2026 on FM27 27.2 (docs/studies/47-position-ratings-check.md "
+                    + "and docs/app-findings/2026-12-13-position-rating-cost-real-players.md in the Lab; 147,250 replays): with every "
+                    + "outfield starter natural in one other position, as a real player out of position is, slot ratings of 17, 15, "
+                    + "14, 12, 10, 5 and 1 cost 0.13, 0.28, 0.37, 0.41, 0.57, 0.71 and 0.85 attribute points a player (SE 0.065, 1,200 "
+                    + "paired replays a level); the curve is the measurement at 15, 10, 5 and 1 with straight lines between, which "
+                    + "pass within 1 SE of 17, 14 and 12. The curve of 12 December 2026 (0.30, 1.04, 1.24, 1.28) was read from the "
+                    + "study's first run, which left each lowered starter natural in no position; it is 1.5 to 1.8 times too high "
+                    + "for a real player. The costs add up (one starter alone costs what he costs among ten; curvature t -0.4 and "
+                    + "-1.3 in 11,985 replays) and the engine's 27.1.1 and 27.0.1 settings give the same. A slot's two positions "
+                    + "share the cost evenly: both ratings count, out of possession a little more (t 2.4), and the Lab's advice is "
+                    + "to keep the mean. The owner's saved line-ups fit the curve at 0.91 of its size on the current tactic (SE 0.23) "
+                    + "and 1.28 on the older one (SE 0.55). The sizes: one starter at a rating of 1 costs 1.87 attribute points at "
+                    + "striker (SE 0.27), 1.00 in central midfield, 1.09 wide, 0.54 at centre back and 0.40 at full back (SE 0.27 to "
+                    + "0.38; striker above central midfield t -3.2, defence below midfield only 1.6 SE); 1.8 is the striker's cost "
+                    + "over the mean of the five (1.04), and 0.8 the other four weighted by their starters (0.80) over the same "
+                    + "mean, rounded from 0.77. The split was measured only at a rating of 1 and by the in-possession position: that "
+                    + "the size holds at every rating, and that the in-possession position decides it, are this design's calls, the "
+                    + "owner's to change, as is leaving out a related natural position (0.59 against 0.85 at a rating of 1; the "
+                    + "owner's choices of 13 December 2026). Study 44, in play: sizes from 0.0375 to 0.075 a rating point played "
+                    + "the same and smaller ones lost. Ratings 11 to 14 apart from 12 and 14, and 2 to 4, were not measured; "
+                    + "docs/superpowers/specs/2026-12-13-fm27-familiarity-cost-study-47-final-design.md"),
             defensivePhaseWeightIP: carried(0.5),
             otherPhaseWeightIP: carried(0.7),
             outOfPositionBelow: Parameter(10, .derived, source: "the Competent step of the familiarity table: below it a player is out of position"),

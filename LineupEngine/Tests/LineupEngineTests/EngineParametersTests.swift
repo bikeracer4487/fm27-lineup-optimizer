@@ -90,15 +90,35 @@ import Testing
         #expect(EngineParameters.fm27.outOfPositionBelow.evidence == .derived)
     }
 
-    /// Study 47's levels, straight lines between them (12 and 3 are on a line), held at the ends outside 1...20.
-    @Test(arguments: [(20, 0.0), (18, 0.12), (15, 0.30), (12, 0.744), (10, 1.04), (5, 1.24), (3, 1.26), (1, 1.28), (0, 1.28), (21, 0.0)])
+    /// The finished Study 47's levels for a real player, straight lines between them (18, 12 and 3 are on a line), held
+    /// at the ends outside 1...20.
+    @Test(arguments: [(20, 0.0), (18, 0.112), (15, 0.28), (12, 0.454), (10, 0.57), (5, 0.71), (3, 0.78), (1, 0.85), (0, 0.85), (21, 0.0)])
     func familiarityCostFollowsTheMeasuredCurve(_ rating: Int, _ points: Double) {
         #expect(abs(EngineParameters.fm27.familiarityCost.value.points(at: rating) - points) < 1e-9)
     }
 
     @Test(arguments: [(20, 0.0), (15, 0.25), (5, 0.75), (1, 0.75)])
     func aSlopeAndAFloorStillMakeACost(_ rating: Int, _ points: Double) {
-        #expect(abs(FamiliarityCost(perPoint: 0.05, heldAt: 5).points(at: rating) - points) < 1e-12)
+        let rule = FamiliarityCost(perPoint: 0.05, heldAt: 5)
+        #expect(abs(rule.points(at: rating) - points) < 1e-12)
+        // The rule until 12 December 2026 charged every slot alike.
+        #expect(rule.atStriker == 1 && rule.elsewhere == 1)
+    }
+
+    @Test func theStrikersSlotIsChargedMore() {
+        let rule = EngineParameters.fm27.familiarityCost.value
+        #expect(rule.atStriker == 1.8 && rule.elsewhere == 0.8)
+        for position in Position.allCases {
+            #expect(rule.size(at: position) == (position == .striker ? 1.8 : 0.8), "\(position)")
+        }
+    }
+
+    @Test(arguments: [0.0, -1.0, Double.nan, Double.infinity])
+    func aSizeMustBeAboveNothing(_ size: Double) {
+        let points = [CostPoint(x: 20, points: 0), CostPoint(x: 1, points: 0.85)]
+        #expect(FamiliarityCost(points: points, atStriker: 1.8, elsewhere: 0.8).isUsable)
+        #expect(!FamiliarityCost(points: points, atStriker: size, elsewhere: 0.8).isUsable)
+        #expect(!FamiliarityCost(points: points, atStriker: 1.8, elsewhere: size).isUsable)
     }
 
     @Test func theConditionAMatchCostsIsMeasured() {
@@ -113,10 +133,12 @@ import Testing
 
     @Test func familiarityCostIsMeasuredAndNamesItsStudies() {
         let p = EngineParameters.fm27.familiarityCost
-        #expect(p.value == FamiliarityCost(points: [CostPoint(x: 20, points: 0), CostPoint(x: 15, points: 0.30),
-            CostPoint(x: 10, points: 1.04), CostPoint(x: 5, points: 1.24), CostPoint(x: 1, points: 1.28)]))
+        #expect(p.value == FamiliarityCost(points: [CostPoint(x: 20, points: 0), CostPoint(x: 15, points: 0.28),
+            CostPoint(x: 10, points: 0.57), CostPoint(x: 5, points: 0.71), CostPoint(x: 1, points: 0.85)], atStriker: 1.8, elsewhere: 0.8))
         #expect(p.evidence == .fm27Measured)
-        for study in ["Study 47", "Study 35", "Study 38", "Study 44"] { #expect(p.source.contains(study)) }
+        for named in ["Study 47", "47-position-ratings-check.md", "2026-12-13-position-rating-cost-real-players.md", "Study 44"] {
+            #expect(p.source.contains(named), "\(named)")
+        }
     }
 
     @Test func theProjectionParametersHaveNoProblems() {

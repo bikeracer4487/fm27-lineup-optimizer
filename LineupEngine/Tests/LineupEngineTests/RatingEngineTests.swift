@@ -176,11 +176,13 @@ import Testing
                 == engine.rating(for: almost, in: s).inPossession.familiarityFactor)
     }
 
-    @Test(arguments: [FamiliarityCost(perPoint: -1, heldAt: 5), FamiliarityCost(points: []),
-                      FamiliarityCost(points: [CostPoint(x: 10, points: 1), CostPoint(x: 10, points: 2)]),
-                      FamiliarityCost(points: [CostPoint(x: 20, points: 0), CostPoint(x: 1, points: -1)]),
-                      FamiliarityCost(points: [CostPoint(x: 20, points: 0), CostPoint(x: 1, points: .nan)]),
-                      FamiliarityCost(points: [CostPoint(x: 21, points: 0), CostPoint(x: 1, points: 1)])])
+    @Test(arguments: [FamiliarityCost(perPoint: -1, heldAt: 5), FamiliarityCost(points: [], atStriker: 1, elsewhere: 1),
+                      FamiliarityCost(points: [CostPoint(x: 10, points: 1), CostPoint(x: 10, points: 2)], atStriker: 1, elsewhere: 1),
+                      FamiliarityCost(points: [CostPoint(x: 20, points: 0), CostPoint(x: 1, points: -1)], atStriker: 1, elsewhere: 1),
+                      FamiliarityCost(points: [CostPoint(x: 20, points: 0), CostPoint(x: 1, points: .nan)], atStriker: 1, elsewhere: 1),
+                      FamiliarityCost(points: [CostPoint(x: 21, points: 0), CostPoint(x: 1, points: 1)], atStriker: 1, elsewhere: 1),
+                      FamiliarityCost(points: [CostPoint(x: 20, points: 0), CostPoint(x: 1, points: 1)], atStriker: 1, elsewhere: 0),
+                      FamiliarityCost(points: [CostPoint(x: 20, points: 0), CostPoint(x: 1, points: 1)], atStriker: -2, elsewhere: 1)])
     func aRuleTheCheckRejectsCostsNothing(_ rule: FamiliarityCost) throws {
         var parameters = EngineParameters.fm27
         parameters.familiarityCost = Parameter(rule, .derived, source: "test")
