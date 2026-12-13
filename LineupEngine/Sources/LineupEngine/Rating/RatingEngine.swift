@@ -5,8 +5,9 @@ public struct RatingConfiguration: Sendable, Equatable {
     public var roundsLikeThePythonReference: Bool
     /// FM26's role thresholds: no FM27 engine test supports them, so only the reference applies them.
     public var appliesRoleThresholds: Bool
-    /// An outfield player's position rating costs him the measured `familiarityCost` at an outfield position. Without
-    /// it the carried-over `familiaritySteps` apply at every position, as the Python had them.
+    /// An outfield player's position ratings at a slot's two positions cost him the measured `familiarityCost`, shared
+    /// evenly between the two phases. Without it the carried-over `familiaritySteps` apply at every position, phase by
+    /// phase, as the Python had them.
     public var usesFamiliarityCost: Bool
 
     public init(appliesCurrentAbilityFactor: Bool, roundsLikeThePythonReference: Bool, appliesRoleThresholds: Bool,
@@ -32,7 +33,10 @@ public struct PhaseRating: Equatable, Sendable {
     public let thresholdFactor: Double
     /// 0...100 before familiarity.
     public let base: Double
+    /// His rating at this phase's position.
     public let familiarity: Int
+    /// What the slot's familiarity cost leaves of `base`: under the measured cost, both phases of a slot pay the mean of
+    /// the two positions' costs, so a phase he is natural in still loses when the other is low.
     public let familiarityFactor: Double
     public var value: Double { base * familiarityFactor }
 }
@@ -69,8 +73,9 @@ public struct RatingEngine: Sendable {
     }
 
     public func rating(for player: Player, in assignment: SlotAssignment) throws -> SlotRating {
-        let ip = try phaseRating(player, position: assignment.ipPosition, role: assignment.ipRole)
-        let oop = try phaseRating(player, position: assignment.oopPosition, role: assignment.oopRole)
+        let shared = try sharedFamiliarityCost(of: player, in: assignment)
+        let ip = try phaseRating(player, position: assignment.ipPosition, role: assignment.ipRole, sharedCost: shared)
+        let oop = try phaseRating(player, position: assignment.oopPosition, role: assignment.oopRole, sharedCost: shared)
         let w = Self.inPossessionWeight(for: assignment, parameters: parameters)
         let combined = 2 * (w * ip.value + (1 - w) * oop.value)
         return SlotRating(inPossession: ip, outOfPossession: oop, ipWeight: w,
@@ -83,15 +88,20 @@ public struct RatingEngine: Sendable {
         assignment.oopPosition.isDefensive ? parameters.defensivePhaseWeightIP.value : parameters.otherPhaseWeightIP.value
     }
 
-    private func phaseRating(_ player: Player, position: Position, role: Role) throws -> PhaseRating {
+    private func phaseRating(_ player: Player, position: Position, role: Role, sharedCost: Double?) throws -> PhaseRating {
         let scores = try scores(player, position: position, role: role)
-        guard let familiarity = player.familiarity[position] else {
-            throw RatingError.missingFamiliarity(player: player.name, position: position)
-        }
+        let familiarity = try familiarity(of: player, at: position)
         return PhaseRating(positionScore: scores.position, roleScore: scores.role, consensusBonus: scores.consensus,
                            thresholdFactor: scores.threshold, base: scores.base, familiarity: familiarity,
                            familiarityFactor: try familiarityFactor(familiarity, of: player, position: position, role: role,
-                                                                    base: scores.base))
+                                                                    base: scores.base, sharedCost: sharedCost))
+    }
+
+    private func familiarity(of player: Player, at position: Position) throws -> Int {
+        guard let familiarity = player.familiarity[position] else {
+            throw RatingError.missingFamiliarity(player: player.name, position: position)
+        }
+        return familiarity
     }
 
     /// The phase's scores and its rating before familiarity.
@@ -198,21 +208,43 @@ public struct RatingEngine: Sendable {
         return max(factor, parameters.thresholdPenaltyFloor.value)
     }
 
-    /// What his position rating leaves of the phase's rating. An outfield player at an outfield position loses the
-    /// measured cost of the rating (`familiarityCost`, in attribute points), read on his own rating here: the share he
+    /// Whether the measured cost, and not the carried-over steps, applies to `player` at `position`: an outfield player
+    /// at an outfield position, under a configuration that uses the cost.
+    private func costApplies(to player: Player, at position: Position) -> Bool {
+        configuration.usesFamiliarityCost && position != .goalkeeper && !Self.isGoalkeeper(player, parameters: parameters)
+    }
+
+    /// The cost of a position rating, in attribute points; a rule `FitnessModel.problems(in:)` reports costs nothing.
+    private func cost(at familiarity: Int) -> Double {
+        let rule = parameters.familiarityCost.value
+        return rule.isUsable ? rule.points(at: familiarity) : 0
+    }
+
+    /// The one cost both phases of the slot pay, in attribute points: the mean of the costs of his ratings at the
+    /// slot's two positions, since the game charges either rating about half of what both cost (FM27 Match Lab,
+    /// Study 47; `familiarityCost`). Nil where the cost does not apply at both positions; each phase then keeps its
+    /// own rule.
+    private func sharedFamiliarityCost(of player: Player, in assignment: SlotAssignment) throws -> Double? {
+        guard costApplies(to: player, at: assignment.ipPosition), costApplies(to: player, at: assignment.oopPosition) else {
+            return nil
+        }
+        return (cost(at: try familiarity(of: player, at: assignment.ipPosition))
+                + cost(at: try familiarity(of: player, at: assignment.oopPosition))) / 2
+    }
+
+    /// What his position ratings leave of the phase's rating. An outfield player at an outfield slot loses the slot's
+    /// shared cost (`sharedFamiliarityCost`, in attribute points), read on his own rating in this phase: the share he
     /// would lose with every attribute one point lower, times the cost. A rating of nothing loses nothing, and the
     /// factor is never below 0. At the goalkeeper's position, for a goalkeeper at an outfield position, and where the
-    /// configuration does not use the cost, the carried-over steps apply. A cost `FitnessModel.problems(in:)` reports
-    /// costs nothing.
+    /// configuration does not use the cost, the carried-over steps apply to this phase's own rating; a phase the cost
+    /// applies to beside one it does not pays the cost of its own rating.
     private func familiarityFactor(_ familiarity: Int, of player: Player, position: Position, role: Role,
-                                   base: Double) throws -> Double {
-        guard configuration.usesFamiliarityCost, position != .goalkeeper,
-              !Self.isGoalkeeper(player, parameters: parameters) else {
+                                   base: Double, sharedCost: Double?) throws -> Double {
+        guard costApplies(to: player, at: position) else {
             let steps = parameters.familiaritySteps.value
             return (steps.first { familiarity >= $0.minimum } ?? steps[steps.count - 1]).factor
         }
-        let rule = parameters.familiarityCost.value
-        let cost = rule.isUsable ? rule.points(at: familiarity) : 0
+        let cost = sharedCost ?? cost(at: familiarity)
         guard cost > 0, base > 0 else { return 1 }
         let lowered = try scores(player.withEveryAttributeLowered(by: 1), position: position, role: role).base
         return max(0, 1 - cost * (1 - lowered / base))

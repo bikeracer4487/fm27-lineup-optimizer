@@ -538,8 +538,9 @@ public struct EngineParameters: Sendable {
     /// these apply at the goalkeeper's position, to a goalkeeper at an outfield position, and at every position under
     /// the FM26 reference configuration; everywhere else `familiarityCost` does.
     public var familiaritySteps: Parameter<[FamiliarityStep]>
-    /// What an outfield player's position rating costs him at an outfield position. `RatingEngine` reads the cost on
-    /// his own rating there: the share he would lose with every attribute that many points lower.
+    /// What an outfield player's position rating costs him at an outfield position. `RatingEngine` takes the mean of
+    /// the costs at a slot's two positions and reads it on his own rating in each phase: the share he would lose with
+    /// every attribute that many points lower.
     public var familiarityCost: Parameter<FamiliarityCost>
     public var defensivePhaseWeightIP: Parameter<Double>
     public var otherPhaseWeightIP: Parameter<Double>

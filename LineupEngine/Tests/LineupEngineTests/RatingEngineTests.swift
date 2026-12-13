@@ -103,14 +103,46 @@ import Testing
         #expect(r.familiarityFactor == 1.0 && r.value == r.base)
     }
 
-    @Test func theCostFallsOnThePhaseItBelongsTo() throws {
+    @Test func theTwoPhasesShareTheCostEvenly() throws {
         // AM_L slot: in possession AM (L), out of possession M (L)
-        let both = Player.fixture(familiarity: [aml: 20, ml: 20]), ipOnly = Player.fixture(familiarity: [aml: 20, ml: 9])
-        let a = try engine.rating(for: both, in: try slot(.AM_L)), b = try engine.rating(for: ipOnly, in: try slot(.AM_L))
-        #expect(b.inPossession.value == a.inPossession.value)
-        #expect(b.outOfPossession.familiarityFactor < 1 && b.outOfPossession.familiarityFactor > 0.9)
-        #expect(abs((a.value - b.value) - 2 * (1 - a.ipWeight) * (a.outOfPossession.value - b.outOfPossession.value)) < 1e-9)
-        #expect(a.ipWeight == 0.7)
+        let s = try slot(.AM_L)
+        let ipLow = try engine.rating(for: Player.fixture(familiarity: [aml: 1, ml: 20]), in: s)
+        let oopLow = try engine.rating(for: Player.fixture(familiarity: [aml: 20, ml: 1]), in: s)
+        let both = try engine.rating(for: Player.fixture(familiarity: [aml: 20, ml: 20]), in: s)
+        #expect(ipLow.inPossession.familiarityFactor < 1 && ipLow.outOfPossession.familiarityFactor < 1)
+        #expect(abs(ipLow.value - oopLow.value) < 1e-9 && ipLow.value < both.value)
+        #expect(ipLow.inPossession.familiarity == 1 && ipLow.outOfPossession.familiarity == 20)
+        #expect(both.ipWeight == 0.7)
+    }
+
+    @Test func halfTheCostIsWhatOnePhaseAtOneCosts() throws {
+        // 0.64 attribute points: the mean of 1.28 and 0, read on each phase's own rating
+        let s = try slot(.AM_L), natural = Player.fixture(familiarity: [aml: 20, ml: 20])
+        let base = try engine.rating(for: natural, in: s).value, lowered = try engine.rating(for: oneLower(natural), in: s).value
+        let out = try engine.rating(for: Player.fixture(familiarity: [aml: 20, ml: 1]), in: s).value
+        #expect(lowered < base)
+        #expect(abs(out - (base - 0.64 * (base - lowered))) < 1e-9)
+    }
+
+    @Test func aSlotOfOnePositionLosesTheCurvesCostInBothPhases() throws {
+        let s = try slot(.D_CL), natural = Player.fixture(familiarity: [dc: 20])
+        let base = try engine.rating(for: natural, in: s).value, lowered = try engine.rating(for: oneLower(natural), in: s).value
+        let out = try engine.rating(for: Player.fixture(familiarity: [dc: 10]), in: s)
+        #expect(abs(out.value - (base - 1.04 * (base - lowered))) < 1e-9)
+        #expect(out.inPossession.familiarityFactor < 1 && out.outOfPossession.familiarityFactor < 1)
+    }
+
+    @Test func aPhaseRatedNothingLosesNothingAndTheOtherStillPays() throws {
+        // AM_L slot. Every attribute 1 rates nothing; one attribute that counts in possession only is raised.
+        let s = try slot(.AM_L)
+        let found = try Attribute.allCases.lazy.map { Player.fixture(all: 1, attributes: [$0: 15], familiarity: [aml: 1, ml: 1]) }
+            .first { p in
+                let r = try engine.rating(for: p, in: s)
+                return r.inPossession.base > 0 && r.outOfPossession.base == 0
+            }
+        let r = try engine.rating(for: try #require(found), in: s)
+        #expect(r.outOfPossession.familiarityFactor == 1.0 && r.outOfPossession.value == 0)
+        #expect(r.inPossession.familiarityFactor < 1 && r.inPossession.value > 0)
     }
 
     @Test func theFeetAreLeftAloneWhenTheCostIsRead() throws {
