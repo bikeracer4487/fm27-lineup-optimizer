@@ -99,6 +99,7 @@ struct Roles42: Decodable {
         "rows": configurations.count, "perSlot": perSlot, "configurations": configurations,
         "positionShare": standard.positionShare.value, "roleShare": standard.roleShare.value,
         "familiarityCostAt": [15, 10, 5, 1].map { parameters.familiarityCost.value.points(at: $0) },
+        "familiarityCostSizes": [parameters.familiarityCost.value.atStriker, parameters.familiarityCost.value.elsewhere],
         "fallbacks": fallbacks.sorted(),
     ]
     try JSONSerialization.data(withJSONObject: header, options: [.sortedKeys]).write(to: URL(fileURLWithPath: out + "/header.json"))

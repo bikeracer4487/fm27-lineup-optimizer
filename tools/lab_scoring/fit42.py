@@ -53,7 +53,7 @@ for dm in (False, True):
     fit([tot(base), tot(famloss)], 'attributes, and what the familiarity cost takes off', ['attr', 'famcost'], dm)
     fit([tot(pos), tot(role)], 'position and role, each free', ['pos', 'role'], dm)
     fit([tot(pos), tot(role), tot(famloss)], 'position, role, familiarity cost', ['pos', 'role', 'famcost'], dm)
-print('\nThe cost of a rating point below 20, in attribute points (the app charges %.2f, %.2f, %.2f and %.2f at a rating of 15, 10, 5 and 1):' % tuple(H['familiarityCostAt']))
+print('\nThe cost of a rating point below 20, in attribute points (the app charges %.2f, %.2f, %.2f and %.2f at a rating of 15, 10, 5 and 1, times %.1f at a striker slot and %.1f elsewhere):' % tuple(H['familiarityCostAt'] + H.get('familiarityCostSizes', [1, 1])))
 for dm in (False, True):
     for nm, sh in (('held at 5', short5), ('held at 1', short1)):
         b, se = fit([tot(base), sh.sum(1)], 'attributes, and rating points short (%s)' % nm, ['attr', 'short'], dm)

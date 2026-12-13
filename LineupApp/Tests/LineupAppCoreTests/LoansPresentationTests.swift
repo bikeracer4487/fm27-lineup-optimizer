@@ -19,7 +19,7 @@ import LineupEngine
         let id = t.model.addTactic(named: tactic.name)
         t.model.update(StoredTactic(id: id, tactic: tactic))
         // Cover at defensive midfield, so the list has players to loan: Scott Pollock, 10 there in the capture, is given
-        // 15. Solid cover starts at 15 again since 12 December 2026, and without him both defensive midfield slots are
+        // 15. Solid cover starts at 12 since 13 December 2026 (15 for a day before), and without him both defensive midfield slots are
         // thin and the captures' two candidates are held there as cover (the engine's EndToEndTests pin that).
         t.model.changePlayers(of: .firstTeam) { players in
             for index in players.indices where players[index].name == "Scott Pollock" {

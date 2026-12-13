@@ -1780,7 +1780,7 @@ public enum SampleData {
             model.update(settings)
         }
         // Cover at defensive midfield, so the Loans tab has players to loan: Scott Pollock, 10 there in the capture, is
-        // given 15. Solid cover starts at 15 again since 12 December 2026, and without him both defensive midfield
+        // given 15. Solid cover starts at 12 since 13 December 2026 (15 for a day before), and without him both defensive midfield
         // slots are thin and the two young players the sample loans out are held there as cover.
         guard var firstTeam = model.squad.book.current[.firstTeam],
               let pollock = firstTeam.firstIndex(where: { $0.name == coverAtDefensiveMidfieldName }) else {
