@@ -6,8 +6,8 @@ public struct RatingConfiguration: Sendable, Equatable {
     /// FM26's role thresholds: no FM27 engine test supports them, so only the reference applies them.
     public var appliesRoleThresholds: Bool
     /// An outfield player's position ratings at a slot's two positions cost him the measured `familiarityCost`, shared
-    /// evenly between the two phases. Without it the carried-over `familiaritySteps` apply at every position, phase by
-    /// phase, as the Python had them.
+    /// evenly between the two phases and times the slot's size. Without it the carried-over `familiaritySteps` apply
+    /// at every position, phase by phase, as the Python had them, and no size is paid.
     public var usesFamiliarityCost: Bool
 
     public init(appliesCurrentAbilityFactor: Bool, roundsLikeThePythonReference: Bool, appliesRoleThresholds: Bool,

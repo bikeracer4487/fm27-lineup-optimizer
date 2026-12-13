@@ -90,8 +90,8 @@ import Testing
         #expect(EngineParameters.fm27.outOfPositionBelow.evidence == .derived)
     }
 
-    /// The finished Study 47's levels for a real player, straight lines between them (18, 12 and 3 are on a line), held
-    /// at the ends outside 1...20.
+    /// The finished Study 47's levels for a real player, straight lines between them (18, 12 and 3 are read off the
+    /// lines), held at the ends outside 1...20.
     @Test(arguments: [(20, 0.0), (18, 0.112), (15, 0.28), (12, 0.454), (10, 0.57), (5, 0.71), (3, 0.78), (1, 0.85), (0, 0.85), (21, 0.0)])
     func familiarityCostFollowsTheMeasuredCurve(_ rating: Int, _ points: Double) {
         #expect(abs(EngineParameters.fm27.familiarityCost.value.points(at: rating) - points) < 1e-9)

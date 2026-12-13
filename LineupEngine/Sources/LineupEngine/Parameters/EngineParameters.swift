@@ -554,8 +554,8 @@ public struct EngineParameters: Sendable {
     /// the FM26 reference configuration; everywhere else `familiarityCost` does.
     public var familiaritySteps: Parameter<[FamiliarityStep]>
     /// What an outfield player's position rating costs him at an outfield position. `RatingEngine` takes the mean of
-    /// the costs at a slot's two positions and reads it on his own rating in each phase: the share he would lose with
-    /// every attribute that many points lower.
+    /// the costs at a slot's two positions, times the slot's size, and reads it on his own rating in each phase: the
+    /// share he would lose with every attribute that many points lower.
     public var familiarityCost: Parameter<FamiliarityCost>
     public var defensivePhaseWeightIP: Parameter<Double>
     public var otherPhaseWeightIP: Parameter<Double>
@@ -869,8 +869,8 @@ public struct EngineParameters: Sendable {
                     + "and 1.28 on the older one (SE 0.55). The sizes: one starter at a rating of 1 costs 1.87 attribute points at "
                     + "striker (SE 0.27), 1.00 in central midfield, 1.09 wide, 0.54 at centre back and 0.40 at full back (SE 0.27 to "
                     + "0.38; striker above central midfield t -3.2, defence below midfield only 1.6 SE); 1.8 is the striker's cost "
-                    + "over the mean of the five (1.04), and 0.8 the other four weighted by their starters (0.80) over the same "
-                    + "mean, rounded from 0.77. The split was measured only at a rating of 1 and by the in-possession position: that "
+                    + "over the mean of the ten starters (1.04), and 0.8 the other four weighted by their starters (0.80) over the "
+                    + "same mean, rounded from 0.76. The split was measured only at a rating of 1 and by the in-possession position: that "
                     + "the size holds at every rating, and that the in-possession position decides it, are this design's calls, the "
                     + "owner's to change, as is leaving out a related natural position (0.59 against 0.85 at a rating of 1; the "
                     + "owner's choices of 13 December 2026). Study 44, in play: sizes from 0.0375 to 0.075 a rating point played "
