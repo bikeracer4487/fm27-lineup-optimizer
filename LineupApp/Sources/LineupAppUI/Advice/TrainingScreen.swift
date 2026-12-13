@@ -198,6 +198,15 @@ private struct UnderWayRow: View {
         .accessibilityLabel(row.spokenText)
     }
 
+    /// A sentence of the row, which its spoken text already says.
+    private func plain(_ text: String) -> some View {
+        Text(text)
+            .font(Theme.Typeface.text(Theme.TypeSize.body))
+            .foregroundStyle(Theme.Colour.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityHidden(true)
+    }
+
     private var progress: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.s) {
             if let stamp = row.departedStamp {
@@ -205,6 +214,22 @@ private struct UnderWayRow: View {
                 StampView(stamp: stamp)
                     .padding(.top, Theme.Spacing.xs)
                     .accessibilityHidden(true)
+            }
+            // The row's spoken text already says each of these.
+            if let verdict = row.verdictText {
+                if row.verdictIsCaution {
+                    CautionLine(verdict)
+                        .accessibilityHidden(true)
+                } else {
+                    ReasonLine(reason: MarkedReason(text: verdict, direction: .raised))
+                        .accessibilityHidden(true)
+                }
+            }
+            if let worth = row.worthText {
+                plain(worth)
+            }
+            if let today = row.todayText {
+                plain(today)
             }
             if let track = row.track {
                 RetrainingTrackView(track: track)
@@ -215,11 +240,7 @@ private struct UnderWayRow: View {
                     CautionLine(progress)
                         .accessibilityHidden(true)
                 } else {
-                    Text(progress)
-                        .font(Theme.Typeface.text(Theme.TypeSize.body))
-                        .foregroundStyle(Theme.Colour.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityHidden(true)
+                    plain(progress)
                 }
             }
             if let notNeeded = row.notNeededText {

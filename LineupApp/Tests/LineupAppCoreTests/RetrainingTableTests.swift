@@ -200,6 +200,45 @@ import LineupEngine
         #expect(model.trainingParts.dropFirst().allSatisfy { $0.noteText == nil })
     }
 
+    // MARK: Retrainings under way (13 December 2026)
+
+    private func youngBand(_ pace: Double) -> RetrainingPaces {
+        RetrainingPaces(bands: RetrainingRecord.bands(EngineParameters.fm27.retrainingRecordRules.value).map {
+            BandPace(band: $0, count: 6, pointsPerWeek: pace, estimatedPointsPerWeek: nil)
+        })
+    }
+
+    @Test func theTimingsCautionGoesOnceEveryCardsWeeksAreTheOwnersOwn() throws {
+        let t = try TestModel()
+        let model = try squad(t)
+        #expect(model.trainingParts[0].noteText == AdvisorText.retrainingTimingsCaution)
+        // Every age band measured: no card's weeks are the carried-over estimate.
+        model.changeTraining(replanning: true) { $0.paces = youngBand(0.2) }
+        guard case .recommended(let cards, _) = model.trainingParts[0] else { Issue.record("no recommendations"); return }
+        #expect(!cards.isEmpty && !cards.contains { $0.hasTimingEstimate })
+        #expect(model.trainingParts[0].noteText == nil)
+        #expect(cards.contains { card in card.reasons.contains { $0.text.contains("at the pace of 6 of your retrainings") } })
+    }
+
+    @Test func theRowOfAnAcceptedSuggestionSaysWhatItIsWorthAndASuggestionForThePositionNamesHim() throws {
+        let t = try TestModel()
+        let model = try squad(t)
+        let first = try #require(try options(model).top.first)
+        model.accept(first.choice)
+        let review = try #require(model.retrainingReview.first)
+        guard case .underWay(let rows) = model.trainingParts[1] else { Issue.record("no rows under way"); return }
+        let lines = AdvisorText.underWayLines(review)
+        #expect(rows.count == 1 && rows[0].verdictText == lines.verdict && rows[0].worthText == lines.worth
+            && rows[0].todayText == lines.today)
+        // A suggestion for the same position, if the top list has one, names him as the engine does.
+        let after = try options(model)
+        for suggestion in after.top where suggestion.choice.position == first.choice.position {
+            #expect(suggestion.rivals.map(\.player) == [first.choice.player])
+            #expect(suggestion.rivals.first?.weeksToSolid == review.weeksLeft)
+        }
+        #expect(after.top.allSatisfy { $0.countsUnderWay })
+    }
+
     @Test func aPositionHeIsNaturalAtOrMayNotTrainAtCannotBeChosen() throws {
         let t = try TestModel()
         let model = try squad(t)

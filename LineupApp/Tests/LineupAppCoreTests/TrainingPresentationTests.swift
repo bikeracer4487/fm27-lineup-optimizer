@@ -99,6 +99,57 @@ import Testing
         #expect(row.departedStamp == nil)
     }
 
+    // MARK: What a retraining under way is worth (13 December 2026)
+
+    private func reviewed(_ verdict: RetrainingVerdict?, player: PlayerID, position: Position = .defenderLeft) -> RetrainingUnderWay {
+        RetrainingUnderWay(choice: RetrainingChoice(player: player, position: position), name: "Alice", slot: .D_L,
+                           firstElevenGain: 0, secondElevenGain: 5.44, countsOthers: false, ratingNow: 96.31,
+                           ratingIfNatural: 104.02, familiarity: 5, placeToday: .second, weeksLeft: 29, weeksBasis: .ownPace,
+                           verdict: verdict)
+    }
+
+    @Test func aRowUnderWayCarriesTheEnginesVerdictWorthAndStanding() throws {
+        let retraining = Retraining(player: alice, position: .defenderLeft, acceptedOn: today)
+        let state = TrainingState(accepted: [retraining, Retraining(player: bob, position: .striker, acceptedOn: today)],
+                                  names: [alice: "Alice", bob: "Bob"])
+        let review = [reviewed(.keepGoing, player: alice)]
+        let rows = TrainingPresentation.underWay(state, inSquads: [alice: "Alice", bob: "Bob"], parameters: parameters,
+                                                 review: review)
+        let lines = AdvisorText.underWayLines(review[0])
+        #expect(rows[0].verdictText == lines.verdict && rows[0].verdictText == "Keep going: about 29 weeks to solid at his pace.")
+        #expect(!rows[0].verdictIsCaution)
+        #expect(rows[0].worthText == lines.worth && rows[0].todayText == lines.today)
+        #expect(rows[0].spokenText.contains(lines.worth) && rows[0].spokenText.contains(lines.today)
+            && rows[0].spokenText.contains("Keep going"))
+        // A retraining the review has no entry for says nothing of its worth.
+        #expect(rows[1].verdictText == nil && rows[1].worthText == nil && rows[1].todayText == nil && !rows[1].verdictIsCaution)
+        // A reason to stop is a caution.
+        let stalled = TrainingPresentation.underWay(state, inSquads: [alice: "Alice", bob: "Bob"], parameters: parameters,
+                                                    review: [reviewed(.stalled, player: alice)])
+        #expect(stalled[0].verdictIsCaution && stalled[0].verdictText?.hasPrefix("Consider stopping") == true)
+        // A player in no squad has none of it, whatever the review holds.
+        let gone = TrainingPresentation.underWay(state, inSquads: [bob: "Bob"], parameters: parameters, review: review)
+        #expect(gone[0].verdictText == nil && gone[0].worthText == nil && gone[0].todayText == nil)
+    }
+
+    @Test func theProgressOfARowUsesTheOwnersPaceWhereHisAgeBandHasOne() throws {
+        // A right back of 23 learning left back: 1 to 2 in ten weeks is well behind the carried-over estimate, and not
+        // behind six of the owner's retrainings of his age that ran at 0.1 a week.
+        let back = rightBack(alice)
+        let retraining = Retraining(player: alice, position: .defenderLeft, acceptedOn: today.adding(days: -70))
+        let choice = RetrainingChoice(player: alice, position: .defenderLeft)
+        let state = TrainingState(accepted: [retraining], observations: [choice: [observation(-70, 1), observation(0, 2)]])
+        let slow = RetrainingPaces(bands: [
+            BandPace(band: AgeBand(upToAge: 20), count: 0, pointsPerWeek: 0, estimatedPointsPerWeek: nil),
+            BandPace(band: AgeBand(upToAge: 24), count: 6, pointsPerWeek: 0.1, estimatedPointsPerWeek: nil)])
+        func row(_ paces: RetrainingPaces) -> RetrainingRow? {
+            TrainingPresentation.underWay(state, inSquads: [alice: back.name], players: [alice: back],
+                                          parameters: parameters, paces: paces).first
+        }
+        #expect(row(.none)?.progressIsCaution == true)
+        #expect(row(slow)?.progressIsCaution == false)
+    }
+
     @Test func theTrackCountsOnlyObservationsFromTheDayItWasAccepted() throws {
         let choice = RetrainingChoice(player: alice, position: .striker)
         let state = TrainingState(accepted: [Retraining(player: alice, position: .striker, acceptedOn: today)],

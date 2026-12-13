@@ -21,8 +21,8 @@ public struct RecommendationCard: Identifiable, Equatable, Sendable {
     public let cautions: [String]
     /// The evidence note in brackets: "(FM26-era numbers)"; nil for FM27 evidence.
     public let noteText: String?
-    /// Whether one of his reasons is an estimate of the weeks it takes: the list then carries the engine's caution
-    /// about the timings once, over the cards.
+    /// Whether his weeks are the estimate carried over from earlier versions of the game, and not the pace of the
+    /// owner's own retrainings: the list then carries the engine's caution about the timings once, over the cards.
     public let hasTimingEstimate: Bool
 
     /// The card as said to assistive technology.
@@ -47,7 +47,7 @@ public struct RecommendationCard: Identifiable, Equatable, Sendable {
         cautions = suggestion.cautions
         spokenNote = nil
         noteText = nil
-        hasTimingEstimate = suggestion.weeks != nil
+        hasTimingEstimate = suggestion.weeksBasis == .estimate
     }
 
     init(_ recommendation: RetrainingRecommendation) {
@@ -133,10 +133,19 @@ public struct RetrainingRow: Identifiable, Equatable, Sendable {
     public let departedStamp: StatusStamp?
     /// The engine's sentence when Player Removal advises moving him on, shown as a caution; nil otherwise.
     public let leavingText: String?
+    /// The engine's sentence on whether to go on, shown as a caution when it says to consider stopping; nil when he is
+    /// in no squad, the review has no entry for him, or he has reached solid and still adds something.
+    public let verdictText: String?
+    public let verdictIsCaution: Bool
+    /// The engine's sentences on what he would add as a natural and where he stands today; nil when he is in no squad
+    /// or the review has no entry for him.
+    public let worthText: String?
+    public let todayText: String?
 
     /// The row as said to assistive technology.
     public var spokenText: String {
-        let parts: [String?] = [name, positionText, acceptedText, departedStamp?.text, track?.startText,
+        let parts: [String?] = [name, positionText, acceptedText, departedStamp?.text, verdictText, worthText, todayText,
+                                track?.startText,
                                 track?.latestText, track?.solidText, progressText, notNeededText, leavingText]
         return parts.compactMap { $0 }.joined(separator: ", ")
     }
@@ -228,18 +237,25 @@ public enum TrainingPresentation {
     /// at `depthSolidFamiliarity`. A player in `advisedToLeave`, Player Removal's list, has the engine's sentence saying so.
     /// For a player in `players` the engine works out what the retraining was estimated to take, so it can say when he
     /// is well behind it; for anyone else it has no estimate. A retraining in `notNeeded`, the advice's list of those no
-    /// thin slot needs, has the engine's sentence saying so while he is in a squad.
+    /// thin slot needs, has the engine's sentence saying so while he is in a squad. A retraining `review` has an entry
+    /// for carries the engine's lines on whether to go on, what he would add and where he stands, while he is in a
+    /// squad. With `paces`, what a retraining was expected to take comes from the owner's own retrainings where the
+    /// player's age band has a measured pace.
     public static func underWay(_ state: TrainingState, inSquads names: [PlayerID: String], players: [PlayerID: Player] = [:],
                                 parameters: EngineParameters, advisedToLeave: Set<PlayerID> = [],
-                                notNeeded: Set<RetrainingChoice> = []) -> [RetrainingRow] {
-        state.accepted.map { retraining in
+                                notNeeded: Set<RetrainingChoice> = [], review: [RetrainingUnderWay] = [],
+                                paces: RetrainingPaces = .none) -> [RetrainingRow] {
+        let reviewed = Dictionary(review.map { ($0.choice, $0) }, uniquingKeysWith: { first, _ in first })
+        return state.accepted.map { retraining in
             let choice = TrainingState.choice(retraining)
             let inSquad = names[retraining.player] != nil
             let observations = state.observations[choice] ?? []
             let progress = players[retraining.player].map {
-                RetrainingTracker.progress(of: retraining, observations: observations, player: $0, parameters: parameters)
+                RetrainingTracker.progress(of: retraining, observations: observations, player: $0, paces: paces,
+                                           parameters: parameters)
             } ?? RetrainingTracker.progress(of: retraining, observations: observations, parameters: parameters)
             let shownName = name(of: retraining.player, inSquads: names, saved: state.names)
+            let lines = inSquad ? reviewed[choice].map(AdvisorText.underWayLines) : nil
             return RetrainingRow(
                 choice: choice, name: shownName,
                 positionText: AdvisorText.learning(retraining.position),
@@ -250,7 +266,9 @@ public enum TrainingPresentation {
                 progressIsCaution: inSquad && isOffCourse(progress.state),
                 notNeededText: inSquad && notNeeded.contains(choice) ? AdvisorText.notNeededForCover(retraining.position) : nil,
                 departedStamp: inSquad ? nil : departed,
-                leavingText: advisedToLeave.contains(retraining.player) ? AdvisorText.advisedToLeave(shownName) : nil)
+                leavingText: advisedToLeave.contains(retraining.player) ? AdvisorText.advisedToLeave(shownName) : nil,
+                verdictText: lines?.verdict, verdictIsCaution: lines?.isCaution ?? false, worthText: lines?.worth,
+                todayText: lines?.today)
         }
     }
 
@@ -321,7 +339,8 @@ extension AppModel {
         return TrainingPresentation.parts(
             options: options,
             underWay: TrainingPresentation.underWay(training, inSquads: names, players: players, parameters: planParameters,
-                                                    advisedToLeave: report?.removal.advisedToLeave ?? []),
+                                                    advisedToLeave: report?.removal.advisedToLeave ?? [],
+                                                    review: retrainingReview, paces: training.paces),
             turnedDown: TrainingPresentation.turnedDown(training, inSquads: names))
     }
 }
