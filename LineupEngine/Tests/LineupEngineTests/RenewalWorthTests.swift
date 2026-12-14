@@ -202,6 +202,23 @@ import Testing
         #expect(worth.meetsStandard)
     }
 
+    /// A reach is a share of his room, so with a point of room it is above his ability by a fraction: one that rounds to
+    /// his ability is no reach to speak of, and he is measured as he is today ("Ability 95, could reach about 95").
+    @Test func aReachThatRoundsToHisAbilityCountsAsToday() throws {
+        let nearly = player("Nearly", age: 22, all: 15, currentAbility: 95, potentialAbility: 96) { $0.attributes[.professionalism] = 1 }
+        let rising = player("Rising", age: 22, all: 15, currentAbility: 95, potentialAbility: 98)
+        let m = try measure(try PlannerFixture.squad() + [nearly, rising])
+        let reach = try Reach.estimate(for: nearly, parameters: parameters).reach
+        #expect(reach > 95 && reach < 95.5)
+        let worth = try #require(m.worths[nearly.id])
+        #expect(worth.ahead == .today)
+        #expect(worth.share == worth.shareToday)
+        #expect(AdvisorText.worthLine(worth).hasPrefix("Rates "))
+        // One that rounds above it is still his reach.
+        let risen = try #require(m.worths[rising.id])
+        if case .reach(let to) = risen.ahead { #expect(to.rounded() > 95) } else { Issue.record("expected a reach, got \(risen.ahead)") }
+    }
+
     @Test func anOlderPlayerIsMeasuredAfterTheFallExpected() throws {
         let older = player("Older", age: 30, currentAbility: 70)
         let younger = player("Younger", age: 28, currentAbility: 70)

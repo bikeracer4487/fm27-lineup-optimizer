@@ -342,7 +342,8 @@ import Testing
         // 121.2 the season after: passed two seasons on, at 20.
         #expect(try band(player("Old", age: 28, current: 100, potential: 100), rating: 100) == .close)
         #expect(try band(player("Rising", age: 22, current: 100, potential: 148), rating: 100) == .onCourse)
-        // Walked forward from 92 he is 105.0 a season on, and passed then; his reach rating, 116.4, only at 20.
+        // Walked forward from 92 he is 105.0 a season on, and passed then; his reach rating, 117.2 (five seasons: 146.5),
+        // only at 20.
         #expect(try band(player("Rising", age: 22, current: 100, potential: 148), rating: 92) == .close)
         // His seasons run out four on, at 26: his last value, 132.8 from 105, is held, and passed five seasons on (133.4),
         // at 23.

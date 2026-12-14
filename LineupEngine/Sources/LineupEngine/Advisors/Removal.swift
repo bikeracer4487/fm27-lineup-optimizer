@@ -342,8 +342,9 @@ public enum Removal {
     /// him. Anyone else, with no worth among them, keeps those lines' words and points.
     ///
     /// A player with an outlook is scored on one line in place of the elevens, weakest and ability lines: the better of
-    /// his place in the elevens and his reach. His Professionalism and Ambition add no line, since his reach already
-    /// counts them. His advice is the young players' (`youngAction`), and rests also on the evidence of the estimate
+    /// his place in the elevens and his reach. His Professionalism and Ambition add no line: his reach counts his
+    /// Professionalism in its growth, and his Ambition in his ceiling's score only since 14 December 2026, when the
+    /// owner's save showed nothing of Ambition in growth and he chose to keep the line off a young player. His advice is the young players' (`youngAction`), and rests also on the evidence of the estimate
     /// behind his outlook. `isNextWhereThin`: the Loans advice keeps him as the next man at a thin slot, so he is needed
     /// as cover here too.
     private static func advice(for player: Player, traits: Traits, outlook: Outlook?, matchesHere: MatchesHere?,
@@ -474,7 +475,9 @@ public enum Removal {
         let room: Double? = player.currentAbility > 0 ? Double(gap) / Double(player.currentAbility) : nil
 
         // `FitnessModel.problems` keeps the target age above every false prospect's age, so the years left are above 0.
-        // A false prospect is marked and adds no line.
+        // A false prospect is marked and adds no line. It is a guard on the action only (sold, never released or
+        // terminated, when he is advised to leave), not a verdict on his growth: the owner's save shows growth of this
+        // size is ordinary for the youngest, and he chose to leave the rule as it is (14 December 2026).
         var isFalseProspect = false
         if age <= rules.falseProspectUpToAge {
             let rate = Double(gap) / Double(rules.falseProspectTargetAge - age)

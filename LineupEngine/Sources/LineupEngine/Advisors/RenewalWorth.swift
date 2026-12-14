@@ -175,15 +175,18 @@ public enum Renewal {
             let abilityAhead: Double
             var evidence = common
             if player.age <= parameters.developingUpToAge.value {
-                // A reach is never below today's ability; one that is not above it changes nothing.
+                // A reach is never below today's ability; one that is not above it changes nothing. A reach is a share
+                // of his room, so it is above his ability by a fraction whenever he has room: one that rounds to his
+                // ability is no reach to speak of ("Ability 95, could reach about 95"), and he is measured as today.
                 let reach = try Reach.estimate(for: player, parameters: parameters, growth: growth).reach
-                if reach > ability {
+                if reach.rounded() > ability {
                     ahead = .reach(reach)
+                    abilityAhead = reach
                     evidence += [parameters.growthPerSeason.evidence, parameters.growthProfessionalismRates.evidence]
                 } else {
                     ahead = .today
+                    abilityAhead = ability
                 }
-                abilityAhead = reach
             } else {
                 let rules = parameters.declineRules.value
                 let after = abilityAfterDecline(player.currentAbility, age: player.age, rules: rules)

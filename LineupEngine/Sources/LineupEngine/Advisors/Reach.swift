@@ -13,7 +13,7 @@ public struct GrowthStep: Equatable, Sendable {
 /// Where a young player's ability could reach, season by season. It is this tool's estimate, not a fact.
 public struct ReachEstimate: Equatable, Sendable {
     public let age: Int, current: Int, potential: Int
-    public let professionalism: Int, ambition: Int, determination: Int
+    public let professionalism: Int
     /// The growth expected in the season he is in now, before the cap at his ceiling.
     public let seasonGrowth: Double
     /// His ability after each coming season: index 0 is today. Never above his ceiling (or below today's ability).
@@ -22,8 +22,6 @@ public struct ReachEstimate: Equatable, Sendable {
     /// What `bySeason` never passes: an estimate of where his growth stops, at or below his potential and never below
     /// `current`. This tool's estimate, from the table of tiers read from FM27's save files.
     public let ceiling: Double
-    /// True when the ceiling, not his rate of growth, is what limits him.
-    public let reachesCeiling: Bool
     /// The personality-and-facilities score (1 to 20) the ceiling was read at; nil when he has stalled or is at or past
     /// his potential.
     public let score: Double?
@@ -43,9 +41,8 @@ public struct ReachEstimate: Equatable, Sendable {
 
     public static func == (a: ReachEstimate, b: ReachEstimate) -> Bool {
         a.age == b.age && a.current == b.current && a.potential == b.potential
-            && a.professionalism == b.professionalism && a.ambition == b.ambition
-            && a.determination == b.determination && a.seasonGrowth == b.seasonGrowth && a.bySeason == b.bySeason
-            && a.ceiling == b.ceiling && a.reachesCeiling == b.reachesCeiling && a.score == b.score
+            && a.professionalism == b.professionalism && a.seasonGrowth == b.seasonGrowth && a.bySeason == b.bySeason
+            && a.ceiling == b.ceiling && a.score == b.score
             && a.likelyCaps.count == b.likelyCaps.count
             && zip(a.likelyCaps, b.likelyCaps).allSatisfy { $0.share == $1.share && $0.ability == $1.ability }
             && a.assumedFacilities == b.assumedFacilities && a.stall == b.stall
@@ -106,9 +103,8 @@ public enum Reach {
         }
         return ReachEstimate(
             age: player.age, current: player.currentAbility, potential: player.potentialAbility,
-            professionalism: professionalism, ambition: ambition, determination: determination,
+            professionalism: professionalism,
             seasonGrowth: thisSeason, bySeason: bySeason, ceiling: ceiling,
-            reachesCeiling: ceiling > current && bySeason.last! == ceiling,
             score: limit.score, likelyCaps: limit.likelyCaps, assumedFacilities: limit.assumedFacilities,
             stall: limit.stall,
             professionalismHoldsBack: professionalism < parameters.professionalismHoldsBackBelow.value,

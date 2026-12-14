@@ -9,9 +9,8 @@ extension AdvisorTextTests {
                          caps: [(share: Double, ability: Double)] = [(0.85, 85), (0.95, 95)], score: Double? = 14, assumed: Int? = nil,
                          stall: GrowthStall? = nil) -> ReachEstimate {
         let top = reach ?? ceiling
-        return ReachEstimate(age: 19, current: current, potential: potential, professionalism: 15, ambition: 10,
-                             determination: 10, seasonGrowth: 8, bySeason: [Double(current), top], ceiling: ceiling,
-                             reachesCeiling: top >= ceiling && ceiling > Double(current), score: score, likelyCaps: caps,
+        return ReachEstimate(age: 19, current: current, potential: potential, professionalism: 15, seasonGrowth: 8, bySeason: [Double(current), top], ceiling: ceiling,
+                             score: score, likelyCaps: caps,
                              assumedFacilities: assumed, stall: stall,
                              professionalismHoldsBack: false, growthFallsLater: true)
     }

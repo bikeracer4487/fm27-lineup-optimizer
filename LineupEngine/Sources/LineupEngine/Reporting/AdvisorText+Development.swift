@@ -64,7 +64,8 @@ extension AdvisorText {
     /// than 1 point a season". A reach that rounds to his potential under a ceiling at his potential is ": could reach
     /// his potential."; a player with no room is "At 22 he is at his potential: this tool expects no more growth."
     /// ("above" when he is past it). Ambition and Determination are not named: they do not move his growth. A Professionalism that
-    /// holds him back is said to, as the estimate's flag says. Figures are whole numbers. For a player with a score it
+    /// holds him back is said to, as the estimate's flag says ("His Professionalism holds his growth back; mentoring
+    /// could change that."), without repeating the pace, which is his room's too. Figures are whole numbers. For a player with a score it
     /// goes on to where his ceiling comes from: "Players with his personality most often stop at 85% or 95% of their
     /// potential (85 or 95)." (left out when no cap has a chance), "This tool takes his ceiling as about 88 (its own
     /// estimate; the score is carried over from FM24).", and when no facilities are typed, "Training facilities are not
@@ -88,16 +89,20 @@ extension AdvisorText {
             return "\(figures) At \(estimate.age) he is \(place) his potential: this tool expects no more growth."
         }
         let named = "Professionalism \(estimate.professionalism)"
-        let rate = pace(estimate, unit: true, later: false)
         let expects = "\(figures) At \(estimate.age) with \(named) this tool expects \(pace(estimate, unit: true, later: true))"
         // His path nears his potential without landing on it. Only a ceiling at his potential makes his potential the
         // figure; below it, the figure of his reach is.
-        if estimate.ceiling >= Double(estimate.potential), whole(estimate.reach) >= estimate.potential {
-            return "\(expects): could reach his potential."
-        }
+        if reachIsHisPotential(estimate) { return "\(expects): could reach his potential." }
         let reach = "\(expects): could reach about \(whole(estimate.reach))."
         guard estimate.professionalismHoldsBack else { return reach }
-        return "\(reach) At his Professionalism this tool expects \(rate); mentoring could change that."
+        // His pace is already said, and it is his room's as much as his Professionalism's: only the cause is added.
+        return "\(reach) His Professionalism holds his growth back; mentoring could change that."
+    }
+
+    /// His path nears his potential without landing on it: under a ceiling at his potential, a reach that rounds to his
+    /// potential is said as his potential, in his working and in why he falls short of a rival.
+    private static func reachIsHisPotential(_ estimate: ReachEstimate) -> Bool {
+        estimate.ceiling >= Double(estimate.potential) && whole(estimate.reach) >= estimate.potential
     }
 
     /// The growth this tool expects of him this season, for the working ("about 13 points a season now, fewer later")
@@ -226,14 +231,14 @@ extension AdvisorText {
     }
 
     /// Why his reach cannot pass `rival` whatever the ratings say, when it cannot (`Development.fallsShort`): "His
-    /// potential, 72, is below Matthew Lusty's ability, 83.", with "His reach, about 68," when his reach stops short of
-    /// his potential, "His ability, 25," for a player whose growth has stopped, and "below the ability Smith could reach,
+    /// potential, 72, is below Matthew Lusty's ability, 83." (when his reach rounds to his potential under a ceiling at
+    /// his potential, as his working says it), with "His reach, about 68," when his reach stops short of his potential, "His ability, 25," for a player whose growth has stopped, and "below the ability Smith could reach,
     /// about 95" for a rival who is developing too.
     static func fallsShortLine(_ estimate: ReachEstimate, of rival: Rival) -> String? {
         guard Development.fallsShort(estimate.reach, of: rival) else { return nil }
         // A stalled player's reach is his ability today, which is what is said.
         let his = estimate.stall != nil ? "His ability, \(estimate.current),"
-            : Double(estimate.potential) <= estimate.reach
+            : reachIsHisPotential(estimate)
             ? "His potential, \(estimate.potential),"
             : "His reach, about \(whole(estimate.reach)),"
         return "\(his) is below \(rivalAbility(rival))."

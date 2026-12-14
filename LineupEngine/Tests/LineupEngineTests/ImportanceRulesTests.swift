@@ -241,8 +241,8 @@ import Testing
     func outlook(_ player: Player, _ level: ReachLevel? = .couldMakeSecond, slots: [SlotOutlook]? = nil) -> Outlook {
         let estimate = ReachEstimate(
             age: player.age, current: player.currentAbility, potential: player.potentialAbility,
-            professionalism: player.attributes[.professionalism]!, ambition: 10, determination: 10, seasonGrowth: 10,
-            bySeason: [Double(player.currentAbility), Double(player.potentialAbility)], ceiling: Double(player.potentialAbility), reachesCeiling: true, score: nil, likelyCaps: [],
+            professionalism: player.attributes[.professionalism]!, seasonGrowth: 10,
+            bySeason: [Double(player.currentAbility), Double(player.potentialAbility)], ceiling: Double(player.potentialAbility), score: nil, likelyCaps: [],
                       assumedFacilities: nil, stall: nil, professionalismHoldsBack: false,
             growthFallsLater: true)
         return Outlook(player: player.id, estimate: estimate, slots: slots ?? playable(.D_L, .ST_C), best: nil,

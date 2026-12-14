@@ -100,10 +100,8 @@ import Testing
     @Test func reachIsNeverAbovePotentialNorBelowToday() throws {
         let below = try estimate(age: 18, ability: 120, potential: 100)
         #expect(below.bySeason.allSatisfy { $0 == 120 })
-        #expect(!below.reachesCeiling)
         let equal = try estimate(age: 18, ability: 100, potential: 100)
         #expect(equal.bySeason.allSatisfy { $0 == 100 })
-        #expect(!equal.reachesCeiling)
         let nothing = try estimate(age: 18, ability: 0, potential: 100)
         #expect(nothing.reach.isFinite)
         #expect(nothing.reach > 0 && nothing.reach <= 100)
@@ -111,7 +109,6 @@ import Testing
         let near = try estimate(age: 18, ability: 95, potential: 100)
         #expect(near.bySeason.allSatisfy { $0 >= 95 && $0 <= 100 })
         #expect(near.reach > 99)
-        #expect(!near.reachesCeiling)
     }
 
     @Test func aMissingPersonalityAttributeIsAnErrorNamingHim() {
@@ -176,7 +173,6 @@ import Testing
         #expect(result.score == 13)
         #expect(abs(result.ceiling - 88.4) < 1e-9)
         #expect(abs(result.reach - 88.4) < 1e-9)
-        #expect(result.reachesCeiling)
         #expect(!result.facilitiesAssumed)
         #expect(result.stall == nil)
     }
@@ -230,7 +226,6 @@ import Testing
         #expect(result.stall == stall)
         #expect(result.score == nil)
         #expect(result.likelyCaps.isEmpty)
-        #expect(!result.reachesCeiling)
         // A growing trend, or none, leaves the ceiling as the score gives it.
         let growing = try ceilingEstimate(player, facilities: 16,
                                           trends: [player.id: .growing(points: 4, since: Day(year: 2026, month: 5, day: 1)!)])
@@ -245,7 +240,6 @@ import Testing
             #expect(result.score == nil)
             #expect(result.likelyCaps.isEmpty)
             #expect(result.bySeason.allSatisfy { $0 == Double(ability) && $0.isFinite })
-            #expect(!result.reachesCeiling)
         }
     }
 
@@ -253,7 +247,6 @@ import Testing
         let player = ceilingPlayer(professionalism: 1, ambition: 1, determination: 1, age: 22)
         let result = try ceilingEstimate(player, facilities: 16)
         #expect(result.ceiling > result.reach)
-        #expect(!result.reachesCeiling)
         // His growth, season by season, as if nothing capped him but his potential: 0.46 to 23 and 0.20 from 24, at
         // Professionalism 1's rate of 2.4 over 17, of the room left under 100.
         var expected = 60.0

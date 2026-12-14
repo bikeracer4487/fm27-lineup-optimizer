@@ -527,9 +527,8 @@ import Testing
                        onYouthContract: Bool = false, loanFromAge: Int? = nil, score: Int = -20,
                        firstAt: [SlotID] = [],
                        tier: SquadTier? = nil, level: RemovalLevel = .keep) -> RemovalAdvice {
-        let estimate = ReachEstimate(age: age, current: 55, potential: 140, professionalism: 15, ambition: 10,
-                                     determination: 10, seasonGrowth: 13.3, bySeason: [55, 68, 140],
-                                     ceiling: Double(140), reachesCeiling: true, score: nil, likelyCaps: [],
+        let estimate = ReachEstimate(age: age, current: 55, potential: 140, professionalism: 15, seasonGrowth: 13.3, bySeason: [55, 68, 140],
+                                     ceiling: Double(140), score: nil, likelyCaps: [],
                       assumedFacilities: nil, stall: nil,
                                      professionalismHoldsBack: false, growthFallsLater: true)
         let best = slot.map { slot in

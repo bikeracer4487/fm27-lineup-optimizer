@@ -414,7 +414,9 @@ public struct RemovalRules: Sendable, Equatable {
     public var temperamentPoints: Int
     /// A false prospect: aged `falseProspectUpToAge` or under, needing more than `falseProspectRateAbove` ability points
     /// a year to reach his potential by `falseProspectTargetAge`, with Professionalism below `falseProspectProfessionalismBelow`.
-    /// It is marked on the advice and carries no points.
+    /// It is marked on the advice and carries no points: a guard that he is sold, not released or terminated, when he is
+    /// advised to leave, and no verdict on his growth (the owner's save shows growth of that size is ordinary for the
+    /// youngest; he chose to leave the rule as it is, 14 December 2026).
     public var falseProspectUpToAge: Int
     public var falseProspectTargetAge: Int
     public var falseProspectRateAbove: Double
