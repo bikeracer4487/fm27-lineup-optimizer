@@ -166,9 +166,12 @@ extension AdvisorText {
         case .firstEleven: "None of the pasted players would start today."
         case .secondEleven: "None of the pasted players would make your second eleven without starting."
         case .futureStarter: "None of the pasted players is a young player whose reach could pass a first choice."
-        case .others: "Every pasted player is on another tab."
+        case .others: "Every pasted player judged is on another tab."
         }
     }
+
+    /// What every list says when no pasted player is left to judge: each is already the owner's or hidden.
+    public static let nobodyToJudge = "Every pasted player is already yours or hidden, so there is nobody to judge."
 
     /// How he rates against the second choice at the slot, which is what Second XI is ordered by: "Rates 4.2% above
     /// Tom Jones, your second choice there."; "Nobody is second choice there." when the place is open.
@@ -180,8 +183,13 @@ extension AdvisorText {
     }
 
     /// On Others, after "Would make the second eleven": nobody on Others holds a second-eleven place within the cover
-    /// share of the first choice (he would be on Second XI), so the place is one he holds only because it is open.
-    public static let openPlaceOnly = "That place is open; he rates too far under your first choice to be listed on Second XI."
+    /// share of the first choice (he would be on Second XI). He makes the second eleven because the place is open, or
+    /// because he rates over a second choice who is himself far under the first; the sentence says the first only
+    /// when nobody is second choice.
+    public static func notOnSecondEleven(_ slot: CandidateSlot) -> String {
+        let why = "he rates too far under your first choice to be listed on Second XI."
+        return slot.secondChoice == nil ? "That place is open; " + why : "He" + why.dropFirst(2)
+    }
 
     /// His lines for today at the slot he is listed under on `list`: `todayLines`, with the sentence against the
     /// second choice after the first on Second XI; on Others, for a second-eleven place, the first line goes on to
@@ -192,7 +200,7 @@ extension AdvisorText {
         case .secondEleven: lines.insert(againstSecondChoice(slot), at: min(1, lines.count))
         case .others:
             switch slot.level {
-            case .wouldMakeSecond: if !lines.isEmpty { lines[0] += " " + openPlaceOnly }
+            case .wouldMakeSecond: if !lines.isEmpty { lines[0] += " " + notOnSecondEleven(slot) }
             case .wouldStart, .wouldCountAsCover, .belowCover: break
             }
         case .firstEleven, .futureStarter: break

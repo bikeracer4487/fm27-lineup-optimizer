@@ -312,7 +312,8 @@ import LineupEngine
             #expect(left.readLine == AdvisorText.playersRead(6))
             #expect(left.leftOutLine == AdvisorText.leftOutAlreadyYours(after.leftOut))
             #expect(left.leftOutLine != nil)
-            #expect(left.groups.isEmpty && left.emptyLine == AdvisorText.nobody(on: left.list))
+            // Nobody is left to judge, and every tab says that, not that its players are on another tab.
+            #expect(left.groups.isEmpty && left.emptyLine == AdvisorText.nobodyToJudge)
             #expect(left.evidenceNote == nil, "no candidates, no note")
         }
     }

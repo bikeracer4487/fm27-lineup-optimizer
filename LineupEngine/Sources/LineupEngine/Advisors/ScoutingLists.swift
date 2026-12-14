@@ -84,8 +84,8 @@ extension Scouting {
         return best
     }
 
-    /// Where a slot stands on Others, best first: a place in the second eleven he holds only because it is open,
-    /// rating under `depthCoverShare` of the first choice, ranks below cover.
+    /// Where a slot stands on Others, best first: a place in the second eleven he holds while rating under
+    /// `depthCoverShare` of the first choice ranks below cover.
     static func othersRank(_ slot: CandidateSlot, parameters: EngineParameters) -> Int {
         switch slot.level {
         case .wouldStart: 0
@@ -96,8 +96,8 @@ extension Scouting {
     }
 
     /// He would make the second eleven at the slot and rates within `depthCoverShare` of its first choice. A place
-    /// that is open takes anyone who can play the slot, whatever his rating; this keeps one thin slot from putting
-    /// every such player on Second XI.
+    /// that is open takes anyone who can play the slot, whatever his rating, and so does one whose second choice is
+    /// far under the first; this keeps one thin slot from putting every such player on Second XI.
     static func isRealSecondElevenPlace(_ slot: CandidateSlot, parameters: EngineParameters) -> Bool {
         slot.level == .wouldMakeSecond
             && Depth.isWithinCoverShare(rating: slot.rating, firstChoiceRating: slot.firstChoice?.rating, parameters: parameters)
@@ -189,8 +189,9 @@ extension CandidatesReport {
     }
 
     /// A slot's place among those of Others, best first. Nobody on Others holds a real second-eleven place (he would
-    /// be on Second XI), so a second-eleven place here is one held only because it is open, and ranks below cover, as
-    /// `Scouting.othersRank` has it.
+    /// be on Second XI), so a second-eleven place here is one held under the cover share of the first choice (the
+    /// place is open, or its second choice is further under still), and ranks below cover, as `Scouting.othersRank`
+    /// has it.
     static func rankOnOthers(_ slot: CandidateSlot) -> Int {
         switch slot.level {
         case .wouldStart: 0

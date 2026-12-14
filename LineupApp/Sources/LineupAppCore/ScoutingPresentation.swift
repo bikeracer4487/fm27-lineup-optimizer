@@ -165,7 +165,7 @@ public struct CandidatesSheet: Equatable, Sendable {
     public let leftOutLine: String?
     /// The list's position groups in the engine's order, without empty ones.
     public let groups: [CandidateGroupRows]
-    /// The engine's sentence when nobody is on the list; nil otherwise.
+    /// The engine's sentence when nobody is on the list, or nobody is left to judge at all; nil otherwise.
     public let emptyLine: String?
     /// A closed row shows only his first line today and his cautions: Others.
     public let isBrief: Bool
@@ -306,9 +306,13 @@ public enum ScoutingPresentation {
         case .firstEleven, .secondEleven, .futureStarter: isBrief = false
         case .others: isBrief = true
         }
+        // With nobody judged at all (each pasted player is the owner's or hidden) no list has anyone, and every tab
+        // says that; otherwise a list with nobody says who is missing from it.
+        let emptyLine = report.candidates.isEmpty ? AdvisorText.nobodyToJudge
+            : groups.isEmpty ? AdvisorText.nobody(on: list) : nil
         return CandidatesSheet(list: list, readLine: AdvisorText.playersRead(pasted),
                                leftOutLine: AdvisorText.leftOutAlreadyYours(report.leftOut), groups: groups,
-                               emptyLine: groups.isEmpty ? AdvisorText.nobody(on: list) : nil, isBrief: isBrief,
+                               emptyLine: emptyLine, isBrief: isBrief,
                                hidden: hidden, evidenceNote: groups.isEmpty ? nil : report.basis.flatMap(AdvisorText.note(for:)),
                                wageEvidenceNote: anyWage ? AdvisorText.wageEvidenceSentence : nil)
     }

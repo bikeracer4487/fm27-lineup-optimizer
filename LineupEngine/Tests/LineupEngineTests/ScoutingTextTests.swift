@@ -296,7 +296,8 @@ import Testing
             "None of the pasted players would start today.",
             "None of the pasted players would make your second eleven without starting.",
             "None of the pasted players is a young player whose reach could pass a first choice.",
-            "Every pasted player is on another tab."])
+            "Every pasted player judged is on another tab."])
+        #expect(AdvisorText.nobodyToJudge == "Every pasted player is already yours or hidden, so there is nobody to judge.")
     }
 
     func secondEleven(rating: Double, second: Double?) -> CandidateSlot {
@@ -337,6 +338,11 @@ import Testing
         #expect(lines.count == plain.count)
         #expect(lines.first == plain[0] + " That place is open; he rates too far under your first choice to be listed on Second XI.")
         #expect(Array(lines.dropFirst()) == Array(plain.dropFirst()))
+        // With a second choice he beats, the place is not open, and the line does not say it is: he is on Others
+        // because he is under the cover share of the first choice.
+        let held = secondEleven(rating: 70, second: 60)
+        #expect(AdvisorText.todayLines(held, on: .others).first
+                == AdvisorText.todayLines(held)[0] + " He rates too far under your first choice to be listed on Second XI.")
         for level in [CandidateLevel.wouldCountAsCover, .belowCover] {
             let slot = candidateSlot(level: level, margin: -0.1)
             #expect(AdvisorText.todayLines(slot, on: .others) == AdvisorText.todayLines(slot), "\(level)")
