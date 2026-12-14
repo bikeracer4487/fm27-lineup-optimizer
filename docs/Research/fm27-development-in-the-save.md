@@ -237,6 +237,7 @@ The 70 players with a reading within 20 days of both 1 July 2030 and 30 June 203
 - **A share of his room by age explains three quarters** (R² 0.72 with each player predicted from the other 69; mean error 3.3). The shares: 34% of room at 17 and under, 26% at 18 to 23, 13% at 24 and over.
 - **It holds outside the season it was fitted on.** For the 73 players read on 1 July 2031 and 7 January 2032, the 2030/31 shares (taking 63% of a season's growth to fall from July to December, as it did in 2030/31) give R² 0.59 and a mean error of 3.0; the app's estimate gives 0.33 and 3.6.
 - **Professionalism adds to it.** Each point of Professionalism above 12 raised the share by about 2 points, 34% to 36% for the youngest (in the fit of all 70; R² 0.83). In the monthly fit for players of 23 and under each point added 0.08 ability a month (se 0.016). Ambition (0.00, se 0.01) and Determination (0.01, se 0.01) added nothing that can be seen.
+- **With the app's own Professionalism curve** (its rate at each level over the rate at 20, through 2.4 at 1, 8.2 at 10 and 17 at 20) in place of a slope fitted afresh, the shares at Professionalism 20 are 0.55 at 17 and under, 0.46 at 18 to 23 and 0.20 at 24 and over, and the fit is as good: R² 0.80 with each player predicted from the other 69 (mean error 2.9), and 0.65 on the first half of 2031/32 (mean error 2.8). Adding the app's Ambition and Determination factors makes it slightly worse (0.78). This is the form the app took on 14 December 2026 (`docs/superpowers/specs/2026-12-14-fm27-growth-by-room-design.md`).
 - **Where the app is furthest out:** the youngest with the most room (Simon Jenkins +36 where it expected +16, Dan Hobbs +29 against +9, Lucas Boatswain +28 against +11) and the players of 24 and 25 (+2.7 against +7.0).
 
 ## Every loan with three or more months counted
@@ -344,4 +345,4 @@ Months counted are in-season months wholly at the club. "Grew in them" is the ab
 
 ## What it suggests for the app
 
-The proposals are P43 to P49 in `docs/notes/proposed-changes-from-research.md`. Nothing is built or decided.
+The proposals are P43 to P49 in `docs/notes/proposed-changes-from-research.md`. P43, the growth estimate, was built on 14 December 2026; the rest are not decided.
