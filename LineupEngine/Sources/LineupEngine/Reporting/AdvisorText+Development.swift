@@ -57,11 +57,13 @@ extension AdvisorText {
         "A player on a youth contract can be loaned out only from \(fromAge); he can be sold or released."
     }
 
-    /// How his reach was worked out, as a reach figure is never shown without it: "Ability 55, potential 140. At 16 with
-    /// Professionalism 15 this tool expects about 13 points a season now, fewer later: could reach his potential."
-    /// "now, fewer later" is said only when his estimate's growth falls in a later season (`growthFallsLater`). An
-    /// Ambition or Determination that slows his growth is named after the Professionalism, and a Professionalism that
-    /// holds him back is said to, as the estimate's flags say. Figures are whole numbers. For a player with a score it
+    /// How his reach was worked out, as a reach figure is never shown without it: "Ability 53, potential 114. At 16 with
+    /// Professionalism 13 this tool expects about 21 points a season now, fewer later: could reach about 99."
+    /// "now, fewer later" is said only when his estimate's growth falls in a later season (`growthFallsLater`), which
+    /// it does in every season but his last, each taking its share of less room. Growth that rounds to nothing is "less
+    /// than 1 point a season". A reach that rounds to his potential under a ceiling at his potential is ": could reach
+    /// his potential." Ambition and Determination are not named: they do not move his growth. A Professionalism that
+    /// holds him back is said to, as the estimate's flag says. Figures are whole numbers. For a player with a score it
     /// goes on to where his ceiling comes from: "Players with his personality most often stop at 85% or 95% of their
     /// potential (85 or 95)." (left out when no cap has a chance), "This tool takes his ceiling as about 88 (its own
     /// estimate; the score is carried over from FM24).", and when no facilities are typed, "Training facilities are not
@@ -80,14 +82,16 @@ extension AdvisorText {
         // Past the last growth step there are no seasons ahead.
         guard estimate.bySeason.count > 1 else { return "\(figures) At \(estimate.age) this tool expects no more growth." }
         let named = "Professionalism \(estimate.professionalism)"
-        let rate = "about \(points(estimate.seasonGrowth)) a season"
-        let later = estimate.growthFallsLater ? " now, fewer later" : ""
+        // Under half a point rounds to none: said as less than one, and too small to say it falls.
+        let little = whole(estimate.seasonGrowth) < 1
+        let rate = little ? "less than 1 point a season" : "about \(points(estimate.seasonGrowth)) a season"
+        let later = estimate.growthFallsLater && !little ? " now, fewer later" : ""
         let expects = "\(figures) At \(estimate.age) with \(named) this tool expects \(rate)\(later)"
-        // Only a ceiling at his potential makes his potential the limit; below it, the figure of his reach is.
-        if Double(estimate.potential - estimate.current) < estimate.seasonGrowth, estimate.ceiling >= Double(estimate.potential) {
-            return "\(expects). His potential is the limit."
+        // His path nears his potential without landing on it. Only a ceiling at his potential makes his potential the
+        // figure; below it, the figure of his reach is.
+        if estimate.ceiling >= Double(estimate.potential), whole(estimate.reach) >= estimate.potential {
+            return "\(expects): could reach his potential."
         }
-        if estimate.reachesCeiling, estimate.reach >= Double(estimate.potential) { return "\(expects): could reach his potential." }
         let reach = "\(expects): could reach about \(whole(estimate.reach))."
         guard estimate.professionalismHoldsBack else { return reach }
         return "\(reach) At his Professionalism this tool expects \(rate); mentoring could change that."

@@ -345,10 +345,10 @@ import Testing
                                                   seasonGrowth: 13.3, reach: 140, reachesPotential: true))
                 == "Ability 55, potential 140. At 16 with Professionalism 15 this tool expects about 13 points a season "
                     + "now, fewer later: could reach his potential.")
-        // The second: Professionalism under 10, and Ambition 4 named after it.
+        // Professionalism under 10 is said to hold him back; a weak Ambition is not named (it does not move his growth).
         #expect(AdvisorText.reachWorking(estimate(age: 16, current: 40, potential: 130, professionalism: 3, ambition: 4,
                                                   seasonGrowth: 3.2, reach: 66.9, reachesPotential: false))
-                == "Ability 40, potential 130. At 16 with Professionalism 3 and Ambition 4 this tool expects about 3 points "
+                == "Ability 40, potential 130. At 16 with Professionalism 3 this tool expects about 3 points "
                     + "a season now, fewer later: could reach about 67. At his Professionalism this tool expects about 3 "
                     + "points a season; mentoring could change that.")
         // Short of his potential at Professionalism 10 or over.
@@ -356,11 +356,24 @@ import Testing
                                                   seasonGrowth: 6.4, reach: 95.6, reachesPotential: false))
                 == "Ability 70, potential 130. At 21 with Professionalism 12 this tool expects about 6 points a season: "
                     + "could reach about 96.")
-        // Less than a season's growth to his potential.
+        // His path nears his potential without landing on it: a reach that rounds to it is said as his potential.
         #expect(AdvisorText.reachWorking(estimate(age: 20, current: 130, potential: 135, professionalism: 15,
-                                                  seasonGrowth: 10.4, reach: 135, reachesPotential: true))
-                == "Ability 130, potential 135. At 20 with Professionalism 15 this tool expects about 10 points a season "
-                    + "now, fewer later. His potential is the limit.")
+                                                  seasonGrowth: 1.7, reach: 134.6, reachesPotential: false))
+                == "Ability 130, potential 135. At 20 with Professionalism 15 this tool expects about 2 points a season "
+                    + "now, fewer later: could reach his potential.")
+        // One that rounds below it is a figure.
+        #expect(AdvisorText.reachWorking(estimate(age: 20, current: 130, potential: 135, professionalism: 15,
+                                                  seasonGrowth: 1.7, reach: 134.4, reachesPotential: false))
+                == "Ability 130, potential 135. At 20 with Professionalism 15 this tool expects about 2 points a season "
+                    + "now, fewer later: could reach about 134.")
+        // Growth that rounds to nothing is said as less than a point, with no "fewer later".
+        #expect(AdvisorText.reachWorking(estimate(age: 20, current: 133, potential: 135, professionalism: 15,
+                                                  seasonGrowth: 0.4, reach: 134.2, reachesPotential: false))
+                == "Ability 133, potential 135. At 20 with Professionalism 15 this tool expects less than 1 point a season: "
+                    + "could reach about 134.")
+        #expect(AdvisorText.reachWorking(estimate(age: 20, current: 133, potential: 135, professionalism: 15,
+                                                  seasonGrowth: 0.5, reach: 134.2, reachesPotential: false))
+                .contains("expects about 1 point a season now, fewer later"))
         // Past the last growth step.
         #expect(AdvisorText.reachWorking(ReachEstimate(age: 27, current: 90, potential: 95, professionalism: 15,
                                                        ambition: 10, determination: 10, seasonGrowth: 0, bySeason: [90],
@@ -370,31 +383,27 @@ import Testing
                 == "Ability 90, potential 95. At 27 this tool expects no more growth.")
     }
 
-    @Test func theReachWorkingSaysFewerLaterOnlyWhenHisGrowthFalls() throws {
-        func working(age: Int) throws -> String {
-            let player = Player.fixture(age: age, attributes: [.professionalism: 12, .ambition: 10, .determination: 10],
-                                        currentAbility: 70, potentialAbility: 130)
+    @Test func theReachWorkingSaysFewerLaterWhileALaterSeasonStillGrows() throws {
+        func working(age: Int, ability: Int = 70, potential: Int = 130, professionalism: Int = 12) throws -> String {
+            let player = Player.fixture(age: age, attributes: [.professionalism: professionalism, .ambition: 10, .determination: 10],
+                                        currentAbility: ability, potentialAbility: potential)
             return AdvisorText.reachWorking(try Reach.estimate(for: player, parameters: .fm27WithoutCeiling))
         }
-        // At 20 the next season's step is lower (14, then 12 a season).
+        // Professionalism 12's factor is 9.96 / 17. At 20: 0.46 of it of his 60 of room, then a share of what is left.
         #expect(try working(age: 20).hasPrefix("Ability 70, potential 130. At 20 with Professionalism 12 this tool expects about "
-                + "8 points a season now, fewer later: could reach about 120."))
-        // From 21 every season's step is the same.
-        #expect(try working(age: 21).hasPrefix("Ability 70, potential 130. At 21 with Professionalism 12 this tool expects about "
-                + "7 points a season: could reach about 112."))
+                + "16 points a season now, fewer later: could reach about 118."))
         #expect(try working(age: 23).hasPrefix("Ability 70, potential 130. At 23 with Professionalism 12 this tool expects about "
-                + "7 points a season: could reach about 98."))
-        // The same before the other endings.
-        let atPotential = Player.fixture(age: 22, attributes: [.professionalism: 12, .ambition: 10, .determination: 10],
-                                         currentAbility: 70, potentialAbility: 74)
-        #expect(AdvisorText.reachWorking(try Reach.estimate(for: atPotential, parameters: .fm27WithoutCeiling))
-                .hasPrefix("Ability 70, potential 74. At 22 with Professionalism 12 this tool expects about 7 points a season. "
-                    + "His potential is the limit."))
-        let reaching = Player.fixture(age: 21, attributes: [.professionalism: 12, .ambition: 10, .determination: 10],
-                                      currentAbility: 70, potentialAbility: 100)
-        #expect(AdvisorText.reachWorking(try Reach.estimate(for: reaching, parameters: .fm27WithoutCeiling))
-                .hasPrefix("Ability 70, potential 100. At 21 with Professionalism 12 this tool expects about 7 points a season: "
-                    + "could reach his potential."))
+                + "16 points a season now, fewer later: could reach about 100."))
+        // At 26 there is no later season.
+        #expect(try working(age: 26).hasPrefix("Ability 70, potential 130. At 26 with Professionalism 12 this tool expects about "
+                + "7 points a season: could reach about 77."))
+        // Close to his potential he gains little, and still less each season.
+        #expect(try working(age: 22, potential: 74).hasPrefix("Ability 70, potential 74. At 22 with Professionalism 12 this tool "
+                + "expects about 1 point a season now, fewer later: could reach about 73."))
+        // A young player of the highest Professionalism all but closes his room.
+        #expect(try working(age: 16, ability: 100, potential: 110, professionalism: 20)
+                .hasPrefix("Ability 100, potential 110. At 16 with Professionalism 20 this tool expects about 6 points a season "
+                    + "now, fewer later: could reach his potential."))
     }
 
     /// A ceiling below his potential is not his potential: the sentence says "could reach about", never that his potential
@@ -407,32 +416,36 @@ import Testing
         let text = AdvisorText.reachWorking(estimate)
         #expect(text.contains("could reach about 97. "))
         #expect(!text.contains("potential is the limit") && !text.contains("reach his potential"))
-        // At a ceiling of his potential the sentences are as they were.
-        let top = try Reach.estimate(for: player, parameters: .fm27WithoutCeiling)
-        #expect(AdvisorText.reachWorking(top).contains("His potential is the limit."))
+        // The same reach under a ceiling at his potential is said as his potential.
+        let top = ReachEstimate(age: 18, current: 90, potential: 100, professionalism: 12, ambition: 12, determination: 12,
+                                seasonGrowth: estimate.seasonGrowth, bySeason: [90, 99.6], ceiling: 100, reachesCeiling: false,
+                                score: nil, likelyCaps: [], assumedFacilities: nil, stall: nil,
+                                professionalismHoldsBack: false, growthFallsLater: true)
+        #expect(AdvisorText.reachWorking(top).contains(": could reach his potential."))
+        let under = ReachEstimate(age: 18, current: 90, potential: 100, professionalism: 12, ambition: 12, determination: 12,
+                                  seasonGrowth: estimate.seasonGrowth, bySeason: [90, 99.6], ceiling: 99.6, reachesCeiling: true,
+                                  score: nil, likelyCaps: [], assumedFacilities: nil, stall: nil,
+                                  professionalismHoldsBack: false, growthFallsLater: true)
+        #expect(AdvisorText.reachWorking(under).contains(": could reach about 100."))
     }
 
-    @Test func theReachWorkingNamesAWeakAmbitionAndDetermination() {
+    @Test func theReachWorkingNamesNeitherAmbitionNorDetermination() {
         func working(ambition: Int, determination: Int) -> String {
             AdvisorText.reachWorking(estimate(age: 19, current: 80, potential: 150, professionalism: 15, ambition: ambition,
                                               determination: determination, seasonGrowth: 7.6, reach: 140,
                                               reachesPotential: false))
         }
-        #expect(working(ambition: 10, determination: 9)
-                == "Ability 80, potential 150. At 19 with Professionalism 15 and Determination 9 this tool expects about 8 "
-                    + "points a season now, fewer later: could reach about 140.")
-        #expect(working(ambition: 4, determination: 6)
-                == "Ability 80, potential 150. At 19 with Professionalism 15, Ambition 4 and Determination 6 this tool "
-                    + "expects about 8 points a season now, fewer later: could reach about 140.")
-        #expect(working(ambition: 10, determination: 10)
-                == "Ability 80, potential 150. At 19 with Professionalism 15 this tool expects about 8 points a season "
-                    + "now, fewer later: could reach about 140.")
+        let plain = "Ability 80, potential 150. At 19 with Professionalism 15 this tool expects about 8 points a season "
+            + "now, fewer later: could reach about 140."
+        #expect(working(ambition: 10, determination: 10) == plain)
+        #expect(working(ambition: 4, determination: 6) == plain)
+        #expect(working(ambition: 1, determination: 1) == plain)
     }
 
     @Test func theReachWorkingSaysOnePoint() {
         #expect(AdvisorText.reachWorking(estimate(age: 22, current: 60, potential: 120, professionalism: 1, ambition: 1,
                                                   determination: 1, seasonGrowth: 0.8, reach: 64.8, reachesPotential: false))
-                == "Ability 60, potential 120. At 22 with Professionalism 1, Ambition 1 and Determination 1 this tool "
+                == "Ability 60, potential 120. At 22 with Professionalism 1 this tool "
                     + "expects about 1 point a season: could reach about 65. At his Professionalism this "
                     + "tool expects about 1 point a season; mentoring could change that.")
     }
