@@ -820,6 +820,21 @@ import Testing
         #expect(r.sharpnessMinPlayers == 3 && r.sharpnessBelow == 0.70)
     }
 
+    /// FM27 Match Lab, Study 49 (14 December 2026) replayed the studies behind these on FM27 27.2 and found each holds;
+    /// injuries are about a fifth more frequent with the same shape by condition.
+    @Test func theRecheckOn272IsInTheSourcesOfWhatItRechecked() {
+        let listed = Dictionary(uniqueKeysWithValues: EngineParameters.fm27.all.map { ($0.name, $0) })
+        for name in ["conditionCost", "sharpnessCost", "kickOffSharpness", "conditionFloor", "injuryProneFloor",
+                     "jadedThreshold", "matchConditionCost", "staminaCostPerPoint", "positionConditionLoad"] {
+            #expect(listed[name]?.source.contains("Study 49") == true, "\(name)")
+            #expect(listed[name]?.evidence == .fm27Measured || name == "jadedThreshold" || name == "injuryProneFloor", "\(name)")
+        }
+        let floor = listed["conditionFloor"]?.source ?? ""
+        #expect(floor.contains("on 27.2") && floor.contains("11.0 at 95 to 100%") && floor.contains("30.0 at 65 to 69%"))
+        // A parameter the recheck did not reach does not claim it.
+        #expect(listed["conditionCostUntested"]?.source.contains("Study 49") == false)
+    }
+
     @Test func theGrowthParametersAreListedWithEvidenceAndSource() {
         let listed = Dictionary(uniqueKeysWithValues: EngineParameters.fm27.all.map { ($0.name, $0) })
         let expected: [(String, Evidence, String)] = [

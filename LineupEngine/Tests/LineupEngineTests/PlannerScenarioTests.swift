@@ -436,7 +436,7 @@ import Testing
     }
 
     @Test func atNinetyEightHeDoesNot() throws {
-        let young = successor([.finishing: 11, .composure: 12])
+        let young = successor([.finishing: 12, .composure: 12])
         let players = try PlannerFixture.squad(first: 14, second: 12) + [young]
         let share = try successorShare(young, in: players)
         try #require(abs(share - 98.0 / 104) < 0.005)

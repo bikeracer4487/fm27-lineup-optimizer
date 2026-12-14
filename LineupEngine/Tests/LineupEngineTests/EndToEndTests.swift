@@ -135,8 +135,9 @@ import Testing
         // With the out-of-possession rating carrying 0.6 of a slot's cost, a low rating beside a natural one read as
         // 10, and a related natural position doing the same (Study 48's later runs, 13 December 2026), the same
         // elevens total a little less: the sample 4-2-3-1's wide attackers are wide midfielders out of possession.
-        #expect(abs(strength[0] - 1094.231) < 0.001 && abs(strength[high] - 1097.404) < 0.001, "\(strength[0]) and \(strength[high])")
-        #expect(abs(strength[strength.count - 1] - 1096.798) < 0.001, "\(strength)")
+        // With Finishing a straight line from 8 to 20 (Study 50, 14 December 2026) the same elevens total a little more.
+        #expect(abs(strength[0] - 1094.386) < 0.001 && abs(strength[high] - 1097.559) < 0.001, "\(strength[0]) and \(strength[high])")
+        #expect(abs(strength[strength.count - 1] - 1096.953) < 0.001, "\(strength)")
         for (index, total) in strength.enumerated() where index > 0 && index < strength.count - 1 {
             #expect(strength[high] >= total, "\(ordered[index].id.raw) totals \(total), more than the high fixture's \(strength[high])")
         }
@@ -613,9 +614,9 @@ import Testing
             // score's share and the lab's cells (3 December 2026): until then AM_R, DM_R, D_CR and D_CR.
             "Kauan Bitencourt de Oliveira": [.others: .AM_L],
             "Brayden Daniel": [.others: .AM_R],
-            // At the right of the two defensive midfield slots since a slot that is attacking midfield centre in
-            // possession pays the striker's size (Study 48's last run, 13 December 2026), which moved who is cover there.
-            "Tyrae Njogu": [.others: .DM_R],
+            // At the left of the two defensive midfield slots again: he was at the right from Study 48's last run (13
+            // December 2026) until Finishing's curve became a straight line from 8 to 20 (Study 50, 14 December 2026).
+            "Tyrae Njogu": [.others: .DM_L],
             "Caleb Moir": [.others: .D_CL],
             "Aydin Ulas": [.others: .D_CL],
         ]

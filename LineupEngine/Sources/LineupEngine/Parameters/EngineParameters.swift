@@ -979,7 +979,8 @@ public struct EngineParameters: Sendable {
                 .fm27Measured,
                 source: "FM27 Match Lab, Study 31: one starter at each condition in about 45,000 replays over seven runs (three squad strengths, "
                     + "three tactics, the owner's squad); standard errors of the mean 0.05 to 0.17 attribute points; "
-                    + "docs/Research/fm27-condition-and-sharpness-per-player.md"),
+                    + "docs/Research/fm27-condition-and-sharpness-per-player.md"
+                    + "; FM27 Match Lab, Study 49 replayed it on FM27 27.2 (14 December 2026) and it holds (each cost within 0.10 attribute points)"),
             conditionCostUntested: Parameter(
                 [CostPoint(x: 0.00, points: 6.7)],
                 .derived,
@@ -992,7 +993,8 @@ public struct EngineParameters: Sendable {
                 source: "FM27 Match Lab, Study 31: one starter at each match sharpness, the same seven runs; standard errors of the mean "
                     + "0.08 to 0.13 attribute points (0.12 at 90%); docs/Research/fm27-condition-and-sharpness-per-player.md. "
                     + "Study 34 measured the costs again on the two clubs' own squads and agrees within about 0.25 attribute points "
-                    + "(docs/Research/fm27-jadedness-in-a-match.md)"),
+                    + "(docs/Research/fm27-jadedness-in-a-match.md)"
+                    + "; FM27 Match Lab, Study 49 replayed it on FM27 27.2 (14 December 2026) and it holds (each cost within 0.17 attribute points but the one at 35%, 2.05 against 2.37, one of the three differences at 2 SE that chance gives among the 60 looked at)"),
             sharpnessCostUntested: Parameter(
                 [CostPoint(x: 0.00, points: 2.8)],
                 .derived,
@@ -1003,38 +1005,44 @@ public struct EngineParameters: Sendable {
                 .fm27Measured,
                 source: "FM27 Match Lab, Study 34 Part 1: the sharpness of 453 players read after the engine's preparation, at every pair of "
                     + "six stored sharpness levels and eight jadedness levels; the drop is in points, not a share, and the rule misses a "
-                    + "reading by 0.78 sharpness points on average; docs/Research/fm27-jadedness-in-a-match.md"),
+                    + "reading by 0.78 sharpness points on average; docs/Research/fm27-jadedness-in-a-match.md"
+                    + "; FM27 Match Lab, Study 49 replayed it on FM27 27.2 (14 December 2026) and it holds (a line of 386, 0.999 points for each 20 of jadedness, the floor at 50%)"),
             conditionFloor: Parameter(
                 0.70, .fm27Measured,
                 source: "FM27 Match Lab, Study 39: injured starters in 1,000 a match by condition at kick-off, 8.7 at 95 to 100%, "
                     + "9.8 at 85 to 89%, 11.5 at 75 to 79% and 13.0 at 70 to 74%, then 23 at 65 to 69% and 52 at 60 to 64% (39,982 "
                     + "replays, 19,735 injuries; not checked against the game): the risk is nearly flat to 75% and doubles about "
                     + "every 5 points below 70%, and the rating already charges a tired player's worse play; the owner's "
-                    + "decision of 3 December 2026 (it was 0.85, the old app's rule); docs/Research/fm27-injuries-in-a-match.md"),
+                    + "decision of 3 December 2026 (it was 0.85, the old app's rule); docs/Research/fm27-injuries-in-a-match.md"
+                    + ". FM27 Match Lab, Study 49, on 27.2 (14 December 2026): injuries in a match are about a fifth more frequent with the same shape, 11.0 at 95 to 100%, 10.5 at 85 to 89%, 12.3 at 75 to 79% and 15.0 at 70 to 74%, then 30.0 at 65 to 69% and 62.9 at 60 to 64%, so the floor holds"),
             injuryProneFloor: Parameter(
                 InjuryProneFloorRule(fromInjuryProneness: 15, floor: 0.75), .derived,
                 source: "FM27 Match Lab, Study 39: Injury Proneness 11 to 15 is x1.38 and 16 to 20 x1.50 against 1 to 5, and it "
                     + "multiplies with low condition; at 70 to 74% that takes 13 injured in 1,000 to about 19, close to the next "
                     + "band down (23 at 65 to 69%), so one band of 5 points keeps the prone player's risk at the floor near "
                     + "everyone else's. The 0.75 and the line at 15 (the line Rest's limits use) are the design's of 3 December "
-                    + "2026, which the owner chose; docs/Research/fm27-injuries-in-a-match.md"),
+                    + "2026, which the owner chose; docs/Research/fm27-injuries-in-a-match.md"
+                    + "; FM27 Match Lab, Study 49 replayed it on FM27 27.2 (14 December 2026) and it holds (one point of Injury Proneness x1.047 in 75 to 100% condition, 16 to 20 against 1 to 5 x1.55)"),
             jadedThreshold: Parameter(
                 400, .fm27Observation,
                 source: "\(fitnessSource); FM Lens labels players \"Jaded\" above 400; FM27 Match Lab, Study 32, found no cost in a match up to 400; "
                     + "Study 34 found that the drop in sharpness at kick-off starts at about 383 (the kickOffSharpness rule); "
                     + "Study 39 found injury risk in a match x1.03 at 400 to 599 and x1.12 at 800 to 1,000, so the line rests on "
                     + "the cost in the match and on recovery, not on injury; kept as a hard rule at the owner's word of "
-                    + "3 December 2026 (docs/Research/fm27-injuries-in-a-match.md)"),
+                    + "3 December 2026 (docs/Research/fm27-injuries-in-a-match.md)"
+                    + "; FM27 Match Lab, Study 49 replayed it on FM27 27.2 (14 December 2026) and it holds (no drop at kick-off at 300, 0.5 to 1.2 points at 400, and no cost in play at 400 or 500)"),
             matchConditionCost: Parameter(
                 0.237, .fm27Measured,
                 source: "FM27 Match Lab, Study 36: the average outfield starter loses 29.7 points of condition over a whole match in the "
                     + "engine and the game stores 6 points more afterwards, so the stored loss is 23.7 (8,983 replays, checked against one "
-                    + "match played in the game); a number of points, not a share of the condition at kick-off"),
+                    + "match played in the game); a number of points, not a share of the condition at kick-off"
+                    + "; FM27 Match Lab, Study 49 replayed it on FM27 27.2 (14 December 2026) and it holds (the engine's loss 30.1 points against 29.7; the 6 points the game adds after the match were not read again)"),
             staminaCostPerPoint: Parameter(
                 0.025, .fm27Measured,
                 source: "FM27 Match Lab, Study 36: each level of Stamina moves the loss by 0.60 points, 2.5% of the stored loss. "
                     + "The owner's save found no Stamina effect in a whole match (-0.18 points a level, SE 0.23, 50 rows), too "
-                    + "few rows to change it (docs/Research/fm27-training-and-recovery-in-the-save.md)"),
+                    + "few rows to change it (docs/Research/fm27-training-and-recovery-in-the-save.md)"
+                    + "; FM27 Match Lab, Study 49 replayed it on FM27 27.2 (14 December 2026) and it holds (0.62 points a level against 0.61)"),
             positionConditionLoad: Parameter(
                 Dictionary(uniqueKeysWithValues: Position.allCases.map { position in
                     switch position {
@@ -1050,7 +1058,8 @@ public struct EngineParameters: Sendable {
                     + "striker 0.90, full backs, wing backs and the defensive midfielder 1.00 to 1.11, the rest 0.96 to 1.10; wide "
                     + "midfielders are taken as the rest, the saved tactics having none. In the owner's save goalkeepers lost 10.0 "
                     + "points a whole match against the 4.9 this gives (5 rows, one man), too few to change it "
-                    + "(docs/Research/fm27-training-and-recovery-in-the-save.md)"),
+                    + "(docs/Research/fm27-training-and-recovery-in-the-save.md)"
+                    + "; FM27 Match Lab, Study 49 replayed it on FM27 27.2 (14 December 2026) and it holds (centre back 0.94 to 0.95, striker 0.90 to 0.91, each of the others within 0.5 points of 27.1.1)"),
             conditionRecoveryPerDay: Parameter(
                 [CurvePoint(x: 0.70, factor: 0.0992), CurvePoint(x: 0.80, factor: 0.06504),
                  CurvePoint(x: 0.90, factor: 0.022), CurvePoint(x: 1.00, factor: 0)],
@@ -1549,9 +1558,10 @@ public struct EngineParameters: Sendable {
             resultsWorthRules: Parameter(
                 ResultsWorthRules(pointsPerLevel: [
             // FM27 Match Lab, Study 40, at the app's positions.
-            .striker: [.pace: 0.28, .jumpingReach: 0.24, .acceleration: 0.20, .stamina: 0.14, .anticipation: 0.11, .balance: 0.10, .concentration: 0.10, .finishing: 0.22],
-            .attackingMidLeft: [.pace: 0.27, .stamina: 0.20, .acceleration: 0.20, .dribbling: 0.11, .jumpingReach: 0.08, .finishing: 0.22],
-            .attackingMidRight: [.pace: 0.27, .stamina: 0.20, .acceleration: 0.20, .dribbling: 0.11, .jumpingReach: 0.08, .finishing: 0.22],
+            // Finishing, Strength and Composure in these three rows are Study 50's, in real points.
+            .striker: [.pace: 0.28, .jumpingReach: 0.24, .acceleration: 0.20, .stamina: 0.14, .anticipation: 0.11, .balance: 0.10, .concentration: 0.10, .finishing: 0.13, .strength: 0.12, .composure: 0.12],
+            .attackingMidLeft: [.pace: 0.27, .stamina: 0.20, .acceleration: 0.20, .dribbling: 0.11, .jumpingReach: 0.08, .finishing: 0.07, .strength: 0.08],
+            .attackingMidRight: [.pace: 0.27, .stamina: 0.20, .acceleration: 0.20, .dribbling: 0.11, .jumpingReach: 0.08, .finishing: 0.07, .strength: 0.08],
             .defenderLeft: [.pace: 0.24, .acceleration: 0.17, .stamina: 0.16, .jumpingReach: 0.15, .balance: 0.10, .anticipation: 0.08, .dribbling: 0.07, .composure: 0.06],
             .defenderRight: [.pace: 0.24, .acceleration: 0.17, .stamina: 0.16, .jumpingReach: 0.15, .balance: 0.10, .anticipation: 0.08, .dribbling: 0.07, .composure: 0.06],
             .defenderCentral: [.jumpingReach: 0.24, .acceleration: 0.20, .pace: 0.13, .balance: 0.09],
@@ -1568,7 +1578,15 @@ public struct EngineParameters: Sendable {
                     + "positions with the rating's phase weights (tools/lab_scoring/worth40.py): the striker, the centre back, "
                     + "D (L), D (R), AM (L), AM (R), and one row for DM and M (C); a cell from 3 standard errors above 0, "
                     + "Finishing in real points, the rest in expected points a 38-match season; "
-                    + "docs/Research/fm27-attribute-values-in-the-saved-tactic.md. For the central attacking midfielder, the "
+                    + "docs/Research/fm27-attribute-values-in-the-saved-tactic.md. FM27 Match Lab, Study 50 (82,160 replays "
+                    + "of the same 19 saved matches on 27.2, one attribute set to one level for one group in paired arms; the "
+                    + "Lab's docs/app-findings/2026-12-14-finishing-by-level.md) measured Finishing again, in real points through "
+                    + "goals: 0.13 a level for a striker (it was 0.22 from Study 40's 0.23, SE 0.06) and 0.07 for a wide "
+                    + "attacking midfielder (it was 0.22), and added Strength, 0.12 for a striker and 0.08 for a wide attacking "
+                    + "midfielder, and a striker's Composure, 0.12; Strength and Composure are the Lab's 'likely', firm in goals "
+                    + "and sized by what a goal was worth to a strong favourite (the owner's choice of 14 December 2026); Study 51 "
+                    + "(59,940 replays of 73 saved matches, real forwards' attributes drawn into the forward slots) found "
+                    + "Finishing among real forwards in goals beyond xG too, +0.21 a season a level at striker (SE 0.065). For the central attacking midfielder, the "
                     + "wing backs and the goalkeeper, where the lab had too few players or none: "
                     + "Purity's real-points table for the effects confirmed in his goals table "
                     + "(docs/Research/fm27-attribute-value-by-position.md, section 2) and his goalkeeper campaign "

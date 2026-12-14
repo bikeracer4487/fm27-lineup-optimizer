@@ -163,7 +163,7 @@ import LineupEngine
         let oConnor = try #require(sheet.notRecommended.first { $0.name == ContractsSample.notRecommendedName })
         #expect(oConnor.standingLine == "First choice at central attacking midfield.")
         #expect(oConnor.reasonLines == [
-            "He is 34. This tool expects him to lose about 15 points of ability over the next two seasons, from 71 to about 56 (its own estimate: no test measures decline): that would rate 6.2% under the average of your first eleven, at central attacking midfield. Rates 3.5% above it today.",
+            "He is 34. This tool expects him to lose about 15 points of ability over the next two seasons, from 71 to about 56 (its own estimate: no test measures decline): that would rate 6.1% under the average of your first eleven, at central attacking midfield. Rates 3.6% above it today.",
         ])
         #expect(oConnor.replaceFirstText == "He is first choice at central attacking midfield: sign a replacement before he goes.")
         let khaleel = try #require(sheet.notRecommended.first { $0.name == "Rafiq Khaleel" })
@@ -227,7 +227,7 @@ import LineupEngine
         #expect(marked.wantedLine == AdvisorText.listedAtYourChoice)
         #expect(marked.reasonLines == ["You have marked him to sell."])
         #expect(marked.replaceFirstText == nil)
-        #expect(marked.worthLine == "Ability 83, could reach about 91 (this tool's estimate): that would rate level with the average of your first eleven, at left back.")
+        #expect(marked.worthLine == "Ability 83, could reach about 91 (this tool's estimate): that would rate 0.1% under the average of your first eleven, at left back.")
     }
 
     /// Where a player out on loan is says the engine's standing line alone, with where he would stand.
@@ -520,7 +520,7 @@ import LineupEngine
         #expect(row.standingLine == "Second choice at right back.")
         #expect(row.detailsText == "Age 25 · D/WB R · CA 76 · PA 93 · no contract")
         #expect(row.timingLine == "He has no contract and can leave at any time.")
-        #expect(row.worthLine == "Rates 1.6% under the average of your first eleven, at right back.")
+        #expect(row.worthLine == "Rates 1.7% under the average of your first eleven, at right back.")
     }
 
     /// The names the sample's own check holds it to.

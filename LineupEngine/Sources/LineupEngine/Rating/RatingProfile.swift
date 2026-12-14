@@ -318,7 +318,8 @@ public struct RatingProfile: Sendable {
             outfieldRole: (file.roleShare, .fm27Measured,
                            "the app's scoring of FM27 Match Lab's Studies 38 and 40 (tools/lab_scoring): the role score's best share "
                                + "is 0.08 (SE 0.035) and 0.04 (SE 0.025), about 0.05 together, and the position score has the rest; "
-                               + "docs/Research/fm27-attribute-values-in-the-saved-tactic.md"))
+                               + "docs/Research/fm27-attribute-values-in-the-saved-tactic.md; FM27 Match Lab, Study 49 found it as "
+                               + "small on FM27 27.2 (0.02 to 0.06 by three fits)"))
         let harvest = "harvestgreen22's four-tactic test (27.1.x, about 1.05 million matches), \(fourTacticResearch)"
         let tables: [(name: String, evidence: Evidence, source: String)] = [
             ("outfieldBaseWeights", .fm27Measured, "\(harvest), section 2: the mean change in win-rate points from level 1 to 20"),
@@ -327,7 +328,11 @@ public struct RatingProfile: Sendable {
                 + "with its own curve from the same bands"),
             ("curveSlopes", .fm27Measured,
              "\(harvest), section 2: win-rate points a level in each band of 1-4, 4-8, 8-12, 12-16 and 16-20, "
-                + "a negative mean written as 0"),
+                + "a negative mean written as 0. Finishing from 8 to 20 is FM27 Match Lab, Study 50's (82,160 replays on "
+                + "27.2, the Lab's docs/app-findings/2026-12-14-finishing-by-level.md): goals a level were the same across "
+                + "the three bands for strikers and wide attacking midfielders, and the test's shape (0.42, 0.17 and 0.88) "
+                + "was rejected for strikers (p 0.008), so each band takes 0.49, the same total; under 8 was not measured "
+                + "and stays (the owner's choice of 14 December 2026)"),
             ("measuredEmphasis", .fm27Measured,
              "Purity's outfield campaign, \(positionResearch) section 2: seven attributes' value at six positions, "
                 + "counted only where a cell differs from the team's value times the position's level by more than the "
@@ -337,7 +342,11 @@ public struct RatingProfile: Sendable {
                 + "standard errors from the profile's former multiplier, set where the lab's ratio and the app's own fit agree "
                 + "(tools/lab_scoring/cells40.py), in place of Purity's or FM26's multiplier for that cell; "
                 + "docs/Research/fm27-attribute-values-in-the-saved-tactic.md. FM27 Match Lab, Study 44, in play: the cells are "
-                + "worth +0.004 expected points a game (SE 0.003), weak, all of it when players are tired"),
+                + "worth +0.004 expected points a game (SE 0.003), weak, all of it when players are tired. FM27 Match Lab, "
+                + "Study 49, on 27.2 (14 December 2026): the centre back's Stamina and the defensive midfielder's cells hold; "
+                + "the wide attacking midfielders' Stamina, 1.5, was not confirmed on 27.2 (0.93 of the team's value against "
+                + "1.37 on 27.1.1, SE 0.30, one of the differences chance gives among the 60 looked at) and is kept (the "
+                + "owner's choice of 14 December 2026)"),
             ("measuredEmphasisShare", .derived,
              "design docs/superpowers/specs/2026-11-30-fm27-forum-research-changes-design.md, Part 1: the emphasis is measured, "
                 + "so it is applied in full (a share of \(measured.share)); with the cap, it keeps a measured multiplier from 0 "

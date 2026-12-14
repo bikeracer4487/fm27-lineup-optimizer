@@ -32,20 +32,23 @@ import Testing
     }
 
     @Test func aLowerLevelCountsAgainstHim() throws {
-        // 2 × 0.28 for Pace less 3 × 0.22 for Finishing.
-        expectPoints(try figure([.pace: 12, .finishing: 7], ip: .striker, oop: .striker), -0.10)
+        // 2 × 0.28 for Pace less 3 × 0.13 for Finishing.
+        expectPoints(try figure([.pace: 12, .finishing: 7], ip: .striker, oop: .striker), 0.17)
     }
 
     /// The table, cell for cell: the lab's rows fitted at the app's positions, and Purity's kept where the lab had no player.
     @Test func theTableIsTheLabsWhereItMeasuredAndPuritysElsewhere() {
         let table = parameters.resultsWorthRules.value.pointsPerLevel
-        let wide: [Attribute: Double] = [.pace: 0.27, .stamina: 0.20, .acceleration: 0.20, .dribbling: 0.11, .jumpingReach: 0.08, .finishing: 0.22]
+        // Finishing, Strength and Composure at the striker and the wide attacking midfielders are Study 50's (14 December
+        // 2026): Finishing was 0.22 for both from Study 40, and Strength and Composure had no cell.
+        let wide: [Attribute: Double] = [.pace: 0.27, .stamina: 0.20, .acceleration: 0.20, .dribbling: 0.11, .jumpingReach: 0.08,
+                                         .finishing: 0.07, .strength: 0.08]
         let fullBack: [Attribute: Double] = [.pace: 0.24, .acceleration: 0.17, .stamina: 0.16, .jumpingReach: 0.15, .balance: 0.10,
                                              .anticipation: 0.08, .dribbling: 0.07, .composure: 0.06]
         let midfield: [Attribute: Double] = [.pace: 0.22, .acceleration: 0.19, .stamina: 0.14, .anticipation: 0.10]
         let wingBack: [Attribute: Double] = [.acceleration: 0.24, .pace: 0.29, .jumpingReach: 0.09, .stamina: 0.19, .anticipation: 0.12, .strength: 0.11]
         #expect(table[.striker] == [.pace: 0.28, .jumpingReach: 0.24, .acceleration: 0.20, .stamina: 0.14, .anticipation: 0.11,
-                                    .balance: 0.10, .concentration: 0.10, .finishing: 0.22])
+                                    .balance: 0.10, .concentration: 0.10, .finishing: 0.13, .strength: 0.12, .composure: 0.12])
         #expect(table[.attackingMidLeft] == wide && table[.attackingMidRight] == wide)
         #expect(table[.defenderLeft] == fullBack && table[.defenderRight] == fullBack)
         #expect(table[.defenderCentral] == [.jumpingReach: 0.24, .acceleration: 0.20, .pace: 0.13, .balance: 0.09])
@@ -145,6 +148,8 @@ import Testing
         let entry = parameters.all.first { $0.name == "resultsWorthRules" }
         #expect(entry?.evidence == .fm27Measured)
         #expect(entry?.source.contains("FM27 Match Lab, Study 40") == true)
+        #expect(entry?.source.contains("FM27 Match Lab, Study 50") == true)
+        #expect(entry?.source.contains("Study 51") == true)
         #expect(entry?.source.contains("tools/lab_scoring/worth40.py") == true)
         #expect(entry?.source.contains("docs/Research/fm27-attribute-values-in-the-saved-tactic.md") == true)
         #expect(entry?.source.contains("Purity") == true)

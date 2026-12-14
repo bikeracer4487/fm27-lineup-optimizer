@@ -797,6 +797,35 @@ import Testing
         return (weight / (try #require(profile.weakerFootWeights[position]))) / ((try #require(base[attribute.rawValue])) / foot)
     }
 
+    /// FM27 Match Lab, Study 50 (14 December 2026): a level of Finishing adds the same from 8 to 20, where the forum's
+    /// bands had 0.42, 0.17 and 0.88 a level. The total over 8 to 20 is kept (0.49 a level), and the bands under 8,
+    /// which the Lab did not measure, stay.
+    @Test func finishingIsAStraightLineFromEightToTwenty() throws {
+        func at(_ attribute: Attribute, _ x: Double) throws -> Double {
+            let curve = try #require(four.curves[attribute])
+            return try #require(curve.first { $0.x == x }).factor
+        }
+        let steps = [try at(.finishing, 12) - at(.finishing, 8), try at(.finishing, 16) - at(.finishing, 12),
+                     try at(.finishing, 20) - at(.finishing, 16)]
+        #expect(abs(steps[0] - steps[1]) < 1e-9 && abs(steps[1] - steps[2]) < 1e-9)
+        // 0.70 a level from 4 to 8 and 0.03 from 1 to 4, against 0.49 above.
+        #expect(abs((try at(.finishing, 8) - at(.finishing, 4)) / steps[0] - 0.70 / 0.49) < 1e-9)
+        #expect(abs((try at(.finishing, 4) - at(.finishing, 1)) / steps[0] - 0.03 * 3 / (0.49 * 4)) < 1e-9)
+        // Another attribute keeps the forum's bends: Strength is 1.26, 0.53 and 0.18 a level over the same bands.
+        let strength = [try at(.strength, 12) - at(.strength, 8), try at(.strength, 16) - at(.strength, 12)]
+        #expect(abs(strength[0] / strength[1] - 1.26 / 0.53) < 1e-9)
+        let source = four.evidence.first { $0.name == "curveSlopes" }?.source ?? ""
+        #expect(source.contains("FM27 Match Lab, Study 50") && source.contains("Finishing"))
+    }
+
+    /// FM27 Match Lab, Study 49 (14 December 2026) replayed the studies behind these on FM27 27.2: the role share and the
+    /// cells hold, and the wide attackers' Stamina was not confirmed (0.93 of the team's value against 1.37).
+    @Test func theSourcesSayWhatTheRecheckOn272Found() {
+        let cells = four.evidence.first { $0.name == "labEmphasis" }?.source ?? ""
+        #expect(cells.contains("Study 49") && cells.contains("not confirmed on 27.2"))
+        #expect(four.roleShare.source.contains("Study 49"))
+    }
+
     private func withoutLabCells() throws -> RatingProfile { try loadFour { $0["labEmphasis"] = [String: Any]() } }
 
     @Test func theLabsCellsReplaceTheMultiplier() throws {
