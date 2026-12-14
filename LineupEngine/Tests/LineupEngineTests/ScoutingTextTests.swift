@@ -313,6 +313,20 @@ import Testing
         #expect(AdvisorText.reachFigure(candidate(candidateSlot())) == "ability 100")
     }
 
+    /// In the list of everyone a player on Others reads as he does on Others: a second-eleven place says why he is not
+    /// on Second XI, so a row the switch hides never reads as a second-eleven player. Anyone else reads plainly.
+    @Test func inTheListOfEveryoneAPlayerOnOthersReadsAsOnOthers() {
+        let open = secondEleven(rating: 50, second: nil)
+        let outsider = Candidate(player: .fixture(name: "Out"), slots: [open], listedAt: [.others: .D_L], outlook: nil,
+                                 isAgeNamed: false, cautions: [], basis: .derived)
+        #expect(AdvisorText.todayLines(open, of: outsider) == AdvisorText.todayLines(open, on: .others))
+        #expect(AdvisorText.todayLines(open, of: outsider).first?.hasSuffix(AdvisorText.notOnSecondEleven(open)) == true)
+        let real = secondEleven(rating: 104, second: 100)
+        let second = Candidate(player: .fixture(name: "In"), slots: [real], listedAt: [.secondEleven: .D_L], outlook: nil,
+                               isAgeNamed: false, cautions: [], basis: .derived)
+        #expect(AdvisorText.todayLines(real, of: second) == AdvisorText.todayLines(real))
+    }
+
     @Test func theSwitchSaysHowManyItHides() {
         #expect(AdvisorText.outsidersHidden(1) == "1 player who would make neither eleven, now or later, is hidden.")
         #expect(AdvisorText.outsidersHidden(12) == "12 players who would make neither eleven, now or later, are hidden.")

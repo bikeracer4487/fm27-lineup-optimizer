@@ -378,8 +378,8 @@ public enum ScoutingPresentation {
             case .leaguePoints: figure = AdvisorText.leaguePointsFigure(listed.candidate.bestLeaguePoints?.points)
             case .reach: figure = AdvisorText.reachFigure(listed.candidate)
             }
-            return row(listed, todayLines: listed.slot.map { AdvisorText.todayLines($0) }, figure: figure, money: money,
-                       wages: wages)
+            return row(listed, todayLines: listed.slot.map { AdvisorText.todayLines($0, of: listed.candidate) },
+                       figure: figure, money: money, wages: wages)
         }
         let hidden = report.hidden.map {
             ScoutingHiddenRow(id: $0.id, name: $0.name, detailsText: details(of: $0, money: money))

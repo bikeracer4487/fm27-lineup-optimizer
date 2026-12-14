@@ -75,7 +75,7 @@ public struct CandidateSlot: Equatable, Sendable {
     /// line. nil otherwise.
     public let laterAgainstWeakLine: WeakLineReach?
     /// What he would add over the first choice in league points a season, today; nil when the slot has no first choice.
-    /// It sorts nothing and changes no level.
+    /// It changes no level and no list; the list of everyone can be ordered by it (`CandidatesReport.everyone`).
     public let results: ResultsComparison?
 
     /// His reach rating at the slot over what the first choice there is compared at, minus 1; nil without a reach or a

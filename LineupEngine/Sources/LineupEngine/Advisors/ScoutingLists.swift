@@ -246,12 +246,16 @@ extension Candidate {
         }
     }
 
-    /// The league points a season he would add over the first choice at the slot where that figure is greatest (a cost
-    /// is a figure too), and that slot; the earlier slot on a tie. nil when no slot of his has a measured figure: a
-    /// slot with no first choice has none, nor a position the FM27 test had no player at.
+    /// The league points a season he would add over the first choice, and the slot the figure is at: the greatest
+    /// figure (a cost is a figure too; the earlier slot on a tie) among the slots where he stands as well today as at
+    /// the slot he is listed under on the first list he is on. The figure takes both players as at home at the slot, so
+    /// at a slot where he would be below cover it says nothing of what he would add; a starter is placed by a figure
+    /// at a slot he would start at. nil when none of those slots has a measured figure: a slot with no first choice
+    /// has none, nor a position the FM27 test had no player at.
     public var bestLeaguePoints: (slot: CandidateSlot, points: Double)? {
+        guard let standing = firstListedSlot?.level else { return nil }
         var best: (slot: CandidateSlot, points: Double)?
-        for slot in slots {
+        for slot in slots where slot.level == standing {
             guard case .points(let points)? = slot.results?.figure else { continue }
             if best.map({ points > $0.points }) ?? true { best = (slot, points) }
         }
@@ -275,10 +279,10 @@ extension CandidatesReport {
     ///
     /// | Order | By | Shown at |
     /// |---|---|---|
-    /// | League points | his greatest measured figure; those with none after, by rating at the slot shown | that figure's slot; with none, as for Reach |
+    /// | League points | his figure (`Candidate.bestLeaguePoints`); those with none after, by rating at the slot shown | that figure's slot; with none, as for Reach |
     /// | Reach | his reach, or his current ability with none; then his current ability | the slot of the first list he is on |
     ///
-    /// The rating at the slot shown, then the key, break a tie; a player with no slot is last among equals. Every
+    /// The key breaks a tie. In the league-points order a player with no slot is last among those with no figure. Every
     /// comparison is exact, so the order is a strict one.
     public func everyone(orderedBy order: CandidateOrder, hidingOutsiders: Bool) -> [ListedCandidate] {
         let shown = candidates.filter { !hidingOutsiders || $0.makesAnEleven }
@@ -293,7 +297,7 @@ extension CandidatesReport {
                         [best == nil ? 0 : 1, best?.points ?? 0, slot?.rating ?? -.infinity])
             case .reach:
                 return (ListedCandidate(candidate: candidate, slot: fallback),
-                        [candidate.reachAbility, Double(candidate.player.currentAbility), fallback?.rating ?? -.infinity])
+                        [candidate.reachAbility, Double(candidate.player.currentAbility)])
             }
         }
         return listed.sorted { a, b in

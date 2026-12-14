@@ -47,7 +47,7 @@ import LineupEngine
             if let best {
                 // Shown at the slot of his greatest figure, whose sentence is among his lines for today.
                 #expect(listed.slot?.slot == best.slot.slot)
-                #expect(row.todayLines == AdvisorText.todayLines(best.slot))
+                #expect(row.todayLines == AdvisorText.todayLines(best.slot, of: listed.candidate))
                 #expect(row.todayLines.contains(AdvisorText.resultsLine(try #require(best.slot.results))))
                 #expect(!row.otherSlots.contains { $0.slot == best.slot.slot })
                 measured += 1
@@ -93,6 +93,25 @@ import LineupEngine
             // What is read, left out and hidden by the owner is the same either way.
             #expect(kept.readLine == everyone.readLine && kept.leftOutLine == everyone.leftOutLine && kept.hidden == everyone.hidden)
         }
+    }
+
+    @Test func aRowTheSwitchHidesNeverReadsAsASecondElevenPlayer() throws {
+        let model = try SampleData.modelWithCandidates(repositoryRoot: Captures.repositoryRoot)
+        defer { try? FileManager.default.removeItem(at: model.store.directory) }
+        let report = try ScoutingSetup.report(model)
+        let sheet = try #require(model.allCandidatesSheet(report, order: .leaguePoints, hidingOutsiders: false))
+        var seen = 0
+        for listed in report.everyone(orderedBy: .leaguePoints, hidingOutsiders: false) where !listed.candidate.makesAnEleven {
+            let row = try #require(sheet.rows.first { $0.id == listed.id })
+            let slot = try #require(listed.slot)
+            #expect(row.todayLines == AdvisorText.todayLines(slot, of: listed.candidate))
+            if slot.level == .wouldMakeSecond {
+                // His first line, all a closed row shows, says why he is not on Second XI.
+                #expect(row.todayLines.first?.hasSuffix(AdvisorText.notOnSecondEleven(slot)) == true, "\(row.name)")
+                seen += 1
+            }
+        }
+        #expect(seen > 0, "the sample has a player who holds an open second-eleven place under the cover share")
     }
 
     @Test func withEveryoneHiddenByTheSwitchTheTabSaysSo() throws {

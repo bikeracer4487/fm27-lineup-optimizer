@@ -277,6 +277,13 @@ extension AdvisorText {
         return lines
     }
 
+    /// His lines for today at a slot in the list of everyone: as on Others for a player who is on Others, so that a
+    /// second-eleven place he holds under the cover share says why he is not on Second XI, and a row the list's switch
+    /// would hide never reads as a second-eleven player; `todayLines` for anyone else.
+    public static func todayLines(_ slot: CandidateSlot, of candidate: Candidate) -> [String] {
+        candidate.isOn(.others) ? todayLines(slot, on: .others) : todayLines(slot)
+    }
+
     /// For the slot he is listed under: his reach and where it leaves him there, or that he is judged as he is. Empty
     /// when he can play no slot. Every sentence about his reach names the slot.
     public static func laterLines(_ candidate: Candidate, at slot: CandidateSlot?) -> [String] {

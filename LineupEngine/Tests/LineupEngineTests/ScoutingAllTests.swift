@@ -21,10 +21,19 @@ import Testing
                              laterAgainstWeakLine: nil, results: results)
     }
 
-    func candidate(_ name: String, _ slots: [CandidateSlot], ability: Int = 100) -> Candidate {
-        let listed = slots.first.map { [CandidateList.others: $0.slot] } ?? [:]
+    /// Listed on Others under his first slot unless `listedAt` says where; `reach` gives him an estimate that ends there.
+    func candidate(_ name: String, _ slots: [CandidateSlot], ability: Int = 100, listedAt: [CandidateList: SlotID]? = nil,
+                   reach: Double? = nil) -> Candidate {
+        let listed = listedAt ?? slots.first.map { [CandidateList.others: $0.slot] } ?? [:]
+        let outlook = reach.map { reach in
+            Outlook(player: PlayerID(key: name), estimate: ReachEstimate(
+                age: 19, current: ability, potential: 150, professionalism: 15, ambition: 10, determination: 10,
+                seasonGrowth: 8, bySeason: [Double(ability), reach], ceiling: 150, reachesCeiling: false, score: nil,
+                likelyCaps: [], assumedFacilities: nil, stall: nil, ambitionSlows: false, determinationSlows: false,
+                professionalismHoldsBack: false, growthFallsLater: true), slots: [], best: nil, level: nil, average: nil)
+        }
         return Candidate(player: .fixture(name: name, currentAbility: ability, club: "Wrexham"), slots: slots, listedAt: listed,
-                         outlook: nil, isAgeNamed: false, cautions: [], basis: .derived)
+                         outlook: outlook, isAgeNamed: false, cautions: [], basis: .derived)
     }
 
     func report(_ candidates: [Candidate]) -> CandidatesReport {
@@ -49,6 +58,41 @@ import Testing
         // A cost is a figure too: the smaller cost is the greater.
         let costs = candidate("costs", [slot(.D_L, figure: .points(-2)), slot(.D_R, figure: .points(-0.5))])
         #expect(costs.bestLeaguePoints?.slot.slot == .D_R && costs.bestLeaguePoints?.points == -0.5)
+    }
+
+    /// The figure takes both players as at home at the slot, so it is read only where he stands as well today as at the
+    /// slot he is listed under: a starter at left back is not placed by a larger figure at a slot he would be below
+    /// cover at.
+    @Test func theFigureIsReadOnlyWhereHeStandsAsWellAsAtTheSlotHeIsListedUnder() {
+        let starter = candidate("starter", [slot(.D_L, level: .wouldStart, figure: .points(0.5)),
+                                            slot(.D_R, level: .belowCover, figure: .points(2.4))],
+                                listedAt: [.firstEleven: .D_L])
+        #expect(starter.bestLeaguePoints?.slot.slot == .D_L && starter.bestLeaguePoints?.points == 0.5)
+        // Two slots he would start at: the greater figure, as before.
+        let two = candidate("two", [slot(.D_L, level: .wouldStart, figure: .points(0.5)),
+                                    slot(.D_R, level: .wouldStart, figure: .points(2.4))], listedAt: [.firstEleven: .D_L])
+        #expect(two.bestLeaguePoints?.slot.slot == .D_R)
+        // No measured figure where he would start, and one where he would not: he has no figure, and is shown at the
+        // slot he is listed under.
+        let unmeasured = candidate("unmeasured", [slot(.D_L, level: .wouldStart, figure: .notMeasured),
+                                                  slot(.D_R, level: .belowCover, figure: .points(2.4))],
+                                   listedAt: [.firstEleven: .D_L])
+        #expect(unmeasured.bestLeaguePoints == nil)
+        let listed = report([unmeasured, starter]).everyone(orderedBy: .leaguePoints, hidingOutsiders: false)
+        #expect(listed.map(\.candidate.player.name) == ["starter", "unmeasured"])
+        #expect(listed.map { $0.slot?.slot } == [.D_L, .D_L])
+    }
+
+    @Test func heIsShownAtTheSlotOfTheFirstListHeIsOn() {
+        // Listed under his second slot, not his first; and, on two lists, under the earlier list's slot.
+        let later = candidate("later", [slot(.D_L, figure: nil), slot(.D_R, figure: nil)], listedAt: [.others: .D_R])
+        let both = candidate("both", [slot(.D_L, figure: nil), slot(.D_R, figure: nil)],
+                             listedAt: [.futureStarter: .D_L, .secondEleven: .D_R])
+        for order in CandidateOrder.allCases {
+            let listed = report([later, both]).everyone(orderedBy: order, hidingOutsiders: false)
+            let slots = Dictionary(uniqueKeysWithValues: listed.map { ($0.candidate.player.name, $0.slot?.slot) })
+            #expect(slots["later"] == .D_R && slots["both"] == .D_R, "\(order)")
+        }
     }
 
     @Test func theLeaguePointsOrderPutsTheUnmeasuredLastAndDropsNobody() {
@@ -101,6 +145,17 @@ import Testing
     @Test func abilityThenTheKeyBreakATieInReach() {
         let a = candidate("b", [], ability: 90), b = candidate("a", [], ability: 90), c = candidate("c", [], ability: 120)
         #expect(report([a, b, c]).everyone(orderedBy: .reach, hidingOutsiders: false).map(\.candidate.player.name) == ["c", "a", "b"])
+        // A young player whose reach is an older player's ability: the one with the greater ability today is first,
+        // whatever their keys and whatever they rate at their slots.
+        let young = candidate("a young", [slot(.D_L, rating: 99, figure: nil)], ability: 80, reach: 104)
+        let old = candidate("z old", [slot(.D_L, rating: 50, figure: nil)], ability: 104)
+        #expect(young.reachAbility == 104 && old.reachAbility == 104)
+        for order in [[young, old], [old, young]] {
+            #expect(report(order).everyone(orderedBy: .reach, hidingOutsiders: false).map(\.candidate.player.name) == ["z old", "a young"])
+        }
+        // The same ability too: the key, not the rating at the slot (a goalkeeper's is on its own scale).
+        let twin = candidate("zz twin", [slot(.D_L, rating: 99, figure: nil)], ability: 104)
+        #expect(report([twin, old]).everyone(orderedBy: .reach, hidingOutsiders: false).map(\.candidate.player.name) == ["z old", "zz twin"])
     }
 
     // MARK: Who makes an eleven
