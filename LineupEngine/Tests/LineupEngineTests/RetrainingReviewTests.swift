@@ -94,6 +94,49 @@ import Testing
         #expect(row.firstElevenGain == 0 && row.secondElevenGain == 0)
     }
 
+    /// A squad with two at 16 everywhere but a second right back at 15. The second striker could learn right back,
+    /// where as a natural he would beat that man; an outsider at 16 is learning striker. Alone, moving the second
+    /// striker to right back leaves the striker's place to the outsider out of position, which costs more than it
+    /// gains; with the outsider natural at striker, the move lifts the second eleven.
+    private func waitingOnAnother() throws -> (players: [Player], mover: Player, b: Player) {
+        let striker = PlannerFixture.name(.ST_C, "second"), weak = PlannerFixture.name(.D_R, "second")
+        let squad = try PlannerFixture.squad(first: 16, second: 16).map { player -> Player in
+            var player = player
+            if player.name == striker { player.familiarity[.defenderRight] = 1 }
+            if player.name == weak { for attribute in player.attributes.keys { player.attributes[attribute] = 15 } }
+            return player
+        }
+        let mover = outsider("Outsider M", all: 16)
+        return (squad + [mover], mover, try #require(squad.first { $0.name == striker }))
+    }
+
+    /// The owner's report of 14 December 2026: a player was recommended "with the retrainings under way finished" and,
+    /// once accepted, told to consider stopping because alone he would lift neither eleven. The two advisors now agree.
+    @Test func aRetrainingWhoseGainWaitsOnAnotherIsSuggestedAndThenKeptGoing() throws {
+        let (players, mover, b) = try waitingOnAnother()
+        let moving = learning(mover), his = RetrainingChoice(player: b.id, position: .defenderRight)
+        // By himself he would lift neither eleven; with the mover's retraining under way he is worth suggesting.
+        let alone = try #require(try review(players, [learning(b, .defenderRight)]).first)
+        #expect(alone.verdict == .nothingToGain)
+        #expect(alone.firstElevenGain == 0 && alone.secondElevenGain == 0)
+        let elevens = try Elevens.report(tactic: tactic, players: players, ownClub: "Oxford City", catalog: catalog,
+                                         profile: profile, parameters: .fm27)
+        let options = try RetrainingOptions.report(tactic: tactic, players: players, ownClub: "Oxford City", elevens: elevens,
+                                                   accepted: [moving], rejected: [], catalog: catalog, profile: profile,
+                                                   parameters: .fm27)
+        let suggested = try #require(options.top.first { $0.choice == his })
+        #expect(suggested.countsUnderWay && suggested.secondElevenGain > 0.5)
+        // Accepted, his row gives the same gain and tells him to keep going.
+        let row = try #require(try review(players, [moving, learning(b, .defenderRight)]).first { $0.choice == his })
+        #expect(row.countsOthers)
+        #expect(abs(row.secondElevenGain - suggested.secondElevenGain) < 1e-9)
+        #expect(row.verdict == .keepGoing)
+        let lines = AdvisorText.underWayLines(row)
+        #expect(!lines.isCaution)
+        #expect(lines.verdict?.contains("Consider stopping") != true)
+        #expect(lines.worth.hasPrefix("With the other retrainings under way finished, as a natural at right back he would lift the second eleven's ratings"))
+    }
+
     /// The rule by itself, on the gains it is handed: (alone, on top of the others), each for the first and second
     /// eleven.
     @Test func theVerdictIsTheFirstThatHolds() {
@@ -108,10 +151,17 @@ import Testing
         #expect(verdict((0, 5), (0, 5), nil) == .keepGoing)
         #expect(verdict((0, 5), (0, 5), .behind) == .keepGoing)
         #expect(verdict((0, 5), (0, 5), .noData) == .keepGoing)
-        // Alone he lifts neither eleven: nothing to gain, whatever else holds.
+        // He lifts neither eleven, alone or on top of the others: nothing to gain, whatever else holds.
         #expect(verdict((0, 0), (0, 0)) == .nothingToGain)
         #expect(verdict((0, -3), (0, 0), .stalled, rival) == .nothingToGain)
         #expect(verdict((0, 0), (0, 0), .reached) == .nothingToGain)
+        // Alone he lifts neither, but with the others finished he does: his gain waits on another retraining, and the
+        // suggestion that offered him counted it too. He keeps going (the owner's report of 14 December 2026: a
+        // player recommended and, once accepted, told to consider stopping).
+        #expect(verdict((0, 0), (0, 2.2)) == .keepGoing)
+        #expect(verdict((0, 0), (2.2, 0)) == .keepGoing)
+        #expect(verdict((0, 0), (0, 2.2), .stalled) == .stalled)
+        #expect(verdict((0, 0), (0, 2.2), .reached) == nil)
         // The first eleven gains though the two together fall: he moves up and leaves the second. That is a gain.
         #expect(verdict((4.7, -5.7), (4.7, -5.7)) == .keepGoing)
         // Reached solid and still adding: no verdict.

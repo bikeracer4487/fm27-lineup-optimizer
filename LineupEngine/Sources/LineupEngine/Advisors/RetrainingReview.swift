@@ -3,7 +3,8 @@ import Foundation
 /// Whether to go on with a retraining under way.
 public enum RetrainingVerdict: Equatable, Sendable {
     case keepGoing
-    /// As a natural he would lift neither eleven, with no other retraining counted.
+    /// As a natural he would lift neither eleven, either with no other retraining counted or on top of the others taken
+    /// as finished.
     case nothingToGain
     /// He adds nothing on top of the others, and `by`, learning the same position, would rate `ratingGap` higher there
     /// as a natural and is `weeksNearer` weeks nearer to solid (0 or more).
@@ -242,9 +243,12 @@ public enum RetrainingReview {
         return .later(name: best.name, gap: best.rating - rating, further: further)
     }
 
-    /// Whether to go on, the first that holds. **Nothing to gain:** alone, with no other retraining counted, he would
-    /// lift neither eleven by more than the noise of a sum. (Each eleven is looked at by itself: a player who moves up
-    /// into the first eleven takes his rating out of the second, so their sum can fall while the first eleven gains.)
+    /// Whether to go on, the first that holds. **Nothing to gain:** he would lift neither eleven by more than the noise
+    /// of a sum, either alone, with no other retraining counted, or on top of the others taken as finished. A gain that
+    /// shows only on top of the others is a gain: his place today may be one another learner will take, and the
+    /// suggestion that offered him counted the retrainings under way too (the owner's report of 14 December 2026, a
+    /// player suggested and, once accepted, told to consider stopping). (Each eleven is looked at by itself: a player who
+    /// moves up into the first eleven takes his rating out of the second, so their sum can fall while the first eleven gains.)
     /// A retraining that has **reached solid** and still adds has no verdict: its own words stand. **Overtaken:** on
     /// top of the others he lifts neither eleven, and there is an `overtaker`. **Stalled**, as the tracker reads it.
     /// Else **keep going**.
@@ -253,7 +257,7 @@ public enum RetrainingReview {
                         overtaker: (name: String, gap: Double, nearer: Int)?) -> RetrainingVerdict? {
         let noise = RetrainingWorth.gainNoise
         func liftsNeither(_ gain: (first: Double, second: Double)) -> Bool { gain.first <= noise && gain.second <= noise }
-        if liftsNeither(alone) { return .nothingToGain }
+        if liftsNeither(alone) && liftsNeither(onTop) { return .nothingToGain }
         if state == .reached { return nil }
         if liftsNeither(onTop), let overtaker {
             return .overtaken(by: overtaker.name, ratingGap: overtaker.gap, weeksNearer: overtaker.nearer)
