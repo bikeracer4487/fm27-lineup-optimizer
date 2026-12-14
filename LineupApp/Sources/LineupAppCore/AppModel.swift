@@ -175,8 +175,11 @@ public struct AppEnvironment: Sendable {
     public internal(set) var loanFitClubName = ""
     public internal(set) var loanFitPaste: [Player]?
     public internal(set) var loanFitProblem: String?
-    /// The table of leagues the Loans advice reads, loaded once; empty when it cannot be read (a notice says why).
-    let loanLeagues: LoanLeagueCatalog
+    /// The table of leagues as bundled, loaded once; empty when it cannot be read (a notice says why).
+    let bundledLoanLeagues: LoanLeagueCatalog
+    /// The table of leagues the Loans advice reads: the bundled one with the Settings' English reputations laid over it,
+    /// made again when they change (`update`).
+    public internal(set) var loanLeagues: LoanLeagueCatalog
     /// The Loan record: not read, being read from the kept imports, ready, or why it could not be. Changed only through
     /// `AppModel+LoanRecord.swift`; an import sets it back to not read.
     public internal(set) var loanRecordState: LoanRecordState = .notRead
@@ -253,12 +256,17 @@ public struct AppEnvironment: Sendable {
         let loans = store.load(.loans, as: LoansState.self, otherwise: LoansState())
         let loanFit = store.load(.loanFit, as: LoanFitState.self, otherwise: LoanFitState())
         var leaguesNotice: String?
+        let bundledLeagues: LoanLeagueCatalog
         do {
-            self.loanLeagues = try LoanLeagueCatalog.bundled()
+            bundledLeagues = try LoanLeagueCatalog.bundled()
         } catch {
-            self.loanLeagues = .empty
+            bundledLeagues = .empty
             leaguesNotice = ErrorDescriptions.describe(error)
         }
+        self.bundledLoanLeagues = bundledLeagues
+        let withReputations = AppModel.loanLeagues(bundled: bundledLeagues, settings: settings.value)
+        self.loanLeagues = withReputations.table
+        leaguesNotice = leaguesNotice ?? withReputations.problem
         self.settings = settings.value
         self.tactics = tactics.value
         self.fixtures = fixtures.value.sorted(by: Self.dateOrder)

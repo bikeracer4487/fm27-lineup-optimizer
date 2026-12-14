@@ -36,9 +36,43 @@ extension AppModel {
         switch loanFitSettings(for: club).league {
         case .followsLoansTab: loansTabLeague(for: club)
         case .notSet: nil
-        case .chosen(let name): name
+        // A league abroad chosen by name, before the reputation bands, reads as its band.
+        case .chosen(let name): LeagueNames.current(name)
         }
     }
+
+    /// The league Loan fit reads for the club: the one of that name in the table, and for a reputation band the season
+    /// typed for it, when its games have been typed (its months, the club's own season's until typed).
+    func loanFitLeagueValue(for club: String) -> LoanLeague? {
+        guard let league = loanFitLeague(for: club).flatMap({ loanLeagues.league(named: $0) }) else { return nil }
+        let settings = loanFitSettings(for: club)
+        guard league.isBand, let games = settings.games else { return league }
+        return league.playing(games: games, months: settings.months ?? loanFitDefaultMonths)
+    }
+
+    /// The months a league abroad's season is taken at until they are typed: the club's own.
+    var loanFitDefaultMonths: Int { planParameters.loanOutRules.value.seasonMonths.value }
+
+    /// The games typed for the shown club's league: a whole number of 1 or more is kept, an empty field clears them,
+    /// and anything else is refused with a notice.
+    public func setLoanFitGames(_ typed: String) {
+        switch AppSettings.readWhole(typed, in: 1...AppModel.loanFitGamesMost) {
+        case .number(let games): changeLoanFit { $0.games = games }
+        case .refused: notices.append(Notice(text: AdvisorText.loanFitGamesRefused(typed)))
+        }
+    }
+
+    /// The months typed for the shown club's league: 1 to 12 is kept, an empty field goes back to the club's own
+    /// season's, and anything else is refused with a notice.
+    public func setLoanFitMonths(_ typed: String) {
+        switch AppSettings.readWhole(typed, in: 1...12) {
+        case .number(let months): changeLoanFit { $0.months = months }
+        case .refused: notices.append(Notice(text: AdvisorText.loanFitMonthsRefused(typed)))
+        }
+    }
+
+    /// More league games than any season has, so a slip of the hand is refused.
+    static let loanFitGamesMost = 99
 
     /// Saves the shown club's settings after `change`; nothing when no club is shown.
     private func changeLoanFit(_ change: (inout LoanFitClub) -> Void) {
@@ -149,9 +183,8 @@ extension AppModel {
     }
 
     /// The engine's reading of `theirs` for the player, with the league and the Loans tab's asking for the shown club.
-    func readLoanFit(player: Player, theirs: [Player], positions: [Position], leagueName: String? = nil) throws
+    func readLoanFit(player: Player, theirs: [Player], positions: [Position], league: LoanLeague? = nil) throws
         -> LoanFitReport {
-        let league = leagueName.flatMap { loanLeagues.league(named: $0) }
         return try LoanFit.read(player, theirs: theirs, named: loanFitClubName.trimmingCharacters(in: .whitespacesAndNewlines), own: squad.book.allPlayers,
                                 ownClub: ownClub, positions: positions, league: league,
                                 asked: loanFitAsked(in: league), parameters: planParameters)

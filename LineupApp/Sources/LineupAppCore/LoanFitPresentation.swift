@@ -40,6 +40,17 @@ public struct LoanFitElevenRow: Equatable, Sendable {
 }
 
 /// The Loan fit tab: the player menu, the formation, the league, and what the engine found.
+/// The two fields a reputation band adds: its league's games in a season (empty until typed) and its months.
+public struct LoanFitSeasonFields: Equatable, Sendable {
+    public let games: String
+    public let months: String
+
+    public init(games: String, months: String) {
+        self.games = games
+        self.months = months
+    }
+}
+
 public struct LoanFitSheet: Equatable, Sendable {
     public let playerMenu: (selected: PlayerID?, choices: [(id: PlayerID, label: String)])
     public let formationMenu: LoansMenu
@@ -58,6 +69,8 @@ public struct LoanFitSheet: Equatable, Sendable {
     /// What a position can be changed to: the fourteen, written as the tokens are.
     public let positionChoices: [String]
     public let leagueMenu: LoansMenu
+    /// The league's games and months, to type for a league abroad; nil for an English league or none.
+    public let seasonFields: LoanFitSeasonFields?
     public let hint: String?
     public let problem: String?
     /// The engine's sentences: his place, his starts a month (or the line asking for the league), what the Loans tab asks.
@@ -73,7 +86,7 @@ public struct LoanFitSheet: Equatable, Sendable {
             && a.formationMenu == b.formationMenu && a.clubField == b.clubField && a.clubPrompt == b.clubPrompt
             && a.canClear == b.canClear && a.tokens == b.tokens && a.tokenEditable == b.tokenEditable && a.tokenLines == b.tokenLines
             && a.tokenNames == b.tokenNames && a.positionChoices == b.positionChoices
-            && a.leagueMenu == b.leagueMenu && a.hint == b.hint && a.problem == b.problem && a.verdict == b.verdict
+            && a.leagueMenu == b.leagueMenu && a.seasonFields == b.seasonFields && a.hint == b.hint && a.problem == b.problem && a.verdict == b.verdict
             && a.charts == b.charts && a.eleven == b.eleven
     }
 }
@@ -87,6 +100,8 @@ public struct LoanFitSheet: Equatable, Sendable {
     public static let pasteButton = "Paste squad"
     public static let clearButton = "Clear"
     public static let leagueLabel = "League"
+    public static let gamesLabel = "League games in a season"
+    public static let monthsLabel = "Months in the season"
     public static let formationLabel = "Formation"
     public static let elevenHeading = "Their eleven, as this tool reads it"
 
@@ -100,7 +115,12 @@ public struct LoanFitSheet: Equatable, Sendable {
             ?? LoanFitClub(formation: model.loanFitFormations[0].name, positions: model.loanFitFormations[0].positions,
                            league: .followsLoansTab)
         let leagueNames = LoansPresentation.leagueNames(model.loanLeagues, parameters: parameters)
-        let league = club.flatMap { model.loanFitLeague(for: $0) }.flatMap { leagueNames.contains($0) ? $0 : nil }
+        let leagueValue = club.flatMap { model.loanFitLeagueValue(for: $0) }
+        let league = leagueValue?.name
+        let seasonFields: LoanFitSeasonFields? = leagueValue?.isBand == true
+            ? LoanFitSeasonFields(games: settings.games.map(String.init) ?? "",
+                                  months: String(settings.months ?? model.loanFitDefaultMonths))
+            : nil
 
         let ownClub = model.ownClub
         let choices = model.players.filter {
@@ -126,7 +146,7 @@ public struct LoanFitSheet: Equatable, Sendable {
         if let paste = model.loanFitPaste, let player = model.loanFitPlayerValue {
             do {
                 let report = try model.readLoanFit(player: player, theirs: paste, positions: settings.positions,
-                                                   leagueName: league)
+                                                   league: leagueValue)
                 verdict = Self.verdict(report)
                 charts = report.charts.map(Self.chart)
                 eleven = report.eleven.map(Self.line)
@@ -147,7 +167,7 @@ public struct LoanFitSheet: Equatable, Sendable {
             positionChoices: Position.allCases.map(\.displayName),
             leagueMenu: LoansMenu(selected: league ?? LoansPresentation.notSet,
                                   choices: [LoansPresentation.notSet] + leagueNames),
-            hint: hint, problem: problem, verdict: verdict, charts: charts, eleven: eleven)
+            seasonFields: seasonFields, hint: hint, problem: problem, verdict: verdict, charts: charts, eleven: eleven)
     }
 
     static func verdict(_ report: LoanFitReport) -> [String] {
@@ -156,7 +176,8 @@ public struct LoanFitSheet: Equatable, Sendable {
             if let starts = report.startsAMonth {
                 lines.append(AdvisorText.loanFitStarts(starts))
             } else {
-                lines.append(AdvisorText.loanFitNoLeague)
+                // A league abroad is a band, with no games until they are typed.
+                lines.append(report.league?.isBand == true ? AdvisorText.loanFitGamesNeeded : AdvisorText.loanFitNoLeague)
             }
         }
         if let asked = report.asked, let league = report.league {

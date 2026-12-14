@@ -70,12 +70,15 @@ import LineupEngine
         #expect(Array(menu.choices.prefix(6)) == ["Youth only", "Premier League", "Sky Bet Championship",
                                                   "Sky Bet League One", "Sky Bet League Two",
                                                   "Enterprise National"])
-        #expect(menu.choices.count == 35)
+        // The eight English leagues, then the ten reputation bands for every league elsewhere, highest first.
+        #expect(menu.choices.count == 19)
+        #expect(Array(menu.choices.dropFirst(9).prefix(2)) == ["Abroad: Superb (180 to 200)", "Abroad: Excellent (160 to 179)"])
+        #expect(menu.choices.last == "Abroad: No Rating (under 20)")
         let loan = try #require(sheet.sections[1].rows.first?.loanLeague)
         #expect(loan.selected == "Not set")
         #expect(loan.choices.first == "Not set")
         #expect(Array(loan.choices.dropFirst()) == Array(menu.choices.dropFirst()))
-        #expect(loan.choices.count == 35)
+        #expect(loan.choices.count == 19)
     }
 
     /// The U21 capture with Caleb Moir on loan at Wallingford too.

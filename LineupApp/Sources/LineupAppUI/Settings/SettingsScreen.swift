@@ -28,6 +28,8 @@ public struct SettingsScreen: View {
                     clubName
                     fmrteConfigPath
                     fmrteLeagueTab
+                    heading("Loans")
+                    englishReputations
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.bottom, Theme.Spacing.l)
@@ -167,6 +169,27 @@ public struct SettingsScreen: View {
         }
     }
 
+    /// Each English league's reputation, a field a league: the owner brings them up to date each season.
+    private var englishReputations: some View {
+        SettingRow(SettingsPresentation.englishReputationsLabel, AdvisorText.leagueReputationsHelp) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+                ForEach(SettingsPresentation.englishReputationRows(model)) { row in
+                    HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.m) {
+                        Text(row.league)
+                            .font(Theme.Typeface.text())
+                            .foregroundStyle(Theme.Colour.ink)
+                            .frame(width: Theme.Layout.settingLeagueNameWidth, alignment: .leading)
+                        CommittingTextField(label: row.league,
+                                            text: Binding(get: { row.text },
+                                                          set: { model.setEnglishReputation($0, for: row.league) }),
+                                            prompt: row.prompt)
+                            .frame(width: Theme.Layout.settingFigureWidth)
+                    }
+                }
+            }
+        }
+    }
+
     private func number(_ text: String) -> some View {
         SettingNumber(text: text)
     }
@@ -269,7 +292,7 @@ private struct CommittingSlider: View {
 
 /// A text field that edits its own copy and hands it to `text` on Return or when it loses focus. A change to `text`
 /// from elsewhere shows while the field is not being edited.
-private struct CommittingTextField: View {
+struct CommittingTextField: View {
     let label: String
     @Binding var text: String
     let prompt: String

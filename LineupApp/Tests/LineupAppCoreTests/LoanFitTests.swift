@@ -247,7 +247,8 @@ import LineupEngine
     /// The asked line in League One: the one bar, whoever the player is.
     private func expectedAsked(_ t: TestModel) -> String {
         let rules = t.model.planParameters.loanOutRules.value
-        return AdvisorText.loanFitAsked(LoanAsked(needed: LoanOut.startsAsked(rules: rules)), league: "Sky Bet League One")
+        let league = t.model.loanLeagues.league(named: "Sky Bet League One")!
+        return AdvisorText.loanFitAsked(LoanAsked(needed: LoanOut.startsAsked(rules: rules)), league: league)
     }
 
     @Test func aPlayerOverTheConsideredAgeIsAskedTheSameBar() throws {

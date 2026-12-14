@@ -17,24 +17,33 @@ public struct LoanFitClub: Equatable, Codable, Sendable {
     public var formation: String?
     public var positions: [Position]
     public var league: LoanFitLeagueChoice
+    /// The league's games in a season and its months, typed for a league abroad (a reputation band, which has none of
+    /// its own); nil until typed. With no months typed the season is taken at the club's own (`seasonMonths`).
+    public var games: Int?
+    public var months: Int?
 
-    public init(formation: String?, positions: [Position], league: LoanFitLeagueChoice) {
+    public init(formation: String?, positions: [Position], league: LoanFitLeagueChoice, games: Int? = nil,
+                months: Int? = nil) {
         self.formation = formation
         self.positions = positions
         self.league = league
+        self.games = games
+        self.months = months
     }
 
     /// In the file, `league` holds a league chosen and `leagueNotSet` is true when "Not set" was chosen; with neither
     /// the club follows the Loans tab. A file written before 10 December 2026 holds only `league`, copied from the Loans
     /// tab or chosen, which cannot be told apart: a league there reads as chosen, none as following.
     private enum CodingKeys: String, CodingKey {
-        case formation, positions, league, leagueNotSet
+        case formation, positions, league, leagueNotSet, games, months
     }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         formation = try container.decodeIfPresent(String.self, forKey: .formation)
         positions = try container.decode([Position].self, forKey: .positions)
+        games = try container.decodeIfPresent(Int.self, forKey: .games)
+        months = try container.decodeIfPresent(Int.self, forKey: .months)
         if let name = try container.decodeIfPresent(String.self, forKey: .league) {
             league = .chosen(name)
         } else if try container.decodeIfPresent(Bool.self, forKey: .leagueNotSet) == true {
@@ -48,6 +57,8 @@ public struct LoanFitClub: Equatable, Codable, Sendable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encodeIfPresent(formation, forKey: .formation)
         try container.encode(positions, forKey: .positions)
+        try container.encodeIfPresent(games, forKey: .games)
+        try container.encodeIfPresent(months, forKey: .months)
         switch league {
         case .followsLoansTab: break
         case .notSet: try container.encode(true, forKey: .leagueNotSet)

@@ -88,9 +88,17 @@ extension AppModel {
             adviceCache?.scoutingNeeds = [:]
             adviceCache?.candidates = [:]
         }
+        // The Loans advice, the Loan record and Loan fit read the leagues' reputations.
+        if before.englishLeagueReputations != settings.englishLeagueReputations {
+            let made = AppModel.loanLeagues(bundled: bundledLoanLeagues, settings: settings)
+            loanLeagues = made.table
+            if let problem = made.problem { notices.append(Notice(text: problem)) }
+            remakeLoanRecord()
+        }
         // Where a young player's growth stops depends on the facilities.
         if before.plan != settings.plan || before.conditionFloor != settings.conditionFloor
             || before.trainingFacilities != settings.trainingFacilities
+            || before.englishLeagueReputations != settings.englishLeagueReputations
             || before.clubOverride != settings.clubOverride || before.primaryTacticID != settings.primaryTacticID {
             replan()
         }

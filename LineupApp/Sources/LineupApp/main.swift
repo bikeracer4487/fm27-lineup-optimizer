@@ -240,7 +240,11 @@
 //                                              in the smallest window, "…-first-narrow-…", "…-first-small-…"),
 //                                              a goalkeeper second choice behind one of the owner's own on loan
 //                                              there ("loanFit-second-…"), at a club with no league
-//                                              ("loanFit-noleague-…"), a winger in 3-5-2, comfortable at none of
+//                                              ("loanFit-noleague-…"), at a club abroad, in a reputation band,
+//                                              before and after its league's games are typed
+//                                              ("loanFit-abroad-…", also in the smallest window,
+//                                              "…-abroad-small-…"; "loanFit-abroad-games-…"), a winger in
+//                                              3-5-2, comfortable at none of
 //                                              its positions ("loanFit-uncomfortable-…"), and after the owner's
 //                                              own first team was pasted and refused ("loanFit-refused-…"). The
 //                                              Loans tab is drawn with two right backs on loan at one club, one
@@ -492,7 +496,7 @@ let narrowWindow = CGSize(width: 800, height: 700)
                              screens: [.squad, .settings] + advisorScreens)
     // Settings tall enough for every row, with the training facilities typed ("settings-tall-…").
     try ScreenPictures.write(model: sampleModel(root, .youngPlayers), to: directory,
-                             size: CGSize(width: size.width, height: size.height * 1.6), variant: "tall",
+                             size: CGSize(width: size.width, height: size.height * 2.5), variant: "tall",
                              screens: [.settings])
     try ScreenPictures.write(model: plain, to: directory, size: Theme.Layout.minimumWindow, variant: "small",
                              screens: advisorScreens)
@@ -945,6 +949,12 @@ let narrowWindow = CGSize(width: 800, height: 700)
                              screens: [.loanFit])
     try ScreenPictures.write(model: loanFitModel(root, .noLeague), to: directory, size: tall, variant: "noleague",
                              screens: [.loanFit])
+    try ScreenPictures.write(model: loanFitModel(root, .abroad), to: directory, size: tall, variant: "abroad",
+                             screens: [.loanFit])
+    try ScreenPictures.write(model: loanFitModel(root, .abroad), to: directory, size: Theme.Layout.minimumWindow,
+                             variant: "abroad-small", screens: [.loanFit])
+    try ScreenPictures.write(model: loanFitModel(root, .abroadWithGames), to: directory, size: tall,
+                             variant: "abroad-games", screens: [.loanFit])
     try ScreenPictures.write(model: loanFitModel(root, .notComfortable), to: directory, size: tall,
                              variant: "uncomfortable", screens: [.loanFit])
     try ScreenPictures.write(model: loanFitModel(root, .refused), to: directory, size: size, variant: "refused",

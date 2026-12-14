@@ -26,6 +26,17 @@ extension AdvisorText {
             + oneDecimal(expectedStarts) + "."
     }
 
+    /// Settings' line over the English leagues' reputations.
+    public static let leagueReputationsHelp =
+        "Each English league's reputation in your save, from 0 to 200, as FMRTE shows it. They change each season: "
+            + "bring them up to date at its start. An empty field goes back to the figure this tool came with. A league "
+            + "outside England is chosen by the game's word for its reputation, which needs no figure."
+
+    /// Said when what was typed for a league's reputation is not a whole number from 0 to 200.
+    public static func leagueReputationRefused(_ typed: String) -> String {
+        "A league's reputation must be a whole number from 0 to 200, not \(typed)."
+    }
+
     /// A league as a sentence names it: its name, or "a league abroad of Good reputation" for a band.
     public static func inSentence(_ league: LoanLeague) -> String {
         guard league.isBand, let band = ReputationBand.allCases.first(where: { $0.leagueName == league.name }) else {

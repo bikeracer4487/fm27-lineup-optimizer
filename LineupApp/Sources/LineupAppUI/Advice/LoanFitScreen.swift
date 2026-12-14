@@ -94,6 +94,21 @@ private struct LoanFitControls: View {
                     model.chooseLoanFitLeague($0)
                 }
             }
+            // A league abroad is a reputation band, with no games of its own: they are typed here.
+            if let season = sheet.seasonFields {
+                labelled(LoanFitPresentation.gamesLabel) {
+                    CommittingTextField(label: LoanFitPresentation.gamesLabel,
+                                        text: Binding(get: { season.games }, set: { model.setLoanFitGames($0) }),
+                                        prompt: "")
+                        .frame(width: Theme.LoanFit.seasonFieldWidth)
+                }
+                labelled(LoanFitPresentation.monthsLabel) {
+                    CommittingTextField(label: LoanFitPresentation.monthsLabel,
+                                        text: Binding(get: { season.months }, set: { model.setLoanFitMonths($0) }),
+                                        prompt: "")
+                        .frame(width: Theme.LoanFit.seasonFieldWidth)
+                }
+            }
             labelled(LoanFitPresentation.formationLabel) {
                 Picker(LoanFitPresentation.formationLabel, selection: Binding(
                     get: { sheet.formationMenu.selected }, set: { model.chooseLoanFitFormation($0) })) {

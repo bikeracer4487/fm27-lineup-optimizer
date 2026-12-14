@@ -47,6 +47,10 @@ extension SampleData {
         /// With the owner's loanee in the squad.
         case secondChoice
         case noLeague
+        /// At a club abroad: a reputation band chosen, its games not yet typed.
+        case abroad
+        /// The same with the league's games typed.
+        case abroadWithGames
         /// In 3-5-2.
         case notComfortable
         /// The owner's own first team pasted: refused.
@@ -92,6 +96,13 @@ extension SampleData {
             model.setLoanFitClubName(loanFitClubWithNoLeague)
             try choose(loanFitFirstName)
             try paste(club, grids: "first-team-with-id.grids.json")
+            expected = loanFitFirstVerdict
+        case .abroad, .abroadWithGames:
+            model.setLoanFitClubName(loanFitClubWithNoLeague)
+            try choose(loanFitFirstName)
+            try paste(club, grids: "first-team-with-id.grids.json")
+            model.chooseLoanFitLeague(ReputationBand.decent.leagueName)
+            if sample == .abroadWithGames { model.setLoanFitGames("34") }
             expected = loanFitFirstVerdict
         case .notComfortable:
             model.setLoanFitClubName(loanFitClub)

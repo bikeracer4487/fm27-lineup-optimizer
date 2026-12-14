@@ -481,6 +481,10 @@ public enum Theme {
         public static let typeSpecimenPicture = CGSize(width: 760, height: 640)
         /// The widest a setting's control runs, so a slider is not stretched across a wide window.
         public static let settingControlWidth: CGFloat = 360
+        /// A league's name beside its reputation in Settings, room for "Below Enterprise North/South", and the field
+        /// for a figure of three digits.
+        public static let settingLeagueNameWidth: CGFloat = 230
+        public static let settingFigureWidth: CGFloat = 72
         /// The field for the club's name or the path to FMRTE's settings file.
         public static let settingFieldWidth: CGFloat = 440
         /// The column of settings' names.
@@ -835,6 +839,8 @@ public enum Theme {
         public static let controlGap: CGFloat = 20
         /// The club's name.
         public static let clubFieldWidth: CGFloat = 200
+        /// A league abroad's games or months: two digits.
+        public static let seasonFieldWidth: CGFloat = 56
         /// A position's token: a magnet as large as a pitch's, so "WB L" fits on it, and the room between two. Eleven fit
         /// the smallest window's board.
         public static let tokenDiameter: CGFloat = Magnet.diameter

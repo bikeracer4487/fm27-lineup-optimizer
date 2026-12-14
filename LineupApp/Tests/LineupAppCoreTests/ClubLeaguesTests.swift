@@ -67,14 +67,14 @@ import LineupEngine
     @Test func aSheetIsReadAndMerged() throws {
         let t = try listing()
         t.model.setClubLeague("Sky Bet League One", for: at("Barnet", 2030))
-        t.model.setClubLeague("William Hill Premiership", for: at("Kelty Hearts", 2029))
+        t.model.setClubLeague("Abroad: Impressive (140 to 159)", for: at("Kelty Hearts", 2029))
         t.model.setClubLeague("Sky Bet League Two", for: at("Wallingford", 2026))
         let notices = t.model.notices.count
         t.model.readClubLeagueSheet(text: sheet)
         let expected: [ClubSeason: String] = [
             at("Barnet", 2030): "Sky Bet League Two",
             // An empty league in the sheet leaves the one set.
-            at("Kelty Hearts", 2029): "William Hill Premiership",
+            at("Kelty Hearts", 2029): "Abroad: Impressive (140 to 159)",
             at("Wallingford", 2026): "Enterprise National",
             at("Dover", 2031): "Enterprise South",
         ]
@@ -193,11 +193,35 @@ import LineupEngine
         try writeLoansFile(t, state, old: false)
 
         let reopened = t.reopened()
-        #expect(reopened.loans.clubLeagues[at("Barnet", 2029)] == "Second League (Portugal)")
+        // A league abroad reads as the reputation band its figure fell in (14 December 2026).
+        #expect(reopened.loans.clubLeagues[at("Barnet", 2029)] == "Abroad: Fairly Good (100 to 119)")
         // The old loan league lands in the club leagues under its new name.
-        #expect(reopened.loans.clubLeagues[at("Wallingford", 2026)] == "Second League (Portugal)")
+        #expect(reopened.loans.clubLeagues[at("Wallingford", 2026)] == "Abroad: Fairly Good (100 to 119)")
         #expect(reopened.loans.entries[treml]?.loanLeague == nil)
         #expect(reopened.loans.entries[other]?.establishedLeague == "Enterprise National")
+        let onDisk = Store(directory: t.directory).load(.loans, as: LoansState.self, otherwise: LoansState())
+        #expect(onDisk.value == reopened.loans)
+    }
+
+    /// The owner's three choices abroad, as his file held them on 14 December 2026, and an established league.
+    @Test func aLeagueAbroadSavedByNameReadsAsItsBand() throws {
+        let t = try listing()
+        let established = PlayerID(key: "someone established")
+        var state = t.model.loans
+        state.clubLeagues[at("Kelty Hearts", 2029)] = "William Hill League 1"
+        state.clubLeagues[at("Vizela", 2030)] = "Second League (Portugal)"
+        state.clubLeagues[at("Bristol City", 2031)] = "Super League (Türkiye)"
+        state.entries[established] = LoanOutEntry(establishedLeague: "Serie A")
+        try writeLoansFile(t, state, old: false)
+        let reopened = t.reopened()
+        #expect(reopened.loans.clubLeagues[at("Kelty Hearts", 2029)] == "Abroad: Average (60 to 79)")
+        #expect(reopened.loans.clubLeagues[at("Vizela", 2030)] == "Abroad: Fairly Good (100 to 119)")
+        #expect(reopened.loans.clubLeagues[at("Bristol City", 2031)] == "Abroad: Impressive (140 to 159)")
+        #expect(reopened.loans.entries[established]?.establishedLeague == "Abroad: Superb (180 to 200)")
+        // Every name now read is one the table holds, so the menus show it.
+        for name in Array(reopened.loans.clubLeagues.values) + ["Abroad: Superb (180 to 200)"] {
+            #expect(reopened.loanLeagues.league(named: name) != nil, "\(name)")
+        }
         let onDisk = Store(directory: t.directory).load(.loans, as: LoansState.self, otherwise: LoansState())
         #expect(onDisk.value == reopened.loans)
     }
@@ -205,7 +229,7 @@ import LineupEngine
     @Test func aFileWithCurrentNamesIsNotWritten() throws {
         let t = try listing()
         var state = t.model.loans
-        state.clubLeagues[at("Barnet", 2029)] = "Second League (Portugal)"
+        state.clubLeagues[at("Barnet", 2029)] = "Abroad: Fairly Good (100 to 119)"
         state.entries[PlayerID(key: "someone established")] = LoanOutEntry(establishedLeague: "Enterprise National")
         try writeLoansFile(t, state, old: false)
         let url = t.directory.appendingPathComponent("loans.json")

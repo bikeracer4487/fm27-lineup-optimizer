@@ -37,6 +37,16 @@ extension AdvisorText {
         "The Loans tab asks about \(bar(asked.needed)) a month of him in \(inSentence(league))."
     }
 
+    /// Said when what was typed for a league's games is not a whole number of 1 or more.
+    public static func loanFitGamesRefused(_ typed: String) -> String {
+        "A league's games in a season must be a whole number of 1 or more, not \(typed)."
+    }
+
+    /// Said when what was typed for a season's months is not a whole number from 1 to 12.
+    public static func loanFitMonthsRefused(_ typed: String) -> String {
+        "A season's months must be a whole number from 1 to 12, not \(typed)."
+    }
+
     /// For a league abroad, a band whose games the table does not hold.
     public static let loanFitGamesNeeded = "Type the league's games in a season to see his starts a month."
 

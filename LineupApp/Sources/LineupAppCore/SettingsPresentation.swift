@@ -155,3 +155,47 @@ public struct SliderDraft: Equatable, Sendable {
         return shown == saved ? nil : shown
     }
 }
+
+/// One English league's reputation as Settings shows it: the figure in use, typed or bundled.
+public struct EnglishReputationRow: Identifiable, Equatable, Sendable {
+    public var id: String { league }
+    public let league: String
+    /// The figure in use.
+    public let text: String
+    /// The bundled figure, which an empty field goes back to.
+    public let prompt: String
+}
+
+@MainActor public enum SettingsPresentation {
+    public static let englishReputationsLabel = "English leagues' reputations"
+
+    /// The eight English leagues in the table's order, each with the reputation in use.
+    public static func englishReputationRows(_ model: AppModel) -> [EnglishReputationRow] {
+        let bundled = Dictionary(model.bundledLoanLeagues.english.map { ($0.name, $0.reputation) },
+                                 uniquingKeysWith: { first, _ in first })
+        return model.loanLeagues.english.map {
+            EnglishReputationRow(league: $0.name, text: String($0.reputation),
+                                 prompt: bundled[$0.name].map(String.init) ?? "")
+        }
+    }
+}
+
+extension AppSettings {
+    /// What a typed whole number means: nil when it is empty or only spaces; the number when it is a whole number in
+    /// `range`; and `.refused` for anything else. The text is not cleaned of letters and signs: "12.5" is refused.
+    public enum TypedWhole: Equatable {
+        case number(Int?)
+        case refused
+    }
+
+    public static func readWhole(_ typed: String, in range: ClosedRange<Int>) -> TypedWhole {
+        let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty { return .number(nil) }
+        guard text.allSatisfy({ $0.isASCII && $0.isNumber }), let number = Int(text), range.contains(number)
+        else { return .refused }
+        return .number(number)
+    }
+
+    /// The scale a competition's reputation is on.
+    public static let reputationRange = 0...200
+}

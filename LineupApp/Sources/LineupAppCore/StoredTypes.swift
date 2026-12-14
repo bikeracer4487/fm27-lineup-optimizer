@@ -160,6 +160,9 @@ public struct AppSettings: Equatable, Codable, Sendable {
     /// The name of the FMRTE tab that shows the league, found by the refresh or typed by the owner; nil at first and in
     /// a file from before it was kept.
     public var fmrteLeagueTab: String?
+    /// Each English league's reputation where the owner has typed one that differs from the bundled figure, by the
+    /// league's name; nil with none typed, and in a file from before they were kept.
+    public var englishLeagueReputations: [String: Int]?
 
     /// The situation the suggestions use: the owner's, or in contention until he says.
     public var situation: LeagueSituation { leagueSituation ?? .inContention }
@@ -174,6 +177,7 @@ public struct AppSettings: Equatable, Codable, Sendable {
         self.leagueSituation = nil
         self.trainingFacilities = nil
         self.fmrteLeagueTab = nil
+        self.englishLeagueReputations = nil
     }
 }
 
