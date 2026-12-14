@@ -80,6 +80,31 @@ import LineupEngine
             == ["No home months of these players' age and room to compare with yet."])
     }
 
+    /// A row holding stalled months carries the engine's line without them, under its own notes, for the measure shown.
+    @Test func aRowWithStalledMonthsCarriesItsFigureWithoutThem() throws {
+        func figure(_ months: Int, _ change: Double, _ difference: Double?) -> LoanRecordFigure {
+            LoanRecordFigure(months: months, players: 3, change: change, baseline: difference.map { change - $0 },
+                             monthsWithBaseline: difference == nil ? 0 : months, difference: difference)
+        }
+        let national = LoanRecordRow(key: .league("Enterprise National"), ability: figure(69, 0.36, -0.57),
+                                     attributes: figure(69, 0.8, -0.28), abilityWithoutStalled: figure(30, 0.7, -0.4),
+                                     attributesWithoutStalled: figure(30, 1.5, 0.07), stalledMonths: 39)
+        let stuck = LoanRecordRow(key: .playingTime(.none), ability: figure(13, 0, nil), attributes: figure(13, 0, nil),
+                                  stalledMonths: 13)
+        let moving = LoanRecordRow(key: .playingTime(.regular), ability: figure(20, 1, 0.2), attributes: figure(20, 2, 0.4))
+        let report = LoanRecordReport(imports: 3, firstDay: nil, lastDay: nil, loanMonths: 69, homeMonths: 0,
+                                      byLeague: [national], byPlayingTime: [moving, stuck], clubSeasons: [], players: [])
+        let leagues = try LoanLeagueCatalog.bundled()
+        let ability = LoanRecordPresentation.sheet(report, measure: .ability, leagues: leagues, parameters: .fm27)
+        #expect(ability.byLeague.rows[0].notes == [try #require(AdvisorText.loanRecordWithoutStalled(national, .ability))])
+        #expect(ability.byLeague.rows[0].notes == ["Without 39 stalled months: 30 months, +0.7 ability a month, \u{2212}0.4 against home."])
+        let attributes = LoanRecordPresentation.sheet(report, measure: .attributes, leagues: leagues, parameters: .fm27)
+        #expect(attributes.byLeague.rows[0].notes == ["Without 39 stalled months: 30 months, +1.5 attributes a month, +0.1 against home."])
+        // A row with no stalled month has no such line; one of stalled months only says so after its own note.
+        #expect(ability.byPlayingTime.rows[0].notes.isEmpty)
+        #expect(ability.byPlayingTime.rows[1].notes == [AdvisorText.loanRecordRowNoBaseline, "All 13 of its months are stalled."])
+    }
+
     @Test func theMeasureChoosesTheFigures() throws {
         let sheet = try sheet(.attributes)
         #expect(sheet.columns[2] == "Attributes a month")

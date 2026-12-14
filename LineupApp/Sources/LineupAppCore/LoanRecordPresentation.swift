@@ -101,7 +101,9 @@ public enum LoanRecordPresentation {
                     change: AdvisorText.loanRecordNotCounted, baseline: "", compared: "", difference: "",
                     isCounted: false, notes: [AdvisorText.loanRecordLeagueNotSet])
             }
-            let notes = figure.baseline == nil ? [AdvisorText.loanRecordRowNoBaseline] : []
+            // Its own note, then its figure without the stalled months when it holds any (the engine's line).
+            let notes = (figure.baseline == nil ? [AdvisorText.loanRecordRowNoBaseline] : [])
+                + [AdvisorText.loanRecordWithoutStalled(row, measure)].compactMap { $0 }
             return LoanRecordTableRow(
                 id: name, name: name, months: count(figure.months), players: count(figure.players),
                 change: AdvisorText.loanRecordFigure(figure.change),

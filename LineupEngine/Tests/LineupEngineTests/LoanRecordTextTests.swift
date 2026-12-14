@@ -12,12 +12,12 @@ import Testing
 
     func line(situation: LoanRecordSituation? = nil, league: String? = "Sky Bet League One", starts: Int? = 4,
               ability: Int = 1, attributes: Int = 3, potentialChanged: Bool = false, baseline: Double? = 0.5,
-              reach: Double = 0.8) -> LoanRecordMonthLine {
+              reach: Double = 0.8, stalled: Bool = false) -> LoanRecordMonthLine {
         let month = LoanRecordMonth(
             player: PlayerID(key: "ade bola"), name: "Ade Bola", year: 2030, month: 9,
             situation: situation ?? .onLoan(barnet), age: 19, room: 30, abilityChange: ability,
             attributeChange: attributes, potentialChanged: potentialChanged, starts: starts, minutes: nil,
-            reachPerMonth: reach)
+            reachPerMonth: reach, isStalled: stalled)
         return LoanRecordMonthLine(month: month, league: league, abilityBaseline: baseline,
                                    attributeBaseline: baseline.map { $0 * 2 })
     }
@@ -142,5 +142,59 @@ import Testing
         #expect(player.figure(.attributes) == LoanRecordFigure(months: 2, players: 1, change: 3, baseline: 1,
                                                                monthsWithBaseline: 1, difference: 1))
         #expect(LoanRecordPlayer(player: PlayerID(key: "x"), name: "X", months: [home]).figure(.ability) == nil)
+    }
+
+    // MARK: Stalled months (14 December 2026)
+
+    func figure(_ months: Int, _ change: Double, against difference: Double?) -> LoanRecordFigure {
+        LoanRecordFigure(months: months, players: 3, change: change, baseline: difference.map { change - $0 },
+                         monthsWithBaseline: difference == nil ? 0 : months, difference: difference)
+    }
+
+    @Test func aRowSaysItsFigureWithoutTheStalledMonths() {
+        let all = figure(69, 0.36, against: -0.57)
+        let row = LoanRecordRow(key: .league("Enterprise National"), ability: all, attributes: all,
+                                abilityWithoutStalled: figure(30, 0.7, against: -0.4),
+                                attributesWithoutStalled: figure(30, 1.5, against: 0.07), stalledMonths: 39)
+        #expect(AdvisorText.loanRecordWithoutStalled(row, .ability)
+            == "Without 39 stalled months: 30 months, +0.7 ability a month, \u{2212}0.4 against home.")
+        #expect(AdvisorText.loanRecordWithoutStalled(row, .attributes)
+            == "Without 39 stalled months: 30 months, +1.5 attributes a month, +0.1 against home.")
+        // One of each, and no home months to compare with.
+        let one = LoanRecordRow(key: .leagueNotSet, ability: all, attributes: all,
+                                abilityWithoutStalled: figure(1, 2, against: nil),
+                                attributesWithoutStalled: figure(1, 3, against: nil), stalledMonths: 1)
+        #expect(AdvisorText.loanRecordWithoutStalled(one, .ability)
+            == "Without 1 stalled month: 1 month, +2.0 ability a month, home not known.")
+        // Every month stalled: nothing is left to give a figure for.
+        let only = LoanRecordRow(key: .leagueNotSet, ability: all, attributes: all, stalledMonths: 13)
+        #expect(AdvisorText.loanRecordWithoutStalled(only, .ability) == "All 13 of its months are stalled.")
+        let single = LoanRecordRow(key: .leagueNotSet, ability: all, attributes: all, stalledMonths: 1)
+        #expect(AdvisorText.loanRecordWithoutStalled(single, .attributes) == "Its 1 month is stalled.")
+        // No stalled month, no line.
+        let none = LoanRecordRow(key: .leagueNotSet, ability: all, attributes: all)
+        #expect(AdvisorText.loanRecordWithoutStalled(none, .ability) == nil)
+    }
+
+    @Test func aStalledMonthSaysSo() {
+        #expect(AdvisorText.loanRecordMonthLine(line(stalled: true)).hasSuffix(" · reach +0.8 ability · stalled"))
+        #expect(AdvisorText.loanRecordMonthLine(line(potentialChanged: true, stalled: true))
+            .hasSuffix(" · stalled · potential changed"))
+        #expect(!AdvisorText.loanRecordMonthLine(line()).contains("stalled"))
+        let home = line(situation: .home(.u21), league: nil, stalled: true)
+        #expect(AdvisorText.loanRecordMonthLine(home).hasSuffix(" · stalled"))
+    }
+
+    @Test func thePanelLineCountsHisStalledLoanMonths() {
+        func player(_ months: [LoanRecordMonthLine]) -> LoanRecordPlayer {
+            LoanRecordPlayer(player: PlayerID(key: "ade bola"), name: "Ade Bola", months: months)
+        }
+        let home = line(situation: .home(.u21), league: nil, baseline: nil, stalled: true)
+        let months = [home, line(ability: 1, baseline: 0.5), line(ability: 0, baseline: 0.5, stalled: true),
+                      line(ability: 0, baseline: 0.5, stalled: true)]
+        #expect(AdvisorText.loanRecordPanelLine(player(months))
+            == "On loan: 3 months, 2 of them stalled, \u{2212}0.2 ability a month against home (3 compared).")
+        #expect(AdvisorText.loanRecordPanelLine(player([line(ability: 0, baseline: nil, stalled: true)]))
+            == "On loan: 1 month, stalled. No home months of his age and room to compare with yet.")
     }
 }

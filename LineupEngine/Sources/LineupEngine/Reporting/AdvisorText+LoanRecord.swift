@@ -55,7 +55,7 @@ extension AdvisorText {
     /// "Sep 2030 · Barnet (Sky Bet League One) · 4 starts · +1 ability · +3 attributes · at home +0.5 ability · reach
     /// +0.8 ability"; a home month "Sep 2030 · at home (U21s) · 2 starts · +1 ability · +3 attributes". The home
     /// baseline and the reach are ability a month whichever measure is chosen, and say so, so neither is read as
-    /// attributes beside the attributes' change. A changed potential is said last.
+    /// attributes beside the attributes' change. A stalled month says "stalled"; a changed potential is said last.
     public static func loanRecordMonthLine(_ line: LoanRecordMonthLine) -> String {
         let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
         let month = line.month
@@ -71,8 +71,24 @@ extension AdvisorText {
             parts.append("at home \(line.abilityBaseline.map { "\(loanRecordFigure($0)) ability" } ?? "ability not known")")
             parts.append("reach \(loanRecordFigure(month.reachPerMonth)) ability")
         }
+        if month.isStalled { parts.append("stalled") }
         if month.potentialChanged { parts.append("potential changed") }
         return parts.joined(separator: " · ")
+    }
+
+    /// A row's figure without its stalled months, under the row: "Without 39 stalled months: 30 months, +0.7 ability a
+    /// month, −0.4 against home."; "home not known" when no month left has a baseline; "All 13 of its months are
+    /// stalled." when none is left; nil for a row with no stalled month.
+    public static func loanRecordWithoutStalled(_ row: LoanRecordRow, _ measure: LoanRecordMeasure) -> String? {
+        guard row.stalledMonths > 0 else { return nil }
+        guard let figure = row.figureWithoutStalled(measure) else {
+            return row.stalledMonths == 1 ? "Its 1 month is stalled."
+                : "All \(Display.money(row.stalledMonths, symbol: "")) of its months are stalled."
+        }
+        let unit = measure == .ability ? "ability" : "attributes"
+        let home = figure.difference.map { "\(loanRecordFigure($0)) against home" } ?? "home not known"
+        return "Without \(counted(row.stalledMonths, "stalled month")): \(counted(figure.months, "month")), "
+            + "\(loanRecordFigure(figure.change)) \(unit) a month, \(home)."
     }
 
     /// The notice after the owner's sheet of club leagues was read: "Read 42 club leagues from the sheet."
@@ -97,10 +113,12 @@ extension AdvisorText {
     }
 
     /// The player panel's line for a player with loan months: "On loan: 7 months, +0.4 ability a month against home (5
-    /// compared)."; nil for one with none.
+    /// compared)."; with stalled loan months, "On loan: 7 months, 3 of them stalled, …"; nil for one with none.
     public static func loanRecordPanelLine(_ player: LoanRecordPlayer) -> String? {
         guard let figure = player.figure(.ability) else { return nil }
-        let months = "On loan: \(counted(figure.months, "month"))"
+        let stalled = player.months.filter { if case .onLoan = $0.month.situation { $0.month.isStalled } else { false } }.count
+        let noted = stalled == 0 ? "" : figure.months == 1 ? ", stalled" : ", \(stalled) of them stalled"
+        let months = "On loan: \(counted(figure.months, "month"))\(noted)"
         guard let difference = figure.difference else { return "\(months). \(loanRecordNoBaseline)" }
         return "\(months), \(loanRecordFigure(difference)) ability a month against home "
             + "(\(Display.money(figure.monthsWithBaseline, symbol: "")) compared)."

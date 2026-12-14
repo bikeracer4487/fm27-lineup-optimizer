@@ -55,14 +55,17 @@ public struct LoanRecordMonth: Equatable, Sendable {
     public let minutes: Int?
     /// The reach estimate's growth for his season at the month's start, a twelfth of it.
     public let reachPerMonth: Double
+    /// At the month's start he was below his potential and had not risen in ability for the stall's days or more, by
+    /// his readings up to then: read as it was at the time, not with hindsight.
+    public let isStalled: Bool
 
     public init(player: PlayerID, name: String, year: Int, month: Int, situation: LoanRecordSituation, age: Int,
                 room: Int, abilityChange: Int, attributeChange: Int, potentialChanged: Bool, starts: Int?,
-                minutes: Int?, reachPerMonth: Double) {
+                minutes: Int?, reachPerMonth: Double, isStalled: Bool = false) {
         self.player = player; self.name = name; self.year = year; self.month = month; self.situation = situation
         self.age = age; self.room = room; self.abilityChange = abilityChange; self.attributeChange = attributeChange
         self.potentialChanged = potentialChanged; self.starts = starts; self.minutes = minutes
-        self.reachPerMonth = reachPerMonth
+        self.reachPerMonth = reachPerMonth; self.isStalled = isStalled
     }
 }
 
@@ -139,8 +142,10 @@ public enum LoanRecord {
     /// counted only when both months have a reading and every reading from the start to the end is in one situation.
     /// Age and room are the start's; the changes are the end's less the start's. Starts and minutes are the end's less
     /// the start's when both are present, both ends are in one season and no reading between them is lower than the
-    /// one before it; nil otherwise. Sorted by player key, then year and month.
-    public static func months(from readings: [LoanRecordReading]) -> [LoanRecordMonth] {
+    /// one before it; nil otherwise. A month is stalled when, at its start, he is below his potential and `stallDays` or
+    /// more have passed since the last day his readings show him at a lower ability (since his first reading, when
+    /// none does). Sorted by player key, then year and month.
+    public static func months(from readings: [LoanRecordReading], stallDays: Int) -> [LoanRecordMonth] {
         var byPlayer: [PlayerID: [LoanRecordReading]] = [:]
         for reading in readings { byPlayer[reading.player, default: []].append(reading) }
 
@@ -166,6 +171,9 @@ public enum LoanRecord {
                 let situation = Self.situation(of: start)
                 guard span.allSatisfy({ Self.situation(of: $0) == situation }) else { continue }
                 let oneSeason = Season(containing: start.day) == Season(containing: end.day)
+                // The last day he was lower than at the month's start, else his first reading: he has not risen since.
+                let since = (own[...before.index].last { $0.ability < start.ability } ?? own[0]).day
+                let isStalled = start.potential > start.ability && since.days(to: start.day) >= stallDays
                 months.append(LoanRecordMonth(
                     player: player, name: end.name, year: after.year, month: after.month, situation: situation,
                     age: start.age, room: start.potential - start.ability,
@@ -174,7 +182,7 @@ public enum LoanRecord {
                     starts: oneSeason ? rise(span.map(\.starts)) : nil,
                     minutes: oneSeason ? rise(span.map(\.minutes)) : nil,
                     // The twelve calendar months of a year, not the club's season months (`seasonMonths`).
-                    reachPerMonth: start.reachSeasonGrowth / 12))
+                    reachPerMonth: start.reachSeasonGrowth / 12, isStalled: isStalled))
             }
         }
         return months

@@ -26,8 +26,16 @@ import Testing
         return player
     }
 
-    func months(_ snapshots: [SquadSnapshot]) throws -> [LoanRecordMonth] {
-        LoanRecord.months(from: try LoanRecord.readings(from: snapshots, ownClub: ownClub, parameters: parameters))
+    func months(_ snapshots: [SquadSnapshot], stallDays: Int = 183) throws -> [LoanRecordMonth] {
+        LoanRecord.months(from: try LoanRecord.readings(from: snapshots, ownClub: ownClub, parameters: parameters),
+                          stallDays: stallDays)
+    }
+
+    /// A reading on the 28th of each month from January 2030, with these abilities in turn.
+    func monthly(_ abilities: [Int], potential: Int = 140) -> [SquadSnapshot] {
+        abilities.enumerated().map { index, ability in
+            snapshot(day: day(2030, index + 1, 28), players: [player(ability: ability, potential: potential)])
+        }
     }
 
     @Test func theRecordsRulesAreDerivedAndListed() {
@@ -193,7 +201,7 @@ import Testing
         let readings = try LoanRecord.readings(from: snapshots, ownClub: ownClub, parameters: parameters)
         #expect(readings.map(\.name) == ["Ade Bola", "Ade Bola", "Ade Bola", "Zed Ay", "Zed Ay", "Zed Ay"])
         #expect(readings.map(\.day.month) == [9, 10, 11, 9, 10, 11])
-        let found = LoanRecord.months(from: readings.reversed())
+        let found = LoanRecord.months(from: readings.reversed(), stallDays: 183)
         #expect(found.map(\.name) == ["Ade Bola", "Ade Bola", "Zed Ay", "Zed Ay"])
         #expect(found.map(\.month) == [10, 11, 10, 11])
     }
@@ -206,5 +214,33 @@ import Testing
         let same = try months([snapshot(day: day(2030, 9, 28), players: [player(ability: 100, potential: 140)]),
                                snapshot(day: day(2030, 10, 30), players: [player(ability: 101, potential: 140)])])
         #expect(same.first?.potentialChanged == false)
+    }
+
+    // MARK: Stalled months (14 December 2026)
+
+    /// At a month's start he is below his potential and has not risen for the stall's days, by his readings up to then.
+    @Test func aMonthIsStalledWhenHeHasNotRisenForTheStallsDays() throws {
+        // Flat at 100 from 28 January: the month from 28 July begins 181 days on, the one from 28 August 212.
+        let found = try months(monthly(Array(repeating: 100, count: 10)))
+        #expect(found.map(\.month) == [2, 3, 4, 5, 6, 7, 8, 9, 10])
+        #expect(found.map(\.isStalled) == [false, false, false, false, false, false, false, true, true])
+        // The days are the rule's: at 181 the month from 28 July is stalled too, at 182 it is not.
+        #expect(try months(monthly(Array(repeating: 100, count: 10)), stallDays: 181).map(\.isStalled)
+                == [false, false, false, false, false, false, true, true, true])
+        #expect(try months(monthly(Array(repeating: 100, count: 10)), stallDays: 182).map(\.isStalled)
+                == [false, false, false, false, false, false, false, true, true])
+    }
+
+    /// The month he rises in is still stalled, read as it was at its start; the next is not.
+    @Test func aRiseEndsTheStallForTheMonthsAfter() throws {
+        let found = try months(monthly([100, 100, 100, 100, 100, 100, 100, 100, 101, 101, 101]))
+        #expect(found.map(\.month) == [2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+        #expect(found.map(\.isStalled) == [false, false, false, false, false, false, false, true, false, false])
+        #expect(found[7].abilityChange == 1)
+    }
+
+    @Test func aPlayerAtHisPotentialIsNeverStalled() throws {
+        #expect(try months(monthly(Array(repeating: 100, count: 10), potential: 100)).allSatisfy { !$0.isStalled })
+        #expect(try months(monthly(Array(repeating: 100, count: 10), potential: 101)).contains { $0.isStalled })
     }
 }

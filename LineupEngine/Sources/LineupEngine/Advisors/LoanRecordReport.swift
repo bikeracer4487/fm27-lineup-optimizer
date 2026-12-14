@@ -34,9 +34,27 @@ public struct LoanRecordRow: Equatable, Sendable {
     public let key: LoanRecordRowKey
     public let ability: LoanRecordFigure
     public let attributes: LoanRecordFigure
+    /// The same figures over the months that are not stalled (`LoanRecordMonth.isStalled`); nil when the row has no
+    /// stalled month, or none but stalled months.
+    public let abilityWithoutStalled: LoanRecordFigure?
+    public let attributesWithoutStalled: LoanRecordFigure?
+    /// How many of the row's months are stalled.
+    public let stalledMonths: Int
 
-    public init(key: LoanRecordRowKey, ability: LoanRecordFigure, attributes: LoanRecordFigure) {
+    public init(key: LoanRecordRowKey, ability: LoanRecordFigure, attributes: LoanRecordFigure,
+                abilityWithoutStalled: LoanRecordFigure? = nil, attributesWithoutStalled: LoanRecordFigure? = nil,
+                stalledMonths: Int = 0) {
         self.key = key; self.ability = ability; self.attributes = attributes
+        self.abilityWithoutStalled = abilityWithoutStalled; self.attributesWithoutStalled = attributesWithoutStalled
+        self.stalledMonths = stalledMonths
+    }
+
+    /// The figure for one measure without the stalled months; nil as the two it chooses between.
+    public func figureWithoutStalled(_ measure: LoanRecordMeasure) -> LoanRecordFigure? {
+        switch measure {
+        case .ability: abilityWithoutStalled
+        case .attributes: attributesWithoutStalled
+        }
     }
 
     public func figure(_ measure: LoanRecordMeasure) -> LoanRecordFigure {
@@ -150,10 +168,11 @@ extension LoanRecord {
     /// The record from the readings (`readings(from:ownClub:parameters:)`) of `imports` kept imports. Each group's
     /// baseline is the mean change of its home months, when it has `minimumHomeMonths` or more. A loan month counts
     /// in its club's league for the season (`clubLeagues`), or in "league not set" when it has none; and in its
-    /// playing-time band. Sums run by player key, then month.
+    /// playing-time band. A row holding stalled months (`stallDays`, the app's measure of a stall) carries its figures
+    /// without them too. Sums run by player key, then month.
     public static func report(readings: [LoanRecordReading], imports: Int, clubLeagues: [ClubSeason: String],
-                              leagues: LoanLeagueCatalog, rules: LoanRecordRules) -> LoanRecordReport {
-        let months = months(from: readings)
+                              leagues: LoanLeagueCatalog, rules: LoanRecordRules, stallDays: Int) -> LoanRecordReport {
+        let months = months(from: readings, stallDays: stallDays)
 
         var sums: [Group: (months: Int, ability: Int, attributes: Int)] = [:]
         for month in months {
@@ -190,9 +209,17 @@ extension LoanRecord {
 
         func row(_ key: LoanRecordRowKey) -> LoanRecordRow? {
             guard let gathered = rows[key] else { return nil }
+            let moving = gathered.filter { !$0.month.isStalled }
+            let stalled = gathered.count - moving.count
+            // A second figure only where it differs and has months to stand on.
+            let apart = stalled > 0 && !moving.isEmpty
             return LoanRecordRow(key: key,
                                  ability: figure(gathered, \.month.abilityChange, \.abilityBaseline),
-                                 attributes: figure(gathered, \.month.attributeChange, \.attributeBaseline))
+                                 attributes: figure(gathered, \.month.attributeChange, \.attributeBaseline),
+                                 abilityWithoutStalled: apart ? figure(moving, \.month.abilityChange, \.abilityBaseline) : nil,
+                                 attributesWithoutStalled: apart
+                                     ? figure(moving, \.month.attributeChange, \.attributeBaseline) : nil,
+                                 stalledMonths: stalled)
         }
         let named = rows.keys.compactMap { key -> (name: String, level: Int)? in
             guard case .league(let name) = key else { return nil }

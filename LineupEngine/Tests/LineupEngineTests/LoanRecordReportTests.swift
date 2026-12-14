@@ -43,7 +43,7 @@ import Testing
                 clubLeagues: [ClubSeason: String]? = nil) -> LoanRecordReport {
         LoanRecord.report(readings: readings, imports: imports,
                           clubLeagues: clubLeagues ?? [ClubSeason(club: "Barnet", season: season): "Sky Bet League One"],
-                          leagues: leagues, rules: rules)
+                          leagues: leagues, rules: rules, stallDays: 183)
     }
 
     @Test func aGroupUnderTheMinimumGivesNoBaseline() throws {
@@ -208,5 +208,45 @@ import Testing
             + month("B", 2030, 10, change: 2, attributes: 5, loanedTo: "Kelty Hearts")
             + homeMonths(12, change: 1, attributes: 3)
         #expect(report(readings) == report(readings.reversed()))
+    }
+
+    // MARK: Stalled months (14 December 2026)
+
+    /// A row keeps its figure over every month and carries a second without the stalled ones.
+    @Test func aRowCarriesItsFigureWithoutTheStalledMonths() throws {
+        // On loan at Barnet and flat at 100 on the 15th of each month, August 2030 to June 2031: ten months, and
+        // those from 15 February on (184 days after 15 August) are stalled: the four ending March to June.
+        let days = [(2030, 8), (2030, 9), (2030, 10), (2030, 11), (2030, 12), (2031, 1), (2031, 2), (2031, 3), (2031, 4),
+                    (2031, 5), (2031, 6)]
+        let stuck = days.map { reading("Stuck Lad", on: day($0.0, $0.1), ability: 100, loanedTo: "Barnet", starts: 0) }
+        let growing = month("Ade Bola", 2030, 10, change: 2, loanedTo: "Barnet", starts: 4)
+        let found = report(homeMonths(10) + stuck + growing)
+        let row = try #require(found.byLeague.first)
+        #expect(row.ability.months == 11 && row.stalledMonths == 4)
+        let without = try #require(row.abilityWithoutStalled)
+        #expect(without.months == 7 && without.players == 2)
+        #expect(abs(without.change - 2.0 / 7) < 1e-12)
+        #expect(try #require(row.attributesWithoutStalled).months == 7)
+        // His own months say which.
+        let lad = try #require(found.players.first { $0.name == "Stuck Lad" })
+        #expect(lad.months.map(\.month.isStalled) == [false, false, false, false, false, false, true, true, true, true])
+        // The playing-time row he is in carries it too; a row with no stalled month has no second figure.
+        let none = try #require(found.byPlayingTime.first { $0.key == .playingTime(.none) })
+        #expect(none.stalledMonths == 4 && none.abilityWithoutStalled?.months == 6)
+        let regular = try #require(found.byPlayingTime.first { $0.key == .playingTime(.regular) })
+        #expect(regular.stalledMonths == 0 && regular.abilityWithoutStalled == nil && regular.attributesWithoutStalled == nil)
+    }
+
+    /// A row whose every month is stalled says how many and has no figure without them.
+    @Test func aRowOfStalledMonthsOnlyHasNoSecondFigure() throws {
+        let days = [(2030, 8), (2030, 9), (2030, 10), (2030, 11), (2030, 12), (2031, 1), (2031, 2), (2031, 3), (2031, 4)]
+        // At Barnet to February, then at Woking: Woking's only months are stalled ones.
+        let stuck = days.map { reading("Stuck Lad", on: day($0.0, $0.1), ability: 100,
+                                       loanedTo: $0 >= (2031, 3) ? "Woking" : "Barnet", starts: 0) }
+        let found = report(stuck, clubLeagues: [ClubSeason(club: "Barnet", season: season): "Sky Bet League One",
+                                                ClubSeason(club: "Woking", season: season): "Sky Bet League Two"])
+        let woking = try #require(found.byLeague.first { $0.key == .league("Sky Bet League Two") })
+        #expect(woking.ability.months == 1 && woking.stalledMonths == 1)
+        #expect(woking.abilityWithoutStalled == nil && woking.attributesWithoutStalled == nil)
     }
 }
