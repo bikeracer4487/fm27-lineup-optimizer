@@ -5,7 +5,7 @@ import Testing
     /// The standard parameters with the rating offset the numbers below are worked out for: a rating scales by
     /// (70 + ability), so at a current ability of 30 a reach rating is his rating × (70 + reach) ÷ 100.
     let parameters: EngineParameters = {
-        var q = EngineParameters.fm27WithoutCeiling
+        var q = EngineParameters.fm27ReachingPotential
         q.ratingAbilityOffset = Parameter(70, .derived, source: "test")
         return q
     }()
@@ -17,6 +17,15 @@ import Testing
     }
 
     func assignment(_ slot: SlotID) -> SlotAssignment { assignments.first { $0.slot == slot }! }
+
+    /// `parameters` (or the set given) with a growth step that takes half his room each season at Professionalism 20,
+    /// for the tests that walk a player forward season by season: from 100 with a potential of 200 he is 150, 175,
+    /// 187.5 and 193.75 in the seasons after.
+    func halving(_ base: EngineParameters? = nil) -> EngineParameters {
+        var q = base ?? parameters
+        q.growthPerSeason = Parameter([GrowthStep(upToAge: 26, share: 0.5)], .derived, source: "test: half his room a season")
+        return q
+    }
 
     /// A player with familiarity `familiarity` in both phases at each of `slots`, Professionalism 20 and Ambition and
     /// Determination 10: his growth is the table's in full, so his reach is his potential whenever it is within it.
@@ -296,42 +305,48 @@ import Testing
             // Of ability 30, so the ratings alone decide.
             let first = veteran("First Choice", ability: 30)
             let found = try outlooks([first, young], tiers(first: [.D_L: first],
-                                                           ratings: [(first, .D_L, firstChoiceRating), (young, .D_L, rating)]))
+                                                           ratings: [(first, .D_L, firstChoiceRating), (young, .D_L, rating)]),
+                                     parameters: halving())
             return slot(found[young.id], .D_L)?.band
         }
-        // Aged 20 at 100, potential 200: 100, 114, 126, 138, 150 over the coming seasons; rated 85, so (70 + ability) ÷ 2:
-        // 85, 92, 98, 104, 110.
+        // Aged 20 at 100, potential 200: 100, 150, 175, 187.5, 193.75 over the coming seasons; rated 85, so
+        // (70 + ability) ÷ 2: 85, 110, 122.5, 128.75, 131.875.
         let rising = player("Rising", age: 20, current: 100, potential: 200, slots: [.D_L])
         #expect(try band(rising, rating: 85, firstChoiceRating: 85) == .close)
-        #expect(try band(rising, rating: 85, firstChoiceRating: 92) == .close)
-        #expect(try band(rising, rating: 85, firstChoiceRating: 92.5) == .onCourse)
+        #expect(try band(rising, rating: 85, firstChoiceRating: 110) == .close)
+        #expect(try band(rising, rating: 85, firstChoiceRating: 110.5) == .onCourse)
         // Ahead at 23 (three seasons on) is on course; at 24 it is only possible.
-        #expect(try band(rising, rating: 85, firstChoiceRating: 104) == .onCourse)
-        #expect(try band(rising, rating: 85, firstChoiceRating: 105) == .possible)
-        // His reach falls short, but his potential does not.
+        #expect(try band(rising, rating: 85, firstChoiceRating: 128.75) == .onCourse)
+        #expect(try band(rising, rating: 85, firstChoiceRating: 129) == .possible)
+        // His reach falls short (about 140, rated 105), but his potential, rated 135, does not.
         let slow = player("Slow", age: 20, current: 100, potential: 200, slots: [.D_L], professionalism: 1)
-        #expect(try band(slow, rating: 85, firstChoiceRating: 105) == .possible)
+        #expect(try band(slow, rating: 85, firstChoiceRating: 129) == .possible)
         // His potential as a rating, 100, is below the first choice's 105.
         let capped = player("Capped", age: 20, current: 100, potential: 130, slots: [.D_L])
         #expect(try band(capped, rating: 85, firstChoiceRating: 105) == .notExpected)
-        #expect(try band(capped, rating: 85, firstChoiceRating: 100) == .onCourse)
+        // He is 100, 115, 122.5: rated 96.25 two seasons on.
+        #expect(try band(capped, rating: 85, firstChoiceRating: 96) == .onCourse)
+        // He nears his potential's rating of 100 without landing on it: possible, never on course.
+        #expect(try band(capped, rating: 85, firstChoiceRating: 100) == .possible)
     }
 
     @Test func theBandWalksAYoungFirstChoiceForwardToo() throws {
-        // Aged 18 at 100, potential 200 (100, 118, 132, 146, 158, 170), rated 85: 85, 94, 101, 108, 114, 120.
+        // Aged 18 at 100, potential 200 (100, 150, 175, 187.5), rated 85: 85, 110, 122.5, 128.75.
         let young = player("Young", age: 18, current: 100, potential: 200, slots: [.D_L])
         func band(_ first: Player, rating: Double) throws -> ReachBand? {
-            let found = try outlooks([first, young], tiers(first: [.D_L: first], ratings: [(first, .D_L, rating), (young, .D_L, 85)]))
+            let found = try outlooks([first, young], tiers(first: [.D_L: first], ratings: [(first, .D_L, rating), (young, .D_L, 85)]),
+                                     parameters: halving())
             return slot(found[young.id], .D_L)?.band
         }
-        // Today's 92 is passed in one season, but walked forward (100, 112, 124, 136, 148) he is 98.5, 105.0, 111.5,
-        // 118.0: passed five seasons on, at 23.
-        #expect(try band(player("Old", age: 28, current: 100, potential: 100), rating: 92) == .close)
-        #expect(try band(player("Rising", age: 22, current: 100, potential: 148), rating: 92) == .onCourse)
-        // Walked forward from 87 he is 93.1 a season on, and passed then; his reach rating, 111.6, only at 22.
-        #expect(try band(player("Rising", age: 22, current: 100, potential: 148), rating: 87) == .close)
-        // His seasons run out four on, at 26: his last value, 118.0, is held, and passed five seasons on, at 23.
-        #expect(try band(player("Older", age: 23, current: 100, potential: 148), rating: 92) == .onCourse)
+        // Today's 100 is passed in one season, but walked forward (100, 124, 136, 142, 145) he is 114.1 a season on and
+        // 121.2 the season after: passed two seasons on, at 20.
+        #expect(try band(player("Old", age: 28, current: 100, potential: 100), rating: 100) == .close)
+        #expect(try band(player("Rising", age: 22, current: 100, potential: 148), rating: 100) == .onCourse)
+        // Walked forward from 92 he is 105.0 a season on, and passed then; his reach rating, 116.4, only at 20.
+        #expect(try band(player("Rising", age: 22, current: 100, potential: 148), rating: 92) == .close)
+        // His seasons run out four on, at 26: his last value, 132.8 from 105, is held, and passed five seasons on (133.4),
+        // at 23.
+        #expect(try band(player("Older", age: 23, current: 100, potential: 148), rating: 105) == .onCourse)
     }
 
     // MARK: His best slot
@@ -475,8 +490,9 @@ import Testing
         #expect(abs(row.reachRating - 70) < 1e-9)
         #expect(abs((row.firstChoice?.compared ?? 0) - 72) < 1e-9)
         #expect(row.pointsNeeded == 20)
-        // The walk: rated 50 at 100 with potential 200 he is 50, 57, 63, 69, so passes 69 at 23. With the offset he
-        // would be 50, 54.1, 57.6, 61.2, then 64.7 at 24, and not pass it in time.
+        // The walk, his room halving each season (100, 150, 175, 187.5, 193.75): rated 50 at 100 with potential 200 he
+        // is 50, 75, 87.5, so passes 77 at 22. With the offset he would be 50, 64.7, 72.1, 75.7, then 77.6 at 24, and
+        // not pass it in time.
         let first = veteran("First Choice")
         func band(_ young: Player, firstChoiceRating: Double, _ parameters: EngineParameters) throws -> ReachBand? {
             let found = try outlooks([first, young], tiers(first: [.D_L: first],
@@ -485,8 +501,8 @@ import Testing
             return slot(found[young.id], .D_L)?.band
         }
         let rising200 = player("Rising 200", age: 20, current: 100, potential: 200, slots: [.D_L])
-        #expect(try band(rising200, firstChoiceRating: 69, q) == .onCourse)
-        #expect(try band(rising200, firstChoiceRating: 69, parameters) == .possible)
+        #expect(try band(rising200, firstChoiceRating: 77, halving(q)) == .onCourse)
+        #expect(try band(rising200, firstChoiceRating: 77, halving()) == .possible)
         // His potential as a rating: 50 × 130 ÷ 100 = 65 reaches 64; 50 × 200 ÷ 170, about 58.8, does not.
         let slow = player("Slow", age: 20, current: 100, potential: 130, slots: [.D_L], professionalism: 1)
         #expect(try band(slow, firstChoiceRating: 64, q) == .possible)

@@ -185,11 +185,11 @@ import Testing
         return try needs(players).betterPlayers.first { $0.slot == .D_L }
     }
     @Test func aWeakNeedIsNotEasedByAReachBelowTheFirstChoicesAbility() throws {
-        // A potential of 100 reaches the first choice's ability; 95 clears the line by ability (about 91.5) but would not
-        // pass him (the owner's rule of 25 November 2026).
-        let reached = try #require(try weakLeftBackBehind(potential: 100))
+        // With a potential of 110 his reach, about 101, passes the first choice's ability; with 105 his reach, about 97,
+        // clears the line by ability (about 91.5) but would not pass him (the owner's rule of 25 November 2026).
+        let reached = try #require(try weakLeftBackBehind(potential: 110))
         #expect(reached.kind == .weak && reached.easedBy?.name == named(.D_L, "second"))
-        let short = try #require(try weakLeftBackBehind(potential: 95))
+        let short = try #require(try weakLeftBackBehind(potential: 105))
         #expect(short.kind == .weak && short.easedBy == nil)
     }
     @Test func aWeakNeedIsNotEasedByAReachUnderTheLineByAbility() throws {

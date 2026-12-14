@@ -7,7 +7,7 @@ import Testing
     let tactic = try! PlannerFixture.tactic()
     let catalog = try! RoleCatalog.fm27()
     let profile = try! RatingProfile.standard()
-    let parameters = EngineParameters.fm27WithoutCeiling
+    let parameters = EngineParameters.fm27ReachingPotential
     let asOf = Day(year: 2026, month: 11, day: 14)!
 
     func report(_ players: [Player], entries: [PlayerID: LoanOutEntry] = [:],
@@ -55,8 +55,9 @@ import Testing
     /// A loan does not raise a player's value (the owner's decision of 13 December 2026), so one not worth developing
     /// is offered none.
     @Test func aPlayerNotWorthDevelopingIsNotLoanedOut() throws {
-        // Attributes of 10 against the first choices' 14: cover at best, so not worth developing.
-        let lad = young("Lad", age: 19, all: 10)
+        // Attributes of 10 against the first choices' 14, with room to reach about 140: cover at best, so not worth
+        // developing.
+        let lad = young("Lad", age: 19, all: 10, potential: 141)
         let report = try report([lad])
         #expect(try advice(lad.id, in: report).action != .loanForMatches)
         #expect(!report.loanOut.loanOut.map(\.player).contains(lad.id))
@@ -102,7 +103,9 @@ import Testing
     @Test func aLoaneeWithLittleRoomIsCheckedOnPlayingTime() throws {
         let away = young("Away", age: 19, ability: 100, potential: 102, loanedTo: "Barnet")
         let report = try report([away])
-        #expect(report.loanOut.outOnLoan.first?.judgement == .playingTime(growth: 2))
+        let estimate = try Reach.estimate(for: away, parameters: parameters)
+        #expect(estimate.nextSeasonGrowth > 0 && estimate.nextSeasonGrowth < 2)
+        #expect(report.loanOut.outOnLoan.first?.judgement == .playingTime(growth: estimate.nextSeasonGrowth))
     }
 
     // MARK: Judged by growth (the owner's rule of 8 December 2026)

@@ -195,7 +195,7 @@ import LineupEngine
         #expect(!sheet.notRecommended.contains { $0.id == wanted.id })
         let row = try #require(sheet.rows.first { $0.id == wanted.id })
         #expect(row.wantedLine == AdvisorText.listedAtYourChoice)
-        #expect(row.reasonLines == ["Ability 69, could reach about 77 (this tool's estimate): that would rate 9.8% under the average of your first eleven, at left attacking midfield."])
+        #expect(row.reasonLines == ["Ability 69, could reach about 75 (this tool's estimate): that would rate 10.9% under the average of your first eleven, at left attacking midfield."])
         // Renewed at the owner's choice he is not going, so no replacement is asked for, though his reasons carry one.
         #expect(row.replaceFirstText == nil)
         let entry = try #require(try ContractsSample.report(model).listed.first { $0.player == wanted.id })
@@ -227,7 +227,7 @@ import LineupEngine
         #expect(marked.wantedLine == AdvisorText.listedAtYourChoice)
         #expect(marked.reasonLines == ["You have marked him to sell."])
         #expect(marked.replaceFirstText == nil)
-        #expect(marked.worthLine == "Ability 83, could reach about 91 (this tool's estimate): that would rate 0.4% above the average of your first eleven, at left back.")
+        #expect(marked.worthLine == "Ability 83, could reach about 91 (this tool's estimate): that would rate level with the average of your first eleven, at left back.")
     }
 
     /// Where a player out on loan is says the engine's standing line alone, with where he would stand.
@@ -537,9 +537,11 @@ import LineupEngine
             // The one renewed anyway is one it does not.
             #expect(report.listed.first { $0.player == wanted.id }?.isWanted == true)
             #expect(model.contracts.wanted[wanted.id] == SampleData.contractsDate)
+            // Josh Lewis and Evan Humphries changed places when a season's growth became a share of his room (14
+            // December 2026): the list is in order of worth, and Humphries' reach came down a little.
             #expect(sheet.rows.map(\.name) == [
-                "Jack Thompson", "Mark Tomlinson", "Deago Nelson", "Kieran Petrie", "Kai Payne", "Evan Humphries",
-                "Josh Lewis", "Iestyn Hughes", "Darnell Johnson", "Christian N'Guessan", "Zack Clarke", "Dejan Tetek",
+                "Jack Thompson", "Mark Tomlinson", "Deago Nelson", "Kieran Petrie", "Kai Payne", "Josh Lewis",
+                "Evan Humphries", "Iestyn Hughes", "Darnell Johnson", "Christian N'Guessan", "Zack Clarke", "Dejan Tetek",
                 "Sammy Henia-Kamau",
             ])
             // The last two changed places when a slot that is attacking midfield centre in possession took the

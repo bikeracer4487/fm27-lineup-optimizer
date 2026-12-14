@@ -6,7 +6,7 @@ import Testing
     let tactic = try! PlannerFixture.tactic()
     let catalog = try! RoleCatalog.fm27()
     let profile = try! RatingProfile.standard()
-    let parameters = EngineParameters.fm27WithoutCeiling
+    let parameters = EngineParameters.fm27ReachingPotential
 
     let asOf = Day(year: 2026, month: 11, day: 14)!
 
@@ -1670,25 +1670,25 @@ import Testing
     }
 
     @Test func aFalseProspectIsSoldNotTerminated() throws {
-        // 120 points in 4 years with Professionalism 11: a false prospect, markedly lower (+70) with 8 months left
-        // (+15), critical, with no buyer: terminated were he not a false prospect.
-        let prospect = try advice(target(age: 20, attributes: [.professionalism: 11], currentAbility: 30,
-                                         potentialAbility: 150) { $0.monthsLeft = 8 })
+        // 64 points in 4 years with Professionalism 11: a false prospect, whose reach of about 74 is markedly lower (+70)
+        // with 8 months left (+15), critical, with no buyer: terminated were he not a false prospect.
+        let prospect = try advice(target(age: 20, attributes: [.professionalism: 11], currentAbility: 10,
+                                         potentialAbility: 74) { $0.monthsLeft = 8 })
         #expect(prospect.isFalseProspect)
         #expect(prospect.score == 85 && prospect.level == .critical && prospect.mutualCost != nil)
         #expect(prospect.action == .sell)
         // The same player with little room to grow is no false prospect, and is terminated.
-        let plain = try advice(target(age: 20, attributes: [.professionalism: 11], currentAbility: 30,
+        let plain = try advice(target(age: 20, attributes: [.professionalism: 11], currentAbility: 10,
                                       potentialAbility: 40) { $0.monthsLeft = 8 })
         #expect(!plain.isFalseProspect)
         #expect(plain.score == 85 && plain.level == .critical)
         #expect(plain.action == .terminate)
         // On a youth contract the false prospect is sold too, and the plain player is released, not terminated.
-        let youthProspect = try advice(target(age: 20, attributes: [.professionalism: 11], currentAbility: 30,
-                                              potentialAbility: 150) { $0.contractType = .youth; $0.monthsLeft = 8 })
+        let youthProspect = try advice(target(age: 20, attributes: [.professionalism: 11], currentAbility: 10,
+                                              potentialAbility: 74) { $0.contractType = .youth; $0.monthsLeft = 8 })
         #expect(youthProspect.isFalseProspect && youthProspect.level == .critical)
         #expect(youthProspect.action == .sell)
-        let youthPlain = try advice(target(age: 20, attributes: [.professionalism: 11], currentAbility: 30,
+        let youthPlain = try advice(target(age: 20, attributes: [.professionalism: 11], currentAbility: 10,
                                            potentialAbility: 40) { $0.contractType = .youth; $0.monthsLeft = 8 })
         #expect(!youthPlain.isFalseProspect && youthPlain.level == .critical)
         #expect(youthPlain.action == .release)
@@ -1920,9 +1920,9 @@ import Testing
     }
 
     @Test func aFalseProspectAtHighIsSold() throws {
-        // 120 points in 4 years with Professionalism 11, and a reach of about 76 against a first-team average of
+        // 64 points in 4 years with Professionalism 11, and a reach of about 74 against a first-team average of
         // about 97: markedly lower, +70.
-        let a = try advice(target(age: 20, attributes: [.professionalism: 11], currentAbility: 30, potentialAbility: 150) {
+        let a = try advice(target(age: 20, attributes: [.professionalism: 11], currentAbility: 10, potentialAbility: 74) {
             $0.monthsLeft = nil
         })
         #expect(a.isFalseProspect)
