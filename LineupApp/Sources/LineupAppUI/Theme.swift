@@ -775,8 +775,6 @@ public enum Theme {
         public static let columnMaximumWidth: CGFloat = 940
         /// How far a row's lines sit in from its title, so they read as its.
         public static let rowIndent: CGFloat = 16
-        /// The full games field: room for "60.0".
-        public static let fieldWidth: CGFloat = 148
         /// A league menu: room for the longest league's name.
         public static let menuWidth: CGFloat = 230
     }

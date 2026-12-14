@@ -145,15 +145,13 @@ extension AppModel {
     /// (`LoanOut.nextSeasonGrowth`, from his reach estimate: the advice's outlook, when he has one, is worked out from
     /// the same estimate), judged and costed by the engine as for a loan running.
     private func loanFitAsked(for player: Player, in league: LoanLeague?) throws -> LoanAsked? {
-        guard let league else { return nil }
+        guard league != nil else { return nil }
         let rules = planParameters.loanOutRules.value
         let growth = try LoanOut.nextSeasonGrowth(for: player, outlook: nil, parameters: planParameters,
                                                   growth: growthContext)
-        let entry = loanEntries[player.id] ?? LoanOutEntry()
-        let established = entry.establishedLeague.flatMap { loanLeagues.league(named: $0) }?.level
         let judgement = LoanOut.judgement(growth: growth, rules: rules)
-        let needed = LoanOut.startsAsked(in: league, established: established, judgement: judgement, rules: rules)
-        return LoanAsked(needed: needed, judgement: judgement)
+        // The same bar in every league, whatever his established level.
+        return LoanAsked(needed: LoanOut.startsAsked(rules: rules), judgement: judgement)
     }
 
     /// The engine's reading of `theirs` for the player, with the league and the Loans tab's asking for the shown club.

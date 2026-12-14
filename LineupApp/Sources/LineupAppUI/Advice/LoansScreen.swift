@@ -3,7 +3,7 @@ import LineupEngine
 import SwiftUI
 
 /// Whom to loan out, where and on what terms: the line when the club's league is not known, then the sections (to
-/// loan out, out on loan, better staying, not considered), each a heading over its rows, then the foot. Each player's
+/// loan out, out on loan, better staying, not considered), each a heading over its rows. Each player's
 /// lines are the engine's; under them his full games field and the league menus.
 public struct LoansScreen: View {
     let model: AppModel
@@ -40,7 +40,6 @@ private struct LoansBody: View {
                         }
                     }
                 }
-                MutedLines(lines: [sheet.foot], size: Theme.TypeSize.small)
             }
             .frame(maxWidth: Theme.Loans.columnMaximumWidth, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -49,7 +48,7 @@ private struct LoansBody: View {
     }
 }
 
-/// A row: its title, then its lines indented, then whichever of the full games field and the two menus it has.
+/// A row: its title, then its lines indented, then whichever of the two menus it has.
 private struct LoansRowView: View {
     let row: LoansRow
     let model: AppModel
@@ -64,12 +63,6 @@ private struct LoansRowView: View {
                 InkLines(lines: row.lines)
                 if row.hasControls, let player = row.player {
                     HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.m) {
-                        if let text = row.fullGames {
-                            FieldLabel(text: LoansPresentation.fullGamesLabel, small: true)
-                            FullGamesField(text: text, placeholder: row.fullGamesPlaceholder) {
-                                model.setFullGames(text: $0, for: player)
-                            }
-                        }
                         if let menu = row.established {
                             FieldLabel(text: LoansPresentation.establishedLabel, small: true)
                             LeagueMenu(label: LoansPresentation.establishedLabel, menu: menu) {
@@ -89,37 +82,6 @@ private struct LoansRowView: View {
         }
         .padding(.vertical, Theme.Spacing.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// His full games, typed and kept when Return is pressed or the field is left, so "7.5" can be typed whole. After each,
-/// the field shows what was saved, so an entry the model refuses does not stay as if kept.
-private struct FullGamesField: View {
-    let text: String
-    let placeholder: String
-    let set: @MainActor (String) -> Void
-    @State private var draft = ""
-    @FocusState private var focused: Bool
-
-    var body: some View {
-        TextField(LoansPresentation.fullGamesLabel, text: $draft, prompt: Text(placeholder))
-            .labelsHidden()
-            .boardField()
-            .multilineTextAlignment(.trailing)
-            .frame(width: Theme.Loans.fieldWidth)
-            .focused($focused)
-            .onAppear { draft = text }
-            .onChange(of: text) { _, saved in draft = saved }
-            .onSubmit { keep() }
-            .onChange(of: focused) { _, now in
-                if !now { keep() }
-            }
-    }
-
-    private func keep() {
-        set(draft)
-        // An accepted entry comes back through `text` at once; a refused one leaves `text` as it was.
-        draft = text
     }
 }
 

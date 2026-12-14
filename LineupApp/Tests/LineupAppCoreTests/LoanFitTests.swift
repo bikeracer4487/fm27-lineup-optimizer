@@ -252,8 +252,8 @@ import LineupEngine
         let judged = try growth ?? LoanOut.nextSeasonGrowth(for: player, outlook: nil, parameters: parameters,
                                                             growth: t.model.growthContext)
         let judgement = LoanOut.judgement(growth: judged, rules: rules)
-        let needed = LoanOut.startsAsked(in: league, established: nil, judgement: judgement, rules: rules)
-        return AdvisorText.loanFitAsked(LoanAsked(needed: needed, judgement: judgement), league: league.name)
+        return AdvisorText.loanFitAsked(LoanAsked(needed: LoanOut.startsAsked(rules: rules), judgement: judgement),
+                                        league: league.name)
     }
 
     @Test func aPlayerOverTheConsideredAgeIsAskedOnPlayingTime() throws {
@@ -263,11 +263,9 @@ import LineupEngine
         t.model.choosePlayerForLoanFit(him.id)
         t.model.setClubLeague("Sky Bet League One", for: ClubSeason(club: "Banbury United", season: t.model.currentSeason))
         try pasteClub(t)
-        let rules = t.model.planParameters.loanOutRules.value
-        let league = try #require(t.model.loanLeagues.league(named: "Sky Bet League One"))
-        let regular = MatchPoints.expectedStarts(league: league, rules: rules)
+        // The same bar as anyone: 3 starts a month, whatever a regular starter gets there.
         let line = try #require(LoanFitPresentation.sheet(model: t.model).verdict.last)
-        #expect(line == AdvisorText.loanFitAsked(LoanAsked(needed: regular, judgement: .playingTime(growth: 0)),
+        #expect(line == AdvisorText.loanFitAsked(LoanAsked(needed: 3, judgement: .playingTime(growth: 0)),
                                                  league: "Sky Bet League One"))
         #expect(line == (try expectedAsked(t, him, growth: 0)))
     }

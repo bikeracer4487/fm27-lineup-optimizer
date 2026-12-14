@@ -1584,7 +1584,6 @@ public enum SampleData {
             }
             return id
         }
-        model.setFullGames(text: "5", for: try sampleID("Brayden Daniel"))
         model.setEstablishedLeague("Sky Bet League One", for: try sampleID("Ewan Clark"))
         model.setEstablishedLeague("Sky Bet League One", for: try sampleID("Brayden Daniel"))
         model.setLoanLeague("Sky Bet League Two", for: try sampleID("Max Treml"))

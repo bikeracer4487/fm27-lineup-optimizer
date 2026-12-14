@@ -42,31 +42,22 @@ import LineupEngine
         try #require(model.players.first { $0.name == "Brayden Daniel" }).id
     }
 
-    @Test func aTypedNumberOfFullGamesIsKept() throws {
+    /// A file saved before 14 December 2026 may hold a full-games figure: it still opens, and the figure is not kept.
+    @Test func aFileSavedWithFullGamesStillOpensWithoutTheFigure() throws {
         let t = try listing()
         let id = try someone(t.model)
-        t.model.setFullGames(text: "7.5", for: id)
-        #expect(t.model.loans.entries[id]?.fullGames == 7.5)
-        #expect(t.reopened().loans.entries[id]?.fullGames == 7.5)
+        t.model.setEstablishedLeague("Sky Bet League One", for: id)
+        let url = t.directory.appendingPathComponent("loans.json")
+        let text = try String(contentsOf: url, encoding: .utf8)
+        #expect(!text.contains("fullGames"))
+        let old = text.replacingOccurrences(of: "\"establishedLeague\"", with: "\"fullGames\" : 7.5,\n\"establishedLeague\"")
+        #expect(old.contains("fullGames"))
+        try old.write(to: url, atomically: true, encoding: .utf8)
+        let reopened = t.reopened()
+        #expect(reopened.loans.entries[id] == LoanOutEntry(establishedLeague: "Sky Bet League One"))
+        #expect(!reopened.notices.contains { $0.text.contains("loans") })
     }
 
-    @Test func aBadNumberIsRefused() throws {
-        let t = try listing()
-        let id = try someone(t.model)
-        t.model.setFullGames(text: "6", for: id)
-        for text in ["abc", "-1", "61", "6.25"] {
-            t.model.setFullGames(text: text, for: id)
-            #expect(t.model.loans.entries[id]?.fullGames == 6, "\(text)")
-        }
-    }
-
-    @Test func blankClearsIt() throws {
-        let t = try listing()
-        let id = try someone(t.model)
-        t.model.setFullGames(text: "6", for: id)
-        t.model.setFullGames(text: " ", for: id)
-        #expect(t.model.loans.entries[id]?.fullGames == nil)
-    }
 
     @Test func theLeaguesSetAreKept() throws {
         let t = try listing()
@@ -158,11 +149,11 @@ import LineupEngine
     @Test func theAdviceIsHandedTheEntries() throws {
         let t = try listing()
         let id = try #require(t.model.players.first { $0.name == "Ewan Clark" }).id
-        #expect(try loans(t.model).loanOut.first { $0.player == id }?.staying.fromOwner == false)
-        t.model.setFullGames(text: "20", for: id)
-        let advice = try loans(t.model).loanOut.first { $0.player == id }
-        #expect(advice?.staying.fromOwner == true)
-        #expect(advice?.staying.monthly == 50)
+        #expect(try loans(t.model).loanOut.first { $0.player == id }?.established == nil)
+        t.model.setEstablishedLeague("Enterprise National", for: id)
+        let report = try loans(t.model)
+        let advice = try #require((report.loanOut + report.betterStaying).first { $0.player == id })
+        #expect(advice.established?.name == "Enterprise National")
     }
 
     @Test func noLeagueTabStillGivesLoans() throws {

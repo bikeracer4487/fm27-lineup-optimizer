@@ -41,7 +41,6 @@ import LineupEngine
         let t = try listing()
         let sheet = t.model.loansSheet(try report(t.model))
         #expect(sheet.sections.map(\.title) == ["Loan him out (1)", "Out on loan (1)", "Not considered (22)"])
-        #expect(sheet.foot == AdvisorText.loansFoot)
         #expect(sheet.clubLeagueLine == nil)
     }
 
@@ -56,7 +55,7 @@ import LineupEngine
                                                        monthsOrFewer: parameters.loanForMatchesMonthsAbove.value))
             #expect(row.title.hasPrefix("\(advice.name) · \(advice.age)"))
             #expect(row.title.hasSuffix("CA \(advice.ability)"))
-            #expect((row.fullGames != nil) == (advice.staying.floorBand == nil))
+            #expect(row.hasControls)
             #expect(row.established?.selected == "Youth only")
             #expect(row.loanLeague == nil)
         }
@@ -107,7 +106,7 @@ import LineupEngine
         let check = try #require(report.removal.loanOut.outOnLoan.first)
         #expect(row.title == "Max Treml · 18 · at Wallingford")
         #expect(row.lines == AdvisorText.loanCheckLines(check, rules: t.model.planParameters.loanOutRules.value))
-        #expect(row.fullGames == nil && row.established == nil)
+        #expect(row.established == nil)
     }
 
     @Test func notConsideredIsOneRowAReason() throws {

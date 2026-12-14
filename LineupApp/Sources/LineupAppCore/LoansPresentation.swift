@@ -15,15 +15,11 @@ public struct LoansRow: Equatable, Identifiable, Sendable {
     public let title: String
     /// The engine's sentences, in order.
     public let lines: [String]
-    /// His full games a season as entered, "" for none; nil where the field is not shown (on the youth path).
-    public let fullGames: String?
-    /// The measured default, shown in an empty field.
-    public let fullGamesPlaceholder: String
     public let established: LoansMenu?
     public let loanLeague: LoansMenu?
 
     /// Whether the row has a field or a menu to show under its lines.
-    public var hasControls: Bool { player != nil && (fullGames != nil || established != nil || loanLeague != nil) }
+    public var hasControls: Bool { player != nil && (established != nil || loanLeague != nil) }
 }
 
 public struct LoansSection: Equatable, Sendable {
@@ -34,19 +30,17 @@ public struct LoansSection: Equatable, Sendable {
     public let rows: [LoansRow]
 }
 
-/// The Loans tab: its sections (to loan out, out on loan, better staying, not considered; empty ones left out), the
-/// line when the club's league is not known, and the foot.
+/// The Loans tab: its sections (to loan out, out on loan, better staying, not considered; empty ones left out) and the
+/// line when the club's league is not known.
 public struct LoansSheet: Equatable, Sendable {
     public let sections: [LoansSection]
     public let clubLeagueLine: String?
-    public let foot: String
 }
 
 public enum LoansPresentation {
     public static let youthOnly = "Youth only"
     public static let notConsideredHeading = "Not considered"
     public static let notSet = "Not set"
-    public static let fullGamesLabel = "Full games this season"
     public static let establishedLabel = "Established at"
     public static let loanLeagueLabel = "Loan club's league"
 
@@ -56,16 +50,11 @@ public enum LoansPresentation {
         let indexed = Array(leagues.leagues.enumerated())
         let england = indexed.filter { $0.element.nation == "England" }
         let rest = indexed.filter { $0.element.nation != "England" }.sorted {
-            let (a, b) = (MatchPoints.tier(ofLevel: $0.element.level, rules: tiers),
-                          MatchPoints.tier(ofLevel: $1.element.level, rules: tiers))
+            let (a, b) = (LoanTiers.tier(ofLevel: $0.element.level, rules: tiers),
+                          LoanTiers.tier(ofLevel: $1.element.level, rules: tiers))
             return a != b ? a < b : $0.offset < $1.offset
         }
         return (england + rest).map(\.element.name)
-    }
-
-    /// "6" for a whole number, else one decimal: "6.3".
-    static func decimal(_ value: Double) -> String {
-        value == value.rounded() ? String(Int(value)) : String(format: "%.1f", value)
     }
 
     public static func sheet(_ report: LoanOutReport, players: [PlayerID: Player], entries: [PlayerID: LoanOutEntry],
@@ -73,15 +62,10 @@ public enum LoansPresentation {
         let names = leagueNames(leagues, parameters: parameters)
         let rules = parameters.loanOutRules.value
         let months = parameters.loanForMatchesMonthsAbove.value
-        let placeholder = decimal(rules.stayingFullGames.value)
         func established(_ id: PlayerID) -> LoansMenu {
             let name = entries[id]?.establishedLeague
             return LoansMenu(selected: name.flatMap { names.contains($0) ? $0 : nil } ?? youthOnly,
                              choices: [youthOnly] + names)
-        }
-        func fullGames(_ advice: LoanOutAdvice) -> String? {
-            guard advice.staying.floorBand == nil else { return nil }
-            return entries[advice.player]?.fullGames.map(decimal) ?? ""
         }
         func title(_ advice: LoanOutAdvice) -> String {
             ([advice.name, "\(advice.age)", advice.positionsText].filter { !$0.isEmpty }
@@ -90,15 +74,13 @@ public enum LoansPresentation {
         func row(_ advice: LoanOutAdvice) -> LoansRow {
             LoansRow(id: advice.player.key, player: advice.player, title: title(advice),
                      lines: AdvisorText.loanLines(advice, rules: rules, monthsOrFewer: months),
-                     fullGames: fullGames(advice), fullGamesPlaceholder: placeholder,
                      established: established(advice.player), loanLeague: nil)
         }
         func checkRow(_ check: LoanCheck) -> LoansRow {
             let lines = AdvisorText.loanCheckLines(check, rules: rules)
             let chosen = entries[check.player]?.loanLeague.flatMap { names.contains($0) ? $0 : nil } ?? notSet
             return LoansRow(id: check.player.key, player: check.player,
-                            title: "\(check.name) · \(check.age) · at \(check.club)", lines: lines, fullGames: nil,
-                            fullGamesPlaceholder: placeholder, established: nil,
+                            title: "\(check.name) · \(check.age) · at \(check.club)", lines: lines, established: nil,
                             loanLeague: LoansMenu(selected: chosen, choices: [notSet] + names))
         }
 
@@ -114,8 +96,7 @@ public enum LoansPresentation {
             guard !members.isEmpty else { return nil }
             return LoansRow(id: group.rawValue, player: nil,
                             title: "\(NotConsideredGroup.label(for: members[0].reason)) (\(members.count))",
-                            lines: [members.map(\.name).joined(separator: ", ")], fullGames: nil,
-                            fullGamesPlaceholder: placeholder, established: nil, loanLeague: nil)
+                            lines: [members.map(\.name).joined(separator: ", ")], established: nil, loanLeague: nil)
         }
         if !groups.isEmpty {
             sections.append(LoansSection(title: "\(notConsideredHeading) (\(report.notConsidered.count))",
@@ -123,8 +104,7 @@ public enum LoansPresentation {
         }
         return LoansSheet(sections: sections,
                           clubLeagueLine: report.clubLeague == nil
-                              ? AdvisorText.loanClubLeagueNotFound(report.clubLeagueName) : nil,
-                          foot: AdvisorText.loansFoot)
+                              ? AdvisorText.loanClubLeagueNotFound(report.clubLeagueName) : nil)
     }
 }
 

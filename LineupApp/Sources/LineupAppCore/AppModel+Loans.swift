@@ -38,20 +38,6 @@ extension AppModel {
         return clubs
     }
 
-    /// Keeps a player's competitive full games a season at the club, typed as a number from 0 to 60 with at most one
-    /// decimal; blank clears it back to the measured default. Anything else is refused and nothing is saved.
-    public func setFullGames(text: String, for player: PlayerID) {
-        let typed = text.trimmingCharacters(in: .whitespaces)
-        var entry = loans.entries[player] ?? LoanOutEntry()
-        if typed.isEmpty {
-            entry.fullGames = nil
-        } else {
-            guard let value = Self.fullGames(typed) else { return }
-            entry.fullGames = value
-        }
-        store(entry, for: player)
-    }
-
     /// The league he is established at; nil: youth football only.
     public func setEstablishedLeague(_ name: String?, for player: PlayerID) {
         var entry = loans.entries[player] ?? LoanOutEntry()
@@ -132,16 +118,6 @@ extension AppModel {
         guard updated != loans.entries else { return }
         loans.entries = updated
         save(.loans)
-    }
-
-    /// 0 to 60, at most one decimal.
-    static func fullGames(_ text: String) -> Double? {
-        let parts = text.split(separator: ".", omittingEmptySubsequences: false)
-        guard parts.count <= 2, parts.allSatisfy({ $0.allSatisfy(\.isNumber) }), !(parts.first ?? "").isEmpty,
-              parts.count == 1 || (parts[1].count == 1), let value = Double(text), (0...60).contains(value) else {
-            return nil
-        }
-        return value
     }
 
     private func storeClubLeagues() {
