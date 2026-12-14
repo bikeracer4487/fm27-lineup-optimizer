@@ -634,7 +634,7 @@ public enum SampleData {
     /// The sample's own U21 pasted as he is, so the paste shows who was left out as already the club's.
     static let candidateAlreadyHeldName = "Caleb Moir"
     /// A second starter where the sample needs a better player: the first one's row at 27 and one point higher, so
-    /// he rates higher today and has no reach, and the Today and Later orders put the two the other way round.
+    /// he rates higher today, has no reach, and comes first of the two on First XI.
     static let candidateOlderStarterName = "Dan Whitfield"
     /// The sample candidate paid above anything his tier is paid in the sample squad, whose highest wage is £800 a
     /// week, so his closed row carries the wage caution.
@@ -653,9 +653,9 @@ public enum SampleData {
         let model = try build(repositoryRoot: repositoryRoot).model
         model.hold(try sampleCandidates(repositoryRoot: repositoryRoot))
         guard case .ready(let report) = model.candidates(for: nil),
-              let sheet = model.candidatesSheet(report, order: .today),
-              sheet.groups.flatMap({ $0.rows + $0.moreRows }).filter({ $0.wageCaution != nil }).map(\.name)
-                == [candidatePaidAboveTierName] else {
+              Set(CandidateList.allCases.flatMap { list in
+                  model.candidatesSheet(report, list: list)?.groups.flatMap(\.rows).filter { $0.wageCaution != nil }.map(\.name) ?? []
+              }) == [candidatePaidAboveTierName] else {
             throw SampleDataError(description: "The sample candidates do not have \(candidatePaidAboveTierName) alone "
                                   + "with a caution on his wage.")
         }
@@ -676,12 +676,12 @@ public enum SampleData {
         return model
     }
 
-    /// The sample model holding one crowded group: of the owner's captured search of 109 players, read with its own
-    /// layouts and FMRTE set to wages by the month as it was that day, only the players of the largest group outside
-    /// the rest for the primary tactic in the Today order (the earliest on a tie). So the Candidates tab shows a group's
-    /// best five and the line the others are behind. It fails when that group has fewer than seven players, since the
-    /// line is then not "more players".
-    @MainActor public static func modelWithCrowdedGroup(repositoryRoot: URL) throws -> AppModel {
+    /// The sample model holding the owner's captured search of 109 players, read with its own layouts and FMRTE set
+    /// to wages by the month as it was that day. So First XI, Second XI and Future Starter each have players under two
+    /// positions or more, and a position holds more players than the old five-row limit showed; on the sample squad
+    /// nobody of the search is on Others, which the sample candidates show. It fails when one of the three has fewer
+    /// than two positions.
+    @MainActor public static func modelWithSearchedCandidates(repositoryRoot: URL) throws -> AppModel {
         let model = try build(repositoryRoot: repositoryRoot).model
         let result: ImportResult
         do {
@@ -702,20 +702,21 @@ public enum SampleData {
         guard case .ready(let report) = model.candidates(for: nil) else {
             throw SampleDataError(description: "The captured search could not be judged on the sample squad.")
         }
-        var largest: CandidateGroup?
-        for group in report.groups(orderedBy: .today) where group.part != .rest {
-            if group.candidates.count > (largest?.candidates.count ?? 0) { largest = group }
+        for list in [CandidateList.firstEleven, .secondEleven, .futureStarter] {
+            let groups = report.groups(for: list)
+            guard groups.count >= 2 else {
+                throw SampleDataError(description: "The captured search leaves \(AdvisorText.name(list)) with "
+                                      + "\(groups.count) position groups on the sample squad.")
+            }
         }
-        guard let largest, largest.candidates.count >= 7 else {
-            throw SampleDataError(description: "The captured search has no group of seven players or more on the sample squad.")
+        guard report.groups(for: .firstEleven).contains(where: { $0.candidates.count > 5 }) else {
+            throw SampleDataError(description: "The captured search has no position of six players or more on First XI.")
         }
-        model.hold(ScoutingPaste(players: largest.candidates.map(\.player), money: result.money))
         return model
     }
 
     /// The sample model holding the sample candidates with two of them hidden: the first two as pasted who are not one
-    /// of the two starters, whose group the Today and Later pictures turn round. So the Candidates tab shows the line
-    /// the hidden players are behind, and the list when it is opened.
+    /// of the two starters. So a list tab shows the line the hidden players are behind, and the list when it is opened.
     @MainActor public static func modelWithHiddenCandidates(repositoryRoot: URL) throws -> AppModel {
         let model = try modelWithCandidates(repositoryRoot: repositoryRoot)
         guard case .ready(let report) = model.candidates(for: nil) else {

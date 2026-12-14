@@ -21,11 +21,11 @@ import LineupEngine
         if let highest { t.model.setWageLimit(.highestWage, text: String(highest * 52)) }
     }
 
-    private func sheet(_ t: TestModel, order: CandidateOrder = .today) throws -> CandidatesSheet {
-        try #require(t.model.candidatesSheet(try ScoutingSetup.report(t.model), order: order))
+    private func sheet(_ t: TestModel) throws -> ScoutingSheets {
+        try #require(ScoutingSheets(model: t.model, try ScoutingSetup.report(t.model)))
     }
 
-    private func rows(_ sheet: CandidatesSheet) -> [ScoutingCandidateRow] { sheet.groups.flatMap { $0.rows + $0.moreRows } }
+    private func rows(_ sheets: ScoutingSheets) -> [ScoutingCandidateRow] { sheets.rows }
 
     /// What the whole squad's elevens for the primary tactic are paid, by tier.
     private func tierWages(_ t: TestModel) throws -> [WageTier: [PlayerWage]] {
@@ -86,9 +86,14 @@ import LineupEngine
             #expect(row.wageLines.contains(AdvisorText.candidatePresentWage(perWeek: candidate.player.wagePerWeek,
                                                                            money: money)))
         }
-        #expect(sheet.wageEvidenceNote == AdvisorText.wageEvidenceSentence)
-        #expect(sheet.evidenceLines.last == AdvisorText.wageEvidenceSentence)
-        #expect(sheet.evidenceLines.first == sheet.evidenceNote)
+        // A tab whose rows have wage lines closes its note with the wage sentence; a tab with nobody has no note.
+        for one in sheet.all {
+            let hasWages = one.groups.contains { $0.rows.contains { !$0.wageLines.isEmpty } }
+            #expect(one.wageEvidenceNote == (hasWages ? AdvisorText.wageEvidenceSentence : nil), "\(one.list)")
+            #expect(one.evidenceLines.last == (hasWages ? AdvisorText.wageEvidenceSentence : one.evidenceNote))
+            #expect(one.evidenceLines.first == (one.evidenceNote ?? one.wageEvidenceNote))
+        }
+        #expect(sheet.all.contains { $0.wageEvidenceNote != nil })
     }
 
     @Test func aPlayerPaidAboveHisTiersHighestIsCautionedOnTheClosedRow() throws {
@@ -103,12 +108,12 @@ import LineupEngine
         #expect(expected.hasPrefix("His wage now"))
         #expect(row.wageLines.contains(expected))
         // Shown on the closed row, and in the wage lines once opened, not twice.
-        #expect(row.linesShown(inRest: false, isOpen: false).wageCaution == expected)
-        #expect(row.linesShown(inRest: true, isOpen: false).wageCaution == expected)
-        #expect(row.linesShown(inRest: false, isOpen: false).wage.isEmpty)
-        #expect(row.linesShown(inRest: false, isOpen: true).wageCaution == nil)
-        #expect(row.linesShown(inRest: false, isOpen: true).wage == row.wageLines)
-        #expect(row.opens(inRest: false))
+        #expect(row.linesShown(isBrief: false, isOpen: false).wageCaution == expected)
+        #expect(row.linesShown(isBrief: true, isOpen: false).wageCaution == expected)
+        #expect(row.linesShown(isBrief: false, isOpen: false).wage.isEmpty)
+        #expect(row.linesShown(isBrief: false, isOpen: true).wageCaution == nil)
+        #expect(row.linesShown(isBrief: false, isOpen: true).wage == row.wageLines)
+        #expect(row.opens(isBrief: false))
     }
 
     @Test func aPlayerPaidAboveTheHighestWageIsCautionedWithThatFirst() throws {
@@ -201,31 +206,29 @@ import LineupEngine
 
     // MARK: What is left alone
 
-    @Test func thePartsGroupsAndOrderAreTheSameWithAndWithoutLimits() throws {
+    @Test func theListsGroupsAndOrderAreTheSameWithAndWithoutLimits() throws {
         let t = try pasted()
         let report = try ScoutingSetup.report(t.model)
         let judged = t.model.timesCandidatesJudged
-        func shape(_ sheet: CandidatesSheet) -> [[String]] {
-            sheet.groups.map { group in
-                [group.id, group.partTitle ?? "", group.heading ?? "", group.closedLine ?? ""]
-                    + (group.rows + group.moreRows).map { row in
-                        ([row.id.key] + row.todayLines + row.laterLines + row.cautions
-                         + row.otherSlots.flatMap(\.lines)).joined(separator: "|")
-                    }
+        func shape(_ sheets: ScoutingSheets) -> [[String]] {
+            sheets.all.flatMap { sheet in
+                sheet.groups.map { group in
+                    [AdvisorText.name(sheet.list), group.id, group.heading, group.countText]
+                        + group.rows.map { row in
+                            ([row.id.key] + row.todayLines + row.laterLines + row.cautions
+                             + row.otherSlots.flatMap(\.lines)).joined(separator: "|")
+                        }
+                }
             }
         }
-        var before: [CandidateOrder: [[String]]] = [:]
-        for order in CandidateOrder.allCases { before[order] = shape(try sheet(t, order: order)) }
+        let before = shape(try sheet(t))
+        #expect(!before.isEmpty)
         typeLimits(t, budget: 1_000, spent: 5_000, highest: 1)
         #expect(try ScoutingSetup.report(t.model) == report)
-        for order in CandidateOrder.allCases {
-            let after = try sheet(t, order: order)
-            #expect(shape(after) == before[order])
-            #expect(shape(ScoutingPresentation.candidatesSheet(report, order: order, pasted: 6,
-                                                               money: try #require(t.model.scoutingPaste).money.byYear))
-                    == before[order])
-            #expect(rows(after).contains { $0.wageCaution != nil }, "a highest wage of 1 a week is under every wage")
-        }
+        let after = try sheet(t)
+        #expect(shape(after) == before)
+        #expect(shape(ScoutingSheets(report, pasted: 6, money: try #require(t.model.scoutingPaste).money.byYear)) == before)
+        #expect(rows(after).contains { $0.wageCaution != nil }, "a highest wage of 1 a week is under every wage")
         #expect(t.model.timesCandidatesJudged == judged)
     }
 
@@ -241,12 +244,13 @@ import LineupEngine
             return
         }
         let paste = try #require(t.model.scoutingPaste)
-        let shown = try #require(t.model.candidatesSheet(report, order: .today))
-        #expect(shown == ScoutingPresentation.candidatesSheet(report, order: .today, pasted: paste.players.count,
-                                                              money: paste.money.byYear))
-        #expect(rows(shown).allSatisfy { $0.wageLines.isEmpty && $0.wageCaution == nil })
-        #expect(shown.wageEvidenceNote == nil)
-        #expect(shown.evidenceLines == [shown.evidenceNote].compactMap { $0 })
+        let shown = try #require(ScoutingSheets(model: t.model, report))
+        #expect(shown.all == ScoutingSheets(report, pasted: paste.players.count, money: paste.money.byYear).all)
+        #expect(shown.everyRow.allSatisfy { $0.wageLines.isEmpty && $0.wageCaution == nil })
+        for sheet in shown.all {
+            #expect(sheet.wageEvidenceNote == nil)
+            #expect(sheet.evidenceLines == [sheet.evidenceNote].compactMap { $0 })
+        }
     }
 
     @Test func typingALimitChangesTheRowsTheNextTimeTheyAreReadWithNoPasteOrReplan() throws {
@@ -258,7 +262,7 @@ import LineupEngine
         let pasted = t.model.scoutingPaste
         t.model.setWageLimit(.highestWage, text: "52")
         let second = try sheet(t)
-        #expect(second != first)
+        #expect(second.all != first.all)
         let line = "The most you can offer one player is \(Display.wage(perWeek: 1, money))."
         #expect(rows(second).filter { !$0.wageLines.isEmpty }.allSatisfy { $0.wageLines.contains(line) })
         #expect(rows(second).contains { $0.wageCaution?.hasPrefix("His wage now is above the most you can offer") == true })
@@ -281,7 +285,7 @@ import LineupEngine
             pasted: players, held: t.model.squad.book.allPlayers, ownClub: t.model.ownClub,
             tactic: try #require(t.model.primaryTactic).tactic, needs: try ScoutingSetup.needs(t.model), catalog: t.model.catalog,
             profile: t.model.profile, parameters: t.model.planParameters.withTheOptionLineAtTen)
-        let judged = try #require(t.model.candidatesSheet(report, order: .today))
+        let judged = try #require(ScoutingSheets(model: t.model, report))
         let row = try #require(rows(judged).first { $0.id == players[0].id })
         #expect(row.todayLines == [AdvisorText.playsNoSlot])
         #expect(row.wageLines.isEmpty && row.wageCaution == nil)
@@ -301,20 +305,21 @@ import LineupEngine
         let basis = CandidateWageBasis(wages: wages, limits: t.model.contracts.limits, money: money,
                                        parameters: t.model.planParameters)
         let paste = try #require(t.model.scoutingPaste)
-        let shown = try #require(t.model.candidatesSheet(report, order: .today, for: second))
-        #expect(shown == ScoutingPresentation.candidatesSheet(report, order: .today, pasted: paste.players.count,
-                                                              money: paste.money.byYear, wages: basis))
+        let shown = try #require(ScoutingSheets(model: t.model, report, for: second))
+        #expect(shown.all == ScoutingSheets(report, pasted: paste.players.count, money: paste.money.byYear, wages: basis).all)
         #expect(rows(shown).contains { !$0.wageLines.isEmpty })
     }
 
     @Test func theSampleCarriesTheWageCautionOnOneRowAndTheNoteItsLastLine() throws {
         let model = try SampleData.modelWithCandidates(repositoryRoot: Captures.repositoryRoot)
         defer { try? FileManager.default.removeItem(at: model.store.directory) }
-        let sheet = try #require(model.candidatesSheet(try ScoutingSetup.report(model), order: .today))
-        let cautioned = rows(sheet).filter { $0.wageCaution != nil }
+        let sheets = try #require(ScoutingSheets(model: model, try ScoutingSetup.report(model)))
+        let cautioned = rows(sheets).filter { $0.wageCaution != nil }
         #expect(cautioned.map(\.name) == [SampleData.candidatePaidAboveTierName])
         #expect(cautioned.first?.wageCaution?.hasPrefix("His wage now is above anything your") == true)
-        #expect(sheet.evidenceLines.last == AdvisorText.wageEvidenceSentence)
+        // On every tab that has a row with wage lines, the wage sentence is the note's last line.
+        let withWages = sheets.all.filter { sheet in sheet.groups.contains { $0.rows.contains { !$0.wageLines.isEmpty } } }
+        #expect(!withWages.isEmpty && withWages.allSatisfy { $0.evidenceLines.last == AdvisorText.wageEvidenceSentence })
     }
 
     @Test func theLabelAndTheHelpArePlainWords() {

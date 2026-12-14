@@ -68,16 +68,33 @@ public enum IndividualTrainingState: Equatable, Sendable {
     case ready(IndividualTrainingReport)
 }
 
-/// The Scouting screen's two tabs.
+/// The Scouting screen's tabs: the needs, then the four lists of pasted players.
 public enum ScoutingView: CaseIterable, Hashable, Sendable {
-    case needs, candidates
+    case needs, firstEleven, secondEleven, futureStarter, others
 
-    public var title: String {
+    /// The list the tab shows; nil for the needs.
+    public var list: CandidateList? {
         switch self {
-        case .needs: "Needs"
-        case .candidates: "Candidates"
+        case .needs: nil
+        case .firstEleven: .firstEleven
+        case .secondEleven: .secondEleven
+        case .futureStarter: .futureStarter
+        case .others: .others
         }
     }
+
+    /// The tab of `list`.
+    public init(_ list: CandidateList) {
+        switch list {
+        case .firstEleven: self = .firstEleven
+        case .secondEleven: self = .secondEleven
+        case .futureStarter: self = .futureStarter
+        case .others: self = .others
+        }
+    }
+
+    /// "Needs", or the engine's name of the list.
+    public var title: String { list.map(AdvisorText.name) ?? "Needs" }
 }
 
 /// What the Needs tab can show for one tactic.

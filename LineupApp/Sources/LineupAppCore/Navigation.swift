@@ -50,16 +50,14 @@ public struct FixtureEditing: Identifiable, Equatable, Sendable {
     public var trainingView: TrainingView = .retraining { didSet { remember() } }
     /// Whether the Individual tab lists the players hidden as set.
     public var individualHiddenListed = false
-    /// The Scouting screen's tab, its tactic (nil: the primary), the order of its candidates, the candidates' rows
-    /// opened to show their other slots, whether the rest part is open, the groups whose "more players" line is open
-    /// (by the group's id, so a change of order or tactic leaves a group's line as it was), and whether the hidden
-    /// players' list is open. All closed at every launch.
+    /// The Scouting screen's tab, its tactic (nil: the primary), the candidates' rows opened to show their other
+    /// slots, the position groups closed on each list (by the group's id, so a new paste or a change of tactic leaves
+    /// a group as it was, and an id no longer listed is ignored), and whether the hidden players' list is open. Every
+    /// group is open and every row closed at every launch.
     public var scoutingView: ScoutingView = .needs
     public var scoutingTacticID: UUID?
-    public var scoutingOrder: CandidateOrder = .today
     public var scoutingOpen: Set<PlayerID> = []
-    public var scoutingRestOpen = false
-    public var scoutingMoreOpen: Set<String> = []
+    public var scoutingClosed: [CandidateList: Set<String>] = [:]
     public var scoutingHiddenOpen = false
     /// The Loan record's measure (ability, or the sum of the attributes), the players whose months are open, and the
     /// player it scrolls to when next shown (the panel's link sets him). In memory only: closed at every launch.
@@ -160,15 +158,38 @@ public struct FixtureEditing: Identifiable, Equatable, Sendable {
         if scoutingOpen.contains(id) { scoutingOpen.remove(id) } else { scoutingOpen.insert(id) }
     }
 
-    /// Opens the group's "more players" line, or closes it when open.
-    public func toggleScoutingMore(_ id: String) {
-        if scoutingMoreOpen.contains(id) { scoutingMoreOpen.remove(id) } else { scoutingMoreOpen.insert(id) }
+    /// Whether the position group shows its players on `list`.
+    public func isScoutingGroupOpen(_ id: String, on list: CandidateList) -> Bool {
+        scoutingClosed[list]?.contains(id) != true
     }
 
-    /// Closes every group's "more players" line, as a new paste and "Clear" do: the groups are then other players'.
-    /// The hidden players' list is left as it is.
-    public func closeScoutingLines() {
-        scoutingMoreOpen = []
+    /// Closes the position group on `list`, or opens it when closed.
+    public func toggleScoutingGroup(_ id: String, on list: CandidateList) {
+        if scoutingClosed[list]?.contains(id) == true {
+            scoutingClosed[list]?.remove(id)
+        } else {
+            scoutingClosed[list, default: []].insert(id)
+        }
+    }
+
+    /// Closes the groups given, the list's as it is shown, and leaves every other list as it is.
+    public func collapseScoutingGroups(_ ids: [String], on list: CandidateList) {
+        scoutingClosed[list, default: []].formUnion(ids)
+    }
+
+    /// Opens every group of `list`.
+    public func expandScoutingGroups(on list: CandidateList) {
+        scoutingClosed[list] = []
+    }
+
+    /// Whether "Collapse all" would change anything: one of the groups shown is open.
+    public func canCollapseScoutingGroups(_ ids: [String], on list: CandidateList) -> Bool {
+        ids.contains { isScoutingGroupOpen($0, on: list) }
+    }
+
+    /// Whether "Expand all" would change anything: one of the groups shown is closed.
+    public func canExpandScoutingGroups(_ ids: [String], on list: CandidateList) -> Bool {
+        ids.contains { !isScoutingGroupOpen($0, on: list) }
     }
 
     public init(screen: Screen? = .squad, matchFixture: FixtureID? = nil, matchSelection: PickSelection? = nil,

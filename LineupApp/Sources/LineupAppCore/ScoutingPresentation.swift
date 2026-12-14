@@ -64,7 +64,8 @@ public struct ScoutingCandidateRow: Identifiable, Equatable, Sendable {
     /// did not carry.
     public let detailsText: String
     public let isInjured: Bool
-    /// How he would stand at his headline slot today; the engine's sentence that he can play no slot when he has none.
+    /// How he would stand today at the slot he is listed under; the engine's sentence that he can play no slot when
+    /// he has none.
     public let todayLines: [String]
     public let laterLines: [String]
     /// "Injury Proneness 16".
@@ -94,23 +95,23 @@ public struct ScoutingCandidateRow: Identifiable, Equatable, Sendable {
     public var stamps: [StatusStamp] { isInjured ? [ElevensPresentation.injuredStamp] : [] }
 
     /// The lines the row shows, open or closed: everything but his other slots and his wage lines, which show while it
-    /// is open; in the rest part, while closed, only his first line today (and his cautions, which always show). The
-    /// wage caution shows while the row is closed: open, the same sentence is among his wage lines.
-    public func linesShown(inRest: Bool, isOpen: Bool) -> ScoutingRowLines {
-        let brief = inRest && !isOpen
+    /// is open; on a brief list (Others), while closed, only his first line today (and his cautions, which always
+    /// show). The wage caution shows while the row is closed: open, the same sentence is among his wage lines.
+    public func linesShown(isBrief: Bool, isOpen: Bool) -> ScoutingRowLines {
+        let brief = isBrief && !isOpen
         return ScoutingRowLines(today: brief ? Array(todayLines.prefix(1)) : todayLines,
                                 later: brief ? [] : laterLines, otherSlots: isOpen ? otherSlots : [],
                                 wageCaution: isOpen ? nil : wageCaution, wage: isOpen ? wageLines : [])
     }
 
-    /// Whether opening the row shows anything more: his other slots or his wage lines, and, in the rest part, where a
+    /// Whether opening the row shows anything more: his other slots or his wage lines, and, on a brief list, where a
     /// closed row shows only his first line today and his cautions, the lines it leaves out.
-    public func opens(inRest: Bool) -> Bool {
-        !otherSlots.isEmpty || !wageLines.isEmpty || (inRest && (todayLines.count > 1 || !laterLines.isEmpty))
+    public func opens(isBrief: Bool) -> Bool {
+        !otherSlots.isEmpty || !wageLines.isEmpty || (isBrief && (todayLines.count > 1 || !laterLines.isEmpty))
     }
 }
 
-/// One slot a candidate can play that is not his headline: the engine's lines for it, drawn together.
+/// One slot a candidate can play other than the one he is listed under: the engine's lines for it, drawn together.
 public struct ScoutingOtherSlot: Identifiable, Equatable, Sendable {
     public var id: SlotID { slot }
     public let slot: SlotID
@@ -140,38 +141,34 @@ public struct ScoutingRowLines: Equatable, Sendable {
     }
 }
 
-/// One group of candidates: those listed under one slot of a part (answering one need there, or none), or the rest.
+/// One position group of a list: its heading, how many players it holds and their rows, best first.
 public struct CandidateGroupRows: Identifiable, Equatable, Sendable {
+    /// The engine's id of the group: the same on every list and after every paste.
     public let id: String
-    /// The part's name when this group is the first of its part; nil otherwise.
-    public let partTitle: String?
-    /// "Left back · needs a better player", or "Right back" in a part that answers no need; nil for the rest.
-    public let heading: String?
-    /// The last part, "The rest": it starts closed behind a line saying how many are in it, and its rows show only
-    /// their first line today and their cautions until opened.
-    public let isRest: Bool
-    /// The rows the group always shows: its first `ScoutingPresentation.shownInGroup` in the engine's order for the
-    /// order chosen; for the rest, every row.
+    /// "Left back · needs a better player", in the engine's words.
+    public let heading: String
+    /// How many players the group holds, beside its heading: "3".
+    public let countText: String
+    /// Every player of the group, in the engine's order.
     public let rows: [ScoutingCandidateRow]
-    /// The rows after those, in the same order, shown while the group's line is open; none for the rest.
-    public let moreRows: [ScoutingCandidateRow]
-    /// The line the group is closed behind, "6 more players", for the rest; nil for a group that is never closed.
-    public let closedLine: String?
-    /// The line under the group's rows that opens `moreRows`, "12 more players"; nil when there are none.
-    public var moreLine: String? { moreRows.isEmpty ? nil : ScoutingPresentation.restLine(moreRows.count) }
 
-    /// Whether the group's rows show: always, except for the rest part while it is closed.
-    public func showsRows(restOpen: Bool) -> Bool { !isRest || restOpen }
+    /// What the heading says to assistive technology: "Left back · needs a better player, 3 players".
+    public var spokenHeading: String { "\(heading), \(ScoutingPresentation.players(rows.count))" }
 }
 
-/// Everything the Candidates tab shows for the held players.
+/// Everything one of the four list tabs shows for the held players.
 public struct CandidatesSheet: Equatable, Sendable {
+    public let list: CandidateList
     /// "6 players read."
     public let readLine: String
     /// The players left out as already the owner's; nil for none.
     public let leftOutLine: String?
-    /// In the engine's order, without empty groups.
+    /// The list's position groups in the engine's order, without empty ones.
     public let groups: [CandidateGroupRows]
+    /// The engine's sentence when nobody is on the list; nil otherwise.
+    public let emptyLine: String?
+    /// A closed row shows only his first line today and his cautions: Others.
+    public let isBrief: Bool
     /// The pasted players the owner has hidden, in paste order.
     public let hidden: [ScoutingHiddenRow]
     /// How well backed the candidates shown are, once for them all; nil for FM27 evidence or none shown.
@@ -185,11 +182,11 @@ public struct CandidatesSheet: Equatable, Sendable {
     /// The line the hidden players are closed behind, "3 hidden players"; nil when none is hidden.
     public var hiddenLine: String? { hidden.isEmpty ? nil : ScoutingPresentation.hiddenLine(hidden.count) }
 
-    /// Every candidate's row, those behind a group's line among them, so every row can be opened at once.
-    public var rowIDs: Set<PlayerID> { Set(groups.flatMap { $0.rows + $0.moreRows }.map(\.id)) }
+    /// Every row of the list, so every row can be opened at once.
+    public var rowIDs: Set<PlayerID> { Set(groups.flatMap(\.rows).map(\.id)) }
 
-    /// The groups with a line to open, so every line can be opened at once.
-    public var groupIDs: Set<String> { Set(groups.filter { $0.moreLine != nil }.map(\.id)) }
+    /// The list's groups, for "Collapse all" and "Expand all".
+    public var groupIDs: [String] { groups.map(\.id) }
 }
 
 /// One hidden player, as the hidden list shows him: his name and what the paste says of him. Nothing of his judgement,
@@ -220,35 +217,35 @@ public enum ScoutingPresentation {
     public static let showAgainButton = "Show again"
     /// Over the line the hidden players are closed behind, so they do not read as part of the rest above them.
     public static let hiddenHeading = "Hidden"
-    /// How many players a group shows before the line the others are behind. A rule about what the tab lists, not about
-    /// how a player is judged: the engine's order decides who the five are.
-    public static let shownInGroup = 5
+    /// The two buttons that close and open every position group of the tab shown.
+    public static let collapseAllButton = "Collapse all"
+    public static let expandAllButton = "Expand all"
     public static let nothingPasted = "Copy the rows of a search or a shortlist in FMRTE, then paste them here."
     public static let fineHeading = "Fine"
     public static let betterPlayersHeading = AdvisorText.betterPlayersHeading
     public static let moreDepthHeading = AdvisorText.moreDepthHeading
     /// The labels before a candidate's lines.
-    public static let todayLabel = AdvisorText.name(CandidateOrder.today)
-    public static let laterLabel = AdvisorText.name(CandidateOrder.later)
+    public static let todayLabel = AdvisorText.todayLabel
+    public static let laterLabel = AdvisorText.laterLabel
     public static let otherSlotsLabel = "Other slots"
     public static let cautionsLabel = "Cautions"
     /// Before a candidate's wage lines in the opened row.
     public static let wageLabel = "Wage"
-    /// Before the Today and Later control, whose words are also the row labels.
-    public static let orderLabel = "Order by"
     /// Above the engine's sentences when the needs or the candidates for the tactic shown cannot be worked out.
     public static let failedLead = "Scouting cannot be worked out for this tactic."
-
-    /// The Today and Later control, in the engine's words.
-    public static var orderChoices: [(order: CandidateOrder, title: String)] {
-        CandidateOrder.allCases.map { ($0, AdvisorText.name($0)) }
-    }
 
     /// "Age 19".
     public static func ageText(_ age: Int) -> String { "Age \(age)" }
 
-    /// "6 more players", "1 more player".
-    public static func restLine(_ count: Int) -> String { "\(count) more \(count == 1 ? "player" : "players")" }
+    /// "6 players", "1 player".
+    public static func players(_ count: Int) -> String { "\(count) \(count == 1 ? "player" : "players")" }
+
+    /// A tab's title: "First XI 3" for a list while players are held and judged; the plain title otherwise, and for
+    /// the needs.
+    public static func tabTitle(_ view: ScoutingView, report: CandidatesReport?) -> String {
+        guard let list = view.list, let report else { return view.title }
+        return "\(view.title) \(report.count(on: list))"
+    }
 
     /// What VoiceOver says for a row's "Hide", so the button names the player it acts on: "Hide Brad Walker".
     public static func hideLabel(_ name: String) -> String { "Hide \(name)" }
@@ -272,8 +269,8 @@ public enum ScoutingPresentation {
                 + carried + [Display.wage(perWeek: player.wagePerWeek, money)]).joined(separator: " · ")
     }
 
-    /// What a click on the rest part's line does.
-    public static func restHelp(_ isOpen: Bool) -> String { isOpen ? "Hide them" : "Show them" }
+    /// What a click on a position group's heading, or on the hidden players' line, does.
+    public static func groupHelp(_ isOpen: Bool) -> String { isOpen ? "Hide them" : "Show them" }
 
     /// What a click on a candidate's name does: his other slots and his wage lines show while it is open.
     public static func rowHelp(_ isOpen: Bool) -> String { isOpen ? "Show less" : "Show more" }
@@ -292,39 +289,27 @@ public enum ScoutingPresentation {
             evidenceNote: AdvisorText.note(for: needs.basis))
     }
 
-    /// The held players' sheet: `pasted` is how many players the paste held, and `money` how it wrote money. With
-    /// `wages`, each row carries his wage set beside what his tier is paid; without, none does.
-    public static func candidatesSheet(_ report: CandidatesReport, order: CandidateOrder, pasted: Int,
+    /// One list's sheet for the held players: `pasted` is how many players the paste held, and `money` how it wrote
+    /// money. With `wages`, each row carries his wage set beside what his tier is paid; without, none does.
+    public static func candidatesSheet(_ report: CandidatesReport, list: CandidateList, pasted: Int,
                                        money: MoneyStyle, wages: CandidateWageBasis? = nil) -> CandidatesSheet {
-        var partsSeen: Set<CandidatePart> = []
-        let groups = report.groups(orderedBy: order).map { group -> CandidateGroupRows in
-            let isFirstOfPart = partsSeen.insert(group.part).inserted
-            // A slot with the need it answers, or the slot alone in the parts that answer none.
-            let heading = group.slot.map { slot in
-                group.answer.map { AdvisorText.groupHeading(slot: slot, answer: $0) } ?? AdvisorText.groupHeading(slot: slot)
-            }
-            let id = [group.part.rawValue, group.slot?.rawValue, group.answer?.rawValue].compactMap { $0 }
-                .joined(separator: "-")
-            let isRest: Bool
-            switch group.part {
-            case .answersToday, .answersLater, .wouldStartElsewhere, .couldPassElsewhere: isRest = false
-            case .rest: isRest = true
-            }
-            let rows = group.candidates.map { row($0, money: money, wages: wages) }
-            // The rest is closed behind its own line and whole when opened; every other group shows its best few.
-            let shown = isRest ? rows.count : shownInGroup
-            return CandidateGroupRows(id: id, partTitle: isFirstOfPart ? AdvisorText.name(group.part) : nil,
-                                      heading: heading, isRest: isRest, rows: Array(rows.prefix(shown)),
-                                      moreRows: Array(rows.dropFirst(shown)),
-                                      closedLine: isRest ? restLine(rows.count) : nil)
+        let groups = report.groups(for: list).map { group in
+            CandidateGroupRows(id: group.id, heading: AdvisorText.heading(group), countText: "\(group.candidates.count)",
+                               rows: group.candidates.map { row($0, on: list, money: money, wages: wages) })
         }
         let hidden = report.hidden.map {
             ScoutingHiddenRow(id: $0.id, name: $0.name, detailsText: details(of: $0, money: money))
         }
-        let anyWage = groups.contains { group in (group.rows + group.moreRows).contains { !$0.wageLines.isEmpty } }
-        return CandidatesSheet(readLine: AdvisorText.playersRead(pasted),
+        let anyWage = groups.contains { group in group.rows.contains { !$0.wageLines.isEmpty } }
+        let isBrief: Bool
+        switch list {
+        case .firstEleven, .secondEleven, .futureStarter: isBrief = false
+        case .others: isBrief = true
+        }
+        return CandidatesSheet(list: list, readLine: AdvisorText.playersRead(pasted),
                                leftOutLine: AdvisorText.leftOutAlreadyYours(report.leftOut), groups: groups,
-                               hidden: hidden, evidenceNote: report.basis.flatMap(AdvisorText.note(for:)),
+                               emptyLine: groups.isEmpty ? AdvisorText.nobody(on: list) : nil, isBrief: isBrief,
+                               hidden: hidden, evidenceNote: groups.isEmpty ? nil : report.basis.flatMap(AdvisorText.note(for:)),
                                wageEvidenceNote: anyWage ? AdvisorText.wageEvidenceSentence : nil)
     }
 
@@ -360,10 +345,11 @@ public enum ScoutingPresentation {
         return (lines, caution)
     }
 
-    static func row(_ candidate: LineupEngine.Candidate, money: MoneyStyle,
+    /// His row on `list`: his lines for today and for later at the slot he is listed under there, and every other
+    /// slot he can play behind the opened row.
+    static func row(_ listed: ListedCandidate, on list: CandidateList, money: MoneyStyle,
                     wages: CandidateWageBasis? = nil) -> ScoutingCandidateRow {
-        let player = candidate.player
-        let headline = candidate.headline.flatMap { slot in candidate.slots.first { $0.slot == slot } }
+        let candidate = listed.candidate, player = candidate.player
         let wage = wageLines(candidate, pasteMoney: money, basis: wages)
         return ScoutingCandidateRow(
             id: candidate.id, name: player.name, age: player.age, positions: player.positionsText,
@@ -371,10 +357,10 @@ public enum ScoutingPresentation {
             askingPrice: player.askingPrice.map { AdvisorText.askingPrice($0, money) },
             wage: Display.wage(perWeek: player.wagePerWeek, money), detailsText: details(of: player, money: money),
             isInjured: player.isInjured,
-            todayLines: headline.map(AdvisorText.todayLines) ?? [AdvisorText.playsNoSlot],
-            laterLines: AdvisorText.laterLines(candidate),
+            todayLines: listed.slot.map { AdvisorText.todayLines($0, on: list) } ?? [AdvisorText.playsNoSlot],
+            laterLines: AdvisorText.laterLines(candidate, at: listed.slot),
             cautions: candidate.cautions.map(AdvisorText.caution),
-            otherSlots: candidate.slots.filter { $0.slot != headline?.slot }.map {
+            otherSlots: candidate.slots.filter { $0.slot != listed.slot?.slot }.map {
                 ScoutingOtherSlot(slot: $0.slot, lines: AdvisorText.otherSlotLines($0))
             },
             wageLines: wage.lines, wageCaution: wage.caution)

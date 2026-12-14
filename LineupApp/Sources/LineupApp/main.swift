@@ -174,23 +174,20 @@
 //                                              smallest window), with a U21 player on loan here and an outfield
 //                                              first choice marked to sell, so both are counted as going
 //                                              ("scouting-needs-going-…"), and with no squad
-//                                              ("scouting-notready-…"); its Candidates tab with nothing pasted
-//                                              ("scouting-candidates-empty-…"), holding the sample candidates,
-//                                              one of them the sample's own U21 and left out, tall enough for
-//                                              every part ("scouting-candidates-…"), in the Later order, which
-//                                              turns the two starters at right attacking midfield round
-//                                              ("scouting-candidates-later-…"), with every row and
-//                                              the rest open ("scouting-candidates-open-…"), in the smallest
-//                                              window ("scouting-candidates-small-…"), and after the sample's own
-//                                              U21s were pasted over them and refused
-//                                              ("scouting-candidates-refused-…"); holding one group of the
-//                                              owner's captured search, over five, so its best five and the
-//                                              line the others are behind show
-//                                              ("scouting-candidates-crowded-…"), and with that line open
-//                                              ("scouting-candidates-crowded-open-…"); and holding the sample
-//                                              candidates with two hidden, the line they are behind closed
-//                                              ("scouting-candidates-hidden-…") and open
-//                                              ("scouting-candidates-hidden-open-…").
+//                                              ("scouting-notready-…"); its First XI tab with nothing pasted
+//                                              ("scouting-empty-…"); holding the owner's captured search of 109
+//                                              players, First XI, Second XI and Future Starter
+//                                              ("scouting-first-…", "scouting-second-…", "scouting-future-…"),
+//                                              First XI with every position group closed
+//                                              ("scouting-first-closed-…") and in the smallest window
+//                                              ("scouting-first-small-…"); holding the sample candidates, one of
+//                                              them the sample's own U21 and left out, Others
+//                                              ("scouting-others-…"), First XI with every row open
+//                                              ("scouting-first-open-…"), a tab nobody is on
+//                                              ("scouting-none-…"), after the sample's own U21s were pasted over
+//                                              them and refused ("scouting-refused-…"), and with two hidden, the
+//                                              line they are behind closed ("scouting-hidden-…") and open
+//                                              ("scouting-hidden-open-…").
 //                                              The League screen ("league-…") is drawn with the owner's table and
 //                                              format, empty ("league-empty-…"), with the table and no format
 //                                              ("league-noformat-…"), after a squad was pasted over the table and
@@ -320,7 +317,7 @@ enum SampleState {
     case individualTrainingSet, retrainingRecord
     case differingSuggestion
     case youngPlayers
-    case candidates, refusedCandidates, crowdedCandidates, hiddenCandidates
+    case candidates, refusedCandidates, searchedCandidates, hiddenCandidates
     case league, leagueNoFormat, leagueRefused, leagueStale, leagueByHand, leagueTopDivision
     case fallingTrends, risingTrends, beforeTrends, restedBeforeLine, injuryProneTired
 }
@@ -372,7 +369,7 @@ enum SampleState {
         case .youngPlayers: return try SampleData.modelWithYoungPlayers(repositoryRoot: url)
         case .candidates: return try SampleData.modelWithCandidates(repositoryRoot: url)
         case .refusedCandidates: return try SampleData.modelWithRefusedCandidates(repositoryRoot: url)
-        case .crowdedCandidates: return try SampleData.modelWithCrowdedGroup(repositoryRoot: url)
+        case .searchedCandidates: return try SampleData.modelWithSearchedCandidates(repositoryRoot: url)
         case .hiddenCandidates: return try SampleData.modelWithHiddenCandidates(repositoryRoot: url)
         case .fallingTrends: return try SampleData.modelWithFallingTrends(repositoryRoot: url)
         case .risingTrends: return try SampleData.modelWithRisingTrends(repositoryRoot: url)
@@ -771,7 +768,7 @@ let narrowWindow = CGSize(width: 800, height: 700)
                              variant: "young-narrow", screens: [.removal])
 }
 
-/// The Scouting screen's two tabs: see the usage at the top.
+/// The Scouting screen's five tabs: see the usage at the top.
 @MainActor func drawScouting(_ root: String, to directory: URL, size: CGSize) throws {
     let small = Theme.Layout.minimumWindow
     let tall = CGSize(width: size.width, height: size.height * 2)
@@ -792,38 +789,42 @@ let narrowWindow = CGSize(width: 800, height: 700)
     try ScreenPictures.write(model: going, to: directory, size: CGSize(width: size.width, height: size.height * 2),
                              variant: "needs-going", screens: [.scouting])
 
-    let candidates = ScoutingStart(view: .candidates)
-    try ScreenPictures.write(model: sampleModel(root), to: directory, size: size, variant: "candidates-empty",
-                             screens: [.scouting], scoutingStart: candidates)
+    let firstEleven = ScoutingStart(view: .firstEleven)
+    try ScreenPictures.write(model: sampleModel(root), to: directory, size: size, variant: "empty",
+                             screens: [.scouting], scoutingStart: firstEleven)
+    // The owner's captured search: three lists with players under several positions.
+    let searched = sampleModel(root, .searchedCandidates)
+    for (variant, view) in [("first", ScoutingView.firstEleven), ("second", .secondEleven), ("future", .futureStarter)] {
+        try ScreenPictures.write(model: searched, to: directory, size: tall, variant: variant, screens: [.scouting],
+                                 scoutingStart: ScoutingStart(view: view))
+    }
+    try ScreenPictures.write(model: searched, to: directory, size: size, variant: "first-closed", screens: [.scouting],
+                             scoutingStart: ScoutingStart(view: .firstEleven, groupsClosed: true))
+    try ScreenPictures.write(model: searched, to: directory, size: small, variant: "first-small", screens: [.scouting],
+                             scoutingStart: firstEleven)
+    // The sample candidates: Others, whose closed rows are brief, then First XI with every row open, each with its
+    // wage lines.
     let held = sampleModel(root, .candidates)
-    // Tall enough for the evidence note's last line, on a wage range, under the closed rest.
-    let heldTall = CGSize(width: size.width, height: size.height * 2.15)
-    try ScreenPictures.write(model: held, to: directory, size: heldTall, variant: "candidates", screens: [.scouting],
-                             scoutingStart: candidates)
-    try ScreenPictures.write(model: held, to: directory, size: heldTall, variant: "candidates-later",
-                             screens: [.scouting], scoutingStart: ScoutingStart(view: .candidates, order: .later))
-    // Every row open, each with its wage lines, and the rest open under them.
-    try ScreenPictures.write(model: held, to: directory, size: CGSize(width: size.width, height: size.height * 4),
-                             variant: "candidates-open", screens: [.scouting],
-                             scoutingStart: ScoutingStart(view: .candidates, allOpen: true))
-    try ScreenPictures.write(model: held, to: directory, size: small, variant: "candidates-small", screens: [.scouting],
-                             scoutingStart: candidates)
+    try ScreenPictures.write(model: held, to: directory, size: size, variant: "others", screens: [.scouting],
+                             scoutingStart: ScoutingStart(view: .others))
+    try ScreenPictures.write(model: held, to: directory, size: CGSize(width: size.width, height: size.height * 2.5),
+                             variant: "first-open", screens: [.scouting],
+                             scoutingStart: ScoutingStart(view: .firstEleven, allOpen: true))
+    // A tab nobody of the sample candidates is on, while the other tabs have players.
+    guard case .ready(let judged) = held.candidates(for: nil),
+          let nobodyOn = CandidateList.allCases.first(where: { judged.count(on: $0) == 0 }) else {
+        fail("The sample candidates leave no list empty.")
+    }
+    try ScreenPictures.write(model: held, to: directory, size: size, variant: "none", screens: [.scouting],
+                             scoutingStart: ScoutingStart(view: ScoutingView(nobodyOn)))
     try ScreenPictures.write(model: sampleModel(root, .refusedCandidates), to: directory, size: size,
-                             variant: "candidates-refused", screens: [.scouting], scoutingStart: candidates)
-    // One group of the owner's captured search, over five: its best five and the line the others are behind, then the
-    // same with the line open, tall enough for them all.
-    let crowded = sampleModel(root, .crowdedCandidates)
-    try ScreenPictures.write(model: crowded, to: directory, size: tall, variant: "candidates-crowded",
-                             screens: [.scouting], scoutingStart: candidates)
-    try ScreenPictures.write(model: crowded, to: directory, size: CGSize(width: size.width, height: size.height * 5),
-                             variant: "candidates-crowded-open", screens: [.scouting],
-                             scoutingStart: ScoutingStart(view: .candidates, moreOpen: true))
+                             variant: "refused", screens: [.scouting], scoutingStart: firstEleven)
     // Two of the sample candidates hidden: the line they are behind, then the list.
     let hidden = sampleModel(root, .hiddenCandidates)
-    try ScreenPictures.write(model: hidden, to: directory, size: tall, variant: "candidates-hidden",
-                             screens: [.scouting], scoutingStart: candidates)
-    try ScreenPictures.write(model: hidden, to: directory, size: tall, variant: "candidates-hidden-open",
-                             screens: [.scouting], scoutingStart: ScoutingStart(view: .candidates, hiddenOpen: true))
+    try ScreenPictures.write(model: hidden, to: directory, size: tall, variant: "hidden",
+                             screens: [.scouting], scoutingStart: firstEleven)
+    try ScreenPictures.write(model: hidden, to: directory, size: tall, variant: "hidden-open",
+                             screens: [.scouting], scoutingStart: ScoutingStart(view: .firstEleven, hiddenOpen: true))
     try ScreenPictures.write(model: SampleData.emptyModel(), to: directory, size: size, variant: "notready",
                              screens: [.scouting])
 }
@@ -1097,8 +1098,7 @@ let narrowWindow = CGSize(width: 800, height: 700)
     let everyContract = ContractsStart(notRecommendedOpen: true, dismissedOpen: true)
     let trends = sampleModel(root, .fallingTrends)
     let candidates = sampleModel(root, .candidates)
-    let crowded = sampleModel(root, .crowdedCandidates)
-    let everyCandidate = ScoutingStart(view: .candidates, allOpen: true)
+    let searched = sampleModel(root, .searchedCandidates)
     let season = sampleModel(root, .earlierSeason)
     season.setShowsEarlierMatches(true)
     let league = sampleModel(root, .league)
@@ -1126,8 +1126,16 @@ let narrowWindow = CGSize(width: 800, height: 700)
         ("training-individual", { RootView(model: plain, showing: .training, trainingStart: TrainingStart(view: .individual)) }),
         ("training-record", { RootView(model: retrainingRecord, showing: .training, trainingStart: TrainingStart(view: .record)) }),
         ("squad-panel", { RootView(model: young, showing: .squad, squadSelection: samplePlayer("Brayden Daniel", in: young)) }),
-        ("scouting-candidates-open", { RootView(model: candidates, showing: .scouting, scoutingStart: everyCandidate) }),
-        ("scouting-crowded-open", { RootView(model: crowded, showing: .scouting, scoutingStart: everyCandidate) }),
+        ("scouting-first-open", { RootView(model: candidates, showing: .scouting,
+                                           scoutingStart: ScoutingStart(view: .firstEleven, allOpen: true)) }),
+        ("scouting-searched-first", { RootView(model: searched, showing: .scouting,
+                                               scoutingStart: ScoutingStart(view: .firstEleven, allOpen: true)) }),
+        ("scouting-searched-second", { RootView(model: searched, showing: .scouting,
+                                                scoutingStart: ScoutingStart(view: .secondEleven, allOpen: true)) }),
+        ("scouting-searched-future", { RootView(model: searched, showing: .scouting,
+                                                scoutingStart: ScoutingStart(view: .futureStarter, allOpen: true)) }),
+        ("scouting-others-open", { RootView(model: candidates, showing: .scouting,
+                                            scoutingStart: ScoutingStart(view: .others, allOpen: true)) }),
         ("fixtures-season", { RootView(model: season, showing: .fixtures) }),
         ("league-table", { RootView(model: league, showing: .league) }),
         ("loanFit-first", { RootView(model: loanFitFirst, showing: .loanFit) }),

@@ -3,7 +3,7 @@ import Testing
 import LineupEngine
 @testable import LineupAppCore
 
-/// What the Scouting screen's two tabs show, from the engine's values for the captured first team and the U21s pasted
+/// What the Scouting screen's tabs show, from the engine's values for the captured first team and the U21s pasted
 /// as another club's players.
 @MainActor @Suite struct ScoutingPresentationTests {
     /// The U21s at another club read through the importer, as the model reads a paste.
@@ -22,8 +22,8 @@ import LineupEngine
                                        parameters: optionLineAtTen ? model.planParameters.withTheOptionLineAtTen : model.planParameters)
     }
 
-    /// Every candidate's row, those behind a group's line among them.
-    private func rows(_ sheet: CandidatesSheet) -> [ScoutingCandidateRow] { sheet.groups.flatMap { $0.rows + $0.moreRows } }
+    /// One row for each candidate: his row on the first tab he is on.
+    private func rows(_ sheets: ScoutingSheets) -> [ScoutingCandidateRow] { sheets.rows }
 
     // MARK: Needs
 
@@ -77,52 +77,64 @@ import LineupEngine
 
     // MARK: Candidates
 
-    @Test func aCandidateRowShowsHisHeadlineSlotAndListsTheOthers() throws {
+    @Test func aCandidateRowShowsTheSlotHeIsListedUnderAndListsTheOthers() throws {
         let t = try ScoutingSetup.ready()
         try ScoutingSetup.paste(t)
         let report = try ScoutingSetup.report(t.model)
         let money = try #require(t.model.scoutingPaste).money
-        let sheet = ScoutingPresentation.candidatesSheet(report, order: .today, pasted: 6, money: money)
-        let candidate = try #require(report.candidates.first { $0.headline != nil && $0.slots.count >= 2 })
-        let row = try #require(rows(sheet).first { $0.id == candidate.id })
-        let headline = try #require(candidate.slots.first { $0.slot == candidate.headline })
-        #expect(row.name == candidate.player.name)
-        #expect(row.age == candidate.player.age)
-        #expect(row.positions == candidate.player.positionsText)
-        #expect(row.wage == Display.wage(perWeek: candidate.player.wagePerWeek, money))
-        #expect(row.isInjured == candidate.player.isInjured)
-        #expect(row.todayLines == AdvisorText.todayLines(headline))
-        #expect(row.laterLines == AdvisorText.laterLines(candidate))
-        #expect(row.cautions == candidate.cautions.map(AdvisorText.caution))
-        let others = candidate.slots.filter { $0.slot != headline.slot }
-        // Each other slot's lines together, as the engine gives them.
-        #expect(row.otherSlots == others.map { ScoutingOtherSlot(slot: $0.slot, lines: AdvisorText.otherSlotLines($0)) })
-        #expect(row.otherSlots.count == candidate.slots.count - 1)
-        #expect(row.otherSlots.allSatisfy { !$0.lines.isEmpty })
-        // The tactic's order.
+        let sheets = ScoutingSheets(report, pasted: 6, money: money)
+        let candidate = try #require(report.candidates.first { !$0.listedAt.isEmpty && $0.slots.count >= 2 })
         let order = try #require(t.model.primaryTactic).tactic.assignments(catalog: t.model.catalog).map(\.slot)
-        let indices = others.map { order.firstIndex(of: $0.slot) ?? -1 }
-        #expect(indices == indices.sorted())
+        var seen = 0
+        for list in CandidateList.allCases where candidate.isOn(list) {
+            let row = try #require(sheets.on(list).groups.flatMap(\.rows).first { $0.id == candidate.id })
+            let listed = try #require(candidate.slot(on: list))
+            #expect(row.name == candidate.player.name)
+            #expect(row.age == candidate.player.age)
+            #expect(row.positions == candidate.player.positionsText)
+            #expect(row.wage == Display.wage(perWeek: candidate.player.wagePerWeek, money))
+            #expect(row.isInjured == candidate.player.isInjured)
+            #expect(row.todayLines == AdvisorText.todayLines(listed, on: list))
+            #expect(row.laterLines == AdvisorText.laterLines(candidate, at: listed))
+            #expect(row.cautions == candidate.cautions.map(AdvisorText.caution))
+            let others = candidate.slots.filter { $0.slot != listed.slot }
+            // Each other slot's lines together, as the engine gives them.
+            #expect(row.otherSlots == others.map { ScoutingOtherSlot(slot: $0.slot, lines: AdvisorText.otherSlotLines($0)) })
+            #expect(row.otherSlots.count == candidate.slots.count - 1)
+            #expect(row.otherSlots.allSatisfy { !$0.lines.isEmpty })
+            // The tactic's order.
+            let indices = others.map { order.firstIndex(of: $0.slot) ?? -1 }
+            #expect(indices == indices.sorted())
+            seen += 1
+        }
+        #expect(seen > 0)
+        // He has a row on the tabs he is on and on no other.
+        for list in CandidateList.allCases where !candidate.isOn(list) {
+            #expect(!sheets.on(list).rowIDs.contains(candidate.id), "\(list)")
+        }
     }
 
     /// The league-points line comes from the engine's today lines and is the row's last (30 November 2026).
-    @Test func aCandidateRowHoldsTheLeaguePointsLineAtItsHeadlineAndOtherSlots() throws {
+    @Test func aCandidateRowHoldsTheLeaguePointsLineAtItsOwnAndOtherSlots() throws {
         let t = try ScoutingSetup.ready()
         try ScoutingSetup.paste(t)
         let report = try ScoutingSetup.report(t.model)
         let money = try #require(t.model.scoutingPaste).money
-        let sheet = ScoutingPresentation.candidatesSheet(report, order: .today, pasted: 6, money: money)
+        let sheet = ScoutingSheets(report, pasted: 6, money: money)
         var seen = 0
         for candidate in report.candidates {
-            let row = try #require(rows(sheet).first { $0.id == candidate.id })
-            if let headline = candidate.slots.first(where: { $0.slot == candidate.headline }), let results = headline.results {
-                #expect(row.todayLines.last == AdvisorText.resultsLine(results))
-                seen += 1
-            }
-            for other in candidate.slots where other.slot != candidate.headline {
-                guard let results = other.results else { continue }
-                let lines = try #require(row.otherSlots.first { $0.slot == other.slot }).lines
-                #expect(lines.contains(AdvisorText.resultsLine(results)))
+            for list in CandidateList.allCases where candidate.isOn(list) {
+                let row = try #require(sheet.on(list).groups.flatMap(\.rows).first { $0.id == candidate.id })
+                let listed = candidate.slot(on: list)
+                if let results = listed?.results {
+                    #expect(row.todayLines.last == AdvisorText.resultsLine(results))
+                    seen += 1
+                }
+                for other in candidate.slots where other.slot != listed?.slot {
+                    guard let results = other.results else { continue }
+                    let lines = try #require(row.otherSlots.first { $0.slot == other.slot }).lines
+                    #expect(lines.contains(AdvisorText.resultsLine(results)))
+                }
             }
         }
         #expect(seen > 0)
@@ -140,7 +152,7 @@ import LineupEngine
         let paste = try #require(t.model.scoutingPaste)
         #expect(paste.money == MoneyStyle(symbol: "$", period: .monthly))
         let report = try ScoutingSetup.report(t.model)
-        let sheet = try #require(t.model.candidatesSheet(report, order: .today))
+        let sheet = try #require(ScoutingSheets(model: t.model, report))
         let all = rows(sheet)
         #expect(all.count == 6)
         for row in all {
@@ -155,7 +167,7 @@ import LineupEngine
         let t = try ScoutingSetup.ready()
         try ScoutingSetup.paste(t, paste: try Captures.u21TeamGrid, grids: try Captures.u21TeamGridGrids)
         let report = try ScoutingSetup.report(t.model)
-        let sheet = try #require(t.model.candidatesSheet(report, order: .today))
+        let sheet = try #require(ScoutingSheets(model: t.model, report))
         let byID = Dictionary(report.candidates.map { ($0.id, $0.player) }, uniquingKeysWith: { first, _ in first })
         let all = rows(sheet)
         #expect(!all.isEmpty)
@@ -176,7 +188,7 @@ import LineupEngine
         players[loanIndex].loanedTo = "Barnet"
         let loaned = players[loanIndex]
         let report = try judged(players, in: t.model)
-        let sheet = ScoutingPresentation.candidatesSheet(report, order: .today, pasted: players.count, money: .weeklyPounds)
+        let sheet = ScoutingSheets(report, pasted: players.count, money: .weeklyPounds)
         let freeRow = try #require(rows(sheet).first { $0.id == free.id })
         #expect(freeRow.club == "Free agent")
         let loanRow = try #require(rows(sheet).first { $0.id == loaned.id })
@@ -186,9 +198,9 @@ import LineupEngine
         #expect(unloaned.onLoan == nil)
     }
 
-    @Test func thePartTitleIsOnTheFirstGroupOfEachPartOnly() throws {
+    @Test func aSheetHoldsTheEnginesGroupsForItsList() throws {
         let t = try ScoutingSetup.ready()
-        // Each pasted twice under another name, so most parts have more than one group's worth.
+        // Each pasted twice under another name, so a position holds more than one player.
         let renamed = try Captures.u21AtAnotherClub.replacingOccurrences(of: "\"Brayden Daniel\"", with: "\"Kofi Mensah\"")
         var players = try pasted().players + (try pasted(renamed).players)
         // One more slot answered: the first candidate made solid everywhere he can already cover.
@@ -196,26 +208,29 @@ import LineupEngine
             for (position, value) in players[index].familiarity where value >= 10 { players[index].familiarity[position] = 20 }
         }
         let report = try judged(players, in: t.model)
-        for order in CandidateOrder.allCases {
-            let groups = report.groups(orderedBy: order)
-            let sheet = ScoutingPresentation.candidatesSheet(report, order: order, pasted: players.count, money: .weeklyPounds)
+        let sheets = ScoutingSheets(report, pasted: players.count, money: .weeklyPounds)
+        #expect(sheets.all.map(\.list) == CandidateList.allCases)
+        var groupsSeen = 0
+        for sheet in sheets.all {
+            let groups = report.groups(for: sheet.list)
             #expect(sheet.groups.count == groups.count)
-            for (index, (row, group)) in zip(sheet.groups, groups).enumerated() {
-                let first = !groups[..<index].contains { $0.part == group.part }
-                #expect(row.partTitle == (first ? AdvisorText.name(group.part) : nil))
-                if let slot = group.slot, let answer = group.answer {
-                    #expect(row.heading == AdvisorText.groupHeading(slot: slot, answer: answer))
-                } else if let slot = group.slot {
-                    #expect(row.heading == AdvisorText.groupHeading(slot: slot))
-                } else {
-                    #expect(row.heading == nil)
-                }
-                #expect((row.rows + row.moreRows).map(\.id) == group.candidates.map(\.id))
+            for (row, group) in zip(sheet.groups, groups) {
+                #expect(row.id == group.id)
+                #expect(row.heading == AdvisorText.heading(group))
+                #expect(row.countText == "\(group.candidates.count)")
+                #expect(row.rows.map(\.id) == group.candidates.map(\.id), "an open group shows everyone, in the engine's order")
+                #expect(row.spokenHeading == "\(row.heading), \(ScoutingPresentation.players(group.candidates.count))")
             }
             #expect(Set(sheet.groups.map(\.id)).count == sheet.groups.count)
-            #expect(sheet.groups.compactMap(\.partTitle).count == Set(groups.map(\.part)).count)
-            #expect(sheet.groups.contains { $0.partTitle == nil }, "a part with a second group, whose title is not repeated")
+            #expect((sheet.emptyLine == nil) == !groups.isEmpty)
+            if groups.isEmpty { #expect(sheet.emptyLine == AdvisorText.nobody(on: sheet.list)) }
+            #expect(sheet.isBrief == (sheet.list == .others))
+            #expect(sheet.groupIDs == groups.map(\.id))
+            groupsSeen += groups.count
         }
+        #expect(groupsSeen > 1)
+        #expect(sheets.rowIDs == Set(report.candidates.map(\.id)), "every pasted player is on a tab")
+        #expect(sheets.all.flatMap(\.groups).contains { $0.rows.count > 1 })
     }
 
     /// A group at a slot with no need is headed by the position alone.
@@ -241,10 +256,12 @@ import LineupEngine
         player.familiarity[assignment.oopPosition] = 20
         player.attributes = player.attributes.mapValues { _ in 20 }
         let report = try judged([player], in: t.model, optionLineAtTen: true)
-        #expect(report.candidates.map(\.part) == [.wouldStartElsewhere])
-        let sheet = ScoutingPresentation.candidatesSheet(report, order: .today, pasted: 1, money: .weeklyPounds)
-        #expect(sheet.groups.map(\.heading) == [AdvisorText.groupHeading(slot: assignment.slot)])
-        #expect(sheet.groups.map(\.partTitle) == [AdvisorText.name(CandidatePart.wouldStartElsewhere)])
+        #expect(report.candidates.map(\.listedAt) == [[.firstEleven: assignment.slot]])
+        let sheet = ScoutingSheets(report, pasted: 1, money: .weeklyPounds).on(.firstEleven)
+        let group = try #require(report.groups(for: .firstEleven).first)
+        #expect(!group.needsBetterPlayer && !group.needsMoreDepth)
+        #expect(sheet.groups.map(\.heading) == [AdvisorText.heading(group)])
+        #expect(sheet.groups.first?.heading.contains("·") == false)
     }
 
     @Test func namesakesGetARowEach() throws {
@@ -252,7 +269,7 @@ import LineupEngine
         let paste = try Captures.u21AtAnotherClub.replacingOccurrences(of: "\"Caleb Moir\"", with: "\"Brayden Daniel\"")
         try ScoutingSetup.paste(t, paste: paste)
         let report = try ScoutingSetup.report(t.model)
-        let sheet = try #require(t.model.candidatesSheet(report, order: .today))
+        let sheet = try #require(ScoutingSheets(model: t.model, report))
         let namesakes = rows(sheet).filter { $0.name == "Brayden Daniel" }
         #expect(namesakes.count == 2)
         #expect(Set(namesakes.map(\.id)).count == 2)
@@ -263,7 +280,7 @@ import LineupEngine
         var players = try pasted().players
         for position in players[0].familiarity.keys { players[0].familiarity[position] = 1 }
         let report = try judged(players, in: t.model, optionLineAtTen: true)
-        let sheet = ScoutingPresentation.candidatesSheet(report, order: .today, pasted: players.count, money: .weeklyPounds)
+        let sheet = ScoutingSheets(report, pasted: players.count, money: .weeklyPounds)
         let row = try #require(rows(sheet).first { $0.id == players[0].id })
         #expect(row.todayLines == [AdvisorText.playsNoSlot])
         #expect(row.laterLines.isEmpty)
@@ -275,26 +292,29 @@ import LineupEngine
         try ScoutingSetup.paste(t)
         let report = try ScoutingSetup.report(t.model)
         let paste = try #require(t.model.scoutingPaste)
-        let sheet = ScoutingPresentation.candidatesSheet(report, order: .today, pasted: 6, money: paste.money)
-        #expect(sheet.readLine == AdvisorText.playersRead(6))
-        #expect(sheet.leftOutLine == nil)
-        // The evidence note for the candidates shown, as the Needs tab has its own.
+        let sheets = ScoutingSheets(report, pasted: 6, money: paste.money)
         let basis = try #require(report.basis)
-        #expect(sheet.evidenceNote == AdvisorText.note(for: basis))
-        #expect(sheet.evidenceNote != nil, "a reach is this tool's estimate")
-        // The model's sheet also sets each wage beside what the squad's elevens are paid.
-        #expect(t.model.candidatesSheet(report, order: .today)
-                == ScoutingPresentation.candidatesSheet(report, order: .today, pasted: 6, money: paste.money.byYear,
-                                                        wages: t.model.candidateWageBasis(for: nil)))
+        for sheet in sheets.all {
+            #expect(sheet.readLine == AdvisorText.playersRead(6))
+            #expect(sheet.leftOutLine == nil)
+            // The evidence note for the candidates shown, as the Needs tab has its own; none on a tab with nobody.
+            #expect(sheet.evidenceNote == (sheet.groups.isEmpty ? nil : AdvisorText.note(for: basis)), "\(sheet.list)")
+        }
+        #expect(sheets.all.contains { $0.evidenceNote != nil }, "a reach is this tool's estimate")
+        // The model's sheets also set each wage beside what the squad's elevens are paid.
+        #expect(try #require(ScoutingSheets(model: t.model, report)).all
+                == ScoutingSheets(report, pasted: 6, money: paste.money.byYear,
+                                  wages: t.model.candidateWageBasis(for: nil)).all)
 
         try t.importU21()
         let after = try ScoutingSetup.report(t.model)
-        let left = try #require(t.model.candidatesSheet(after, order: .today))
-        #expect(left.readLine == AdvisorText.playersRead(6))
-        #expect(left.leftOutLine == AdvisorText.leftOutAlreadyYours(after.leftOut))
-        #expect(left.leftOutLine != nil)
-        #expect(left.groups.isEmpty)
-        #expect(left.evidenceNote == nil, "no candidates, no note")
+        for left in try #require(ScoutingSheets(model: t.model, after)).all {
+            #expect(left.readLine == AdvisorText.playersRead(6))
+            #expect(left.leftOutLine == AdvisorText.leftOutAlreadyYours(after.leftOut))
+            #expect(left.leftOutLine != nil)
+            #expect(left.groups.isEmpty && left.emptyLine == AdvisorText.nobody(on: left.list))
+            #expect(left.evidenceNote == nil, "no candidates, no note")
+        }
     }
 
     @Test func withNothingPastedThereIsNoSheet() throws {
@@ -302,7 +322,7 @@ import LineupEngine
         try ScoutingSetup.paste(t)
         let report = try ScoutingSetup.report(t.model)
         t.model.clearCandidates()
-        #expect(t.model.candidatesSheet(report, order: .today) == nil)
+        for list in CandidateList.allCases { #expect(t.model.candidatesSheet(report, list: list) == nil) }
     }
 
     @Test func aNeedRowAndAFineSlotCarryTheirSlotsLine() throws {
@@ -322,35 +342,21 @@ import LineupEngine
         #expect(ScoutingSlotToken(.D_L).slotText == "D L")
     }
 
-    @Test func theRestPartIsMarkedAndCountedForTheLineItIsClosedBehind() throws {
+    @Test func aPlayerWhoPlaysNoSlotIsInTheLastGroupOfOthers() throws {
         let t = try ScoutingSetup.ready()
         var players = try pasted().players
-        // He can play no slot, so he is in the rest.
+        // He can play no slot, so he is on Others, in the group for those with no position.
         for position in players[0].familiarity.keys { players[0].familiarity[position] = 1 }
         let report = try judged(players, in: t.model, optionLineAtTen: true)
-        let groups = report.groups(orderedBy: .today)
-        let sheet = ScoutingPresentation.candidatesSheet(report, order: .today, pasted: players.count, money: .weeklyPounds)
-        for (row, group) in zip(sheet.groups, groups) { #expect(row.isRest == (group.part == .rest)) }
-        let rest = sheet.groups.filter(\.isRest).flatMap(\.rows)
-        #expect(rest.contains { $0.id == players[0].id })
-        // The rest says the line it is closed behind; no other group is closed.
-        for group in sheet.groups {
-            #expect(group.closedLine == (group.isRest ? ScoutingPresentation.restLine(rest.count) : nil))
+        let sheets = ScoutingSheets(report, pasted: players.count, money: .weeklyPounds)
+        let last = try #require(sheets.on(.others).groups.last)
+        #expect(last.rows.map(\.id) == [players[0].id])
+        #expect(last.heading == "No position in this tactic" && last.countText == "1")
+        for list in [CandidateList.firstEleven, .secondEleven, .futureStarter] {
+            #expect(!sheets.on(list).rowIDs.contains(players[0].id), "\(list)")
         }
-        #expect(sheet.groups.contains { !$0.isRest }, "the parts before the rest are not closed")
-        for group in sheet.groups {
-            #expect(group.showsRows(restOpen: true))
-            #expect(group.showsRows(restOpen: false) == !group.isRest)
-        }
-
-        // With nobody in the rest there is no line.
-        let answering = report.candidates.filter { $0.part != .rest }.map(\.player)
-        let without = ScoutingPresentation.candidatesSheet(try judged(answering, in: t.model), order: .today,
-                                                           pasted: answering.count, money: .weeklyPounds)
-        #expect(!without.groups.contains { $0.isRest })
-        #expect(without.groups.allSatisfy { $0.closedLine == nil })
-        #expect(ScoutingPresentation.restLine(1) == "1 more player")
-        #expect(ScoutingPresentation.restLine(12) == "12 more players")
+        #expect(ScoutingPresentation.players(1) == "1 player")
+        #expect(ScoutingPresentation.players(12) == "12 players")
     }
 
     @Test func aRowsDetailsLeaveOutWhatThePasteDidNotCarry() throws {
@@ -359,7 +365,7 @@ import LineupEngine
         let index = try #require(players.firstIndex { $0.contractType != .outOfContract && $0.askingPrice != nil })
         players[index].loanedTo = "Barnet"
         let report = try judged(players, in: t.model)
-        let sheet = ScoutingPresentation.candidatesSheet(report, order: .today, pasted: players.count, money: .weeklyPounds)
+        let sheet = ScoutingSheets(report, pasted: players.count, money: .weeklyPounds)
         let full = try #require(rows(sheet).first { $0.id == players[index].id })
         let price = try #require(full.askingPrice)
         let ability = "CA \(players[index].currentAbility) · PA \(players[index].potentialAbility)"
@@ -367,7 +373,7 @@ import LineupEngine
                                      full.wage].joined(separator: " · "))
 
         try ScoutingSetup.paste(t, paste: try Captures.u21TeamGrid, grids: try Captures.u21TeamGridGrids)
-        let bare = try #require(t.model.candidatesSheet(try ScoutingSetup.report(t.model), order: .today))
+        let bare = try #require(ScoutingSheets(model: t.model, try ScoutingSetup.report(t.model)))
         let plain = try #require(rows(bare).first { $0.club == nil && $0.onLoan == nil })
         let bareAbility = try #require(t.model.scoutingPaste?.players.first { $0.id == plain.id }.map {
             ScoutingPresentation.abilityText(current: $0.currentAbility, potential: $0.potentialAbility)
@@ -380,7 +386,7 @@ import LineupEngine
         var players = try pasted().players
         for index in players.indices { players[index].isInjured = index == 0 }
         let report = try judged(players, in: t.model)
-        let sheet = ScoutingPresentation.candidatesSheet(report, order: .today, pasted: players.count, money: .weeklyPounds)
+        let sheet = ScoutingSheets(report, pasted: players.count, money: .weeklyPounds)
         let injured = try #require(rows(sheet).first { $0.id == players[0].id })
         #expect(injured.stamps == [ElevensPresentation.injuredStamp])
         #expect(rows(sheet).filter { $0.id != players[0].id }.allSatisfy { $0.stamps.isEmpty })
@@ -391,23 +397,23 @@ import LineupEngine
         var players = try pasted().players
         for position in players[0].familiarity.keys { players[0].familiarity[position] = 1 }
         let report = try judged(players, in: t.model, optionLineAtTen: true)
-        let sheet = ScoutingPresentation.candidatesSheet(report, order: .today, pasted: players.count, money: .weeklyPounds)
-        // He plays no slot: one line today and a caution, which a closed row in the rest shows, so there is nothing
+        let sheet = ScoutingSheets(report, pasted: players.count, money: .weeklyPounds)
+        // He plays no slot: one line today and a caution, which a closed row on Others shows, so there is nothing
         // to open.
         let nowhere = try #require(rows(sheet).first { $0.id == players[0].id })
         #expect(nowhere.todayLines.count == 1)
         #expect(!nowhere.cautions.isEmpty)
-        #expect(!nowhere.opens(inRest: false))
-        #expect(!nowhere.opens(inRest: true))
+        #expect(!nowhere.opens(isBrief: false))
+        #expect(!nowhere.opens(isBrief: true))
         // Other slots open a row anywhere.
         let others = try #require(rows(sheet).first { !$0.otherSlots.isEmpty })
-        #expect(others.opens(inRest: false))
-        #expect(others.opens(inRest: true))
-        // In the rest, a second line today or a line for later opens a row with no other slots.
+        #expect(others.opens(isBrief: false))
+        #expect(others.opens(isBrief: true))
+        // On a brief list, a second line today or a line for later opens a row with no other slots.
         let alone = ScoutingCandidateRow(id: nowhere.id, name: nowhere.name, age: 20, positions: "D L", club: nil, onLoan: nil,
                                          askingPrice: nil, wage: "£500 a week", detailsText: "", isInjured: false,
                                          todayLines: ["Below cover."], laterLines: [], cautions: [], otherSlots: [])
-        #expect(!alone.opens(inRest: true))
+        #expect(!alone.opens(isBrief: true))
         for more in [ScoutingCandidateRow(id: alone.id, name: alone.name, age: 20, positions: "D L", club: nil, onLoan: nil,
                                           askingPrice: nil, wage: alone.wage, detailsText: "", isInjured: false,
                                           todayLines: ["Below cover.", "Not yet solid there."], laterLines: [],
@@ -416,12 +422,12 @@ import LineupEngine
                                           askingPrice: nil, wage: alone.wage, detailsText: "", isInjured: false,
                                           todayLines: ["Below cover."], laterLines: ["Judged as he is today."],
                                           cautions: [], otherSlots: [])] {
-            #expect(!more.opens(inRest: false))
-            #expect(more.opens(inRest: true))
+            #expect(!more.opens(isBrief: false))
+            #expect(more.opens(isBrief: true))
         }
     }
 
-    @Test func aClosedRowInTheRestShowsOnlyItsFirstLineTodayAndOtherSlotsShowWhenOpen() {
+    @Test func aClosedRowOnABriefListShowsOnlyItsFirstLineTodayAndOtherSlotsShowWhenOpen() {
         let row = ScoutingCandidateRow(id: PlayerID(key: "fmrte:1"), name: "Kofi Mensah", age: 20, positions: "D L",
                                        club: nil, onLoan: nil, askingPrice: nil, wage: "£500 a week", detailsText: "", isInjured: false,
                                        todayLines: ["Would start.", "Not yet solid there."],
@@ -429,12 +435,12 @@ import LineupEngine
                                        otherSlots: [ScoutingOtherSlot(slot: .D_R, lines: ["Below cover.",
                                                                                           "Later: could become cover."])])
         let all = ScoutingRowLines(today: row.todayLines, later: row.laterLines, otherSlots: [])
-        #expect(row.linesShown(inRest: false, isOpen: false) == all)
-        #expect(row.linesShown(inRest: true, isOpen: false) == ScoutingRowLines(today: ["Would start."], later: [],
+        #expect(row.linesShown(isBrief: false, isOpen: false) == all)
+        #expect(row.linesShown(isBrief: true, isOpen: false) == ScoutingRowLines(today: ["Would start."], later: [],
                                                                                 otherSlots: []))
         let open = ScoutingRowLines(today: row.todayLines, later: row.laterLines, otherSlots: row.otherSlots)
-        #expect(row.linesShown(inRest: false, isOpen: true) == open)
-        #expect(row.linesShown(inRest: true, isOpen: true) == open)
+        #expect(row.linesShown(isBrief: false, isOpen: true) == open)
+        #expect(row.linesShown(isBrief: true, isOpen: true) == open)
     }
 
     @Test func everyRowCanBeOpenedAtOnce() throws {
@@ -442,9 +448,12 @@ import LineupEngine
         #expect(t.model.allCandidateRowIDs(for: nil).isEmpty, "nothing pasted")
         try ScoutingSetup.paste(t)
         let report = try ScoutingSetup.report(t.model)
-        let sheet = try #require(t.model.candidatesSheet(report, order: .today))
+        let sheet = try #require(ScoutingSheets(model: t.model, report))
         #expect(sheet.rowIDs == Set(report.candidates.map(\.id)))
         #expect(sheet.rowIDs.count == 6)
+        for list in CandidateList.allCases {
+            #expect(t.model.candidateGroupIDs(on: list, for: nil) == sheet.on(list).groupIDs)
+        }
         #expect(t.model.allCandidateRowIDs(for: nil) == sheet.rowIDs)
         t.model.clearCandidates()
         #expect(t.model.allCandidateRowIDs(for: nil).isEmpty)
@@ -469,31 +478,129 @@ import LineupEngine
     // MARK: Labels
 
     @Test func theTabsAndLabelsArePlainWords() {
-        #expect(ScoutingView.allCases == [.needs, .candidates])
-        #expect(ScoutingView.allCases.map(\.title) == ["Needs", "Candidates"])
+        #expect(ScoutingView.allCases == [.needs, .firstEleven, .secondEleven, .futureStarter, .others])
+        #expect(ScoutingView.allCases.map(\.title) == ["Needs", "First XI", "Second XI", "Future Starter", "Others"])
+        #expect(ScoutingView.allCases.map(\.list) == [nil, .firstEleven, .secondEleven, .futureStarter, .others])
+        #expect(CandidateList.allCases.map { ScoutingView($0).list } == CandidateList.allCases)
+        #expect(ScoutingPresentation.collapseAllButton == "Collapse all" && ScoutingPresentation.expandAllButton == "Expand all")
         #expect(ScoutingPresentation.pasteButton == "Paste players")
         #expect(ScoutingPresentation.clearButton == "Clear")
         #expect(ScoutingPresentation.nothingPasted == "Copy the rows of a search or a shortlist in FMRTE, then paste them here.")
         #expect(ScoutingPresentation.fineHeading == "Fine")
         #expect(ScoutingPresentation.betterPlayersHeading == AdvisorText.betterPlayersHeading)
         #expect(ScoutingPresentation.moreDepthHeading == AdvisorText.moreDepthHeading)
-        #expect(ScoutingPresentation.orderChoices.map(\.order) == [.today, .later])
-        #expect(ScoutingPresentation.orderChoices.map(\.title) == CandidateOrder.allCases.map(AdvisorText.name))
         #expect(ScoutingPresentation.todayLabel == "Today")
         #expect(ScoutingPresentation.laterLabel == "Later")
         #expect(ScoutingPresentation.otherSlotsLabel == "Other slots")
         #expect(ScoutingPresentation.ageText(19) == "Age 19")
-        #expect(ScoutingPresentation.restHelp(false) != ScoutingPresentation.restHelp(true))
+        #expect(ScoutingPresentation.groupHelp(false) != ScoutingPresentation.groupHelp(true))
         #expect(ScoutingPresentation.rowHelp(false) != ScoutingPresentation.rowHelp(true))
     }
 
-    @Test func theNavigationStartsOnTheNeedsForThePrimaryInTodaysOrder() {
+    @Test func theNavigationStartsOnTheNeedsForThePrimaryWithEveryGroupOpen() {
         let navigation = Navigation()
         #expect(navigation.scoutingView == .needs)
         #expect(navigation.scoutingTacticID == nil)
-        #expect(navigation.scoutingOrder == .today)
         #expect(navigation.scoutingOpen.isEmpty)
-        #expect(!navigation.scoutingRestOpen)
+        #expect(navigation.scoutingClosed.isEmpty)
+        for list in CandidateList.allCases { #expect(navigation.isScoutingGroupOpen("any", on: list)) }
+    }
+
+    // MARK: The tabs' counts, and closing the groups
+
+    @Test func aTabCarriesItsCountWhilePlayersAreHeld() throws {
+        let t = try ScoutingSetup.ready()
+        #expect(ScoutingView.allCases.map { t.model.scoutingTabTitle($0, for: nil) }
+                == ["Needs", "First XI", "Second XI", "Future Starter", "Others"], "nothing pasted")
+        try ScoutingSetup.paste(t)
+        let report = try ScoutingSetup.report(t.model)
+        #expect(t.model.scoutingTabTitle(.needs, for: nil) == "Needs")
+        for list in CandidateList.allCases {
+            #expect(t.model.scoutingTabTitle(ScoutingView(list), for: nil)
+                    == "\(AdvisorText.name(list)) \(report.count(on: list))")
+        }
+        #expect(CandidateList.allCases.map(report.count(on:)).reduce(0, +) >= report.candidates.count)
+        #expect(ScoutingPresentation.tabTitle(.firstEleven, report: nil) == "First XI")
+        t.model.clearCandidates()
+        #expect(t.model.scoutingTabTitle(.firstEleven, for: nil) == "First XI")
+    }
+
+    @Test func aGroupClosesAndOpensOnItsOwnListOnly() {
+        let navigation = Navigation()
+        navigation.toggleScoutingGroup("a", on: .firstEleven)
+        #expect(!navigation.isScoutingGroupOpen("a", on: .firstEleven))
+        #expect(navigation.isScoutingGroupOpen("b", on: .firstEleven))
+        #expect(navigation.isScoutingGroupOpen("a", on: .secondEleven), "the same position on another tab is as it was")
+        navigation.toggleScoutingGroup("a", on: .firstEleven)
+        #expect(navigation.isScoutingGroupOpen("a", on: .firstEleven))
+    }
+
+    @Test func collapseAllAndExpandAllActOnTheTabShownAndKnowWhenThereIsNothingToDo() {
+        let navigation = Navigation()
+        let shown = ["a", "b"]
+        #expect(navigation.canCollapseScoutingGroups(shown, on: .firstEleven))
+        #expect(!navigation.canExpandScoutingGroups(shown, on: .firstEleven), "every group is open at first")
+        navigation.toggleScoutingGroup("a", on: .firstEleven)
+        #expect(navigation.canCollapseScoutingGroups(shown, on: .firstEleven) && navigation.canExpandScoutingGroups(shown, on: .firstEleven))
+        navigation.collapseScoutingGroups(shown, on: .firstEleven)
+        #expect(shown.allSatisfy { !navigation.isScoutingGroupOpen($0, on: .firstEleven) })
+        #expect(!navigation.canCollapseScoutingGroups(shown, on: .firstEleven))
+        #expect(navigation.canExpandScoutingGroups(shown, on: .firstEleven))
+        #expect(shown.allSatisfy { navigation.isScoutingGroupOpen($0, on: .others) }, "another tab's groups stay open")
+        navigation.expandScoutingGroups(on: .firstEleven)
+        #expect(shown.allSatisfy { navigation.isScoutingGroupOpen($0, on: .firstEleven) })
+        // With no groups there is nothing for either button to do.
+        #expect(!navigation.canCollapseScoutingGroups([], on: .firstEleven) && !navigation.canExpandScoutingGroups([], on: .firstEleven))
+    }
+
+    @Test func whatIsClosedOutlivesAPasteAndAGroupNoLongerListedIsIgnored() {
+        let navigation = Navigation()
+        navigation.collapseScoutingGroups(["a", "gone"], on: .secondEleven)
+        // A new paste lists "a" and "c": "a" is still closed, "c" is open, and the closed "gone" does not count.
+        #expect(!navigation.isScoutingGroupOpen("a", on: .secondEleven) && navigation.isScoutingGroupOpen("c", on: .secondEleven))
+        #expect(navigation.canExpandScoutingGroups(["a", "c"], on: .secondEleven))
+        #expect(!navigation.canExpandScoutingGroups(["c"], on: .secondEleven), "only a group that is listed counts")
+        #expect(navigation.canCollapseScoutingGroups(["a", "c"], on: .secondEleven))
+    }
+
+    @Test func aRowOnSecondElevenComparesHimWithTheSecondChoice() throws {
+        let model = try SampleData.modelWithSearchedCandidates(repositoryRoot: Captures.repositoryRoot)
+        defer { try? FileManager.default.removeItem(at: model.store.directory) }
+        let report = try ScoutingSetup.report(model)
+        let sheets = try #require(ScoutingSheets(model: model, report))
+        let listed = try #require(report.groups(for: .secondEleven).first?.candidates.first)
+        let slot = try #require(listed.slot)
+        let row = try #require(sheets.on(.secondEleven).groups.first?.rows.first)
+        #expect(row.id == listed.id && row.todayLines.count >= 2)
+        #expect(row.todayLines[1] == AdvisorText.againstSecondChoice(slot))
+        // On another tab his lines carry no such sentence.
+        let second = report.candidates.flatMap(\.slots).map(AdvisorText.againstSecondChoice)
+        for list in [CandidateList.firstEleven, .futureStarter, .others] {
+            #expect(sheets.on(list).groups.flatMap(\.rows).allSatisfy { row in row.todayLines.allSatisfy { !second.contains($0) } })
+        }
+    }
+
+    @Test func aPlayerOnTwoListsHasARowOnEachUnderItsOwnSlot() throws {
+        let model = try SampleData.modelWithSearchedCandidates(repositoryRoot: Captures.repositoryRoot)
+        defer { try? FileManager.default.removeItem(at: model.store.directory) }
+        let report = try ScoutingSetup.report(model)
+        let sheets = try #require(ScoutingSheets(model: model, report))
+        let both = report.candidates.filter { $0.isOn(.secondEleven) && $0.isOn(.futureStarter) }
+        #expect(!both.isEmpty, "the captured search has a young player who makes the second eleven")
+        for candidate in both {
+            for list in [CandidateList.secondEleven, .futureStarter] {
+                let group = try #require(report.groups(for: list).first { $0.candidates.contains { $0.id == candidate.id } })
+                let rows = try #require(sheets.on(list).groups.first { $0.id == group.id }).rows
+                #expect(rows.contains { $0.id == candidate.id }, "\(candidate.player.name) on \(list)")
+                #expect(group.slots.contains(try #require(candidate.listedAt[list])))
+            }
+        }
+        // First XI, Second XI and Future Starter have players under two positions or more; on the sample squad
+        // nobody of the search is on Others. Every pasted player is on a tab.
+        for list in [CandidateList.firstEleven, .secondEleven, .futureStarter] { #expect(sheets.on(list).groups.count >= 2) }
+        #expect(sheets.on(.others).emptyLine == AdvisorText.nobody(on: .others))
+        #expect(sheets.rowIDs == Set(report.candidates.map(\.id)))
+        #expect(sheets.on(.firstEleven).groups.contains { $0.rows.count > 5 }, "no five-row limit")
     }
 
     @Test func aRowIsOpenedAndClosedByItsKey() {

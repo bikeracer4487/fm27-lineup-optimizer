@@ -33,8 +33,8 @@ public struct RootView: View {
     ///   - removalStart: whether the Player Removal screen opens with every row open.
     ///   - fixturesStart: the fixture whose suggestion's reasons the Fixtures screen opens with shown.
     ///   - trainingStart: the tab the Training screen opens with.
-    ///   - scoutingStart: the tab and the order the Scouting screen opens with, and whether every candidate's row, the
-    ///     rest part, every group's "more players" line and the hidden players' list are open.
+    ///   - scoutingStart: the tab the Scouting screen opens with, whether every candidate's row and the hidden
+    ///     players' list are open, and whether every position group of that tab is closed.
     ///   - contractsStart: whether the Contracts screen's players not recommended for renewal and those not being
     ///     renewed are open.
     ///   - loanRecordStart: the Loan record's measure, and whether every player's months are open.
@@ -64,13 +64,11 @@ public struct RootView: View {
         navigation.trainingView = trainingStart.view
         navigation.individualHiddenListed = trainingStart.hiddenListed
         navigation.scoutingView = scoutingStart.view
-        navigation.scoutingOrder = scoutingStart.order
         if scoutingStart.allOpen {
             navigation.scoutingOpen = model.allCandidateRowIDs(for: nil)
-            navigation.scoutingRestOpen = true
         }
-        if scoutingStart.allOpen || scoutingStart.moreOpen {
-            navigation.scoutingMoreOpen = model.allCandidateGroupIDs(for: nil)
+        if scoutingStart.groupsClosed, let list = scoutingStart.view.list {
+            navigation.collapseScoutingGroups(model.candidateGroupIDs(on: list, for: nil), on: list)
         }
         if scoutingStart.allOpen || scoutingStart.hiddenOpen {
             navigation.scoutingHiddenOpen = true

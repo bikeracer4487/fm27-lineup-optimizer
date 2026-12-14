@@ -6,6 +6,37 @@ import LineupEngine
 /// The model both scouting suites start from: the first team keyed by FMRTE's id, the club named, and the sample
 /// 4-2-3-1 as the primary tactic. The U21s are not imported: they are pasted as another club's players, and once held
 /// they would be taken for the owner's own by name, age and potential ability.
+/// The four list tabs' sheets for one report, read together: what the tests of a row, a wage or a paste look through
+/// when it does not matter which tab a player is on.
+@MainActor struct ScoutingSheets {
+    /// In the tabs' order.
+    let all: [CandidatesSheet]
+
+    init(_ report: CandidatesReport, pasted: Int, money: MoneyStyle, wages: CandidateWageBasis? = nil) {
+        all = CandidateList.allCases.map {
+            ScoutingPresentation.candidatesSheet(report, list: $0, pasted: pasted, money: money, wages: wages)
+        }
+    }
+
+    /// The model's own sheets; nil while it holds no players.
+    init?(model: AppModel, _ report: CandidatesReport, for chosen: UUID? = nil) {
+        let sheets = CandidateList.allCases.compactMap { model.candidatesSheet(report, list: $0, for: chosen) }
+        guard sheets.count == CandidateList.allCases.count else { return nil }
+        all = sheets
+    }
+
+    func on(_ list: CandidateList) -> CandidatesSheet { all.first { $0.list == list }! }
+
+    /// One row for each player: his row on the first tab he is on.
+    var rows: [ScoutingCandidateRow] {
+        var seen: Set<PlayerID> = []
+        return all.flatMap { $0.groups.flatMap(\.rows) }.filter { seen.insert($0.id).inserted }
+    }
+    /// Every row of every tab: a player on two tabs has two.
+    var everyRow: [ScoutingCandidateRow] { all.flatMap { $0.groups.flatMap(\.rows) } }
+    var rowIDs: Set<PlayerID> { all.reduce(into: []) { $0.formUnion($1.rowIDs) } }
+}
+
 @MainActor enum ScoutingSetup {
     static func ready() throws -> TestModel {
         let t = try TestModel()
@@ -246,8 +277,7 @@ import LineupEngine
         #expect(t.model.scoutingPaste?.money == MoneyStyle(symbol: "$", period: .monthly))
         let report = try ScoutingSetup.report(t.model)
         #expect(report.candidates.count == 109 && report.leftOut.isEmpty)
-        let sheet = try #require(t.model.candidatesSheet(report, order: .today))
-        let rows = sheet.groups.flatMap { $0.rows + $0.moreRows }
+        let rows = try #require(ScoutingSheets(model: t.model, report)).rows
         #expect(rows.count == 109)
         #expect(rows.filter { $0.club == "Free agent" }.count == 15)
         #expect(rows.first { $0.name == "Brad Walker" }?.club == "Darlington, out of contract")
@@ -515,17 +545,19 @@ import LineupEngine
         // One of the sample's own U21s is pasted as he is, so the row saying who was left out shows.
         #expect(report.leftOut == [SampleData.candidateAlreadyHeldName])
         #expect(report.candidates.count == (model.scoutingPaste?.players.count ?? 0) - 1)
-        // A group of two, open from the start (not the rest), whose order the Today and Later control changes, so a
-        // picture shows it: the older starter rates higher today, the young one reaches higher.
-        func shown(_ order: CandidateOrder) -> [[String]] {
-            report.groups(orderedBy: order).filter { $0.part != .rest }.map { $0.candidates.map(\.player.name) }
-        }
-        #expect(shown(.today).contains([SampleData.candidateOlderStarterName, SampleData.candidateWhoStartsName]))
-        #expect(shown(.later).contains([SampleData.candidateWhoStartsName, SampleData.candidateOlderStarterName]))
-        #expect(report.groups(orderedBy: .today).map(\.part) == report.groups(orderedBy: .later).map(\.part))
+        // The two starters are one position group on First XI, the older first: he rates higher today.
+        let first = report.groups(for: .firstEleven).map { $0.candidates.map(\.candidate.player.name) }
+        #expect(first.contains([SampleData.candidateOlderStarterName, SampleData.candidateWhoStartsName]))
         let starter = try #require(report.candidates.first { $0.player.name == SampleData.candidateWhoStartsName })
-        #expect(starter.part == .answersToday)
-        #expect(starter.headlineAnswer == .betterPlayerToday)
+        #expect(starter.isOn(.firstEleven) && !starter.isOn(.secondEleven) && !starter.isOn(.futureStarter))
+        // The sample has someone on First XI, Second XI and Others, at a position with a need and at one without,
+        // and nobody on Future Starter, so a picture shows a tab with nobody.
+        #expect(CandidateList.allCases.map(report.count(on:)) == [3, 1, 0, 2])
+        let needs = report.groups(for: .firstEleven).map(\.needsBetterPlayer)
+        #expect(needs.contains(true) && needs.contains(false))
+        // Every pasted player is on a tab.
+        #expect(Set(CandidateList.allCases.flatMap { report.groups(for: $0) }.flatMap(\.candidates).map(\.id))
+                == Set(report.candidates.map(\.id)))
         let cautioned = try #require(report.candidates.first { $0.player.name == SampleData.candidateWithCautionsName })
         #expect(!cautioned.cautions.isEmpty)
         for candidate in report.candidates {

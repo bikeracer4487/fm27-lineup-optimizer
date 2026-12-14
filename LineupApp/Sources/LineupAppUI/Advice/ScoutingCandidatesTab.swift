@@ -2,12 +2,14 @@ import LineupAppCore
 import LineupEngine
 import SwiftUI
 
-/// The Candidates tab: "Paste players" and "Clear", the Today and Later control, what the paste read and left out, and
-/// why a paste was refused; then the candidates part by part, each group under its heading with its best few rows and
-/// a line that opens the others, the rest closed behind a line saying how many are in it; then the players the owner
-/// has hidden, closed behind a line of their own, and how far to trust it all. Every candidate's row has "Hide", and
-/// every hidden player "Show again". With nothing pasted, the sentence saying how to paste.
+/// One of the four list tabs (First XI, Second XI, Future Starter, Others): "Paste players" and "Clear", then
+/// "Collapse all" and "Expand all", what the paste read and left out, and why a paste was refused; then the list's
+/// position groups, each a heading that opens and closes over its players, or the engine's sentence when nobody is on
+/// the list; then the players the owner has hidden, closed behind a line of their own, and how far to trust it all.
+/// Every candidate's row has "Hide", and every hidden player "Show again". With nothing pasted, the sentence saying
+/// how to paste.
 struct ScoutingCandidatesTab: View {
+    let list: CandidateList
     let model: AppModel
     @Bindable var navigation: Navigation
 
@@ -20,16 +22,15 @@ struct ScoutingCandidatesTab: View {
             ScoutingFailed(problems: problems)
         case .nothingPasted:
             VStack(alignment: .leading, spacing: Theme.Spacing.l) {
-                pasteRow(ordered: false)
+                pasteRow(groups: nil)
                 refusal
                 EmptyState(ScoutingPresentation.nothingPasted)
             }
         case .ready(let report):
-            if let sheet = model.candidatesSheet(report, order: navigation.scoutingOrder,
-                                                 for: navigation.scoutingTacticID) {
+            if let sheet = model.candidatesSheet(report, list: list, for: navigation.scoutingTacticID) {
                 VStack(alignment: .leading, spacing: Theme.Scouting.partGap) {
                     VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-                        pasteRow(ordered: true)
+                        pasteRow(groups: sheet.groupIDs)
                         refusal
                         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                             ScoutingMutedLine(text: sheet.readLine)
@@ -38,7 +39,11 @@ struct ScoutingCandidatesTab: View {
                             }
                         }
                     }
-                    CandidateGroups(sheet: sheet, model: model, navigation: navigation)
+                    if let empty = sheet.emptyLine {
+                        EmptyState(empty)
+                    } else {
+                        CandidateGroups(sheet: sheet, model: model, navigation: navigation)
+                    }
                     HiddenCandidates(sheet: sheet, model: model, navigation: navigation)
                     if !sheet.evidenceLines.isEmpty {
                         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
@@ -52,36 +57,35 @@ struct ScoutingCandidatesTab: View {
         }
     }
 
-    /// The two buttons, and the order once there are candidates to order.
-    private func pasteRow(ordered: Bool) -> some View {
+    /// The two paste buttons, and, once there are players to group (`groups` is the list's groups, nil with nothing
+    /// pasted), the two that close and open every group.
+    private func pasteRow(groups: [String]?) -> some View {
         WrappingRow(alignment: .center, spacing: Theme.Spacing.xl, pushesTrailing: false) {
             HStack(alignment: .center, spacing: Theme.Spacing.m) {
-                // The groups are then other players', so their opened lines close.
-                Button(ScoutingPresentation.pasteButton) {
-                    model.pasteCandidates()
-                    navigation.closeScoutingLines()
-                }
+                Button(ScoutingPresentation.pasteButton) { model.pasteCandidates() }
                     .buttonStyle(.main)
                     .fixedSize()
                     .disabled(model.isRefreshing)
-                Button(ScoutingPresentation.clearButton) {
-                    model.clearCandidates()
-                    navigation.closeScoutingLines()
-                }
+                Button(ScoutingPresentation.clearButton) { model.clearCandidates() }
                     .buttonStyle(.secondary)
                     .fixedSize()
                     .disabled(!model.canClearCandidates)
             }
         } trailing: {
-            if ordered {
-                // Labelled as the tactic menu is, so it does not read as a second pair of tabs.
+            if let groups {
                 HStack(alignment: .center, spacing: Theme.Spacing.m) {
-                    Text(ScoutingPresentation.orderLabel)
-                        .font(Theme.Typeface.text())
-                        .foregroundStyle(Theme.Colour.ink)
-                        .fixedSize()
-                    BoardTabs(choices: ScoutingPresentation.orderChoices.map { ($0.order, $0.title) },
-                              selection: $navigation.scoutingOrder)
+                    Button(ScoutingPresentation.collapseAllButton) {
+                        navigation.collapseScoutingGroups(groups, on: list)
+                    }
+                    .buttonStyle(.secondary)
+                    .fixedSize()
+                    .disabled(!navigation.canCollapseScoutingGroups(groups, on: list))
+                    Button(ScoutingPresentation.expandAllButton) {
+                        navigation.expandScoutingGroups(on: list)
+                    }
+                    .buttonStyle(.secondary)
+                    .fixedSize()
+                    .disabled(!navigation.canExpandScoutingGroups(groups, on: list))
                 }
             }
         }
@@ -96,8 +100,8 @@ struct ScoutingCandidatesTab: View {
     }
 }
 
-/// The groups in the engine's order: a part's title over its first group, each group's heading, then its candidates,
-/// and under them the line that opens the group's others.
+/// The list's position groups in the engine's order: each a heading that opens and closes, with how many players it
+/// holds, over those players while it is open.
 private struct CandidateGroups: View {
     let sheet: CandidatesSheet
     let model: AppModel
@@ -106,49 +110,60 @@ private struct CandidateGroups: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
             ForEach(sheet.groups) { group in
+                let isOpen = navigation.isScoutingGroupOpen(group.id, on: sheet.list)
                 VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-                    if let title = group.partTitle {
-                        BoardHeading(title, size: Theme.TypeSize.boardTitle)
-                            .padding(.top, Theme.Spacing.s)
+                    GroupHeading(group: group, isOpen: isOpen) {
+                        navigation.toggleScoutingGroup(group.id, on: sheet.list)
                     }
-                    if let heading = group.heading {
-                        BoardHeading(heading)
-                    }
-                    if let line = group.closedLine {
-                        RestToggle(line: line, isOpen: navigation.scoutingRestOpen) {
-                            navigation.scoutingRestOpen.toggle()
-                        }
-                    }
-                    if group.showsRows(restOpen: navigation.scoutingRestOpen) {
-                        rows(group.rows, inRest: group.isRest)
-                    }
-                    if let line = group.moreLine {
-                        let isOpen = navigation.scoutingMoreOpen.contains(group.id)
-                        RestToggle(line: line, isOpen: isOpen) {
-                            navigation.toggleScoutingMore(group.id)
-                        }
-                        if isOpen {
-                            rows(group.moreRows, inRest: group.isRest)
-                        }
+                    if isOpen {
+                        rows(group.rows)
                     }
                 }
             }
         }
     }
 
-    /// A plain stack, so its length is exact: a lazy stack estimates it (see `ScrollCheck`). A group shows its best
-    /// five, so only an opened line lays out more.
-    private func rows(_ rows: [ScoutingCandidateRow], inRest: Bool) -> some View {
+    /// A plain stack, so its length is exact: a lazy stack estimates it (see `ScrollCheck`).
+    private func rows(_ rows: [ScoutingCandidateRow]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(rows) { row in
                 FaintRule()
-                ScoutingCandidateRowView(row: row, inRest: inRest, isOpen: navigation.scoutingOpen.contains(row.id)) {
+                ScoutingCandidateRowView(row: row, isBrief: sheet.isBrief, isOpen: navigation.scoutingOpen.contains(row.id)) {
                     navigation.toggleScoutingRow(row.id)
                 } hide: {
                     model.hideCandidate(row.id, for: navigation.scoutingTacticID)
                 }
             }
         }
+    }
+}
+
+/// A position group's heading: the mark that shows whether it is open, the engine's heading, and how many players the
+/// group holds. A click anywhere on it opens or closes the group.
+private struct GroupHeading: View {
+    let group: CandidateGroupRows
+    let isOpen: Bool
+    let toggle: () -> Void
+
+    var body: some View {
+        Button(action: toggle) {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                Disclosure(isOpen: isOpen)
+                HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.m) {
+                    BoardHeading(group.heading)
+                    Text(group.countText)
+                        .font(Theme.Typeface.text(Theme.TypeSize.body, weight: .bold))
+                        .foregroundStyle(Theme.Colour.mutedInk)
+                        .fixedSize()
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(ScoutingPresentation.groupHelp(isOpen))
+        .accessibilityLabel(group.spokenHeading)
+        .accessibilityValue(RemovalPresentation.openText(isOpen))
     }
 }
 
@@ -162,7 +177,7 @@ private struct HiddenCandidates: View {
     var body: some View {
         if let line = sheet.hiddenLine {
             VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-                // Titled as a part is, so the list does not read as part of the rest above it.
+                // Titled apart, so the list does not read as one more position group.
                 BoardHeading(ScoutingPresentation.hiddenHeading, size: Theme.TypeSize.boardTitle)
                     .padding(.top, Theme.Spacing.s)
                 RestToggle(line: line, isOpen: navigation.scoutingHiddenOpen) {
@@ -217,7 +232,7 @@ private struct CandidateIdentity: View {
     }
 }
 
-/// The line the rest part is closed behind: how many are in it, a click opening or closing it.
+/// The line the hidden players are closed behind: how many there are, a click opening or closing it.
 struct RestToggle: View {
     let line: String
     let isOpen: Bool
@@ -234,7 +249,7 @@ struct RestToggle: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(ScoutingPresentation.restHelp(isOpen))
+        .help(ScoutingPresentation.groupHelp(isOpen))
         .accessibilityValue(RemovalPresentation.openText(isOpen))
     }
 }
@@ -259,14 +274,14 @@ struct Disclosure: View {
 /// never inside it.
 private struct ScoutingCandidateRowView: View {
     let row: ScoutingCandidateRow
-    let inRest: Bool
+    let isBrief: Bool
     let isOpen: Bool
     let toggle: () -> Void
     let hide: () -> Void
 
     var body: some View {
-        let opens = row.opens(inRest: inRest)
-        let lines = row.linesShown(inRest: inRest, isOpen: isOpen)
+        let opens = row.opens(isBrief: isBrief)
+        let lines = row.linesShown(isBrief: isBrief, isOpen: isOpen)
         VStack(alignment: .leading, spacing: Theme.Spacing.s) {
             HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.m) {
                 if opens {

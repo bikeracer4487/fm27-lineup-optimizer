@@ -323,8 +323,23 @@ import Testing
         let second = AdvisorText.todayLines(slot, on: .secondEleven)
         #expect(second.count == plain.count + 1 && second[0] == plain[0])
         #expect(second[1] == AdvisorText.againstSecondChoice(slot) && Array(second.dropFirst(2)) == Array(plain.dropFirst()))
-        for list in [CandidateList.firstEleven, .futureStarter, .others] {
+        for list in [CandidateList.firstEleven, .futureStarter] {
             #expect(AdvisorText.todayLines(slot, on: list) == plain, "\(list)")
+        }
+    }
+
+    /// On Others a second-eleven place is one he holds only because it is open, and the row says why he is not on
+    /// Second XI; at any other level his lines are as they are everywhere.
+    @Test func othersSaysWhyAnOpenSecondElevenPlaceIsNotOnSecondEleven() {
+        let open = secondEleven(rating: 50, second: nil), plain = AdvisorText.todayLines(open)
+        let lines = AdvisorText.todayLines(open, on: .others)
+        // In his first line, which is all a closed row on Others shows.
+        #expect(lines.count == plain.count)
+        #expect(lines.first == plain[0] + " That place is open; he rates too far under your first choice to be listed on Second XI.")
+        #expect(Array(lines.dropFirst()) == Array(plain.dropFirst()))
+        for level in [CandidateLevel.wouldCountAsCover, .belowCover] {
+            let slot = candidateSlot(level: level, margin: -0.1)
+            #expect(AdvisorText.todayLines(slot, on: .others) == AdvisorText.todayLines(slot), "\(level)")
         }
     }
 

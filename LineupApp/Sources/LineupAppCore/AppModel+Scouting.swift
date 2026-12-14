@@ -125,18 +125,16 @@ extension AppModel {
     /// Whether "Clear" has anything to clear: players are held, or a refusal is shown, which it dismisses.
     public var canClearCandidates: Bool { scoutingPaste != nil || scoutingPasteProblem != nil }
 
-    /// Every held candidate's row for the tactic the Scouting screen shows, so all can be opened at once; none while
-    /// no candidates are judged.
+    /// Every held candidate's row for the tactic the Scouting screen shows, so all can be opened at once (the
+    /// pictures and the scroll check do); none while no candidates are judged.
     public func allCandidateRowIDs(for chosen: UUID?) -> Set<PlayerID> {
-        guard case .ready(let report) = candidates(for: chosen) else { return [] }
-        return candidatesSheet(report, order: .today, for: chosen)?.rowIDs ?? []
+        Set(judgedCandidates(for: chosen)?.candidates.map(\.id) ?? [])
     }
 
-    /// Every group with a "more players" line for the tactic the Scouting screen shows, so all can be opened at once;
-    /// none while no candidates are judged. The groups with a line are the same in either order.
-    public func allCandidateGroupIDs(for chosen: UUID?) -> Set<String> {
-        guard case .ready(let report) = candidates(for: chosen) else { return [] }
-        return candidatesSheet(report, order: .today, for: chosen)?.groupIDs ?? []
+    /// The position groups of `list` for the tactic the Scouting screen shows, so all can be closed at once; none
+    /// while no candidates are judged.
+    public func candidateGroupIDs(on list: CandidateList, for chosen: UUID?) -> [String] {
+        judgedCandidates(for: chosen)?.groups(for: list).map(\.id) ?? []
     }
 
     /// The tactic the Scouting screen shows for the owner's choice: that tactic while it is saved, else the primary.
@@ -149,16 +147,27 @@ extension AppModel {
         ScoutingPresentation.needsSheet(needs, parameters: planParameters)
     }
 
-    /// What the Candidates tab shows for `report` in `order`, counting the held players and writing money as their
-    /// paste did; nil while no players are held. Each row's wage is set beside what the whole squad's elevens for the
-    /// tactic the screen shows (`chosen`, the primary for nil) are paid, with the club's figures as typed now, so a
-    /// figure typed on Contracts shows the next time the rows are read, with no paste and no replan; while those
-    /// elevens are not ready, no row has wage lines.
-    public func candidatesSheet(_ report: CandidatesReport, order: CandidateOrder,
+    /// What one of the four list tabs shows for `report`, counting the held players and writing money as their paste
+    /// did; nil while no players are held. Each row's wage is set beside what the whole squad's elevens for the tactic
+    /// the screen shows (`chosen`, the primary for nil) are paid, with the club's figures as typed now, so a figure
+    /// typed on Contracts shows the next time the rows are read, with no paste and no replan; while those elevens are
+    /// not ready, no row has wage lines.
+    public func candidatesSheet(_ report: CandidatesReport, list: CandidateList,
                                 for chosen: UUID? = nil) -> CandidatesSheet? {
         guard let paste = scoutingPaste else { return nil }
-        return ScoutingPresentation.candidatesSheet(report, order: order, pasted: paste.players.count, money: paste.money.byYear,
+        return ScoutingPresentation.candidatesSheet(report, list: list, pasted: paste.players.count, money: paste.money.byYear,
                                                     wages: candidateWageBasis(for: chosen))
+    }
+
+    /// The judged candidates for the tactic shown, while there are any: what the tabs' counts are read from.
+    private func judgedCandidates(for chosen: UUID?) -> CandidatesReport? {
+        if case .ready(let report) = candidates(for: chosen) { return report }
+        return nil
+    }
+
+    /// A tab's title on the Scouting screen: a list carries how many pasted players are on it ("First XI 3").
+    public func scoutingTabTitle(_ view: ScoutingView, for chosen: UUID?) -> String {
+        ScoutingPresentation.tabTitle(view, report: view.list == nil ? nil : judgedCandidates(for: chosen))
     }
 
     /// What a pasted player's wage is set beside for the tactic the Scouting screen shows; nil while its elevens are not

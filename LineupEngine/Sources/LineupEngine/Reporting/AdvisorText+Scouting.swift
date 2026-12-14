@@ -179,13 +179,23 @@ extension AdvisorText {
         return "Rates \(how) \(second.name), your second choice there."
     }
 
+    /// On Others, after "Would make the second eleven": nobody on Others holds a second-eleven place within the cover
+    /// share of the first choice (he would be on Second XI), so the place is one he holds only because it is open.
+    public static let openPlaceOnly = "That place is open; he rates too far under your first choice to be listed on Second XI."
+
     /// His lines for today at the slot he is listed under on `list`: `todayLines`, with the sentence against the
-    /// second choice after the first on Second XI.
+    /// second choice after the first on Second XI; on Others, for a second-eleven place, the first line goes on to
+    /// say why he is not on Second XI (one line, since a closed row on Others shows only its first).
     public static func todayLines(_ slot: CandidateSlot, on list: CandidateList) -> [String] {
         var lines = todayLines(slot)
         switch list {
         case .secondEleven: lines.insert(againstSecondChoice(slot), at: min(1, lines.count))
-        case .firstEleven, .futureStarter, .others: break
+        case .others:
+            switch slot.level {
+            case .wouldMakeSecond: if !lines.isEmpty { lines[0] += " " + openPlaceOnly }
+            case .wouldStart, .wouldCountAsCover, .belowCover: break
+            }
+        case .firstEleven, .futureStarter: break
         }
         return lines
     }
