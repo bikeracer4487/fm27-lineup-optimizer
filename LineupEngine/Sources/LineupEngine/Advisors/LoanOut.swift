@@ -52,11 +52,14 @@ public struct LoanOutProspect: Equatable, Sendable {
     public let couldPassFirstAt: SlotID?
     /// His growth over the next season (`ReachEstimate.nextSeasonGrowth`): whether a loan is judged on match points.
     public let nextSeasonGrowth: Double
+    /// His growth has stalled, as his outlook's estimate reads it (`ReachEstimate.stall`).
+    public let isStalled: Bool
 
-    public init(worthDeveloping: Bool, couldPassFirstAt: SlotID?, nextSeasonGrowth: Double) {
+    public init(worthDeveloping: Bool, couldPassFirstAt: SlotID?, nextSeasonGrowth: Double, isStalled: Bool = false) {
         self.worthDeveloping = worthDeveloping
         self.couldPassFirstAt = couldPassFirstAt
         self.nextSeasonGrowth = nextSeasonGrowth
+        self.isStalled = isStalled
     }
 
     /// From his outlook (`Development.outlooks`); with none, not worth developing.
@@ -67,7 +70,7 @@ public struct LoanOutProspect: Equatable, Sendable {
         }
         self.init(worthDeveloping: Removal.isWorthDeveloping(outlook),
                   couldPassFirstAt: outlook.level == .couldPassFirst ? outlook.best?.slot : nil,
-                  nextSeasonGrowth: nextSeasonGrowth)
+                  nextSeasonGrowth: nextSeasonGrowth, isStalled: outlook.estimate.stall != nil)
     }
 }
 
@@ -137,6 +140,8 @@ public struct LoanOutAdvice: Equatable, Sendable {
     public let renewFirst: Bool
     public let stayReason: StayReason?
     public let judgement: LoanJudgement
+    /// His growth has stalled (`LoanOutProspect.isStalled`): the advice says how rarely a loan restarted such a player.
+    public let isStalled: Bool
     public let basis: Evidence
 }
 
@@ -340,7 +345,7 @@ public enum LoanOut {
             englandOnly: englandOnly, projectedFirstAt: englandOnly ? projected : nil, homeGrown: homeGrown,
             established: established, establishedUnlisted: establishedUnlisted,
             renewFirst: loanHimOut && (player.monthsLeft.map { $0 <= renewAtMonthsOrFewer } ?? true),
-            stayReason: stayReason, judgement: judgement,
+            stayReason: stayReason, judgement: judgement, isStalled: prospect.isStalled,
             basis: Evidence.weakest(rules.all.map(\.evidence))!)
         return .advice(advice)
     }

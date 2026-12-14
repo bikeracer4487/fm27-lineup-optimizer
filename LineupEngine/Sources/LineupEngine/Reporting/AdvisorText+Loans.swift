@@ -129,14 +129,31 @@ extension AdvisorText {
         "His loan club's league is not set: set it so that a season there can count towards the level he is "
             + "established at."
 
+    /// What the owner's save showed of a loan behind its starts, for a player of `fewStartsWorseToAge` or under: "In your
+    /// save a player of 18 or under with fewer than 3 starts a month grew less on loan than at home."
+    public static func loanFewStarts(rules: LoanOutRules) -> String {
+        "In your save a player of \(rules.save.value.fewStartsWorseToAge) or under with fewer than "
+            + "\(bar(rules.startsAMonth.value)) starts a month grew less on loan than at home."
+    }
+
+    /// Said on loan-out advice for a player of `firstTeamStartsFromAge` to `firstTeamStartsToAge`.
+    public static let loanFirstTeamStarts =
+        "In your save one or two first-team starts a month here grew a player of his age as much as a loan with regular "
+            + "starts."
+
+    /// Said on a stalled player's loan-out advice: six stalled players went to a new loan club in the owner's save.
+    public static let loanStalled =
+        "His growth has stalled: in your save a new loan club restarted one of six such players."
+
     public static func loanBelowEstablished(club: String) -> String {
         "\(club)'s league is below the level he is established at."
     }
 
-    /// A running loan's lines: the check, another loanee sharing his place, how it is judged, then the league being assumed or below his level, the start
+    /// A running loan's lines: the check, what the save showed of too few starts when he is behind and young, another loanee sharing his place, how it is judged, then the league being assumed or below his level, the start
     /// assumed, and a listed league gone.
     public static func loanCheckLines(_ check: LoanCheck, rules: LoanOutRules) -> [String] {
         var lines = [loanCheckLine(check)]
+        if check.state == .behind, check.age <= rules.save.value.fewStartsWorseToAge { lines.append(loanFewStarts(rules: rules)) }
         lines += check.sharedWith.map { loanSharedPlace($0, club: check.club) }
         lines.append(loanJudgementLine(check.judgement, threshold: rules.developingGrowthFrom.value))
         if check.leagueAssumed { lines.append(loanLeagueAssumed) }
@@ -190,6 +207,9 @@ extension AdvisorText {
                 lines.append(starts(first))
             }
             if let stretch = advice.stretchTier { lines.append(loanStretchLine(tier: stretch)) }
+            let save = rules.save.value
+            if (save.firstTeamStartsFromAge...save.firstTeamStartsToAge).contains(advice.age) { lines.append(loanFirstTeamStarts) }
+            if advice.isStalled { lines.append(loanStalled) }
             if advice.englandOnly {
                 if let slot = advice.projectedFirstAt { lines.append(loanEnglandLine(slot: slot)) }
                 lines.append(loanHomeGrownWarning)

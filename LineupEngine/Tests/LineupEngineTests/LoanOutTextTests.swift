@@ -70,8 +70,8 @@ import Testing
         #expect(AdvisorText.loanNotConsidered(.advisedToLeave) == "Player Removal advises moving him on.")
     }
 
-    func check(_ state: LoanCheckState, starts: Int?) -> LoanCheck {
-        LoanCheck(player: PlayerID(key: "a"), name: "A", age: 19, club: "Barnet", league: nil, leagueUnlisted: nil,
+    func check(_ state: LoanCheckState, starts: Int?, age: Int = 19) -> LoanCheck {
+        LoanCheck(player: PlayerID(key: "a"), name: "A", age: age, club: "Barnet", league: nil, leagueUnlisted: nil,
                   leagueAssumed: false, belowEstablished: false, starts: starts, needed: 4, judgement: .developing(growth: 10),
                   began: Day(year: 2030, month: 9, day: 1)!, beganAssumed: false, seasonMonths: 3, state: state,
                   recall: state == .behind ? .noWindowBeforeLoanEnds : nil)
@@ -133,6 +133,7 @@ import Testing
             "Minimum tier: Tier 7 · below Enterprise National (Enterprise North or South, or the like abroad)",
             "He needs about 3 starts a month; a regular starter there gets about 3.7.",
             "A stretch: Tier 5, if a club there will start him.",
+            firstTeamStarts,
         ])
     }
 
@@ -193,6 +194,7 @@ import Testing
             "Minimum tier: Tier 7 · below Enterprise National (Enterprise North or South, or the like abroad)",
             "He needs about 3 starts a month; a regular starter there gets about 3.7.",
             "A stretch: Tier 5, if a club there will start him.",
+            firstTeamStarts,
         ])
     }
 
@@ -219,4 +221,63 @@ import Testing
             + "so the level he is established at counts.")
     }
 
+    // MARK: What the owner's save showed (14 December 2026)
+
+    let fewStarts = "In your save a player of 18 or under with fewer than 3 starts a month grew less on loan than at home."
+    let firstTeamStarts = "In your save one or two first-team starts a month here grew a player of his age as much as a "
+        + "loan with regular starts."
+    let stalled = "His growth has stalled: in your save a new loan club restarted one of six such players."
+
+    @Test func aLoanBehindItsStartsAtEighteenOrUnderSaysStayingGrewMore() {
+        #expect(AdvisorText.loanCheckLines(check(.behind, starts: 7, age: 18), rules: rules)[1] == fewStarts)
+        #expect(AdvisorText.loanCheckLines(check(.behind, starts: 7, age: 17), rules: rules).contains(fewStarts))
+        // Not at 19, and not while he is on course or it is too soon to say.
+        #expect(!AdvisorText.loanCheckLines(check(.behind, starts: 7, age: 19), rules: rules).contains(fewStarts))
+        #expect(!AdvisorText.loanCheckLines(check(.onCourse, starts: 12, age: 18), rules: rules).contains(fewStarts))
+        #expect(!AdvisorText.loanCheckLines(check(.tooSoon, starts: 1, age: 18), rules: rules).contains(fewStarts))
+        // The age and the bar are the parameters'.
+        var changed = rules
+        changed.startsAMonth = Parameter(3.5, .derived, source: "test")
+        changed.save = Parameter(LoanSaveRules(stayInTheU18sToAge: 17, fewStartsWorseToAge: 19, firstTeamStartsFromAge: 20,
+                                               firstTeamStartsToAge: 23), .derived, source: "test")
+        #expect(AdvisorText.loanCheckLines(check(.behind, starts: 7, age: 19), rules: changed)
+            .contains("In your save a player of 19 or under with fewer than 3.5 starts a month grew less on loan than at home."))
+    }
+
+    @Test func loanOutAdviceAtNineteenToTwentyThreeSaysWhatFirstTeamStartsHereAreWorth() throws {
+        for age in [19, 23] {
+            let lines = AdvisorText.loanLines(try advice(age: age), rules: rules, monthsOrFewer: 12)
+            #expect(lines.contains(firstTeamStarts), "\(age)")
+        }
+        #expect(!AdvisorText.loanLines(try advice(age: 18), rules: rules, monthsOrFewer: 12).contains(firstTeamStarts))
+        // Better staying carries no such line.
+        let staying = try advice(age: 19, entry: LoanOutEntry(establishedLeague: "Sky Bet League One"))
+        #expect(!staying.loanHimOut)
+        #expect(!AdvisorText.loanLines(staying, rules: rules, monthsOrFewer: 12).contains(firstTeamStarts))
+    }
+
+    @Test func aStalledPlayersLoanAdviceSaysALoanRarelyRestartsHim() throws {
+        let prospect = LoanOutProspect(worthDeveloping: true, couldPassFirstAt: nil, nextSeasonGrowth: 0, isStalled: true)
+        let advice = try advice(prospect: prospect)
+        #expect(advice.isStalled && advice.loanHimOut)
+        #expect(AdvisorText.loanLines(advice, rules: rules, monthsOrFewer: 12).contains(stalled))
+        let growing = try self.advice()
+        #expect(!growing.isStalled)
+        #expect(!AdvisorText.loanLines(growing, rules: rules, monthsOrFewer: 12).contains(stalled))
+    }
+
+    /// The stall is his outlook's estimate's, so Player Removal and the Loan fit tab hand it through unasked.
+    @Test func aProspectTakesTheStallFromHisOutlook() {
+        func outlook(stall: GrowthStall?) -> Outlook {
+            let estimate = ReachEstimate(age: 19, current: 80, potential: 100, professionalism: 12, seasonGrowth: 0,
+                                         bySeason: [80, 80], ceiling: 80, score: nil, likelyCaps: [], assumedFacilities: nil,
+                                         stall: stall, professionalismHoldsBack: false, growthFallsLater: false)
+            return Outlook(player: PlayerID(key: "a"), estimate: estimate, slots: [], best: nil, level: .couldMakeSecond,
+                           average: nil)
+        }
+        let stall = GrowthStall(capShare: 0.85, isAtCap: true, since: Day(year: 2030, month: 5, day: 1)!)
+        #expect(LoanOutProspect(outlook: outlook(stall: stall), nextSeasonGrowth: 0).isStalled)
+        #expect(!LoanOutProspect(outlook: outlook(stall: nil), nextSeasonGrowth: 0).isStalled)
+        #expect(!LoanOutProspect(outlook: nil, nextSeasonGrowth: 0).isStalled)
+    }
 }
