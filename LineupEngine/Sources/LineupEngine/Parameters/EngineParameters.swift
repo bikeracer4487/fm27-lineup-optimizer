@@ -12,18 +12,51 @@ public struct FamiliarityStep: Sendable, Equatable {
 /// What a position rating costs a player at that position, in attribute points: a curve of measured levels (`x` is the
 /// rating), straight lines between them, held at the end values below the lowest and above the highest, and a size for
 /// the slot (`atStriker` where the slot's in-possession position is striker, `elsewhere` at every other outfield
-/// slot). A slot's two positions share the cost evenly (`RatingEngine`).
+/// slot). A slot's two positions share one cost (`shared`): `inPossessionShare` of the cost of his in-possession
+/// rating and the rest of the cost of his out-of-possession rating, each rating read as no lower than `floor` when he
+/// is natural (`naturalFrom` or more) at the slot's other position or at a position `related` to that rating's own.
 public struct FamiliarityCost: Sendable, Equatable {
     public let points: [CostPoint]
     /// What multiplies the curve at a slot whose in-possession position is striker.
     public let atStriker: Double
     /// What multiplies the curve at every other outfield slot.
     public let elsewhere: Double
+    /// The share of a slot's cost that his in-possession rating carries; his out-of-possession rating carries the rest.
+    public let inPossessionShare: Double
+    /// The rating from which a position counts as natural: at the slot's other position, or at a position related to
+    /// a rating's own, it makes that rating count as no lower than `floor`. 21 is never.
+    public let naturalFrom: Int
+    /// What a low rating is read as for a player natural beside it. 1 is no floor.
+    public let floor: Int
+    /// The positions the game treats as related to each position, each pair both ways (`related(_:)`).
+    public let related: [Position: Set<Position>]
 
-    public init(points: [CostPoint], atStriker: Double, elsewhere: Double) {
+    /// With no shares, floor or related positions given: half each, no floor and nothing related, the rule until
+    /// Study 48's later runs (13 December 2026).
+    public init(points: [CostPoint], atStriker: Double, elsewhere: Double, inPossessionShare: Double = 0.5,
+                naturalFrom: Int = 21, floor: Int = 1, related: [Position: Set<Position>] = [:]) {
         self.points = points
         self.atStriker = atStriker
         self.elsewhere = elsewhere
+        self.inPossessionShare = inPossessionShare
+        self.naturalFrom = naturalFrom
+        self.floor = floor
+        self.related = related
+    }
+
+    /// The pairs given, each both ways.
+    public static func related(_ pairs: [(Position, Position)]) -> [Position: Set<Position>] {
+        var found: [Position: Set<Position>] = [:]
+        for (a, b) in pairs {
+            found[a, default: []].insert(b)
+            found[b, default: []].insert(a)
+        }
+        return found
+    }
+
+    /// Whether a player with these position ratings is natural at a position related to `position`.
+    public func isRelatedNatural(at position: Position, ratings: [Position: Int]) -> Bool {
+        related[position]?.contains { (ratings[$0] ?? 0) >= naturalFrom } ?? false
     }
 
     /// `perPoint` for each rating point below 20, with a rating under `heldAt` read as `heldAt`, the same at every
@@ -43,12 +76,27 @@ public struct FamiliarityCost: Sendable, Equatable {
         position == .striker ? atStriker : elsewhere
     }
 
-    /// A point or more, each at a different rating from 1 to 20, with a cost that is a number of 0 or more, and two
-    /// sizes that are numbers above 0.
+    /// The one cost both phases of a slot pay, before the slot's size, for a player with these two ratings at its two
+    /// positions; `relatedNatural` says, for each of the two, whether he is natural at a position related to it
+    /// (`isRelatedNatural`). Two equal ratings with neither floor pay the curve's cost at that rating.
+    public func shared(inPossession: Int, outOfPossession: Int,
+                       relatedNatural: (inPossession: Bool, outOfPossession: Bool) = (false, false)) -> Double {
+        func read(_ own: Int, beside other: Int, related: Bool) -> Int {
+            other >= naturalFrom || related ? max(own, floor) : own
+        }
+        return inPossessionShare * points(at: read(inPossession, beside: outOfPossession, related: relatedNatural.inPossession))
+            + (1 - inPossessionShare)
+            * points(at: read(outOfPossession, beside: inPossession, related: relatedNatural.outOfPossession))
+    }
+
+    /// A point or more, each at a different rating from 1 to 20, with a cost that is a number of 0 or more, two sizes
+    /// that are numbers above 0, a share from 0 to 1, a floor from 1 to 20 and the rating it starts from, 1 to 21.
     public var isUsable: Bool {
         !points.isEmpty && Set(points.map(\.x)).count == points.count
             && points.allSatisfy { (1...20).contains($0.x) && $0.points.isFinite && $0.points >= 0 }
             && [atStriker, elsewhere].allSatisfy { $0.isFinite && $0 > 0 }
+            && inPossessionShare.isFinite && (0...1).contains(inPossessionShare)
+            && (1...21).contains(naturalFrom) && (1...20).contains(floor)
     }
 }
 
@@ -841,7 +889,14 @@ public struct EngineParameters: Sendable {
             familiarityCost: Parameter(
                 FamiliarityCost(points: [CostPoint(x: 20, points: 0), CostPoint(x: 15, points: 0.26), CostPoint(x: 10, points: 0.59),
                                          CostPoint(x: 5, points: 0.76), CostPoint(x: 1, points: 0.90)],
-                                atStriker: 1.6, elsewhere: 0.85),
+                                atStriker: 1.6, elsewhere: 0.85, inPossessionShare: 0.4, naturalFrom: 15, floor: 10,
+                                related: FamiliarityCost.related([
+                                    (.defenderLeft, .defenderCentral), (.defenderRight, .defenderCentral),
+                                    (.defensiveMidfielder, .midfielderCentral), (.midfielderCentral, .midfielderLeft),
+                                    (.midfielderCentral, .midfielderRight), (.midfielderCentral, .attackingMidCentral),
+                                    (.attackingMidLeft, .midfielderLeft), (.attackingMidRight, .midfielderRight),
+                                    (.attackingMidLeft, .attackingMidCentral), (.attackingMidRight, .attackingMidCentral),
+                                    (.midfielderLeft, .wingBackLeft), (.midfielderRight, .wingBackRight)])),
                 .fm27Measured,
                 source: "FM27 Match Lab, Studies 47 and 48 on FM27 27.2, both finished 13 December 2026 "
                     + "(docs/studies/47-position-ratings-check.md and docs/app-findings/2026-12-13-position-rating-cost-real-players.md "
@@ -858,8 +913,23 @@ public struct EngineParameters: Sendable {
                     + "1.8 times too high for a real player. The costs add up (Study 47: one starter alone costs what he costs "
                     + "among ten, curvature t -0.4 and -1.3 in 11,985 replays; Study 48, with 1, 2, 4 or 10 starters at once: "
                     + "squared term t 0.2 at a rating of 1, t 1.9 at 10, t 1.0 over all replays) and the engine's 27.1.1 and 27.0.1 "
-                    + "settings give the same. A slot's two positions share the cost evenly: both ratings count, out of possession "
-                    + "a little more (Study 47, t 2.4), and the Lab's advice is to keep the mean. The owner's saved line-ups fit "
+                    + "settings give the same. A slot's two positions share one cost, 0.4 of it on the in-possession rating and "
+                    + "0.6 on the out-of-possession rating, and a rating beside one of 15 or more is read as no lower than 10: "
+                    + "Study 48's second run (the current tactic's 16 saved matches, 29,915 replays, finished 13 December 2026) "
+                    + "put one rating low beside a natural one for the eight starters with two positions and measured 0.15 "
+                    + "attribute points with the in-possession rating low and 0.42 with the out-of-possession rating low (SE "
+                    + "0.10 each, ratings of 10 and 1 pooled; 0.17 and 0.12, and 0.43 and 0.41, at 10 and at 1), the two "
+                    + "adding up to both low (0.56; difference 0.01, SE 0.16); with Study 47's 0.18 and 0.26 that is 0.17 and "
+                    + "0.29, shares of 0.37 and 0.63 (t 2.8), taken as 0.4 and 0.6, and one low rating costs the same at 10 "
+                    + "as at 1, as in Study 47 (0.22 at both), where half the curve charged 0.23 too much at 1 (2.5 SE). Both "
+                    + "are the Lab's suggestions and the owner's choice of 13 December 2026, over the floor alone and no "
+                    + "change; until then the two ratings paid half each with no floor. The run measured the other rating at "
+                    + "20 only, so that the floor starts at 15 is the Lab's reading of natural, not a measurement, and it "
+                    + "makes a step there. The same run found the larger size is the slot's in both phases (a striker who is "
+                    + "an attacking midfielder out of possession: 0.42 with the striker rating low, 0.77 with the other, "
+                    + "against -0.01 and 0.21 at other slots), so the in-possession position picks it, and a stranger costing "
+                    + "less on the current tactic than on the older one (0.45 and 0.62 at 10 and 1 against 0.59 and 0.91; "
+                    + "2.5 SE at 1), which the Lab and this design leave alone on 16 matches. The owner's saved line-ups fit "
                     + "Study 47's curve at 0.91 of its size on the current tactic (SE 0.23) and 1.28 on the older one (SE 0.55). "
                     + "The sizes: in Study 48 a striker's slot costs 0.69, 0.63, 0.80, 1.18 and 1.50 attribute points at 15, 12, 10, "
                     + "5 and 1 and the other outfield slots 0.14, 0.37, 0.53, 0.72 and 0.76, so the striker pays 1.82 times the rest "
@@ -871,10 +941,22 @@ public struct EngineParameters: Sendable {
                     + "a size for each of five position groups fits no better than two (chi-squared 17.6 on 16 against 23.5 on "
                     + "19), the captain out of position costs nothing more in play (+0.006 expected points a game, SE 0.005), and "
                     + "the cost is the same in the closer and the easier half of the fixtures. The owner's choice of 13 December "
-                    + "2026 took the curve and the sizes from Study 48's main run. Its strikers are strikers in both phases: that "
-                    + "the in-possession position decides the size is this design's call, the owner's to change, as is leaving "
-                    + "out a related natural position (0.59 against 0.85 at a rating of 1 in Study 47); Study 48's runs on the two "
-                    + "phases, related positions and the earlier tactic's slots were not finished. Study 44, in play: sizes from "
+                    + "2026 took the curve and the sizes from Study 48's main run. A related natural position: Study 48's "
+                    + "third run (10,789 replays, ten starters at once on new seeds, finished 13 December 2026) measured a "
+                    + "player natural in a position the game relates to the slot at 0.70 attribute points at a slot rating "
+                    + "of 1 and 0.48 at 5, against 0.78 and 0.69 natural in an unrelated position (SE 0.05; 0.15 less over "
+                    + "the two, t 4.2; with Study 47 at a rating of 1, 0.66 against 0.81), and Study 47 found no gain at 10 "
+                    + "and 14 and that a related man at 1 costs what an unrelated man costs at 10. So a rating under 10 "
+                    + "counts as 10 for a player rated 15 or more at a related position: the owner's choice of 13 December "
+                    + "2026 over the Lab's form (0.8 times the cost under 10, under which a rating of 9 would cost less "
+                    + "than a rating of 10), over adding 0.7 times for a player natural in two other positions (one arm, "
+                    + "t 2.6), and over leaving it out, as he had that morning on Study 47's one measurement. The pairs are "
+                    + "the game's own, read from its kick-off number (docs/app-findings/2026-12-13-position-rating-cost-real-"
+                    + "players.md): full back and centre back; defensive and central midfield; central midfield with wide "
+                    + "midfield and with attacking midfield centre; a wide attacker with the wide midfielder on his side "
+                    + "and with attacking midfield centre; wide midfield with the wing back on his side; a striker has "
+                    + "none. Wing back and attacking midfield centre were read only as the other position. Study 48's run "
+                    + "on the earlier tactic's slots was not finished. Study 44, in play: sizes from "
                     + "0.0375 to 0.075 a rating point played the same and smaller ones lost. Ratings 11, 13 and 2 to 4 were not "
                     + "measured, and no saved match has a wing back; "
                     + "docs/superpowers/specs/2026-12-13-fm27-familiarity-cost-study-48-design.md"),

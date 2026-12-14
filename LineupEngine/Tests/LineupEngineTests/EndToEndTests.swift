@@ -132,8 +132,11 @@ import Testing
         // last fixture, and the high fixture's eleven is the strongest of every fixture again (1098.040 against the
         // last's 1097.434, which has Canice Carroll for Josh Ashby).
         #expect(strength[high] > strength[0])
-        #expect(abs(strength[0] - 1094.868) < 0.001 && abs(strength[high] - 1098.040) < 0.001, "\(strength[0]) and \(strength[high])")
-        #expect(abs(strength[strength.count - 1] - 1097.434) < 0.001, "\(strength)")
+        // With the out-of-possession rating carrying 0.6 of a slot's cost, a low rating beside a natural one read as
+        // 10, and a related natural position doing the same (Study 48's later runs, 13 December 2026), the same
+        // elevens total a little less: the sample 4-2-3-1's wide attackers are wide midfielders out of possession.
+        #expect(abs(strength[0] - 1094.231) < 0.001 && abs(strength[high] - 1097.404) < 0.001, "\(strength[0]) and \(strength[high])")
+        #expect(abs(strength[strength.count - 1] - 1096.798) < 0.001, "\(strength)")
         for (index, total) in strength.enumerated() where index > 0 && index < strength.count - 1 {
             #expect(strength[high] >= total, "\(ordered[index].id.raw) totals \(total), more than the high fixture's \(strength[high])")
         }
@@ -468,15 +471,17 @@ import Testing
         // midfield was short of cover for a day and the next best 10% to 13% under. Since solid starts at 12 and the
         // cost is the finished study's (13 December 2026) the needs are the three of before, Keegan Bloom the next
         // best at each and a little closer (they were 6.4%, 6.2% and 4.4% under on 3 December).
-        #expect(needs.moreDepth.map(\.depth.slot) == [.GK, .DM_L, .D_L, .DM_R])
+        #expect(needs.moreDepth.map(\.depth.slot) == [.GK, .DM_L, .DM_R, .D_L])
         #expect(needs.moreDepth.allSatisfy { !$0.lastsOnlyWhileInjured })
         // On the curve and sizes of Studies 47 and 48 pooled (13 December 2026), which charge a slot that is not a
         // striker's a little more from a rating of 10 down, each next best is a point further under, and at left back he
-        // is Ludwig Francillette in place of Keegan Bloom.
+        // is Ludwig Francillette in place of Keegan Bloom. Since a related natural position makes a low rating count
+        // as 10 (Study 48's third run, the same day) Francillette, a centre back, is 3.6% under at left back where he
+        // was 6.4%, so left back is now the smallest of the three gaps and listed last.
         #expect(needs.moreDepth.dropFirst().map { need in need.depth.options.first { $0.player == need.depth.nextBest }?.name }
-                == ["Keegan Bloom", "Ludwig Francillette", "Keegan Bloom"])
+                == ["Keegan Bloom", "Keegan Bloom", "Ludwig Francillette"])
         #expect(needs.moreDepth.compactMap(\.nextBestShareUnder).map { Display.onePercentDecimal($0) }
-                == ["6.6%", "6.4%", "4.9%"])
+                == ["6.6%", "4.9%", "3.6%"])
     }
 
     @Test func theCapturedSquadsHaveScoutingNeedsWithTheGoalkeeperKept() throws {
@@ -492,7 +497,7 @@ import Testing
         #expect(keeper.firstChoice?.name == "Jonny Maxted" && keeper.nextBestShareUnder == nil)
         // The outfield needs are at the two defensive midfield slots and left back (the test above), and none lasts
         // only while a player is injured.
-        #expect(needs.moreDepth.map(\.depth.slot) == [.GK, .DM_L, .D_L, .DM_R])
+        #expect(needs.moreDepth.map(\.depth.slot) == [.GK, .DM_L, .DM_R, .D_L])
         #expect(needs.moreDepth.allSatisfy { !$0.lastsOnlyWhileInjured })
         for need in needs.moreDepth {
             guard let share = need.nextBestShareUnder else { continue }
@@ -501,7 +506,7 @@ import Testing
             #expect(abs(share - (1 - next.rating / first.rating)) < 1e-9, "\(need.depth.slot.rawValue)")
         }
         let shares = needs.moreDepth.compactMap(\.nextBestShareUnder).map { Display.onePercentDecimal($0) }
-        #expect(shares == ["6.6%", "6.4%", "4.9%"])
+        #expect(shares == ["6.6%", "4.9%", "3.6%"])
     }
 
     /// The captured goalkeeper is ageing, so his need has no measure; at a current ability of 30 he is weak, measured

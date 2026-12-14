@@ -64,3 +64,59 @@ Put to the owner as one question:
   and that eleven is the strongest of the five again.
 - Scouting's depth needs are at the same four slots. Each next best is a point further under the first choice
   (6.6%, 6.4% and 4.9%), and at left back he is Ludwig Francillette in place of Keegan Bloom.
+
+## Second part: the two phases and related positions (the same day)
+
+### What the owner asked
+
+"The second part of study 48 finished and I'd like you to analyze it to see if it warrants further adjustment of the
+app", and, of the third run, "did you read in the related positions study results?"
+
+### What the two runs found
+
+- **The current tactic's run** (16 saved matches, 29,915 replays). Eight starters have two positions. With one rating
+  low beside a natural one: 0.15 attribute points with the in-possession rating low, 0.42 with the out-of-possession
+  rating low (SE 0.10), the same at 10 as at 1. The two add up to both low. The striker slot's larger cost shows in
+  both phases, so the in-possession position is the right way to pick the size.
+- **The related-positions run** (10,789 replays, ten starters at once). Natural in a position the game relates to the
+  slot: 0.70 at a slot rating of 1 and 0.48 at 5, against 0.78 and 0.69 unrelated (0.15 less over the two, t 4.2).
+  Study 47 found no gain at 10 and 14.
+
+### Approaches, and what he chose
+
+For the two phases, one question:
+
+1. **Shares and floor** (the Lab's suggestion): 0.4 of the cost on the in-possession rating and 0.6 on the
+   out-of-possession rating; a rating beside one of 15 or more read as no lower than 10. **Chosen.**
+2. The floor only.
+3. No change until the study's last runs finish.
+
+For related positions, one question:
+
+1. **Count as 10:** a slot rating under 10 is read as 10 for a player natural (15 or more) in a related position.
+   **Chosen.** It fits the data about as well as the Lab's form and never charges a 9 less than a 10.
+2. The Lab's form: 0.8 times the cost under 10.
+3. Count as 10, and 0.7 times under 10 for a player natural in two or more other positions (one arm of one run).
+4. Leave it out, as he chose that morning on Study 47's one measurement.
+
+### The change
+
+- `FamiliarityCost` gains `inPossessionShare` (0.4), `naturalFrom` (15), `floor` (10) and `related` (the game's
+  pairs), and `shared(inPossession:outOfPossession:relatedNatural:)`, which `RatingEngine.sharedFamiliarityCost` reads.
+- A rule built without them charges the mean with no floor, as before.
+- The related pairs: full back and centre back; defensive and central midfield; central midfield with wide midfield
+  and with attacking midfield centre; a wide attacker with the wide midfielder on his side and with attacking midfield
+  centre; wide midfield with the wing back on his side. A striker has none.
+
+### Calls that are the owner's to change
+
+- Natural from 15 is the Lab's reading; the run measured the other rating at 20. The floor makes a step there.
+- Wing back and attacking midfield centre were read only as the other position, so a wing back and the full back on
+  his side are not a pair.
+- A stranger costing less on the current tactic than on the older one (2.5 SE at a rating of 1) is left alone on 16
+  matches.
+
+### What it showed on the captured squad
+
+The picks are the same. Ludwig Francillette, a centre back, is 3.6% under the first choice at left back where he was
+6.4%, so left back's depth need is now the smallest of the three outfield ones.

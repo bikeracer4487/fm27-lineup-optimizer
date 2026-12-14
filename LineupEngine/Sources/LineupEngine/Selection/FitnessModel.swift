@@ -147,7 +147,8 @@ public enum FitnessModel {
         found += kickOffProblems(parameters.kickOffSharpness.value)
         if !parameters.familiarityCost.value.isUsable {
             found.append("familiarityCost needs a point or more, each at a different rating from 1 to 20, with a cost of 0 or more, "
-                         + "and two sizes above 0")
+                         + "two sizes above 0, an in-possession share from 0 to 1, a floor from 1 to 20 and a rating from 1 to 21 "
+                         + "from which a position is natural")
         }
         for (name, curve) in [("conditionRecoveryPerDay", parameters.conditionRecoveryPerDay.value),
                               ("sharpnessGainTaper", parameters.sharpnessGainTaper.value)] where curve.isEmpty {

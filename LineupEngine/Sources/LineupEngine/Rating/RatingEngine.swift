@@ -5,8 +5,8 @@ public struct RatingConfiguration: Sendable, Equatable {
     public var roundsLikeThePythonReference: Bool
     /// FM26's role thresholds: no FM27 engine test supports them, so only the reference applies them.
     public var appliesRoleThresholds: Bool
-    /// An outfield player's position ratings at a slot's two positions cost him the measured `familiarityCost`, shared
-    /// evenly between the two phases and times the slot's size. Without it the carried-over `familiaritySteps` apply
+    /// An outfield player's position ratings at a slot's two positions cost him the measured `familiarityCost`, one
+    /// cost for the two phases and times the slot's size. Without it the carried-over `familiaritySteps` apply
     /// at every position, phase by phase, as the Python had them, and no size is paid.
     public var usesFamiliarityCost: Bool
 
@@ -231,16 +231,23 @@ public struct RatingEngine: Sendable {
         parameters.familiarityCost.value.size(at: assignment.ipPosition)
     }
 
-    /// The one cost both phases of the slot pay, in attribute points: the mean of the costs of his ratings at the
-    /// slot's two positions, before the slot's size, since both ratings count and about alike (FM27 Match Lab,
-    /// Study 47; `familiarityCost`). Nil where the cost does not apply at both positions; each phase then keeps its
-    /// own rule.
+    /// The one cost both phases of the slot pay, in attribute points, before the slot's size: the rule's share of the
+    /// cost of his rating at each of the slot's two positions, a low rating read as no lower than the rule's floor
+    /// when he is natural at the slot's other position or at a position related to that rating's own
+    /// (`FamiliarityCost.shared`; FM27 Match Lab, Studies 47 and 48). Nil where the cost does not
+    /// apply at both positions; each phase then keeps its own rule. A rule `FitnessModel.problems(in:)` reports costs
+    /// nothing.
     private func sharedFamiliarityCost(of player: Player, in assignment: SlotAssignment) throws -> Double? {
         guard costApplies(to: player, at: assignment.ipPosition), costApplies(to: player, at: assignment.oopPosition) else {
             return nil
         }
-        return (cost(at: try familiarity(of: player, at: assignment.ipPosition))
-                + cost(at: try familiarity(of: player, at: assignment.oopPosition))) / 2
+        let rule = parameters.familiarityCost.value
+        let ip = try familiarity(of: player, at: assignment.ipPosition)
+        let oop = try familiarity(of: player, at: assignment.oopPosition)
+        guard rule.isUsable else { return 0 }
+        let related = (rule.isRelatedNatural(at: assignment.ipPosition, ratings: player.familiarity),
+                       rule.isRelatedNatural(at: assignment.oopPosition, ratings: player.familiarity))
+        return rule.shared(inPossession: ip, outOfPossession: oop, relatedNatural: related)
     }
 
     /// What his position ratings leave of the phase's rating. An outfield player at an outfield slot loses the slot's

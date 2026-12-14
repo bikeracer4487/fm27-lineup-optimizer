@@ -195,7 +195,7 @@ import LineupEngine
         #expect(!sheet.notRecommended.contains { $0.id == wanted.id })
         let row = try #require(sheet.rows.first { $0.id == wanted.id })
         #expect(row.wantedLine == AdvisorText.listedAtYourChoice)
-        #expect(row.reasonLines == ["Ability 69, could reach about 77 (this tool's estimate): that would rate 9.6% under the average of your first eleven, at left attacking midfield."])
+        #expect(row.reasonLines == ["Ability 69, could reach about 77 (this tool's estimate): that would rate 9.8% under the average of your first eleven, at left attacking midfield."])
         // Renewed at the owner's choice he is not going, so no replacement is asked for, though his reasons carry one.
         #expect(row.replaceFirstText == nil)
         let entry = try #require(try ContractsSample.report(model).listed.first { $0.player == wanted.id })

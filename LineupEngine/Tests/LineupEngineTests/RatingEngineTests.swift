@@ -104,25 +104,115 @@ import Testing
         #expect(r.familiarityFactor == 1.0 && r.value == r.base)
     }
 
-    @Test func theTwoPhasesShareTheCostEvenly() throws {
+    @Test func bothPhasesPayOneCostAndTheOutOfPossessionRatingCarriesMoreOfIt() throws {
         // AM_L slot: in possession AM (L), out of possession M (L)
         let s = try slot(.AM_L)
         let ipLow = try engine.rating(for: Player.fixture(familiarity: [aml: 1, ml: 20]), in: s)
         let oopLow = try engine.rating(for: Player.fixture(familiarity: [aml: 20, ml: 1]), in: s)
         let both = try engine.rating(for: Player.fixture(familiarity: [aml: 20, ml: 20]), in: s)
         #expect(ipLow.inPossession.familiarityFactor < 1 && ipLow.outOfPossession.familiarityFactor < 1)
-        #expect(abs(ipLow.value - oopLow.value) < 1e-9 && ipLow.value < both.value)
+        // A low out-of-possession rating costs more than a low in-possession one (Study 48: 0.6 against 0.4).
+        #expect(oopLow.value < ipLow.value && ipLow.value < both.value)
         #expect(ipLow.inPossession.familiarity == 1 && ipLow.outOfPossession.familiarity == 20)
         #expect(both.ipWeight == 0.7)
     }
 
-    @Test func halfTheCostIsWhatOnePhaseAtOneCosts() throws {
-        // 0.3825 attribute points: the mean of 0.90 and 0, times the slot's 0.85, read on each phase's own rating
-        let s = try slot(.AM_L), natural = Player.fixture(familiarity: [aml: 20, ml: 20])
-        let base = try engine.rating(for: natural, in: s).value, lowered = try engine.rating(for: oneLower(natural), in: s).value
-        let out = try engine.rating(for: Player.fixture(familiarity: [aml: 20, ml: 1]), in: s).value
-        #expect(lowered < base)
-        #expect(abs(out - (base - 0.3825 * (base - lowered))) < 1e-9)
+    /// The attribute points a slot's two phases each lost, for a player with these two ratings at the AM_L slot.
+    func lostAtLeftAttackingMidfield(ip: Int, oop: Int) throws -> (ip: Double, oop: Double) {
+        let s = try slot(.AM_L)
+        let lower = try engine.rating(for: oneLower(Player.fixture(all: 12, familiarity: [aml: 20, ml: 20])), in: s)
+        let r = try engine.rating(for: Player.fixture(all: 12, familiarity: [aml: ip, ml: oop]), in: s)
+        return (pointsLost(r.inPossession, oneLower: lower.inPossession), pointsLost(r.outOfPossession, oneLower: lower.outOfPossession))
+    }
+
+    /// One rating low beside a natural one: its share of the curve's cost at 10, whatever it is under 10, times the
+    /// slot's 0.85. In possession 0.4 x 0.59 x 0.85, out of possession 0.6 x 0.59 x 0.85.
+    @Test(arguments: [10, 7, 5, 1])
+    func oneLowRatingBesideANaturalOneIsReadAsTen(_ low: Int) throws {
+        let ipLow = try lostAtLeftAttackingMidfield(ip: low, oop: 20)
+        #expect(abs(ipLow.ip - 0.2006) < 1e-9 && abs(ipLow.oop - 0.2006) < 1e-9, "\(ipLow)")
+        let oopLow = try lostAtLeftAttackingMidfield(ip: 20, oop: low)
+        #expect(abs(oopLow.ip - 0.3009) < 1e-9 && abs(oopLow.oop - 0.3009) < 1e-9, "\(oopLow)")
+    }
+
+    @Test func aRatingOverTenBesideANaturalOneCostsItsOwnShare() throws {
+        // 12 is over the floor: 0.4 x 0.458 x 0.85 in possession, 0.6 x 0.458 x 0.85 out.
+        #expect(abs(try lostAtLeftAttackingMidfield(ip: 12, oop: 20).ip - 0.15572) < 1e-9)
+        #expect(abs(try lostAtLeftAttackingMidfield(ip: 20, oop: 12).ip - 0.23358) < 1e-9)
+    }
+
+    @Test func theFloorNeedsTheOtherRatingAtFifteen() throws {
+        // The other rating at 15: the low one is read as 10. (0.4 x 0.26 + 0.6 x 0.59) x 0.85.
+        #expect(abs(try lostAtLeftAttackingMidfield(ip: 15, oop: 1).ip - 0.3893) < 1e-9)
+        // At 14 it is not: (0.4 x 0.326 + 0.6 x 0.90) x 0.85.
+        #expect(abs(try lostAtLeftAttackingMidfield(ip: 14, oop: 1).ip - 0.56984) < 1e-9)
+        // The same the other way round: (0.4 x 0.59 + 0.6 x 0.26) x 0.85 and (0.4 x 0.90 + 0.6 x 0.326) x 0.85.
+        #expect(abs(try lostAtLeftAttackingMidfield(ip: 1, oop: 15).ip - 0.3332) < 1e-9)
+        #expect(abs(try lostAtLeftAttackingMidfield(ip: 1, oop: 14).ip - 0.47226) < 1e-9)
+    }
+
+    @Test func bothRatingsLowPayTheWholeCurveWithNoFloor() throws {
+        // 0.90 x 0.85 at 1 and 0.59 x 0.85 at 10: the shares add up to the whole.
+        #expect(abs(try lostAtLeftAttackingMidfield(ip: 1, oop: 1).ip - 0.765) < 1e-9)
+        #expect(abs(try lostAtLeftAttackingMidfield(ip: 10, oop: 10).oop - 0.5015) < 1e-9)
+        // Two natural ratings lose nothing.
+        #expect(try lostAtLeftAttackingMidfield(ip: 20, oop: 20).ip == 0)
+    }
+
+    /// The attribute points the in-possession phase lost at the left back's slot, which is left back in both phases.
+    func lostAtLeftBack(_ familiarity: [Position: Int]) throws -> Double {
+        let s = try slot(.D_L), dl = Position.defenderLeft
+        #expect(s.ipPosition == dl && s.oopPosition == dl)
+        let lower = try engine.rating(for: oneLower(Player.fixture(all: 12, familiarity: [dl: 20])), in: s)
+        let r = try engine.rating(for: Player.fixture(all: 12, familiarity: familiarity), in: s)
+        return pointsLost(r.inPossession, oneLower: lower.inPossession)
+    }
+
+    /// A centre back at left back, a related position (Study 48): a rating under 10 there counts as 10, 0.59 x 0.85.
+    @Test(arguments: [1, 5, 9, 10])
+    func aNaturalInARelatedPositionIsChargedAsIfRatedTen(_ rating: Int) throws {
+        #expect(abs(try lostAtLeftBack([.defenderLeft: rating, dc: 20]) - 0.5015) < 1e-9)
+        #expect(abs(try lostAtLeftBack([.defenderLeft: rating, dc: 15]) - 0.5015) < 1e-9)
+    }
+
+    @Test func aRelatedPositionChangesNothingFromTenUp() throws {
+        // 12: 0.458 x 0.85 with a related natural position and without.
+        #expect(abs(try lostAtLeftBack([.defenderLeft: 12, dc: 20]) - 0.3893) < 1e-9)
+        #expect(abs(try lostAtLeftBack([.defenderLeft: 12, .striker: 20]) - 0.3893) < 1e-9)
+    }
+
+    @Test func anUnrelatedOrNearlyNaturalPositionLeavesTheWholeCost() throws {
+        // A striker at left back, and a centre back rated 14 there, pay the curve at 1: 0.90 x 0.85.
+        #expect(abs(try lostAtLeftBack([.defenderLeft: 1, .striker: 20]) - 0.765) < 1e-9)
+        #expect(abs(try lostAtLeftBack([.defenderLeft: 1, dc: 14]) - 0.765) < 1e-9)
+        // The other full back is not a related position.
+        #expect(abs(try lostAtLeftBack([.defenderLeft: 1, .defenderRight: 20]) - 0.765) < 1e-9)
+    }
+
+    @Test func aRelatedPositionCountsForTheRatingItIsRelatedTo() throws {
+        // AM_L slot (AM L in possession, M L out): a central attacking midfielder is related to AM L and not to M L.
+        // (0.4 x 0.59 + 0.6 x 0.90) x 0.85.
+        let s = try slot(.AM_L)
+        let lower = try engine.rating(for: oneLower(Player.fixture(all: 12, familiarity: [aml: 20, ml: 20])), in: s)
+        let r = try engine.rating(for: Player.fixture(all: 12, familiarity: [aml: 1, ml: 1, .attackingMidCentral: 20]), in: s)
+        #expect(abs(pointsLost(r.inPossession, oneLower: lower.inPossession) - 0.6596) < 1e-9)
+        // A central midfielder is related to M L and not to AM L: (0.4 x 0.90 + 0.6 x 0.59) x 0.85.
+        let m = try engine.rating(for: Player.fixture(all: 12, familiarity: [aml: 1, ml: 1, .midfielderCentral: 20]), in: s)
+        #expect(abs(pointsLost(m.inPossession, oneLower: lower.inPossession) - 0.6069) < 1e-9)
+    }
+
+    @Test func aRuleWithHalfSharesAndNoFloorChargesTheMean() throws {
+        // The rule until Study 48's second run: half the curve at 1, 0.45, with sizes of one.
+        var parameters = EngineParameters.fm27
+        let shipped = parameters.familiarityCost.value
+        parameters.familiarityCost = Parameter(FamiliarityCost(points: shipped.points, atStriker: 1, elsewhere: 1), .derived, source: "test")
+        let mean = RatingEngine(profile: Self.carried, parameters: parameters, configuration: .fm27)
+        let s = try slot(.AM_L)
+        let lower = try mean.rating(for: oneLower(Player.fixture(all: 12, familiarity: [aml: 20, ml: 20])), in: s)
+        for familiarity in [[aml: 1, ml: 20], [aml: 20, ml: 1]] {
+            let r = try mean.rating(for: Player.fixture(all: 12, familiarity: familiarity), in: s)
+            #expect(abs(pointsLost(r.inPossession, oneLower: lower.inPossession) - 0.45) < 1e-9)
+        }
     }
 
     @Test func aSlotOfOnePositionLosesTheCurvesCostInBothPhases() throws {

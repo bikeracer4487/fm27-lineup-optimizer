@@ -20,9 +20,15 @@ import Testing
 
     // MARK: Retrainings under way are counted as finished (13 December 2026)
 
-    /// The squad with two outsiders, the first the better: what each would learn first, alone.
+    /// The squad with two outsiders, the first the better: what each would learn first, alone. They are rated 14 at
+    /// central midfield, one short of natural: a natural central midfielder is related to the tactic's defensive and
+    /// attacking midfield slots, where since Study 48 he fills in as if rated 10, and would then gain little by
+    /// learning another position behind a better learner.
     private func twoOutsiders() throws -> (players: [Player], a: Player, b: Player) {
-        let a = outsider("Outsider A", all: 17), b = outsider("Outsider B", all: 16)
+        func stranger(_ name: String, all: Int) -> Player {
+            Player.fixture(name: name, all: all, familiarity: [.midfielderCentral: 14])
+        }
+        let a = stranger("Outsider A", all: 17), b = stranger("Outsider B", all: 16)
         return (try PlannerFixture.squad() + [a, b], a, b)
     }
 

@@ -115,6 +115,68 @@ import Testing
         #expect(abs((2 * rule.atStriker + 8 * rule.elsewhere) / 10 - 1) < 1e-12)
     }
 
+    @Test func theOutOfPossessionRatingCarriesSixTenthsAndALowRatingBesideANaturalOneIsReadAsTen() {
+        let rule = EngineParameters.fm27.familiarityCost.value
+        #expect(rule.inPossessionShare == 0.4 && rule.naturalFrom == 15 && rule.floor == 10)
+        // 0.4 of the first rating's cost and 0.6 of the second's; the floor only beside a rating of 15 or more.
+        #expect(abs(rule.shared(inPossession: 20, outOfPossession: 1) - 0.6 * 0.59) < 1e-12)
+        #expect(abs(rule.shared(inPossession: 1, outOfPossession: 20) - 0.4 * 0.59) < 1e-12)
+        #expect(abs(rule.shared(inPossession: 15, outOfPossession: 1) - (0.4 * 0.26 + 0.6 * 0.59)) < 1e-12)
+        #expect(abs(rule.shared(inPossession: 14, outOfPossession: 1) - (0.4 * 0.326 + 0.6 * 0.90)) < 1e-12)
+        #expect(abs(rule.shared(inPossession: 1, outOfPossession: 1) - 0.90) < 1e-12)
+        #expect(abs(rule.shared(inPossession: 12, outOfPossession: 12) - 0.458) < 1e-12)
+        #expect(rule.shared(inPossession: 20, outOfPossession: 20) == 0)
+        // A rule given no shares and no floor charges the mean, as every rule did until 13 December 2026.
+        let mean = FamiliarityCost(points: rule.points, atStriker: 1, elsewhere: 1)
+        #expect(mean.inPossessionShare == 0.5 && mean.floor == 1)
+        #expect(abs(mean.shared(inPossession: 20, outOfPossession: 1) - 0.45) < 1e-12)
+        #expect(abs(mean.shared(inPossession: 1, outOfPossession: 20) - 0.45) < 1e-12)
+    }
+
+    @Test func aRelatedNaturalPositionMakesALowRatingCountAsTen() {
+        let rule = EngineParameters.fm27.familiarityCost.value
+        // The game's own pairs, each both ways; a striker and a goalkeeper have none.
+        let pairs: [(Position, Position)] = [
+            (.defenderLeft, .defenderCentral), (.defenderRight, .defenderCentral), (.defensiveMidfielder, .midfielderCentral),
+            (.midfielderCentral, .midfielderLeft), (.midfielderCentral, .midfielderRight),
+            (.midfielderCentral, .attackingMidCentral), (.attackingMidLeft, .midfielderLeft),
+            (.attackingMidRight, .midfielderRight), (.attackingMidLeft, .attackingMidCentral),
+            (.attackingMidRight, .attackingMidCentral), (.midfielderLeft, .wingBackLeft), (.midfielderRight, .wingBackRight)]
+        #expect(rule.related == FamiliarityCost.related(pairs))
+        for (a, b) in pairs { #expect(rule.related[a]?.contains(b) == true && rule.related[b]?.contains(a) == true) }
+        #expect(rule.related[.striker] == nil && rule.related[.goalkeeper] == nil)
+        #expect(rule.related.values.map(\.count).reduce(0, +) == 2 * pairs.count)
+        // Natural from 15 at a related position, and at no other.
+        #expect(rule.isRelatedNatural(at: .defenderLeft, ratings: [.defenderCentral: 15]))
+        #expect(!rule.isRelatedNatural(at: .defenderLeft, ratings: [.defenderCentral: 14]))
+        #expect(!rule.isRelatedNatural(at: .defenderLeft, ratings: [.striker: 20, .defenderRight: 20]))
+        #expect(!rule.isRelatedNatural(at: .striker, ratings: [.attackingMidCentral: 20]))
+        // A low rating beside one counts as 10; a rating of 10 or more is as it is; and never less than at 10.
+        #expect(abs(rule.shared(inPossession: 1, outOfPossession: 1, relatedNatural: (true, true)) - 0.59) < 1e-12)
+        #expect(abs(rule.shared(inPossession: 9, outOfPossession: 9, relatedNatural: (true, true)) - 0.59) < 1e-12)
+        #expect(abs(rule.shared(inPossession: 12, outOfPossession: 12, relatedNatural: (true, true)) - 0.458) < 1e-12)
+        #expect(abs(rule.shared(inPossession: 1, outOfPossession: 1, relatedNatural: (false, false)) - 0.90) < 1e-12)
+        // One of the slot's two ratings alone: 0.4 x 0.59 + 0.6 x 0.90, and the other way round.
+        #expect(abs(rule.shared(inPossession: 1, outOfPossession: 1, relatedNatural: (true, false)) - (0.4 * 0.59 + 0.6 * 0.90)) < 1e-12)
+        #expect(abs(rule.shared(inPossession: 1, outOfPossession: 1, relatedNatural: (false, true)) - (0.4 * 0.90 + 0.6 * 0.59)) < 1e-12)
+        // A rule given no pairs has none, as every rule had until 13 December 2026.
+        #expect(FamiliarityCost(points: rule.points, atStriker: 1, elsewhere: 1).related.isEmpty)
+    }
+
+    @Test(arguments: [-0.1, 1.1, Double.nan])
+    func aShareMustBeFromNothingToOne(_ share: Double) {
+        let points = [CostPoint(x: 20, points: 0), CostPoint(x: 1, points: 0.85)]
+        #expect(FamiliarityCost(points: points, atStriker: 1, elsewhere: 1, inPossessionShare: 0.4, naturalFrom: 15, floor: 10).isUsable)
+        #expect(!FamiliarityCost(points: points, atStriker: 1, elsewhere: 1, inPossessionShare: share, naturalFrom: 15, floor: 10).isUsable)
+    }
+
+    @Test(arguments: [(0, 10), (22, 10), (15, 0), (15, 21)])
+    func theFloorsTwoRatingsMustBeRatings(_ from: Int, _ floor: Int) {
+        let points = [CostPoint(x: 20, points: 0), CostPoint(x: 1, points: 0.85)]
+        #expect(!FamiliarityCost(points: points, atStriker: 1, elsewhere: 1, inPossessionShare: 0.4, naturalFrom: from,
+                                 floor: floor).isUsable)
+    }
+
     @Test(arguments: [0.0, -1.0, Double.nan, Double.infinity])
     func aSizeMustBeAboveNothing(_ size: Double) {
         let points = [CostPoint(x: 20, points: 0), CostPoint(x: 1, points: 0.85)]
@@ -136,10 +198,12 @@ import Testing
     @Test func familiarityCostIsMeasuredAndNamesItsStudies() {
         let p = EngineParameters.fm27.familiarityCost
         #expect(p.value == FamiliarityCost(points: [CostPoint(x: 20, points: 0), CostPoint(x: 15, points: 0.26),
-            CostPoint(x: 10, points: 0.59), CostPoint(x: 5, points: 0.76), CostPoint(x: 1, points: 0.90)], atStriker: 1.6, elsewhere: 0.85))
+            CostPoint(x: 10, points: 0.59), CostPoint(x: 5, points: 0.76), CostPoint(x: 1, points: 0.90)], atStriker: 1.6, elsewhere: 0.85,
+            inPossessionShare: 0.4, naturalFrom: 15, floor: 10, related: EngineParameters.fm27.familiarityCost.value.related))
         #expect(p.evidence == .fm27Measured)
         for named in ["Study 47", "47-position-ratings-check.md", "2026-12-13-position-rating-cost-real-players.md", "Study 44",
-                      "Study 48", "48-position-cost-by-slot.md", "2026-12-13-position-cost-by-slot-and-phase.md", "79,863"] {
+                      "Study 48", "48-position-cost-by-slot.md", "2026-12-13-position-cost-by-slot-and-phase.md", "79,863",
+                      "29,915", "10,789"] {
             #expect(p.source.contains(named), "\(named)")
         }
     }
