@@ -246,12 +246,12 @@ import Testing
     }
 
     @Test func theInPossessionPositionDecidesTheSize() throws {
-        // A slot that is striker with the ball and attacking midfield centre without it, and the reverse. His ratings
-        // are 10 at both, so the shared cost is the curve's 0.59 either way.
-        let st = try slot(.ST_C), amc = try slot(.AM_C), striker = Position.striker, am = Position.attackingMidCentral
+        // A slot that is striker with the ball and centre-back without it, and the reverse. His ratings are 10 at
+        // both, so the shared cost is the curve's 0.59 either way.
+        let st = try slot(.ST_C), back = try slot(.D_CL), striker = Position.striker, am = Position.defenderCentral
         let forward = SlotAssignment(slot: .ST_C, ipPosition: st.ipPosition, ipRole: st.ipRole,
-                                     oopSlot: .AM_C, oopPosition: amc.oopPosition, oopRole: amc.oopRole)
-        let dropping = SlotAssignment(slot: .AM_C, ipPosition: amc.ipPosition, ipRole: amc.ipRole,
+                                     oopSlot: .D_CL, oopPosition: back.oopPosition, oopRole: back.oopRole)
+        let dropping = SlotAssignment(slot: .D_CL, ipPosition: back.ipPosition, ipRole: back.ipRole,
                                       oopSlot: .ST_C, oopPosition: st.oopPosition, oopRole: st.oopRole)
         let natural = Player.fixture(all: 12, familiarity: [striker: 20, am: 20])
         let out = Player.fixture(all: 12, familiarity: [striker: 10, am: 10])
@@ -261,6 +261,22 @@ import Testing
             #expect(abs(pointsLost(r.inPossession, oneLower: lower.inPossession) - size * 0.59) < 1e-9)
             #expect(abs(pointsLost(r.outOfPossession, oneLower: lower.outOfPossession) - size * 0.59) < 1e-9)
         }
+    }
+
+    /// An attacking midfielder centre in possession pays the striker's size (Study 48's last run): 1.6 times the curve.
+    @Test(arguments: [(15, 0.416), (10, 0.944), (1, 1.44)])
+    func anAttackingMidfielderCentresSlotCostsOnePointSixTimesTheCurve(_ familiarity: Int, _ cost: Double) throws {
+        let s = try slot(.AM_C), am = Position.attackingMidCentral
+        #expect(s.ipPosition == am && s.oopPosition == am)
+        let lower = try engine.rating(for: oneLower(Player.fixture(all: 12, familiarity: [am: 20])), in: s)
+        let r = try engine.rating(for: Player.fixture(all: 12, familiarity: [am: familiarity]), in: s)
+        #expect(abs(pointsLost(r.inPossession, oneLower: lower.inPossession) - cost) < 1e-9)
+        #expect(abs(pointsLost(r.outOfPossession, oneLower: lower.outOfPossession) - cost) < 1e-9)
+    }
+
+    @Test func theSlotsBesideHimPayTheOrdinarySize() throws {
+        // AM_L (AM L in possession, M L out) at ratings of 10: 0.59 x 0.85, not the striker's size.
+        #expect(abs(try lostAtLeftAttackingMidfield(ip: 10, oop: 10).ip - 0.5015) < 1e-9)
     }
 
     @Test func sizesOfOneLeaveTheCurveAsItIs() throws {

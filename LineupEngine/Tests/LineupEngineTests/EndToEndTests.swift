@@ -613,7 +613,9 @@ import Testing
             // score's share and the lab's cells (3 December 2026): until then AM_R, DM_R, D_CR and D_CR.
             "Kauan Bitencourt de Oliveira": [.others: .AM_L],
             "Brayden Daniel": [.others: .AM_R],
-            "Tyrae Njogu": [.others: .DM_L],
+            // At the right of the two defensive midfield slots since a slot that is attacking midfield centre in
+            // possession pays the striker's size (Study 48's last run, 13 December 2026), which moved who is cover there.
+            "Tyrae Njogu": [.others: .DM_R],
             "Caleb Moir": [.others: .D_CL],
             "Aydin Ulas": [.others: .D_CL],
         ]

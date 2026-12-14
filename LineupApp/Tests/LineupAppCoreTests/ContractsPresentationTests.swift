@@ -542,8 +542,10 @@ import LineupEngine
                 "Josh Lewis", "Iestyn Hughes", "Darnell Johnson", "Christian N'Guessan", "Zack Clarke", "Dejan Tetek",
                 "Sammy Henia-Kamau",
             ])
+            // The last two changed places when a slot that is attacking midfield centre in possession took the
+            // striker's size (Study 48's last run, 13 December 2026): the list is in order of worth.
             #expect(sheet.notRecommended.map(\.name) == [
-                "Rafiq Khaleel", "Ciaran O'Connor", "Samuel Onyekachukwu", "Ruban Khan", "Ayman Benarous", "Ewan Clark",
+                "Rafiq Khaleel", "Ciaran O'Connor", "Samuel Onyekachukwu", "Ruban Khan", "Ewan Clark", "Ayman Benarous",
             ])
             #expect(sheet.dismissed.map(\.name) == ["Laolu Omobolaji"])
         }

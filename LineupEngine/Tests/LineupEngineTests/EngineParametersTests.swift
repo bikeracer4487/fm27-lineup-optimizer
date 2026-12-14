@@ -108,11 +108,18 @@ import Testing
     @Test func theStrikersSlotIsChargedMore() {
         let rule = EngineParameters.fm27.familiarityCost.value
         #expect(rule.atStriker == 1.6 && rule.elsewhere == 0.85)
+        // A slot that is attacking midfield centre in possession pays the striker's size too (Study 48's last run).
+        #expect(rule.largerSizeAt == [.striker, .attackingMidCentral])
         for position in Position.allCases {
-            #expect(rule.size(at: position) == (position == .striker ? 1.6 : 0.85), "\(position)")
+            let larger = position == .striker || position == .attackingMidCentral
+            #expect(rule.size(at: position) == (larger ? 1.6 : 0.85), "\(position)")
         }
         // Two striker slots and eight others charge the curve on average, as the Lab scaled the sizes.
         #expect(abs((2 * rule.atStriker + 8 * rule.elsewhere) / 10 - 1) < 1e-12)
+        // A rule given no positions charges the striker alone the larger size, as every rule did until then.
+        let plain = FamiliarityCost(points: rule.points, atStriker: 1.6, elsewhere: 0.85)
+        #expect(plain.largerSizeAt == [.striker])
+        #expect(plain.size(at: .attackingMidCentral) == 0.85 && plain.size(at: .striker) == 1.6)
     }
 
     @Test func theOutOfPossessionRatingCarriesSixTenthsAndALowRatingBesideANaturalOneIsReadAsTen() {
@@ -199,11 +206,12 @@ import Testing
         let p = EngineParameters.fm27.familiarityCost
         #expect(p.value == FamiliarityCost(points: [CostPoint(x: 20, points: 0), CostPoint(x: 15, points: 0.26),
             CostPoint(x: 10, points: 0.59), CostPoint(x: 5, points: 0.76), CostPoint(x: 1, points: 0.90)], atStriker: 1.6, elsewhere: 0.85,
-            inPossessionShare: 0.4, naturalFrom: 15, floor: 10, related: EngineParameters.fm27.familiarityCost.value.related))
+            inPossessionShare: 0.4, naturalFrom: 15, floor: 10, related: EngineParameters.fm27.familiarityCost.value.related,
+            largerSizeAt: [.striker, .attackingMidCentral]))
         #expect(p.evidence == .fm27Measured)
         for named in ["Study 47", "47-position-ratings-check.md", "2026-12-13-position-rating-cost-real-players.md", "Study 44",
                       "Study 48", "48-position-cost-by-slot.md", "2026-12-13-position-cost-by-slot-and-phase.md", "79,863",
-                      "29,915", "10,789"] {
+                      "29,915", "10,789", "23,909"] {
             #expect(p.source.contains(named), "\(named)")
         }
     }

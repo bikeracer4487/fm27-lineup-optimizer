@@ -120,3 +120,43 @@ For related positions, one question:
 
 The picks are the same. Ludwig Francillette, a centre back, is 3.6% under the first choice at left back where he was
 6.4%, so left back's depth need is now the smallest of the three outfield ones.
+
+## Third part: attacking midfield centre (the same day)
+
+### What the owner asked
+
+"Please check in on the latest results from the FM Lab repo and determine if any updates to the app are called for."
+
+### What the fourth run found
+
+The earlier tactic's 10 saved matches (23,909 replays): one striker, an attacking midfielder centre, two wide
+attackers, two defensive midfielders and a back four, each starter natural, at 10 or at 1.
+
+| Slot | At 10 | At 1 | Times the tactic's average |
+|---|---|---|---|
+| Attacking midfield centre | 1.19 | 2.06 | 2.13 (SE 0.25) |
+| Wide attacker | 0.64 | 1.57 | 1.49 (SE 0.18) |
+| Striker | 0.59 | 1.10 | 1.11 (SE 0.25) |
+| The six behind them | 0.47 | 0.54 | about 0.6 |
+
+Attribute points for one starter. The study went final with this run. Study 49 was still running; Studies 50 and 51
+had no page.
+
+### Approaches, and what he chose
+
+1. **The striker's size for attacking midfield centre** (the Lab's suggestion). **Chosen.**
+2. That, and a third size of 1.0 for wide attackers with 0.8 for the remaining slots (the Lab's optional row; the two
+   tactics disagree, 0.92 and 1.49).
+3. No change.
+
+### The change
+
+`FamiliarityCost.largerSizeAt` holds the in-possession positions whose slots pay `atStriker`: the striker and the
+attacking midfielder centre. The sizes stay 1.6 and 0.85: with him counted in, the two tactics give 1.58 and 0.86.
+
+### Limits, the owner's to weigh
+
+- One slot in ten matches, at ratings of 10 and 1.
+- No fixed set of sizes fits both tactics. The Lab cannot say whether the number of strikers, the roles or the
+  instructions set a slot's size.
+- Two of his four saved tactics have an attacking midfielder centre in possession.

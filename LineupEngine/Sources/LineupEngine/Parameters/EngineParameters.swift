@@ -11,13 +11,13 @@ public struct FamiliarityStep: Sendable, Equatable {
 
 /// What a position rating costs a player at that position, in attribute points: a curve of measured levels (`x` is the
 /// rating), straight lines between them, held at the end values below the lowest and above the highest, and a size for
-/// the slot (`atStriker` where the slot's in-possession position is striker, `elsewhere` at every other outfield
-/// slot). A slot's two positions share one cost (`shared`): `inPossessionShare` of the cost of his in-possession
+/// the slot (`atStriker` where the slot's in-possession position is one of `largerSizeAt`, the striker's and the
+/// attacking midfielder centre's, `elsewhere` at every other outfield slot). A slot's two positions share one cost (`shared`): `inPossessionShare` of the cost of his in-possession
 /// rating and the rest of the cost of his out-of-possession rating, each rating read as no lower than `floor` when he
 /// is natural (`naturalFrom` or more) at the slot's other position or at a position `related` to that rating's own.
 public struct FamiliarityCost: Sendable, Equatable {
     public let points: [CostPoint]
-    /// What multiplies the curve at a slot whose in-possession position is striker.
+    /// What multiplies the curve at a slot whose in-possession position is one of `largerSizeAt`.
     public let atStriker: Double
     /// What multiplies the curve at every other outfield slot.
     public let elsewhere: Double
@@ -30,11 +30,14 @@ public struct FamiliarityCost: Sendable, Equatable {
     public let floor: Int
     /// The positions the game treats as related to each position, each pair both ways (`related(_:)`).
     public let related: [Position: Set<Position>]
+    /// The in-possession positions whose slots pay `atStriker`.
+    public let largerSizeAt: Set<Position>
 
-    /// With no shares, floor or related positions given: half each, no floor and nothing related, the rule until
-    /// Study 48's later runs (13 December 2026).
+    /// With no shares, floor, related positions or larger-size positions given: half each, no floor, nothing related
+    /// and the striker's slot alone at the larger size, the rule until Study 48's later runs (13 December 2026).
     public init(points: [CostPoint], atStriker: Double, elsewhere: Double, inPossessionShare: Double = 0.5,
-                naturalFrom: Int = 21, floor: Int = 1, related: [Position: Set<Position>] = [:]) {
+                naturalFrom: Int = 21, floor: Int = 1, related: [Position: Set<Position>] = [:],
+                largerSizeAt: Set<Position> = [.striker]) {
         self.points = points
         self.atStriker = atStriker
         self.elsewhere = elsewhere
@@ -42,6 +45,7 @@ public struct FamiliarityCost: Sendable, Equatable {
         self.naturalFrom = naturalFrom
         self.floor = floor
         self.related = related
+        self.largerSizeAt = largerSizeAt
     }
 
     /// The pairs given, each both ways.
@@ -73,7 +77,7 @@ public struct FamiliarityCost: Sendable, Equatable {
 
     /// The slot's size, by its in-possession position.
     public func size(at position: Position) -> Double {
-        position == .striker ? atStriker : elsewhere
+        largerSizeAt.contains(position) ? atStriker : elsewhere
     }
 
     /// The one cost both phases of a slot pay, before the slot's size, for a player with these two ratings at its two
@@ -896,7 +900,8 @@ public struct EngineParameters: Sendable {
                                     (.midfielderCentral, .midfielderRight), (.midfielderCentral, .attackingMidCentral),
                                     (.attackingMidLeft, .midfielderLeft), (.attackingMidRight, .midfielderRight),
                                     (.attackingMidLeft, .attackingMidCentral), (.attackingMidRight, .attackingMidCentral),
-                                    (.midfielderLeft, .wingBackLeft), (.midfielderRight, .wingBackRight)])),
+                                    (.midfielderLeft, .wingBackLeft), (.midfielderRight, .wingBackRight)]),
+                                largerSizeAt: [.striker, .attackingMidCentral]),
                 .fm27Measured,
                 source: "FM27 Match Lab, Studies 47 and 48 on FM27 27.2, both finished 13 December 2026 "
                     + "(docs/studies/47-position-ratings-check.md and docs/app-findings/2026-12-13-position-rating-cost-real-players.md "
@@ -955,8 +960,18 @@ public struct EngineParameters: Sendable {
                     + "players.md): full back and centre back; defensive and central midfield; central midfield with wide "
                     + "midfield and with attacking midfield centre; a wide attacker with the wide midfielder on his side "
                     + "and with attacking midfield centre; wide midfield with the wing back on his side; a striker has "
-                    + "none. Wing back and attacking midfield centre were read only as the other position. Study 48's run "
-                    + "on the earlier tactic's slots was not finished. Study 44, in play: sizes from "
+                    + "none. Wing back and attacking midfield centre were read only as the other position. Study 48's "
+                    + "fourth run (the earlier tactic's 10 saved matches, 23,909 replays, finished 13 December 2026; one "
+                    + "striker, an attacking midfielder centre, two wide attackers) measured the attacking midfielder "
+                    + "centre's slot at 1.19 attribute points at a rating of 10 and 2.06 at 1 (SE 0.28), 2.13 times that "
+                    + "tactic's ten-slot average (SE 0.25) and 1.23 more than its other nine starters at 1 (t 4.2); its "
+                    + "striker 0.59 and 1.10, its wide attackers 0.64 and 1.57 (SE 0.20), the six behind them 0.47 and 0.54. "
+                    + "So a slot whose in-possession position is attacking midfield centre pays the striker's size, the "
+                    + "Lab's suggestion and the owner's choice of 13 December 2026, over adding a third size of 1.0 for wide "
+                    + "attackers (0.92 times the average on one tactic and 1.49 on the other) and over no change: with him "
+                    + "counted in the two tactics give 1.58 and 0.86 (SE 0.08 and 0.04), so 1.6 and 0.85 stand. It rests on "
+                    + "one slot in ten matches, at ratings of 10 and 1; no fixed set of sizes fits both tactics, and what "
+                    + "sets a slot's size (the number of strikers, the roles or the instructions) is not known. Study 44, in play: sizes from "
                     + "0.0375 to 0.075 a rating point played the same and smaller ones lost. Ratings 11, 13 and 2 to 4 were not "
                     + "measured, and no saved match has a wing back; "
                     + "docs/superpowers/specs/2026-12-13-fm27-familiarity-cost-study-48-design.md"),
