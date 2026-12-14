@@ -225,3 +225,80 @@ extension CandidatesReport {
         }
     }
 }
+
+// MARK: Everyone in one list
+
+/// The two orders of the list of every pasted player, whatever his position.
+public enum CandidateOrder: String, CaseIterable, Sendable { case leaguePoints, reach }
+
+extension Candidate {
+    /// He would start at a slot, holds a second-eleven place within the cover share of its first choice, or his reach
+    /// could pass a first choice or make the second eleven at a slot: the owner's "would start in neither XI nor grow
+    /// into either XI" (13 December 2026), turned round. A player whose reach could only make the second eleven is on
+    /// Others and still makes an eleven here.
+    public var makesAnEleven: Bool {
+        if listedAt[.firstEleven] != nil || listedAt[.secondEleven] != nil || listedAt[.futureStarter] != nil { return true }
+        return slots.contains { slot in
+            switch slot.later?.level {
+            case .couldPassFirst, .couldMakeSecond: true
+            case .couldBeCover, .markedlyLower, nil: false
+            }
+        }
+    }
+
+    /// The league points a season he would add over the first choice at the slot where that figure is greatest (a cost
+    /// is a figure too), and that slot; the earlier slot on a tie. nil when no slot of his has a measured figure: a
+    /// slot with no first choice has none, nor a position the FM27 test had no player at.
+    public var bestLeaguePoints: (slot: CandidateSlot, points: Double)? {
+        var best: (slot: CandidateSlot, points: Double)?
+        for slot in slots {
+            guard case .points(let points)? = slot.results?.figure else { continue }
+            if best.map({ points > $0.points }) ?? true { best = (slot, points) }
+        }
+        return best
+    }
+
+    /// The ability the tool believes he could reach; his current ability when he has no estimate (he is over
+    /// `developingUpToAge`, or was pasted with no ability).
+    public var reachAbility: Double { outlook?.estimate.reach ?? Double(player.currentAbility) }
+
+    /// The slot he is listed under on the first of the four lists he is on; nil when he can play no slot.
+    var firstListedSlot: CandidateSlot? { CandidateList.allCases.lazy.compactMap { self.slot(on: $0) }.first }
+}
+
+extension CandidatesReport {
+    /// How many candidates make neither eleven, now or later (`Candidate.makesAnEleven`).
+    public var outsiderCount: Int { candidates.count { !$0.makesAnEleven } }
+
+    /// Every candidate in one list, best first, each with the slot he is shown at; without those who make neither
+    /// eleven when `hidingOutsiders`.
+    ///
+    /// | Order | By | Shown at |
+    /// |---|---|---|
+    /// | League points | his greatest measured figure; those with none after, by rating at the slot shown | that figure's slot; with none, as for Reach |
+    /// | Reach | his reach, or his current ability with none; then his current ability | the slot of the first list he is on |
+    ///
+    /// The rating at the slot shown, then the key, break a tie; a player with no slot is last among equals. Every
+    /// comparison is exact, so the order is a strict one.
+    public func everyone(orderedBy order: CandidateOrder, hidingOutsiders: Bool) -> [ListedCandidate] {
+        let shown = candidates.filter { !hidingOutsiders || $0.makesAnEleven }
+        let listed = shown.map { candidate -> (listed: ListedCandidate, key: [Double]) in
+            let fallback = candidate.firstListedSlot
+            switch order {
+            case .leaguePoints:
+                let best = candidate.bestLeaguePoints
+                let slot = best?.slot ?? fallback
+                // With a figure before without; then the figure; then the rating at the slot shown.
+                return (ListedCandidate(candidate: candidate, slot: slot),
+                        [best == nil ? 0 : 1, best?.points ?? 0, slot?.rating ?? -.infinity])
+            case .reach:
+                return (ListedCandidate(candidate: candidate, slot: fallback),
+                        [candidate.reachAbility, Double(candidate.player.currentAbility), fallback?.rating ?? -.infinity])
+            }
+        }
+        return listed.sorted { a, b in
+            for (x, y) in zip(a.key, b.key) where x != y { return x > y }
+            return a.listed.candidate.player.id.key < b.listed.candidate.player.id.key
+        }.map(\.listed)
+    }
+}

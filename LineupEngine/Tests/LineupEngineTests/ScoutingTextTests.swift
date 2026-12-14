@@ -300,6 +300,25 @@ import Testing
         #expect(AdvisorText.nobodyToJudge == "Every pasted player is already yours or hidden, so there is nobody to judge.")
     }
 
+    @Test func theTwoOrdersAndTheirFigures() {
+        #expect(CandidateOrder.allCases.map { AdvisorText.name($0) } == ["League points", "Reach"])
+        #expect(AdvisorText.leaguePointsFigure(8.14) == "+8.1 league points a season")
+        #expect(AdvisorText.leaguePointsFigure(-0.62) == "0.6 league points a season less")
+        #expect(AdvisorText.leaguePointsFigure(0.04) == "the same league points a season")
+        #expect(AdvisorText.leaguePointsFigure(-0.04) == "the same league points a season")
+        #expect(AdvisorText.leaguePointsFigure(nil) == "league points not measured")
+        // A reach where he has one (the estimate's last season, 104); his ability where he has none.
+        #expect(AdvisorText.reachFigure(candidate(candidateSlot(later: slotOutlook(level: .couldPassFirst, first: rival())), young: true))
+                == "could reach about 104")
+        #expect(AdvisorText.reachFigure(candidate(candidateSlot())) == "ability 100")
+    }
+
+    @Test func theSwitchSaysHowManyItHides() {
+        #expect(AdvisorText.outsidersHidden(1) == "1 player who would make neither eleven, now or later, is hidden.")
+        #expect(AdvisorText.outsidersHidden(12) == "12 players who would make neither eleven, now or later, are hidden.")
+        #expect(AdvisorText.nobodyMakesAnEleven == "None of the pasted players would make either eleven, now or later.")
+    }
+
     func secondEleven(rating: Double, second: Double?) -> CandidateSlot {
         CandidateSlot(slot: .D_L, rating: rating, ipFamiliarity: 15, oopFamiliarity: 15, isSolid: true, level: .wouldMakeSecond,
                       firstChoice: rival(), secondChoice: second.map {

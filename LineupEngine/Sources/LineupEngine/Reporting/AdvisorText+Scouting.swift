@@ -140,6 +140,43 @@ extension AdvisorText {
         }
     }
 
+    /// The two orders of the list of every pasted player.
+    public static func name(_ order: CandidateOrder) -> String {
+        switch order {
+        case .leaguePoints: "League points"
+        case .reach: "Reach"
+        }
+    }
+
+    /// The figure beside a player's name in the league-points order: "+8.1 league points a season", "0.6 league
+    /// points a season less", "the same league points a season" within a twentieth of a point, and "league points not
+    /// measured" with no figure. Against the first choice at the slot his row shows, which its sentence names.
+    public static func leaguePointsFigure(_ points: Double?) -> String {
+        guard let points else { return "league points not measured" }
+        let rounded = (points * 10).rounded() / 10
+        let size = String(format: "%.1f", abs(rounded))
+        if rounded >= 0.1 { return "+\(size) league points a season" }
+        if rounded <= -0.1 { return "\(size) league points a season less" }
+        return "the same league points a season"
+    }
+
+    /// The figure beside a player's name in the reach order: "could reach about 93" with an estimate, "ability 72"
+    /// without one.
+    public static func reachFigure(_ candidate: Candidate) -> String {
+        guard let estimate = candidate.outlook?.estimate else { return "ability \(candidate.player.currentAbility)" }
+        return "could reach about \(Int(estimate.reach.rounded()))"
+    }
+
+    /// What the list of everyone says while its switch hides players: "12 players who would make neither eleven, now
+    /// or later, are hidden."
+    public static func outsidersHidden(_ count: Int) -> String {
+        "\(count) \(count == 1 ? "player" : "players") who would make neither eleven, now or later, "
+            + "\(count == 1 ? "is" : "are") hidden."
+    }
+
+    /// What the list of everyone says when its switch hides every pasted player.
+    public static let nobodyMakesAnEleven = "None of the pasted players would make either eleven, now or later."
+
     /// The labels before a pasted player's lines for today and for later.
     public static let todayLabel = "Today"
     public static let laterLabel = "Later"
