@@ -4,11 +4,9 @@ import Foundation
 public struct LoanAsked: Equatable, Sendable {
     /// Starts a month (`LoanOut.startsAsked`).
     public let needed: Double
-    public let judgement: LoanJudgement
 
-    public init(needed: Double, judgement: LoanJudgement) {
+    public init(needed: Double) {
         self.needed = needed
-        self.judgement = judgement
     }
 }
 

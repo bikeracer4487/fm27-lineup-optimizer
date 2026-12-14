@@ -119,7 +119,7 @@ import Testing
         if let joined { player.extras["JoinedClubDate"] = joined }
         let inputs = LoanOutInputs(entries: entry.map { [player.id: $0] } ?? [:], leagues: try LoanLeagueCatalog.bundled(),
                                    clubLeague: "Sky Bet League One")
-        guard case .advice(let advice) = try LoanOut.placement(
+        guard case .advice(let advice) = LoanOut.placement(
             for: player, prospect: prospect, gettingMatches: false, firstChoiceAt: nil, neededAt: nil,
             inputs: inputs, asOf: Day(year: 2030, month: 12, day: 1)!, rules: .fm27,
             renewAtMonthsOrFewer: 12) else { throw CancellationError() }
@@ -207,7 +207,7 @@ import Testing
         var player = Player.fixture(name: "Lad", squad: .u21, age: 19, attributes: [.professionalism: 10],
                                     currentAbility: 150, potentialAbility: 180)
         player.monthsLeft = 24
-        guard case .advice(let advice) = try LoanOut.placement(
+        guard case .advice(let advice) = LoanOut.placement(
             for: player, prospect: LoanOutProspect(worthDeveloping: true, couldPassFirstAt: nil, nextSeasonGrowth: 2),
             gettingMatches: false, firstChoiceAt: nil, neededAt: nil,
             inputs: LoanOutInputs(entries: [:], leagues: .empty, clubLeague: nil), asOf: Day(year: 2030, month: 12, day: 1)!,

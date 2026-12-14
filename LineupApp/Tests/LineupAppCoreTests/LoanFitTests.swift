@@ -244,19 +244,13 @@ import LineupEngine
         #expect(sheet.tokenEditable == [false] + Array(repeating: true, count: 10))
     }
 
-    /// The asked line for `player` in League One, as the engine's pieces give it.
-    private func expectedAsked(_ t: TestModel, _ player: Player, growth: Double?) throws -> String {
-        let parameters = t.model.planParameters
-        let rules = parameters.loanOutRules.value
-        let league = try #require(t.model.loanLeagues.league(named: "Sky Bet League One"))
-        let judged = try growth ?? LoanOut.nextSeasonGrowth(for: player, outlook: nil, parameters: parameters,
-                                                            growth: t.model.growthContext)
-        let judgement = LoanOut.judgement(growth: judged, rules: rules)
-        return AdvisorText.loanFitAsked(LoanAsked(needed: LoanOut.startsAsked(rules: rules), judgement: judgement),
-                                        league: league.name)
+    /// The asked line in League One: the one bar, whoever the player is.
+    private func expectedAsked(_ t: TestModel) -> String {
+        let rules = t.model.planParameters.loanOutRules.value
+        return AdvisorText.loanFitAsked(LoanAsked(needed: LoanOut.startsAsked(rules: rules)), league: "Sky Bet League One")
     }
 
-    @Test func aPlayerOverTheConsideredAgeIsAskedOnPlayingTime() throws {
+    @Test func aPlayerOverTheConsideredAgeIsAskedTheSameBar() throws {
         let t = try ready()
         let him = try #require(t.model.players.first { $0.name == "Fernando Forestieri" })
         #expect(him.age > t.model.planParameters.loanOutRules.value.considerToAge.value)
@@ -265,9 +259,8 @@ import LineupEngine
         try pasteClub(t)
         // The same bar as anyone: 3 starts a month, whatever a regular starter gets there.
         let line = try #require(LoanFitPresentation.sheet(model: t.model).verdict.last)
-        #expect(line == AdvisorText.loanFitAsked(LoanAsked(needed: 3, judgement: .playingTime(growth: 0)),
-                                                 league: "Sky Bet League One"))
-        #expect(line == (try expectedAsked(t, him, growth: 0)))
+        #expect(line == "The Loans tab asks about 3 a month of him in Sky Bet League One.")
+        #expect(line == expectedAsked(t))
     }
 
     @Test func aYoungPlayersAskedLineIsTheLoansTabs() throws {
@@ -280,7 +273,7 @@ import LineupEngine
         try pasteClub(t)
         let sheet = LoanFitPresentation.sheet(model: t.model)
         #expect(sheet.problem == nil, "\(sheet.problem ?? "")")
-        #expect(sheet.verdict.last == (try expectedAsked(t, young, growth: nil)))
+        #expect(sheet.verdict.last == expectedAsked(t))
     }
 
     @Test func clearingTheSquadLetsThePasteGoAndShowsTheHint() throws {

@@ -251,6 +251,19 @@ import Testing
         #expect(found.map(\.isStalled) == [false, false, false, false, false, false, true])
     }
 
+    /// A fall is not a rise: a player who dropped a point and then stayed flat has not risen since his first reading,
+    /// and one who rose and fell back has not risen above where he stands since before the rise.
+    @Test func aFallInAbilityIsNotARise() throws {
+        let fallen = try months(monthly([101] + Array(repeating: 100, count: 9)))
+        #expect(fallen.map(\.isStalled) == [false, false, false, false, false, false, false, true, true])
+        // 100, up to 101 in March, back to 100 in April and flat: at 100 he was last lower never, so the months from
+        // 28 August on are stalled as if the rise had not been.
+        let back = try months(monthly([100, 100, 101, 100, 100, 100, 100, 100, 100, 100]))
+        #expect(back.map(\.isStalled) == [false, false, false, false, false, false, false, true, true])
+        // While he stands at 101 the rise counts: the month from 28 March began the day it first showed.
+        #expect(back[2].abilityChange == -1 && !back[2].isStalled)
+    }
+
     @Test func aPlayerAtHisPotentialIsNeverStalled() throws {
         #expect(try months(monthly(Array(repeating: 100, count: 10), potential: 100)).allSatisfy { !$0.isStalled })
         #expect(try months(monthly(Array(repeating: 100, count: 10), potential: 101)).contains { $0.isStalled })

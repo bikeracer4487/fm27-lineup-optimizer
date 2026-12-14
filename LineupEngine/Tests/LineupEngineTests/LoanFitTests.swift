@@ -453,11 +453,10 @@ import Testing
         #expect(AdvisorText.loanFitPlace(.notComfortable) == "He is not comfortable at any position this formation plays.")
         #expect(AdvisorText.loanFitStarts(1.3) == "About 1.3 starts a month (this tool's estimate).")
         #expect(AdvisorText.loanFitStarts(3.68) == "About 3.7 starts a month (this tool's estimate).")
-        #expect(AdvisorText.loanFitAsked(LoanAsked(needed: 3.4, judgement: .developing(growth: 6)),
-                                         league: "Sky Bet League Two")
+        #expect(AdvisorText.loanFitAsked(LoanAsked(needed: 3.4), league: "Sky Bet League Two")
             == "The Loans tab asks about 3.4 a month of him in Sky Bet League Two.")
         // The bar is said whole when it is whole, as the Loans tab says it.
-        #expect(AdvisorText.loanFitAsked(LoanAsked(needed: 3, judgement: .developing(growth: 6)), league: "Sky Bet League Two")
+        #expect(AdvisorText.loanFitAsked(LoanAsked(needed: 3), league: "Sky Bet League Two")
             == "The Loans tab asks about 3 a month of him in Sky Bet League Two.")
         #expect(AdvisorText.loanFitNoLeague == "Choose the club's league to see his starts a month.")
         #expect(AdvisorText.loanFitPasteHint == "Copy the loan club's squad in FMRTE, then press Paste squad.")

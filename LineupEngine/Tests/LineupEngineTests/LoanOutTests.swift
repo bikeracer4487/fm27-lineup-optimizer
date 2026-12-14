@@ -39,7 +39,7 @@ import Testing
                firstChoiceAt: SlotID? = nil, neededAt: SlotID? = nil, nextWhereThin: SlotID? = nil,
                entries: [PlayerID: LoanOutEntry] = [:], leagues: LoanLeagueCatalog? = nil,
                rules: LoanOutRules? = nil) throws -> LoanOutPlacement {
-        try LoanOut.placement(for: player, prospect: prospect ?? developing, gettingMatches: gettingMatches,
+        LoanOut.placement(for: player, prospect: prospect ?? developing, gettingMatches: gettingMatches,
                               firstChoiceAt: firstChoiceAt, neededAt: neededAt, nextWhereThin: nextWhereThin, inputs: try inputs(entries, leagues: leagues), asOf: asOf, rules: rules ?? self.rules,
                               renewAtMonthsOrFewer: 12)
     }
@@ -99,10 +99,13 @@ import Testing
         }
     }
 
-    @Test func aMissingProfessionalismNamesThePlayer() throws {
+    /// The advice read Professionalism for the youth floor of the match-points arithmetic, which is gone: a player
+    /// without it is placed as any other (the estimate behind his prospect still refuses him, where it is read).
+    @Test func theAdviceNoLongerReadsProfessionalism() throws {
         var player = lad(age: 18)
         player.attributes[.professionalism] = nil
-        #expect(throws: RatingError.missingAttribute(player: "Lad", attribute: .professionalism)) { try place(player) }
+        #expect(try advice(player) == advice(lad(age: 18)))
+        #expect(try advice(lad(age: 18, professionalism: 1)) == advice(lad(age: 18, professionalism: 20)))
     }
 
     // MARK: The leagues offered and the bar

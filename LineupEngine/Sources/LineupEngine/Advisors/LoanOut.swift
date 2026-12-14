@@ -258,11 +258,11 @@ public struct LoanOutReport: Equatable, Sendable {
 /// Which young players to loan out, to which tier of league, and how the loans running are going
 /// (docs/superpowers/specs/2026-12-04-fm27-loans-tab-design.md, section 6).
 public enum LoanOut {
-    /// Where a player of the club's own, here and not on loan, stands. Throws `RatingError.missingAttribute` for a
-    /// considered player without Professionalism.
+    /// Where a player of the club's own, here and not on loan, stands. It reads none of his attributes (the youth floor
+    /// that read his Professionalism went with the match-points arithmetic), so it cannot fail.
     public static func placement(for player: Player, prospect: LoanOutProspect, gettingMatches: Bool,
                                  firstChoiceAt: SlotID?, neededAt: SlotID?, nextWhereThin: SlotID? = nil, inputs: LoanOutInputs, asOf: Day, rules: LoanOutRules,
-                                 renewAtMonthsOrFewer: Int) throws -> LoanOutPlacement {
+                                 renewAtMonthsOrFewer: Int) -> LoanOutPlacement {
         if player.age > rules.considerToAge.value {
             return .notConsidered(.tooOld(consideredToAge: rules.considerToAge.value))
         }
@@ -275,10 +275,6 @@ public enum LoanOut {
         if gettingMatches { return .notConsidered(.gettingMatches) }
         if player.currentAbility >= player.potentialAbility { return .notConsidered(.atPotential) }
         if !prospect.worthDeveloping { return .notConsidered(.notWorthDeveloping) }
-        guard player.attributes[.professionalism] != nil else {
-            throw RatingError.missingAttribute(player: player.name, attribute: .professionalism)
-        }
-
         let entry = inputs.entries[player.id] ?? LoanOutEntry()
         var established: LoanLeague?
         var establishedUnlisted: String?

@@ -23,8 +23,8 @@ import Testing
 
     /// A young left back of the club's own, in neither eleven, with 24 months left.
     func young(_ name: String, age: Int, all: Int = 13, professionalism: Int = 8, ability: Int = 100,
-               potential: Int = 200, loanedTo: String? = nil) -> Player {
-        var player = Player.fixture(name: name, squad: .u21, age: age, all: all,
+               potential: Int = 200, loanedTo: String? = nil, squad: Squad = .u21) -> Player {
+        var player = Player.fixture(name: name, squad: squad, age: age, all: all,
                                     attributes: [.professionalism: professionalism],
                                     familiarity: [.defenderLeft: 12], currentAbility: ability,
                                     potentialAbility: potential, loanedTo: loanedTo)
@@ -50,6 +50,37 @@ import Testing
         #expect(advice.action == .develop)
         #expect(advice.keepReason == .stayingBetter)
         #expect(report.loanOut.betterStaying.map(\.player) == [lad.id])
+    }
+
+    // MARK: The U18s (the owner's save, 14 December 2026)
+
+    /// A player of 17 in the U18s is better staying: Player Removal keeps him to develop and points at the Loans tab,
+    /// where the same player in the U21s is loaned for his matches.
+    @Test func aSeventeenYearOldInTheU18sIsKeptToDevelopWhereOneInTheU21sIsLoaned() throws {
+        let here = young("Here", age: 17, squad: .u18)
+        let report = try report([here])
+        let staying = try #require(report.loanOut.betterStaying.first { $0.player == here.id })
+        #expect(staying.stayReason == .inTheU18s(age: 17))
+        let kept = try advice(here.id, in: report)
+        #expect(kept.action == .develop)
+        #expect(kept.keepReason == .stayingBetter)
+        #expect(!report.loanOut.loanOut.map(\.player).contains(here.id))
+        let older = young("Older", age: 17, squad: .u21)
+        let other = try self.report([older])
+        #expect(try advice(older.id, in: other).action == .loanForMatches)
+        #expect(other.loanOut.loanOut.map(\.player).contains(older.id))
+    }
+
+    /// "Better staying" is advice for a player here: one of 17 in the U18s who is already out on loan keeps his
+    /// running check, at the same bar as anyone.
+    @Test func aSeventeenYearOldInTheU18sOutOnLoanKeepsHisRunningCheck() throws {
+        let away = young("Away", age: 17, loanedTo: "Barnet", squad: .u18)
+        let report = try report([away])
+        let check = try #require(report.loanOut.outOnLoan.first { $0.player == away.id })
+        #expect(check.needed == 3)
+        #expect(!report.loanOut.betterStaying.map(\.player).contains(away.id))
+        #expect(!report.loanOut.loanOut.map(\.player).contains(away.id))
+        #expect(!report.advice.contains { $0.player == away.id })
     }
 
     /// A loan does not raise a player's value (the owner's decision of 13 December 2026), so one not worth developing

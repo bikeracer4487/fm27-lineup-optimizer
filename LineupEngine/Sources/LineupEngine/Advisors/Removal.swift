@@ -263,7 +263,7 @@ public enum Removal {
             // turned away before his growth is read, so none is worked out for him.
             let nextSeasonGrowth = try LoanOut.nextSeasonGrowth(for: player, outlook: outlook, parameters: parameters,
                                                                 growth: growth)
-            let placement = try LoanOut.placement(
+            let placement = LoanOut.placement(
                 for: player, prospect: LoanOutProspect(outlook: outlook, nextSeasonGrowth: nextSeasonGrowth), gettingMatches: matchesHere?.isEnough ?? false,
                 firstChoiceAt: firstChoiceAt, neededAt: squad.need(of: player.id, tier: tier)?.slot,
                 nextWhereThin: squad.nextWhereThin(player.id, tier: tier),

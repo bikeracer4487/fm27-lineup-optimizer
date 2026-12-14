@@ -141,17 +141,11 @@ extension AppModel {
         return squad.book.allPlayers.first { $0.id == id }
     }
 
-    /// What the Loans tab would ask of him in `league`: his growth as the loan advice reads it
-    /// (`LoanOut.nextSeasonGrowth`, from his reach estimate: the advice's outlook, when he has one, is worked out from
-    /// the same estimate), judged by the engine as for a loan running, at the same bar.
-    private func loanFitAsked(for player: Player, in league: LoanLeague?) throws -> LoanAsked? {
+    /// What the Loans tab would ask of him in `league`: the one bar, whoever he is and whatever the league; nil with no
+    /// league chosen, when the line is not shown.
+    private func loanFitAsked(in league: LoanLeague?) -> LoanAsked? {
         guard league != nil else { return nil }
-        let rules = planParameters.loanOutRules.value
-        let growth = try LoanOut.nextSeasonGrowth(for: player, outlook: nil, parameters: planParameters,
-                                                  growth: growthContext)
-        let judgement = LoanOut.judgement(growth: growth, rules: rules)
-        // The same bar in every league, whatever his established level.
-        return LoanAsked(needed: LoanOut.startsAsked(rules: rules), judgement: judgement)
+        return LoanAsked(needed: LoanOut.startsAsked(rules: planParameters.loanOutRules.value))
     }
 
     /// The engine's reading of `theirs` for the player, with the league and the Loans tab's asking for the shown club.
@@ -160,6 +154,6 @@ extension AppModel {
         let league = leagueName.flatMap { loanLeagues.league(named: $0) }
         return try LoanFit.read(player, theirs: theirs, named: loanFitClubName.trimmingCharacters(in: .whitespacesAndNewlines), own: squad.book.allPlayers,
                                 ownClub: ownClub, positions: positions, league: league,
-                                asked: try loanFitAsked(for: player, in: league), parameters: planParameters)
+                                asked: loanFitAsked(in: league), parameters: planParameters)
     }
 }
