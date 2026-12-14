@@ -48,7 +48,7 @@ import Testing
         let text = "\(header)\n2030/31,Tondela,a,b,1,Liga Portugal 2\n2030/31,Barnet,a,b,2, Enterprise National League \n"
         let result = try ClubLeagueSheet.read(text, leagues: leagues)
         #expect(result == [
-            ClubSeason(club: "Tondela", season: s3031): "Second League (Portugal)",
+            ClubSeason(club: "Tondela", season: s3031): "Abroad: Fairly Good (100 to 119)",
             ClubSeason(club: "Barnet", season: s3031): "Enterprise National",
         ])
     }

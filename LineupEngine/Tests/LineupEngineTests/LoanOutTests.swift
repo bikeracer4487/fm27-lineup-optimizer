@@ -130,12 +130,51 @@ import Testing
         #expect(advice.optimal?.tier == 6)
         // England's first, then the file's order; League Two: 0.8 × 46 ÷ 10 = 3.68 starts a month for a regular starter.
         #expect(advice.optimal?.options.prefix(2).map(\.league.name) == ["Sky Bet League Two", "Enterprise National"])
-        #expect(advice.optimal?.options.allSatisfy { $0.startsNeeded == 3 && $0.expectedStarts >= 3 } == true)
+        #expect(advice.optimal?.options.allSatisfy { $0.startsNeeded == 3 && ($0.expectedStarts ?? 3) >= 3 } == true)
         #expect(abs((advice.optimal?.options.first?.expectedStarts ?? 0) - 3.68) < 0.001)
+        // Then the band of the tier, with no starts figure: a league abroad's games are not known.
+        #expect(advice.optimal?.options.map(\.league.name)
+            == ["Sky Bet League Two", "Enterprise National", "Abroad: Average (60 to 79)"])
+        #expect(advice.optimal?.options.last?.expectedStarts == nil)
+        let lines = AdvisorText.loanLines(advice, rules: rules, monthsOrFewer: 12)
+        #expect(lines.contains("Optimal tier: Tier 6 · Sky Bet League Two, Enterprise National, Abroad: Average (60 to 79)"))
+        #expect(lines.contains("He needs about 3 starts a month; a regular starter there gets about 3.7."))
+        #expect(lines.contains("Abroad, a regular starter gets that in a league of 38 games or more over 10 months."))
         #expect(advice.minimum?.tier == 7)
         #expect(advice.minimum?.options.first?.startsNeeded == 3)
         #expect(advice.stretchTier == 5)
         #expect(!advice.englandOnly)
+    }
+
+    /// A band passes with no starts figure; with no English league in the tier it is the only option.
+    @Test func aTierWithOnlyABandIsOfferedWithTheAbroadLine() throws {
+        let player = lad(age: 20, ability: 152, potential: 180)   // comfortable tier 2: no English league, the Impressive band
+        let advice = try advice(player)
+        #expect(advice.optimal?.tier == 2)
+        #expect(advice.optimal?.options.map(\.league.name) == ["Abroad: Impressive (140 to 159)"])
+        let lines = AdvisorText.loanLines(advice, rules: rules, monthsOrFewer: 12)
+        #expect(lines.contains("Optimal tier: Tier 2 · Abroad: Impressive (140 to 159)"))
+        #expect(lines.contains(
+            "He needs about 3 starts a month; abroad, a regular starter gets that in a league of 38 games or more over 10 months."))
+        // The minimum tier, Tier 3, has the Championship: its own figure follows its own line.
+        #expect(advice.minimum?.options.map(\.league.name) == ["Sky Bet Championship", "Abroad: Good (120 to 139)"])
+        let minimum = try #require(lines.firstIndex { $0.hasPrefix("Minimum tier: Tier 3") })
+        #expect(Array(lines[(minimum + 1)...(minimum + 2)]) == [
+            "He needs about 3 starts a month; a regular starter there gets about 3.7.",
+            "Abroad, a regular starter gets that in a league of 38 games or more over 10 months."])
+    }
+
+    /// A band at his established level's step is not below it: Fairly Good is placed at 110, League One's own figure.
+    @Test func aBandInTheStepOfHisEstablishedLeagueIsNotBelowIt() throws {
+        let player = lad(age: 20, ability: 115)   // comfortable tier 5
+        let advice = try advice(player, entries: [player.id: LoanOutEntry(establishedLeague: "Sky Bet League One")])
+        #expect(advice.optimal?.options.map(\.league.name)
+            == ["Sky Bet League One", "Abroad: Fairly Good (100 to 119)"])
+        // Established at the band, League One is at his level and the Decent band is below it.
+        let abroad = try self.advice(player, entries: [player.id: LoanOutEntry(establishedLeague: "Abroad: Fairly Good (100 to 119)")])
+        #expect(abroad.established?.isBand == true)
+        #expect(abroad.optimal?.options.map(\.league.name)
+            == ["Sky Bet League One", "Abroad: Fairly Good (100 to 119)"])
     }
 
     @Test func theBarIsTheParameters() throws {
@@ -160,8 +199,9 @@ import Testing
     /// Sweden's top division: 0.8 × 30 ÷ 8 is a regular starter's 3 starts a month exactly, whatever the arithmetic's
     /// last digit: a league at the bar is offered.
     @Test func aLeagueAtExactlyTheBarIsOffered() throws {
-        let sweden = try #require(try LoanLeagueCatalog.bundled().league(named: "Premier Division (Sweden)"))
-        #expect(abs(LoanTiers.expectedStarts(league: sweden, rules: rules) - 3) < 1e-9)
+        let sweden = ReputationBand.good.league.playing(games: 30, months: 8)
+        let inSweden = try #require(LoanTiers.expectedStarts(league: sweden, rules: rules))
+        #expect(abs(inSweden - 3) < 1e-9)
         for (games, months) in [(30, 8), (15, 4), (45, 12)] {
             let exact = LoanLeague(name: "Exact", nation: "England", reputation: 80, gamesPerSeason: games,
                                    monthsPerSeason: months, evidence: .derived, source: "test")

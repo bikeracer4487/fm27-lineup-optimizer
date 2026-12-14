@@ -31,10 +31,14 @@ extension AdvisorText {
         "About \(oneDecimal(starts)) starts a month (this tool's estimate)."
     }
 
-    /// "The Loans tab asks about 3 a month of him in Sky Bet League Two.": the bar, whole when it is whole.
-    public static func loanFitAsked(_ asked: LoanAsked, league: String) -> String {
-        "The Loans tab asks about \(bar(asked.needed)) a month of him in \(league)."
+    /// "The Loans tab asks about 3 a month of him in Sky Bet League Two.": the bar, whole when it is whole; a band as a
+    /// sentence names it.
+    public static func loanFitAsked(_ asked: LoanAsked, league: LoanLeague) -> String {
+        "The Loans tab asks about \(bar(asked.needed)) a month of him in \(inSentence(league))."
     }
+
+    /// For a league abroad, a band whose games the table does not hold.
+    public static let loanFitGamesNeeded = "Type the league's games in a season to see his starts a month."
 
     public static let loanFitNoLeague = "Choose the club's league to see his starts a month."
 

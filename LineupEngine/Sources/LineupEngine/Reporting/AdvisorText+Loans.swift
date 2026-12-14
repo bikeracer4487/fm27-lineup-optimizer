@@ -26,6 +26,22 @@ extension AdvisorText {
             + oneDecimal(expectedStarts) + "."
     }
 
+    /// A league as a sentence names it: its name, or "a league abroad of Good reputation" for a band.
+    public static func inSentence(_ league: LoanLeague) -> String {
+        guard league.isBand, let band = ReputationBand.allCases.first(where: { $0.leagueName == league.name }) else {
+            return league.name
+        }
+        return "a league abroad of \(band.word) reputation"
+    }
+
+    /// What to look for in a league abroad, whose games the table does not hold: "Abroad, a regular starter gets that
+    /// in a league of 38 games or more over 10 months."; with the bar, when no line before it has said it.
+    public static func loanStartsAbroad(startsNeeded: Double?, games: Int, months: Int) -> String {
+        let rest = "a regular starter gets that in a league of \(games) games or more over \(months) months."
+        guard let startsNeeded else { return "Abroad, " + rest }
+        return "He needs about \(bar(startsNeeded)) starts a month; abroad, " + rest
+    }
+
     /// "3", or "3.5" for a bar that is not whole.
     static func bar(_ starts: Double) -> String {
         starts == starts.rounded() ? String(Int(starts)) : oneDecimal(starts)
@@ -73,11 +89,11 @@ extension AdvisorText {
             "At \(age) he is in the U18s, where in your save a player of \(rules.save.value.stayInTheU18sToAge) grew as fast "
                 + "as on a loan with regular starts, and faster than on one without: loan him only for a certain starting place."
         case .belowEstablished:
-            "Every league where he would start is below \(established?.name ?? "the level he is established at"), "
+            "Every league where he would start is below \(established.map(inSentence) ?? "the level he is established at"), "
                 + "where he is established."
         case .tooFewStarts:
             // With an established level, only leagues at or above it were looked at: one below it may give the starts.
-            "No league \(established.map { "at or above \($0.name) " } ?? "")where he would start gives a regular starter "
+            "No league \(established.map { "at or above \(inSentence($0)) " } ?? "")where he would start gives a regular starter "
                 + "about \(bar(rules.startsAMonth.value)) starts a month."
         case .noLeagueListed:
             "No league in the list is in the tiers where he would start."
@@ -204,19 +220,31 @@ extension AdvisorText {
     /// home-grown, a listed league gone, and renewing first; better staying, how it is judged and the reason.
     public static func loanLines(_ advice: LoanOutAdvice, rules: LoanOutRules, monthsOrFewer: Int) -> [String] {
         let judgement = loanJudgementLine(advice.judgement, threshold: rules.developingGrowthFrom.value)
-        func starts(_ option: LeagueOption) -> String {
-            loanStartsLine(startsNeeded: option.startsNeeded, expectedStarts: option.expectedStarts)
+        /// A tier's starts: a regular starter's in its first league with a season, then what to look for abroad when
+        /// it holds a band.
+        func starts(_ tier: TierOption) -> [String] {
+            var lines: [String] = []
+            let needed = tier.options.first?.startsNeeded ?? rules.startsAMonth.value
+            if let expected = tier.options.lazy.compactMap(\.expectedStarts).first {
+                lines.append(loanStartsLine(startsNeeded: needed, expectedStarts: expected))
+            }
+            if tier.options.contains(where: { $0.expectedStarts == nil }) {
+                lines.append(loanStartsAbroad(startsNeeded: lines.isEmpty ? needed : nil,
+                                              games: LoanTiers.gamesForTheBar(rules: rules),
+                                              months: rules.seasonMonths.value))
+            }
+            return lines
         }
         var lines: [String] = []
         if advice.loanHimOut {
             lines += [loanHeading(englandOnly: advice.englandOnly), judgement]
-            if let optimal = advice.optimal, let first = optimal.options.first {
-                lines += ["Optimal tier: " + loanTierLine(optimal), loanStatusLine, starts(first)]
+            if let optimal = advice.optimal, !optimal.options.isEmpty {
+                lines += ["Optimal tier: " + loanTierLine(optimal), loanStatusLine] + starts(optimal)
             }
-            if let minimum = advice.minimum, minimum.tier != advice.optimal?.tier, let first = minimum.options.first {
+            if let minimum = advice.minimum, minimum.tier != advice.optimal?.tier, !minimum.options.isEmpty {
                 lines.append("Minimum tier: " + loanTierLine(minimum))
                 if advice.optimal == nil { lines.append(loanStatusLine) }
-                lines.append(starts(first))
+                lines += starts(minimum)
             }
             if let stretch = advice.stretchTier { lines.append(loanStretchLine(tier: stretch)) }
             let save = rules.save.value

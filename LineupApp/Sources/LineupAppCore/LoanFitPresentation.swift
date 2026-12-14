@@ -160,7 +160,7 @@ public struct LoanFitSheet: Equatable, Sendable {
             }
         }
         if let asked = report.asked, let league = report.league {
-            lines.append(AdvisorText.loanFitAsked(asked, league: league.name))
+            lines.append(AdvisorText.loanFitAsked(asked, league: league))
         }
         return lines
     }

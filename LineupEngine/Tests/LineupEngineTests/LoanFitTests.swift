@@ -189,6 +189,19 @@ import Testing
         #expect(r.startsAMonth == nil && r.league == nil)
     }
 
+    /// A league abroad is a reputation band, whose games are not known until the owner types them.
+    @Test func aBandGivesNoStartsFigureUntilItsSeasonIsGiven() throws {
+        let squad = backNine + [striker("Tom Ninety", 90), striker("Bob Eighty", 80)]
+        let band = ReputationBand.decent.league
+        let r = try read(him(100), squad, league: .some(band))
+        #expect(r.share == 0.8)
+        #expect(r.startsAMonth == nil && r.league == band)
+        let played = try read(him(100), squad, league: .some(band.playing(games: 46, months: 10)))
+        let starts = try #require(played.startsAMonth)
+        #expect(abs(starts - 3.68) < 1e-9)
+        #expect(played.league?.name == band.name)
+    }
+
     @Test func aPositionNobodyPlaysIsFilledOutOfPosition() throws {
         // 4-2-3-1 from a 4-4-2 squad: nobody is comfortable at DM or the attacking midfield.
         let squad = backNine + [striker("Tom Ninety", 90), striker("Bob Eighty", 80)]
@@ -453,10 +466,10 @@ import Testing
         #expect(AdvisorText.loanFitPlace(.notComfortable) == "He is not comfortable at any position this formation plays.")
         #expect(AdvisorText.loanFitStarts(1.3) == "About 1.3 starts a month (this tool's estimate).")
         #expect(AdvisorText.loanFitStarts(3.68) == "About 3.7 starts a month (this tool's estimate).")
-        #expect(AdvisorText.loanFitAsked(LoanAsked(needed: 3.4), league: "Sky Bet League Two")
+        #expect(AdvisorText.loanFitAsked(LoanAsked(needed: 3.4), league: leagueTwo)
             == "The Loans tab asks about 3.4 a month of him in Sky Bet League Two.")
         // The bar is said whole when it is whole, as the Loans tab says it.
-        #expect(AdvisorText.loanFitAsked(LoanAsked(needed: 3), league: "Sky Bet League Two")
+        #expect(AdvisorText.loanFitAsked(LoanAsked(needed: 3), league: leagueTwo)
             == "The Loans tab asks about 3 a month of him in Sky Bet League Two.")
         #expect(AdvisorText.loanFitNoLeague == "Choose the club's league to see his starts a month.")
         #expect(AdvisorText.loanFitPasteHint == "Copy the loan club's squad in FMRTE, then press Paste squad.")

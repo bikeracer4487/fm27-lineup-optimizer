@@ -30,9 +30,12 @@ import Testing
     @Test func aRegularStarterGetsAShareOfTheLeaguesMatchesEachMonth() throws {
         let catalog = try LoanLeagueCatalog.bundled()
         let leagueTwo = try #require(catalog.league(named: "Sky Bet League Two"))
-        let sweden = try #require(catalog.league(named: "Premier Division (Sweden)"))
-        #expect(abs(LoanTiers.expectedStarts(league: leagueTwo, rules: rules) - 3.68) < 0.0001)
-        #expect(abs(LoanTiers.expectedStarts(league: sweden, rules: rules) - 3.0) < 0.0001)
+        // Thirty games in eight months, as Sweden's top division plays.
+        let sweden = ReputationBand.good.league.playing(games: 30, months: 8)
+        let inLeagueTwo = try #require(LoanTiers.expectedStarts(league: leagueTwo, rules: rules))
+        let inSweden = try #require(LoanTiers.expectedStarts(league: sweden, rules: rules))
+        #expect(abs(inLeagueTwo - 3.68) < 0.0001)
+        #expect(abs(inSweden - 3.0) < 0.0001)
     }
 
     @Test func everyRuleIsListedWithItsLabel() {

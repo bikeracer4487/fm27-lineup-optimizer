@@ -14,7 +14,7 @@ import Testing
 
     @Test func theBundledFileReads() throws {
         let catalog = try LoanLeagueCatalog.bundled()
-        #expect(catalog.leagues.count == 34)
+        #expect(catalog.leagues.count == 18)
         // Reputation ÷ 10, rounded down: League One 110 → 11, the Premier League 190 → 19, Enterprise National 79 → 7.
         #expect(catalog.league(named: "Sky Bet League One")?.level == 11)
         #expect(catalog.league(named: "Premier League")?.level == 19)
@@ -26,16 +26,14 @@ import Testing
     /// The game's names and the owner's measured reputations (the design of 9 December 2026).
     @Test func theTableHoldsTheGamesNames() throws {
         let catalog = try LoanLeagueCatalog.bundled()
-        #expect(catalog.leagues.count == 34)
-        #expect(catalog.league(named: "Second League (Portugal)")?.reputation == 112)
+        #expect(catalog.league(named: "Second League (Portugal)") == nil)
         #expect(catalog.league(named: "Liga Portugal 2") == nil)
         #expect(catalog.league(named: "Below Enterprise North/South")?.reputation == 49)
-        #expect(catalog.league(named: "Division 3")?.nation == "France")
-        #expect(catalog.leagues.allSatisfy { $0.evidence == .fm27Measured })
-        #expect(catalog.leagues.allSatisfy { $0.source.contains("docs/Research/fm27-league-reputations-in-the-save.md") })
-        // England first, then by reputation, highest first.
+        #expect(catalog.english.allSatisfy { $0.evidence == .fm27Measured })
+        #expect(catalog.english.allSatisfy { $0.source.contains("docs/Research/fm27-league-reputations-in-the-save.md") })
+        // England first, then the bands, highest first.
         let abroad = catalog.leagues.dropFirst(8).map(\.reputation)
-        #expect(abroad == abroad.sorted(by: >))
+        #expect(abroad == abroad.sorted(by: >) && abroad.count == 10)
     }
 
     /// The Tier 4/5 line one level up (the owner's choice of 9 December 2026, option B) keeps every English league in
@@ -53,8 +51,6 @@ import Testing
         #expect(try tier("Enterprise North") == 7)
         #expect(try tier("Enterprise South") == 7)
         #expect(try tier("Below Enterprise North/South") == 7)
-        #expect(try tier("Second League (Portugal)") == 5)
-        #expect(try tier("William Hill Premiership") == 2)
     }
 
     @Test func theNorthAndSouthAreInTierSeven() throws {
@@ -63,13 +59,7 @@ import Testing
         // 63 → level 6, Tier 7; Below Enterprise North/South 49 → level 4.
         #expect(north.level == 6 && LoanTiers.tier(ofLevel: north.level, rules: LoanOutRules.fm27.tiers.value) == 7)
         #expect(table.league(named: "Below Enterprise North/South")?.level == 4)
-        let rules = LoanOutRules.fm27.tiers.value
-        let one = try #require(table.league(named: "William Hill League 1"))
-        let two = try #require(table.league(named: "William Hill League 2"))
-        // Measured at 76, Scotland's third tier is level 7, with Enterprise National in Tier 6; its fourth, 58, level 5.
-        #expect(one.nation == "Scotland" && one.level == 7 && LoanTiers.tier(ofLevel: one.level, rules: rules) == 6)
-        #expect(two.level == 5 && LoanTiers.tier(ofLevel: two.level, rules: rules) == 7)
-        #expect(LoanTiers.tier(ofLevel: 5, rules: rules) == 7)
+        #expect(LoanTiers.tier(ofLevel: 5, rules: LoanOutRules.fm27.tiers.value) == 7)
     }
 
     @Test func levelIsReputationOverTenRoundedDown() throws {
@@ -87,9 +77,17 @@ import Testing
         }
     }
 
-    @Test func aBadFormatNamesTheLeague() {
+    @Test func aBadFormatNamesTheLeague() throws {
         #expect(throws: LoanLeagueError.badFormat(league: "X")) { try LoanLeagueCatalog.decode(json([league(games: 0)])) }
         #expect(throws: LoanLeagueError.badFormat(league: "X")) { try LoanLeagueCatalog.decode(json([league(months: 13)])) }
+        // Games with no months, or months with no games, is no season.
+        let half = LoanLeague(name: "X", nation: "England", reputation: 100, gamesPerSeason: 46, monthsPerSeason: nil,
+                              evidence: .derived, source: "test")
+        #expect(throws: LoanLeagueError.badFormat(league: "X")) { try LoanLeagueCatalog(leagues: [half]) }
+        // Neither is a league with no season known: a band.
+        let none = LoanLeague(name: "X", nation: "Abroad", reputation: 100, gamesPerSeason: nil, monthsPerSeason: nil,
+                              evidence: .derived, source: "test")
+        #expect(try LoanLeagueCatalog(leagues: [none]).leagues == [none])
     }
 
     @Test func aNameUsedTwiceIsRefused() {
@@ -108,7 +106,8 @@ import Testing
 
     @Test func theErrorsHaveSentences() {
         let errors: [LoanLeagueError] = [.unreadable("bad"), .reputationOutOfRange(league: "Liga X", value: 250),
-                                         .badFormat(league: "Liga X"), .duplicateName("Liga X")]
+                                         .badFormat(league: "Liga X"), .duplicateName("Liga X"),
+                                         .reputationNotSettable(league: "Liga X")]
         for error in errors {
             let text = ErrorDescriptions.describe(error as Error)
             #expect(!text.hasPrefix("Unexpected error"))

@@ -96,11 +96,12 @@ public enum HomeGrownReading: Equatable, Sendable {
     case unknown
 }
 
-/// One league of a tier, for him: the starts a month he is asked for (the bar) and a regular starter's there.
+/// One league of a tier, for him: the starts a month he is asked for (the bar) and a regular starter's there, nil for
+/// a reputation band.
 public struct LeagueOption: Equatable, Sendable {
     public let league: LoanLeague
     public let startsNeeded: Double
-    public let expectedStarts: Double
+    public let expectedStarts: Double?
 }
 
 /// A tier and its leagues that pass for him, England's first, then the file's order.
@@ -306,7 +307,11 @@ public enum LoanOut {
         }
         func option(_ tier: Int) -> TierOption? {
             let passing = leagues(in: tier).filter { !isBelowEstablished($0) }.compactMap { league -> LeagueOption? in
-                let expected = LoanTiers.expectedStarts(league: league, rules: rules)
+                // A band is offered with no starts figure: its leagues' games are not known, and the lines say what to
+                // look for.
+                guard let expected = LoanTiers.expectedStarts(league: league, rules: rules) else {
+                    return LeagueOption(league: league, startsNeeded: bar, expectedStarts: nil)
+                }
                 // A league at the bar exactly (30 games in 8 months) is offered, whatever the last digit of the product.
                 return expected + startsNoise >= bar
                     ? LeagueOption(league: league, startsNeeded: bar, expectedStarts: expected) : nil

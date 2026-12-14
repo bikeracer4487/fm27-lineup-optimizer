@@ -33,8 +33,42 @@ public enum LeagueNames {
         "William Hill League Two": "William Hill League 2",
     ]
 
+    /// Each league outside England the table named until 14 December 2026, and the reputation band its figure then
+    /// fell in (First Division (Spain) 182, Serie A 181, Bundesliga 178, Ligue 1 McDonald's 173, Premier League (Portugal) 168, Eredivisie 162, Jupiler Pro League 160, Super League (Türkiye) 159, William Hill Premiership 150, PKO BP Ekstraklasa 149, Premier Division (Austria) 147, Super League (Switzerland) 145, Premier Division (Norway) 145, 3F Superliga 141, Second Division (Spain) 131, Premier Division (Sweden) 130, First League (Croatia) 126, Ligue 2 BKT 126, Second League (Portugal) 112, William Hill Championship 100, 3. Liga 97, Division 3 93, Spanish Federation 1 92, William Hill League 1 76, National 70, William Hill League 2 58): a choice saved under its name reads as the band.
+    public static let abroad: [String: ReputationBand] = [
+        "First Division (Spain)": .superb,
+        "Serie A": .superb,
+        "Bundesliga": .excellent,
+        "Ligue 1 McDonald's": .excellent,
+        "Premier League (Portugal)": .excellent,
+        "Eredivisie": .excellent,
+        "Jupiler Pro League": .excellent,
+        "Super League (Türkiye)": .impressive,
+        "William Hill Premiership": .impressive,
+        "PKO BP Ekstraklasa": .impressive,
+        "Premier Division (Austria)": .impressive,
+        "Super League (Switzerland)": .impressive,
+        "Premier Division (Norway)": .impressive,
+        "3F Superliga": .impressive,
+        "Second Division (Spain)": .good,
+        "Premier Division (Sweden)": .good,
+        "First League (Croatia)": .good,
+        "Ligue 2 BKT": .good,
+        "Second League (Portugal)": .fairlyGood,
+        "William Hill Championship": .fairlyGood,
+        "3. Liga": .decent,
+        "Division 3": .decent,
+        "Spanish Federation 1": .decent,
+        "William Hill League 1": .average,
+        "National": .average,
+        "William Hill League 2": .belowAverage,
+    ]
+
     /// The game's name for an old one, compared after trimming spaces as the table compares; any other name unchanged.
     public static func current(_ name: String) -> String {
-        renamed[name.trimmingCharacters(in: .whitespaces)] ?? name
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        let games = renamed[trimmed]
+        if let band = abroad[games ?? trimmed] { return band.leagueName }
+        return games ?? name
     }
 }

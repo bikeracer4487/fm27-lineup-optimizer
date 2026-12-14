@@ -15,8 +15,16 @@ public enum LoanTiers {
             ?? rules.tierMinimumLevel.count
     }
 
-    /// The starts a month a regular starter gets in `league`.
-    public static func expectedStarts(league: LoanLeague, rules: LoanOutRules) -> Double {
-        rules.regularStarterShare.value * Double(league.gamesPerSeason) / Double(league.monthsPerSeason)
+    /// The starts a month a regular starter gets in `league`; nil for a band, whose games are not known.
+    public static func expectedStarts(league: LoanLeague, rules: LoanOutRules) -> Double? {
+        guard let games = league.gamesPerSeason, let months = league.monthsPerSeason else { return nil }
+        return rules.regularStarterShare.value * Double(games) / Double(months)
+    }
+
+    /// The least league games over the season's months (`seasonMonths`) that give a regular starter the bar: what to
+    /// look for in a league abroad, whose games the table does not hold.
+    public static func gamesForTheBar(rules: LoanOutRules) -> Int {
+        let games = rules.startsAMonth.value * Double(rules.seasonMonths.value) / rules.regularStarterShare.value
+        return Int((games - LoanOut.startsNoise).rounded(.up))
     }
 }

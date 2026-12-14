@@ -44,6 +44,8 @@ public enum ErrorDescriptions {
         case .badFormat(let league):
             "The table of leagues gives \(league) no league games, or months a season outside 1 to 12."
         case .duplicateName(let league): "The table of leagues lists \(league) twice."
+        case .reputationNotSettable(let league):
+            "\(league)'s reputation cannot be set: it is not one of the English leagues in the list."
         }
     }
 

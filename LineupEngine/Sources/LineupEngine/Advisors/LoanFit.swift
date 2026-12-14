@@ -231,8 +231,8 @@ public enum LoanFit {
         }?.place ?? .notComfortable
         let rules = parameters.loanOutRules.value.fit.value
         let share = Self.share(place, rules: rules)
-        let startsAMonth: Double? = if let share, let league {
-            share * Double(league.gamesPerSeason) / Double(league.monthsPerSeason)
+        let startsAMonth: Double? = if let share, let games = league?.gamesPerSeason, let months = league?.monthsPerSeason {
+            share * Double(games) / Double(months)
         } else {
             nil
         }
