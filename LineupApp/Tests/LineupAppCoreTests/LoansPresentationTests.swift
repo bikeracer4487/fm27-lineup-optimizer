@@ -42,6 +42,8 @@ import LineupEngine
         let sheet = t.model.loansSheet(try report(t.model))
         #expect(sheet.sections.map(\.title) == ["Loan him out (1)", "Out on loan (1)", "Not considered (22)"])
         #expect(sheet.clubLeagueLine == nil)
+        #expect(sheet.establishedLine == AdvisorText.loanEstablishedRule(rules: EngineParameters.fm27.loanOutRules.value))
+        #expect(sheet.noteLines == [sheet.establishedLine])
     }
 
     @Test func aLoanOutRowIsTheEnginesLines() throws {
@@ -140,7 +142,10 @@ import LineupEngine
 
     @Test func withNoLeagueTabTheSheetSaysSo() throws {
         let t = try listing(leagueTab: nil)
-        #expect(t.model.loansSheet(try report(t.model)).clubLeagueLine == AdvisorText.loanClubLeagueNotFound(nil))
+        let sheet = t.model.loansSheet(try report(t.model))
+        #expect(sheet.clubLeagueLine == AdvisorText.loanClubLeagueNotFound(nil))
+        // The two lines the tab opens with are one block, the club's league first.
+        #expect(sheet.noteLines == [AdvisorText.loanClubLeagueNotFound(nil), sheet.establishedLine])
     }
 
     @Test func choosingFromAMenuSetsOrClears() throws {

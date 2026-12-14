@@ -160,12 +160,26 @@ public struct LoanFitRules: Equatable, Codable, Sendable {
     }
 }
 
+/// What establishes a player at a league: either figure, for his club there in one season.
+public struct EstablishedRule: Equatable, Sendable {
+    /// Starts in a season.
+    public var starts: Int
+    /// Minutes in a season: eleven full games' worth.
+    public var minutes: Int
+
+    public init(starts: Int, minutes: Int) {
+        self.starts = starts
+        self.minutes = minutes
+    }
+}
+
 /// Every number behind the Loans advice, each with its own evidence and source.
 public struct LoanOutRules: Sendable {
     /// The starts a month every loan is asked for, in every league and whatever his established level.
     public var startsAMonth: Parameter<Double>
-    /// Appearances in a season, at home or at a loan club whose league is set, that establish a player at that level.
-    public var establishedAppearances: Parameter<Int>
+    /// The starts or the minutes in a season, at home or at a loan club whose league is set, that establish a player at
+    /// that level. A substitute appearance counts only by its minutes.
+    public var established: Parameter<EstablishedRule>
     /// The ages of the sentences the owner's save gave.
     public var save: Parameter<LoanSaveRules>
     public var tiers: Parameter<LoanTierRules>
@@ -188,14 +202,14 @@ public struct LoanOutRules: Sendable {
     /// How the Loan fit tab reads a loan club's squad.
     public var fit: Parameter<LoanFitRules>
 
-    public init(startsAMonth: Parameter<Double>, establishedAppearances: Parameter<Int>, save: Parameter<LoanSaveRules>,
+    public init(startsAMonth: Parameter<Double>, established: Parameter<EstablishedRule>, save: Parameter<LoanSaveRules>,
                 tiers: Parameter<LoanTierRules>,
                 regularStarterShare: Parameter<Double>, seasonMonths: Parameter<Int>, homeGrown: Parameter<HomeGrownRule>,
                 considerToAge: Parameter<Int>, youthContractLoanFromAge: Parameter<Int>,
                 developingGrowthFrom: Parameter<Double>, record: Parameter<LoanRecordRules>,
                 recall: Parameter<RecallRules>, fit: Parameter<LoanFitRules>) {
         self.startsAMonth = startsAMonth
-        self.establishedAppearances = establishedAppearances
+        self.established = established
         self.save = save
         self.tiers = tiers
         self.regularStarterShare = regularStarterShare
@@ -212,7 +226,7 @@ public struct LoanOutRules: Sendable {
     /// Each rule's name, evidence and source, in a fixed order.
     public var all: [(name: String, evidence: Evidence, source: String)] {
         [("startsAMonth", startsAMonth.evidence, startsAMonth.source),
-         ("establishedAppearances", establishedAppearances.evidence, establishedAppearances.source),
+         ("established", established.evidence, established.source),
          ("save", save.evidence, save.source),
          ("tiers", tiers.evidence, tiers.source),
          ("regularStarterShare", regularStarterShare.evidence, regularStarterShare.source),
@@ -239,11 +253,14 @@ public struct LoanOutRules: Sendable {
                 + "so one bar for every loan in place of the starts the FM24 match-points arithmetic asked, 3.3 to 4.8 by "
                 + "his established level (the owner's choice of 14 December 2026, "
                 + "docs/superpowers/specs/2026-12-14-fm27-loans-on-starts-design.md)"),
-        establishedAppearances: Parameter(
-            11, .carriedOverFM26,
+        established: Parameter(
+            EstablishedRule(starts: 11, minutes: 990), .carriedOverFM26,
             source: "the FM24 match-points code as FM-Arena decoded it (LightningFlik, posts of 16 and 24 to 25 November "
-                + "2026), \(research) Q1 (E2, E5): league appearances in a season that establish a player at a level, "
-                + "carried over from FM24; counted at a loan club too since 14 December 2026"),
+                + "2026), \(research) Q1 (E2, E5): 11 league appearances in a season establish a player at a level, "
+                + "carried over from FM24; counted at a loan club too since 14 December 2026. Read as 11 starts, or the "
+                + "minutes of 11 full games, at the owner's choice of 14 December 2026: counted as appearances of any "
+                + "kind, two of his players were established in the Premier League from the bench, on 49 and on 335 "
+                + "minutes"),
         save: Parameter(
             LoanSaveRules(stayInTheU18sToAge: 17, fewStartsWorseToAge: 18, firstTeamStartsFromAge: 19,
                           firstTeamStartsToAge: 23),

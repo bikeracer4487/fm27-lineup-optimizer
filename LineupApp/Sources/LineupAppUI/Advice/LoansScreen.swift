@@ -27,9 +27,7 @@ private struct LoansBody: View {
         ScrollView(.vertical) {
             // A plain stack, here and in each section: a lazy stack estimates its length (see `ScrollCheck`).
             VStack(alignment: .leading, spacing: Theme.Loans.partGap) {
-                if let line = sheet.clubLeagueLine {
-                    MutedLines(lines: [line])
-                }
+                MutedLines(lines: sheet.noteLines)
                 ForEach(sheet.sections, id: \.title) { section in
                     VStack(alignment: .leading, spacing: 0) {
                         BoardHeading(section.title, size: Theme.TypeSize.boardTitle)

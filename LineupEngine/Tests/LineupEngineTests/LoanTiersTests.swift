@@ -63,8 +63,9 @@ import Testing
                                                   firstTeamStartsFromAge: 19, firstTeamStartsToAge: 23))
         #expect(save?.evidence == .fm27Measured)
         #expect(save?.source.contains("docs/Research/fm27-development-in-the-save.md") == true)
-        #expect(rules.establishedAppearances.value == 11)
-        #expect(all.first { $0.name == "establishedAppearances" }?.evidence == .carriedOverFM26)
+        #expect(rules.established.value == EstablishedRule(starts: 11, minutes: 990))
+        #expect(all.first { $0.name == "established" }?.evidence == .carriedOverFM26)
+        #expect(all.first { $0.name == "established" }?.source.contains("the owner's choice of 14 December 2026") == true)
     }
 
     @Test func aBarOrAnAgeThatCannotBeUsedIsAProblem() {
@@ -80,8 +81,10 @@ import Testing
             #expect(problems { $0.startsAMonth = Parameter(bad, .derived, source: "test") }
                 .contains { $0.hasPrefix("loanOutRules startsAMonth is") })
         }
-        #expect(problems { $0.establishedAppearances = Parameter(0, .derived, source: "test") }
-            == ["loanOutRules establishedAppearances is 0, not 1 or more"])
+        #expect(problems { $0.established = Parameter(EstablishedRule(starts: 0, minutes: 990), .derived, source: "test") }
+            == ["loanOutRules established starts is 0, not 1 or more"])
+        #expect(problems { $0.established = Parameter(EstablishedRule(starts: 11, minutes: 0), .derived, source: "test") }
+            == ["loanOutRules established minutes is 0, not 1 or more"])
         #expect(problems {
             $0.save = Parameter(LoanSaveRules(stayInTheU18sToAge: 17, fewStartsWorseToAge: 18, firstTeamStartsFromAge: 24,
                                               firstTeamStartsToAge: 23), .derived, source: "test")

@@ -128,6 +128,15 @@ extension AdvisorText {
         }
     }
 
+    /// How a player comes to be established at a league, with the rule's numbers: the Loans tab's line.
+    public static func loanEstablishedRule(rules: LoanOutRules) -> String {
+        let rule = rules.established.value
+        return "A player is established at a league once an import shows \(rule.starts) start\(rule.starts == 1 ? "" : "s") "
+            + "or \(Display.money(rule.minutes, symbol: "")) minutes for his club there in one season. Substitute "
+            + "appearances count only by their minutes. The level is raised, never lowered: change it in his "
+            + "Established at menu."
+    }
+
     public static let loanLeagueAssumed =
         "His loan club's league is not set: set it so that a season there can count towards the level he is "
             + "established at."

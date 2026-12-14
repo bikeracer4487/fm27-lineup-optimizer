@@ -35,6 +35,10 @@ public struct LoansSection: Equatable, Sendable {
 public struct LoansSheet: Equatable, Sendable {
     public let sections: [LoansSection]
     public let clubLeagueLine: String?
+    /// The engine's sentence on how a player comes to be established at a league.
+    public let establishedLine: String
+    /// The lines the tab opens with, as one block: the club's-league line when there is one, then the rule.
+    public var noteLines: [String] { [clubLeagueLine, establishedLine].compactMap { $0 } }
 }
 
 public enum LoansPresentation {
@@ -104,7 +108,8 @@ public enum LoansPresentation {
         }
         return LoansSheet(sections: sections,
                           clubLeagueLine: report.clubLeague == nil
-                              ? AdvisorText.loanClubLeagueNotFound(report.clubLeagueName) : nil)
+                              ? AdvisorText.loanClubLeagueNotFound(report.clubLeagueName) : nil,
+                          establishedLine: AdvisorText.loanEstablishedRule(rules: parameters.loanOutRules.value))
     }
 }
 

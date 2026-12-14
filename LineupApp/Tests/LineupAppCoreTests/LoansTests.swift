@@ -146,7 +146,7 @@ import LineupEngine
         #expect(reopened.notices.contains { $0.text.contains("loans.unreadable-1.json") })
     }
 
-    /// A loanee with 11 appearances at a loan club whose league is set for the season is established there at the next
+    /// A loanee with 11 starts at a loan club whose league is set for the season is established there at the next
     /// import; the league is the club's and the season's, kept apart from his entry, which gains no loan league.
     @Test func anImportEstablishesALoaneeAtHisLoanClubsLeague() throws {
         let t = try listing()
@@ -154,7 +154,7 @@ import LineupEngine
         #expect(treml.loanedTo == "Wallingford")
         t.model.changePlayers(of: .u21) { players in
             for index in players.indices where players[index].name == "Max Treml" {
-                players[index].extras["StatsContainer.OverallClub.Appearances"] = "11"
+                players[index].extras["StatsContainer.OverallClub.Starts"] = "11"
             }
         }
         let held = t.model.squad.book.current[.u21] ?? []
@@ -170,7 +170,7 @@ import LineupEngine
         let other = try listing()
         other.model.changePlayers(of: .u21) { players in
             for index in players.indices where players[index].name == "Max Treml" {
-                players[index].extras["StatsContainer.OverallClub.Appearances"] = "11"
+                players[index].extras["StatsContainer.OverallClub.Starts"] = "11"
             }
         }
         let earlier = Season(startYear: other.model.currentSeason.startYear - 1)

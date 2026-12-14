@@ -286,4 +286,16 @@ import Testing
         #expect(!LoanOutProspect(outlook: outlook(stall: nil), nextSeasonGrowth: 0).isStalled)
         #expect(!LoanOutProspect(outlook: nil, nextSeasonGrowth: 0).isStalled)
     }
+
+    /// The Loans tab says how a player comes to be established, with the rule's own numbers.
+    @Test func theEstablishedRuleIsSaidWithItsNumbers() {
+        #expect(AdvisorText.loanEstablishedRule(rules: .fm27)
+            == "A player is established at a league once an import shows 11 starts or 990 minutes for his club there in "
+            + "one season. Substitute appearances count only by their minutes. The level is raised, never lowered: "
+            + "change it in his Established at menu.")
+        var rules = LoanOutRules.fm27
+        rules.established = Parameter(EstablishedRule(starts: 1, minutes: 1_350), .derived, source: "test")
+        #expect(AdvisorText.loanEstablishedRule(rules: rules).hasPrefix(
+            "A player is established at a league once an import shows 1 start or 1,350 minutes for his club there"))
+    }
 }

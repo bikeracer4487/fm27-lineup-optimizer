@@ -180,7 +180,7 @@ Loan months in season with 3 or more starts:
 
 ## 7. By the established level
 
-A player's established level here is the highest league in which the imports show him with 11 or more appearances in an earlier season, at Oxford City or on loan (the engine's `establishedAppearances`). Seasons before 2029/30 are not in the imports, so a player who came from another club may have had a higher level than the one used. "Home months" is the app's baseline: the mean of home months of his age band, room band and part of the season.
+A player's established level here is the highest league in which the imports show him with 11 or more appearances in an earlier season, at Oxford City or on loan (the engine's `establishedAppearances`, as it was; since 14 December 2026 the engine asks 11 starts or 990 minutes, after substitute appearances established two players in the Premier League on 49 and 335 minutes). Seasons before 2029/30 are not in the imports, so a player who came from another club may have had a higher level than the one used. "Home months" is the app's baseline: the mean of home months of his age band, room band and part of the season.
 
 | Loan's league against his established level | Months | Players | Ability a month | Home months of his age and room | Difference | Without the long stalls: months | Difference |
 |---|---|---|---|---|---|---|---|

@@ -466,9 +466,10 @@ public enum LoanOut {
     /// the season's start) when it was already running: shown so in `previous`, or in a squad imported for the first
     /// time; one no longer on loan has his loan cleared; a player of the
     /// club's own here, or one out on loan at a club whose league the owner has set for the season (`loanLeagues`, by
-    /// player, as the app's club leagues give it), with `establishedAppearances` appearances or more this season there (FMRTE's
-    /// `StatsContainer.OverallClub.Appearances`, cup games included) is established at the club's league when that is
-    /// above his entry's level, and never lowered. Nothing is set from appearances when the club's league is not in
+    /// player, as the app's club leagues give it), with the `established` rule's starts or its minutes this season there
+    /// (FMRTE's `StatsContainer.OverallClub.Starts` and `.Minutes`, cup games included; a figure that is blank or not
+    /// imported counts as none, and its count of appearances, which a minute from the bench adds to, is not read) is
+    /// established at the club's league when that is above his entry's level, and never lowered. Nothing is set from appearances when the club's league is not in
     /// `leagues`. Entries of players in no squad are kept; an entry left empty is dropped.
     public static func updatedEntries(_ entries: [PlayerID: LoanOutEntry], players: [Player], previous: [Player],
                                       squadWasHeld: Bool, ownClub: String?, clubLeague: String?,
@@ -478,12 +479,12 @@ public enum LoanOut {
         var updated = entries
         let before = Dictionary(previous.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let club = clubLeague.flatMap { leagues.league(named: $0) }
-        let needed = parameters.loanOutRules.value.establishedAppearances.value
-        /// Raises his established league to `league` when he has the appearances there and it is above his own.
+        let needed = parameters.loanOutRules.value.established.value
+        /// Raises his established league to `league` when he has the starts or the minutes there and it is above his own.
         func establish(_ entry: inout LoanOutEntry, at league: LoanLeague?, _ player: Player) {
-            let appearances = Int(player.extras["StatsContainer.OverallClub.Appearances"]?
-                .trimmingCharacters(in: .whitespaces) ?? "") ?? 0
-            guard let league, appearances >= needed else { return }
+            let starts = LoanRecord.statistic(player.extras["StatsContainer.OverallClub.Starts"]) ?? 0
+            let minutes = LoanRecord.statistic(player.extras["StatsContainer.OverallClub.Minutes"]) ?? 0
+            guard let league, starts >= needed.starts || minutes >= needed.minutes else { return }
             let current = entry.establishedLeague.flatMap { leagues.league(named: $0) }?.level ?? 0
             if league.level > current { entry.establishedLeague = league.name }
         }
@@ -497,9 +498,9 @@ public enum LoanOut {
                     entry.loanSeen = running ? nil : today
                     entry.loanLeague = nil
                 }
-                // His appearances are his loan club's (FMRTE's count starts again at each club: the owner's imports show
-                // a player's 11 at home blank on the first day of his loan and 1 after his first game there), so they
-                // establish him at its league for the season, when the owner has set it (`loanLeagues`).
+                // His starts and minutes are his loan club's (FMRTE's counts start again at each club: the owner's imports
+                // show a player's 11 appearances at home blank on the first day of his loan and 1 after his first game
+                // there), so they establish him at its league for the season, when the owner has set it (`loanLeagues`).
                 establish(&entry, at: loanLeagues[player.id].flatMap { leagues.league(named: $0) }, player)
             case .own:
                 entry.loanClub = nil
