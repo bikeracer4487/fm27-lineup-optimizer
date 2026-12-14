@@ -381,9 +381,17 @@ public enum FitnessModel {
         }
         // Player Removal's advice for a young player.
         let loans = parameters.loanOutRules.value
-        let floors = loans.matchPoints.value.bandFloors
-        if floors.isEmpty || zip(floors, floors.dropFirst()).contains(where: { $0 >= $1 }) {
-            found.append("loanOutRules' band floors are not strictly ascending")
+        let bar = loans.startsAMonth.value
+        if !(bar > 0 && bar.isFinite) {
+            found.append("loanOutRules startsAMonth is \(bar), not a finite number above 0")
+        }
+        if loans.establishedAppearances.value < 1 {
+            found.append("loanOutRules establishedAppearances is \(loans.establishedAppearances.value), not 1 or more")
+        }
+        let save = loans.save.value
+        if save.firstTeamStartsFromAge > save.firstTeamStartsToAge {
+            found.append("loanOutRules save firstTeamStartsFromAge is \(save.firstTeamStartsFromAge), above "
+                         + "firstTeamStartsToAge, \(save.firstTeamStartsToAge)")
         }
         let share = loans.regularStarterShare.value
         if !(share > 0 && share <= 1) {
@@ -394,8 +402,7 @@ public enum FitnessModel {
             found.append("loanOutRules' season months is \(months), not 1 to 12")
         }
         let tiers = loans.tiers.value
-        if tiers.tierMinimumLevel.count != 7 || tiers.typicalAbilityOnPitch.count != 7
-            || tiers.typicalOpponentReputation.count != 7 || tiers.comfortableTierFromAbility.last?.minimumAbility != 0 {
+        if tiers.tierMinimumLevel.count != 7 || tiers.comfortableTierFromAbility.last?.minimumAbility != 0 {
             found.append("loanOutRules' tiers do not hold seven tiers ending at ability 0")
         }
         let loanMonths = parameters.loanForMatchesMonthsAbove.value

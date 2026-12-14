@@ -453,7 +453,7 @@ import Testing
         #expect(AdvisorText.loanFitPlace(.notComfortable) == "He is not comfortable at any position this formation plays.")
         #expect(AdvisorText.loanFitStarts(1.3) == "About 1.3 starts a month (this tool's estimate).")
         #expect(AdvisorText.loanFitStarts(3.68) == "About 3.7 starts a month (this tool's estimate).")
-        #expect(AdvisorText.loanFitAsked(LoanAsked(needed: 3.4, judgement: .matchPoints(growth: 6)),
+        #expect(AdvisorText.loanFitAsked(LoanAsked(needed: 3.4, judgement: .developing(growth: 6)),
                                          league: "Sky Bet League Two")
             == "The Loans tab asks about 3.4 a month of him in Sky Bet League Two.")
         #expect(AdvisorText.loanFitNoLeague == "Choose the club's league to see his starts a month.")
@@ -477,12 +477,12 @@ import Testing
             let entry = LoanOutEntry(establishedLeague: established, loanClub: "Crawley",
                                      loanSeen: Day(year: 2030, month: 9, day: 1)!, loanLeague: league.name)
             let inputs = LoanOutInputs(entries: [player.id: entry], leagues: catalog, clubLeague: nil)
-            let level = established.flatMap { catalog.league(named: $0) }?.level
             for growth in [8.0, 2.0] {
                 let check = LoanOut.check(for: player, inputs: inputs, asOf: asOf, rules: rules, nextSeasonGrowth: growth)
-                let asked = LoanOut.startsAsked(in: league, established: level, judgement: check.judgement, rules: rules)
+                // One bar in every league, whatever his established level or his growth.
+                let asked = LoanOut.startsAsked(rules: rules)
                 #expect(asked == check.needed)
-                #expect(asked > 0)
+                #expect(asked == 3)
             }
         }
     }

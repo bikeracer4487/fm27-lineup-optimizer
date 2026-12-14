@@ -985,7 +985,7 @@ import Testing
         #expect(listed["loanForMatchesFromAge"] == nil)
         #expect(listed["loanOutRules"]?.evidence == .derived)
         #expect(listed["loanOutRules"]?.source.contains("2026-12-04-fm27-loans-tab-design.md") == true)
-        #expect(EngineParameters.fm27.loanOutRules.value.stayingFullGames.evidence == .fm27Measured)
+        #expect(EngineParameters.fm27.loanOutRules.value.startsAMonth.evidence == .fm27Measured)
         #expect(listed["loanForMatchesMonthsAbove"]?.evidence == .derived)
         #expect(EngineParameters.fm27.loanForMatchesMonthsAbove.value == 12)
         #expect(MemoryLayout<EngineParameters>.size <= 1024)
@@ -997,11 +997,8 @@ import Testing
             return FitnessModel.problems(in: q)
         }
         #expect(problems { _ in }.isEmpty)
-        #expect(problems {
-            var points = $0.matchPoints.value
-            points.bandFloors = [20, 40, 40, 80, 100, 125, 150]
-            $0.matchPoints = Parameter(points, .derived, source: "test")
-        } == ["loanOutRules' band floors are not strictly ascending"])
+        #expect(problems { $0.startsAMonth = Parameter(0, .derived, source: "test") }
+            == ["loanOutRules startsAMonth is 0.0, not a finite number above 0"])
         #expect(problems { $0.regularStarterShare = Parameter(0, .derived, source: "test") }
             == ["loanOutRules' regular starter share is 0.0, not over 0 and at most 1"])
         #expect(problems { $0.regularStarterShare = Parameter(1.1, .derived, source: "test") }

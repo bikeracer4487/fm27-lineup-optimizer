@@ -387,7 +387,6 @@ enum Report {
         for one in report.notConsidered {
             out.append("  \(pad(one.name, 22)) \(AdvisorText.loanNotConsidered(one.reason))")
         }
-        out.append("  " + AdvisorText.loansFoot)
         return out
     }
 

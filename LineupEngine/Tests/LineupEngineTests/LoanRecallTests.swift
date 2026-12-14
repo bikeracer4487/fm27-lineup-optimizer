@@ -42,7 +42,8 @@ import Testing
 
     let support = LoanOutTests()
 
-    func behindCheck(on asOf: Day, starts: String = "3") throws -> LoanCheck {
+    /// Two starts by October, a month into his loan, are under the bar of three a month.
+    func behindCheck(on asOf: Day, starts: String = "2") throws -> LoanCheck {
         let entry = LoanOutEntry(establishedLeague: "Sky Bet League One", loanClub: "Barnet",
                                  loanSeen: day(2030, 9, 1), loanLeague: "Sky Bet League Two")
         let player = support.lad(loanedTo: "Barnet", starts: starts)

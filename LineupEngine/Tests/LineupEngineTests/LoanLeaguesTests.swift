@@ -44,7 +44,7 @@ import Testing
         let table = try LoanLeagueCatalog.bundled()
         let rules = LoanOutRules.fm27.tiers.value
         func tier(_ name: String) throws -> Int {
-            MatchPoints.tier(ofLevel: try #require(table.league(named: name)).level, rules: rules)
+            LoanTiers.tier(ofLevel: try #require(table.league(named: name)).level, rules: rules)
         }
         #expect(try tier("Sky Bet Championship") == 3)
         #expect(try tier("Sky Bet League One") == 5)
@@ -61,15 +61,15 @@ import Testing
         let table = try LoanLeagueCatalog.bundled()
         let north = try #require(table.league(named: "Enterprise North"))
         // 63 → level 6, Tier 7; Below Enterprise North/South 49 → level 4.
-        #expect(north.level == 6 && MatchPoints.tier(ofLevel: north.level, rules: LoanOutRules.fm27.tiers.value) == 7)
+        #expect(north.level == 6 && LoanTiers.tier(ofLevel: north.level, rules: LoanOutRules.fm27.tiers.value) == 7)
         #expect(table.league(named: "Below Enterprise North/South")?.level == 4)
         let rules = LoanOutRules.fm27.tiers.value
         let one = try #require(table.league(named: "William Hill League 1"))
         let two = try #require(table.league(named: "William Hill League 2"))
         // Measured at 76, Scotland's third tier is level 7, with Enterprise National in Tier 6; its fourth, 58, level 5.
-        #expect(one.nation == "Scotland" && one.level == 7 && MatchPoints.tier(ofLevel: one.level, rules: rules) == 6)
-        #expect(two.level == 5 && MatchPoints.tier(ofLevel: two.level, rules: rules) == 7)
-        #expect(MatchPoints.tier(ofLevel: 5, rules: rules) == 7)
+        #expect(one.nation == "Scotland" && one.level == 7 && LoanTiers.tier(ofLevel: one.level, rules: rules) == 6)
+        #expect(two.level == 5 && LoanTiers.tier(ofLevel: two.level, rules: rules) == 7)
+        #expect(LoanTiers.tier(ofLevel: 5, rules: rules) == 7)
     }
 
     @Test func levelIsReputationOverTenRoundedDown() throws {

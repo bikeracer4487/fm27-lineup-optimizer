@@ -1785,10 +1785,9 @@ import Testing
         relabel(&q.markedlyLowerShare, "markedlyLowerShare")
         relabel(&q.markedlyLowerShareYoungest, "markedlyLowerShareYoungest")
         var loans = q.loanOutRules.value
-        relabel(&loans.matchPoints, "loanOutRules")
-        relabel(&loans.youthFloor, "loanOutRules")
-        relabel(&loans.youthGamePoints, "loanOutRules")
-        relabel(&loans.stayingFullGames, "loanOutRules")
+        relabel(&loans.startsAMonth, "loanOutRules")
+        relabel(&loans.establishedAppearances, "loanOutRules")
+        relabel(&loans.save, "loanOutRules")
         relabel(&loans.tiers, "loanOutRules")
         relabel(&loans.regularStarterShare, "loanOutRules")
         relabel(&loans.seasonMonths, "loanOutRules")

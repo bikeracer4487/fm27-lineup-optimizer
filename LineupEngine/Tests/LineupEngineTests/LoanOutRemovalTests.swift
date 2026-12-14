@@ -97,7 +97,7 @@ import Testing
         #expect(report.loanOut.outOnLoan.map(\.player) == [away.id])
         #expect(!report.advice.contains { $0.player == away.id })
         let estimate = try Reach.estimate(for: away, parameters: parameters)
-        #expect(report.loanOut.outOnLoan.first?.judgement == .matchPoints(growth: estimate.nextSeasonGrowth))
+        #expect(report.loanOut.outOnLoan.first?.judgement == .developing(growth: estimate.nextSeasonGrowth))
     }
 
     @Test func aLoaneeWithLittleRoomIsCheckedOnPlayingTime() throws {
@@ -119,8 +119,8 @@ import Testing
             Issue.record("expected playing time, got \(String(describing: judgement(little)))"); return
         }
         #expect(abs(small - 4.6) < 1e-9)
-        guard case .matchPoints(let large)? = judgement(more) else {
-            Issue.record("expected match points, got \(String(describing: judgement(more)))"); return
+        guard case .developing(let large)? = judgement(more) else {
+            Issue.record("expected a developing player's judgement, got \(String(describing: judgement(more)))"); return
         }
         #expect(abs(large - 5.52) < 1e-9)
     }
@@ -131,7 +131,7 @@ import Testing
         let player = young("Growing", age: 19, ability: 100, potential: 170)
         let report = try report([player], entries: [player.id: LoanOutEntry(establishedLeague: "Sky Bet League One")])
         let stays = try #require(report.loanOut.betterStaying.first { $0.player == player.id })
-        guard case .matchPoints = stays.judgement else { Issue.record("judged on playing time"); return }
+        guard case .developing = stays.judgement else { Issue.record("judged on playing time"); return }
         #expect(stays.stayReason == .belowEstablished)
     }
 

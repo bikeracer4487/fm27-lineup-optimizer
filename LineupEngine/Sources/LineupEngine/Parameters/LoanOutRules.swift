@@ -1,73 +1,21 @@
 import Foundation
 
-/// The FM24 match-points code as FM-Arena decoded it (docs/Research/fm27-league-level-minutes-and-development.md, Q1):
-/// a month's points are read in bands, a match gives floor(F × r × steps), F from the CA on the pitch, the
-/// competition's level and the opponent's reputation, r the competition's level over the player's established level.
-public struct MatchPointsRules: Equatable, Sendable {
-    /// Band i starts at `bandFloors[i]`; fewer points than the first are band −1.
-    public var bandFloors: [Int]
-    /// The month's total at which growth steps up.
-    public var targetPoints: Int
-    /// The five-minute steps of a full drawn match.
-    public var stepsFullMatch: Int
-    public var abilityStep: Int
-    public var reputationStep: Int
-    public var weightDivisor: Double
-    public var weightBase: Double
-    /// F's least in a competitive match.
-    public var weightFloor: Double
-    public var ratioFloor: Double
-    public var ratioCap: Double
-    /// The new-level bonus is newLevelBonusMax − newLevelBonusSlope × appearances ÷ newLevelBonusAppearances.
-    public var newLevelBonusMax: Double
-    public var newLevelBonusSlope: Double
-    public var newLevelBonusAppearances: Int
-    /// League appearances in a season that establish a player at a level.
-    public var establishedAppearances: Int
-    /// The oldest age on the youth path, credited a floor band whether or not he plays.
-    public var youthPathToAge: Int
+/// The ages behind the sentences the owner's save gave the Loans advice (14 December 2026).
+public struct LoanSaveRules: Equatable, Sendable {
+    /// Up to this age a player in the U18 squad is better staying: he grew as fast there as on a loan with regular
+    /// starts, and faster than on one without.
+    public var stayInTheU18sToAge: Int
+    /// Up to this age a loan behind its starts is said to have grown players less than staying did.
+    public var fewStartsWorseToAge: Int
+    /// The ages at which one or two first-team starts a month at home matched a loan with regular starts.
+    public var firstTeamStartsFromAge: Int
+    public var firstTeamStartsToAge: Int
 
-    public init(bandFloors: [Int], targetPoints: Int, stepsFullMatch: Int, abilityStep: Int, reputationStep: Int,
-                weightDivisor: Double, weightBase: Double, weightFloor: Double, ratioFloor: Double, ratioCap: Double,
-                newLevelBonusMax: Double, newLevelBonusSlope: Double, newLevelBonusAppearances: Int,
-                establishedAppearances: Int, youthPathToAge: Int) {
-        self.bandFloors = bandFloors
-        self.targetPoints = targetPoints
-        self.stepsFullMatch = stepsFullMatch
-        self.abilityStep = abilityStep
-        self.reputationStep = reputationStep
-        self.weightDivisor = weightDivisor
-        self.weightBase = weightBase
-        self.weightFloor = weightFloor
-        self.ratioFloor = ratioFloor
-        self.ratioCap = ratioCap
-        self.newLevelBonusMax = newLevelBonusMax
-        self.newLevelBonusSlope = newLevelBonusSlope
-        self.newLevelBonusAppearances = newLevelBonusAppearances
-        self.establishedAppearances = establishedAppearances
-        self.youthPathToAge = youthPathToAge
-    }
-}
-
-/// The band a player on the youth path is credited each month whether or not he plays.
-public struct YouthFloorRules: Equatable, Sendable {
-    /// From this Professionalism: band 4.
-    public var highProfessionalismFrom: Int
-    /// From this Professionalism: band 3.
-    public var middleProfessionalismFrom: Int
-    /// Under both, at the youth path's age less one or younger with at least `lowBandYoungMinimumPotential`: this band.
-    public var lowBandYoung: Int
-    public var lowBandYoungMinimumPotential: Int
-    /// Otherwise this band.
-    public var lowBandOther: Int
-
-    public init(highProfessionalismFrom: Int, middleProfessionalismFrom: Int, lowBandYoung: Int,
-                lowBandYoungMinimumPotential: Int, lowBandOther: Int) {
-        self.highProfessionalismFrom = highProfessionalismFrom
-        self.middleProfessionalismFrom = middleProfessionalismFrom
-        self.lowBandYoung = lowBandYoung
-        self.lowBandYoungMinimumPotential = lowBandYoungMinimumPotential
-        self.lowBandOther = lowBandOther
+    public init(stayInTheU18sToAge: Int, fewStartsWorseToAge: Int, firstTeamStartsFromAge: Int, firstTeamStartsToAge: Int) {
+        self.stayInTheU18sToAge = stayInTheU18sToAge
+        self.fewStartsWorseToAge = fewStartsWorseToAge
+        self.firstTeamStartsFromAge = firstTeamStartsFromAge
+        self.firstTeamStartsToAge = firstTeamStartsToAge
     }
 }
 
@@ -82,25 +30,18 @@ public struct AbilityTier: Equatable, Sendable {
     }
 }
 
-/// The tiers of league for a loan: bands of level, where a player of a given ability starts, and the typical match.
+/// The tiers of league for a loan: bands of level, and where a player of a given ability starts.
 public struct LoanTierRules: Equatable, Sendable {
     /// Tier 1 to 7: the least level in each.
     public var tierMinimumLevel: [Int]
     /// Highest ability first, ending at 0.
     public var comfortableTierFromAbility: [AbilityTier]
-    /// Tier 1 to 7: the typical CA on the pitch, the middle of a starter's range.
-    public var typicalAbilityOnPitch: [Int]
-    /// Tier 1 to 7: the typical opponent's reputation.
-    public var typicalOpponentReputation: [Int]
-    /// Tier 7, where no league is placed: its level, games and months, so that it can be costed at F's floor.
+    /// Tier 7, where no league is placed: its level, games and months.
     public var belowNationalLeague: LoanLeague
 
-    public init(tierMinimumLevel: [Int], comfortableTierFromAbility: [AbilityTier], typicalAbilityOnPitch: [Int],
-                typicalOpponentReputation: [Int], belowNationalLeague: LoanLeague) {
+    public init(tierMinimumLevel: [Int], comfortableTierFromAbility: [AbilityTier], belowNationalLeague: LoanLeague) {
         self.tierMinimumLevel = tierMinimumLevel
         self.comfortableTierFromAbility = comfortableTierFromAbility
-        self.typicalAbilityOnPitch = typicalAbilityOnPitch
-        self.typicalOpponentReputation = typicalOpponentReputation
         self.belowNationalLeague = belowNationalLeague
     }
 }
@@ -221,13 +162,12 @@ public struct LoanFitRules: Equatable, Codable, Sendable {
 
 /// Every number behind the Loans advice, each with its own evidence and source.
 public struct LoanOutRules: Sendable {
-    public var matchPoints: Parameter<MatchPointsRules>
-    public var youthFloor: Parameter<YouthFloorRules>
-    /// The points of a full youth match or friendly.
-    public var youthGamePoints: Parameter<Int>
-    /// Competitive full games a season at the club for a player who is not getting his matches, when the owner has
-    /// entered none for him.
-    public var stayingFullGames: Parameter<Double>
+    /// The starts a month every loan is asked for, in every league and whatever his established level.
+    public var startsAMonth: Parameter<Double>
+    /// Appearances in a season, at home or at a loan club whose league is set, that establish a player at that level.
+    public var establishedAppearances: Parameter<Int>
+    /// The ages of the sentences the owner's save gave.
+    public var save: Parameter<LoanSaveRules>
     public var tiers: Parameter<LoanTierRules>
     /// The share of a league's matches a regular starter starts.
     public var regularStarterShare: Parameter<Double>
@@ -238,8 +178,8 @@ public struct LoanOutRules: Sendable {
     public var considerToAge: Parameter<Int>
     /// The youngest age at which a player on a youth contract can be loaned out; younger, he can be sold or released.
     public var youthContractLoanFromAge: Parameter<Int>
-    /// The growth over the next season (his reach estimate) from which a player is likely to keep developing, so a loan
-    /// is judged on match points; under it, on playing time.
+    /// The growth over the next season (his reach estimate) from which a player is likely to keep developing, so no
+    /// league below his established level is offered; under it, that level does not count.
     public var developingGrowthFrom: Parameter<Double>
     /// The Loan record's bands and groups.
     public var record: Parameter<LoanRecordRules>
@@ -248,16 +188,15 @@ public struct LoanOutRules: Sendable {
     /// How the Loan fit tab reads a loan club's squad.
     public var fit: Parameter<LoanFitRules>
 
-    public init(matchPoints: Parameter<MatchPointsRules>, youthFloor: Parameter<YouthFloorRules>,
-                youthGamePoints: Parameter<Int>, stayingFullGames: Parameter<Double>, tiers: Parameter<LoanTierRules>,
+    public init(startsAMonth: Parameter<Double>, establishedAppearances: Parameter<Int>, save: Parameter<LoanSaveRules>,
+                tiers: Parameter<LoanTierRules>,
                 regularStarterShare: Parameter<Double>, seasonMonths: Parameter<Int>, homeGrown: Parameter<HomeGrownRule>,
                 considerToAge: Parameter<Int>, youthContractLoanFromAge: Parameter<Int>,
                 developingGrowthFrom: Parameter<Double>, record: Parameter<LoanRecordRules>,
                 recall: Parameter<RecallRules>, fit: Parameter<LoanFitRules>) {
-        self.matchPoints = matchPoints
-        self.youthFloor = youthFloor
-        self.youthGamePoints = youthGamePoints
-        self.stayingFullGames = stayingFullGames
+        self.startsAMonth = startsAMonth
+        self.establishedAppearances = establishedAppearances
+        self.save = save
         self.tiers = tiers
         self.regularStarterShare = regularStarterShare
         self.seasonMonths = seasonMonths
@@ -272,10 +211,9 @@ public struct LoanOutRules: Sendable {
 
     /// Each rule's name, evidence and source, in a fixed order.
     public var all: [(name: String, evidence: Evidence, source: String)] {
-        [("matchPoints", matchPoints.evidence, matchPoints.source),
-         ("youthFloor", youthFloor.evidence, youthFloor.source),
-         ("youthGamePoints", youthGamePoints.evidence, youthGamePoints.source),
-         ("stayingFullGames", stayingFullGames.evidence, stayingFullGames.source),
+        [("startsAMonth", startsAMonth.evidence, startsAMonth.source),
+         ("establishedAppearances", establishedAppearances.evidence, establishedAppearances.source),
+         ("save", save.evidence, save.source),
          ("tiers", tiers.evidence, tiers.source),
          ("regularStarterShare", regularStarterShare.evidence, regularStarterShare.source),
          ("seasonMonths", seasonMonths.evidence, seasonMonths.source),
@@ -291,27 +229,29 @@ public struct LoanOutRules: Sendable {
     private static let research = "docs/Research/fm27-league-level-minutes-and-development.md"
     private static let design = "docs/superpowers/specs/2026-12-04-fm27-loans-tab-design.md"
 
+    private static let save = "docs/Research/fm27-development-in-the-save.md"
+
     public static let fm27 = LoanOutRules(
-        matchPoints: Parameter(
-            MatchPointsRules(bandFloors: [20, 40, 60, 80, 100, 125, 150], targetPoints: 125, stepsFullMatch: 18,
-                             abilityStep: 10, reputationStep: 500, weightDivisor: 40, weightBase: 0.5, weightFloor: 1.0,
-                             ratioFloor: 1.0, ratioCap: 2.0, newLevelBonusMax: 1.5, newLevelBonusSlope: 0.5,
-                             newLevelBonusAppearances: 60, establishedAppearances: 11, youthPathToAge: 18),
-            .carriedOverFM26,
+        startsAMonth: Parameter(
+            3, .fm27Measured,
+            source: "the owner's save, \(save) section 2: growth rose by 0.16 ability a month for each start up to about 4 "
+                + "a month (1,013 months of 101 players) and was the same at a player's established level (section 7), "
+                + "so one bar for every loan in place of the starts the FM24 match-points arithmetic asked, 3.3 to 4.8 by "
+                + "his established level (the owner's choice of 14 December 2026, "
+                + "docs/superpowers/specs/2026-12-14-fm27-loans-on-starts-design.md)"),
+        establishedAppearances: Parameter(
+            11, .carriedOverFM26,
             source: "the FM24 match-points code as FM-Arena decoded it (LightningFlik, posts of 16 and 24 to 25 November "
-                + "2026), \(research) Q1 (E2, E5): carried over from FM24, not yet measured in FM27"),
-        youthFloor: Parameter(
-            YouthFloorRules(highProfessionalismFrom: 15, middleProfessionalismFrom: 6, lowBandYoung: 3,
-                            lowBandYoungMinimumPotential: 80, lowBandOther: 2),
-            .carriedOverFM26,
-            source: "the youth credit in the FM24 code, \(research) Q1, 'The monthly cap and the youth credit' (E2, E5)"),
-        youthGamePoints: Parameter(
-            25, .carriedOverFM26,
-            source: "\(research) Q1: a U21 friendly gave 29 points and a youth match about 23 to 29 (E1, FM24)"),
-        stayingFullGames: Parameter(
-            6.3, .fm27Measured,
-            source: "the owner's save, 2029/30: the median competitive full games of eleven U21-based players aged 17 "
-                + "to 22, \(research), 'What the owner's save measured'"),
+                + "2026), \(research) Q1 (E2, E5): league appearances in a season that establish a player at a level, "
+                + "carried over from FM24; counted at a loan club too since 14 December 2026"),
+        save: Parameter(
+            LoanSaveRules(stayInTheU18sToAge: 17, fewStartsWorseToAge: 18, firstTeamStartsFromAge: 19,
+                          firstTeamStartsToAge: 23),
+            .fm27Measured,
+            source: "the owner's save, \(save) section 5: at 17 the U18s grew +2.1 ability a month (28 months of 11 "
+                + "players), a loan with 3 or more starts +1.9 and one with fewer +1.0 to +1.2; at 18 and under a loan with "
+                + "1 or 2 starts a month was 0.4 a month under the U18s; at 19 to 23 one or two first-team starts a month "
+                + "at home gave +0.8 and a loan with 3 or more starts +0.7 to +1.0"),
         tiers: Parameter(
             LoanTierRules(
                 tierMinimumLevel: [17, 15, 13, 12, 9, 7, 0],
@@ -321,16 +261,13 @@ public struct LoanOutRules: Sendable {
                                              AbilityTier(minimumAbility: 110, tier: 5),
                                              AbilityTier(minimumAbility: 90, tier: 6),
                                              AbilityTier(minimumAbility: 0, tier: 7)],
-                typicalAbilityOnPitch: [167, 145, 130, 117, 110, 95, 75],
-                typicalOpponentReputation: [7323, 6600, 5902, 5500, 5098, 3000, 3000],
                 belowNationalLeague: LoanLeague(
                     name: "below the National League", nation: "England", reputation: 60, gamesPerSeason: 46,
                     monthsPerSeason: 10, evidence: .derived,
-                    source: "the Loans design 6.3: no league is placed in Tier 7; costed at F's floor of 1.0")),
+                    source: "the Loans design 6.3: no league is placed in Tier 7")),
             .derived,
             source: "\(research) Part 2 and its CA to tier table; CA 120 to 129 at Tier 5 and 150 or more at Tier 2 are "
-                + "this project's reading of the table's split cells; typical opponents' reputation from sortitoutsi's "
-                + "FM27 averages for the English divisions, the tiers between them taken midway; Tier 4 from level 12, "
+                + "this project's reading of the table's split cells; Tier 4 from level 12, "
                 + "not 11, is the owner's choice of 9 December 2026 (option B, "
                 + "docs/superpowers/specs/2026-12-09-fm27-leagues-as-the-game-names-them-design.md): with the "
                 + "reputations measured in his save every English league keeps its tier, League One (110, level 11) "

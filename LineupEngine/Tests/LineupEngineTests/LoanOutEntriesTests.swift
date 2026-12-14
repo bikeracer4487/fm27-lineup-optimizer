@@ -67,9 +67,9 @@ import Testing
 
     @Test func anEndedLoanIsClearedAndTheRestKept() throws {
         let back = player("Back")
-        let earlier = LoanOutEntry(fullGames: 4, loanClub: "Barnet", loanSeen: Day(year: 2030, month: 8, day: 20),
-                                   loanLeague: "Sky Bet League Two")
-        #expect(try update([back.id: earlier], [back])[back.id] == LoanOutEntry(fullGames: 4))
+        let earlier = LoanOutEntry(establishedLeague: "Enterprise National", loanClub: "Barnet",
+                                   loanSeen: Day(year: 2030, month: 8, day: 20), loanLeague: "Sky Bet League Two")
+        #expect(try update([back.id: earlier], [back])[back.id] == LoanOutEntry(establishedLeague: "Enterprise National"))
     }
 
     @Test func elevenAppearancesSetTheClubsLeagueAndTenDoNot() throws {
@@ -93,14 +93,40 @@ import Testing
         #expect(try update([:], [eleven], clubLeague: "Vanarama North").isEmpty)
     }
 
-    @Test func aLoaneesAppearancesAtTheLoanClubDoNotSetTheClubsLeague() throws {
+    /// A loanee's appearances are his loan club's: they never set his own club's league, and they set his loan club's
+    /// when the owner has named it (14 December 2026).
+    @Test func aLoaneesAppearancesSetHisLoanLeagueWhenItIsNamedAndNeverTheClubs() throws {
+        let away = player("Away", loanedTo: "Barnet", appearances: "11")
+        let unnamed = [away.id: LoanOutEntry(loanClub: "Barnet")]
+        #expect(try update(unnamed, [away], previous: [away])[away.id]?.establishedLeague == nil)
+        let named = [away.id: LoanOutEntry(loanClub: "Barnet", loanLeague: "Sky Bet League Two")]
+        #expect(try update(named, [away], previous: [away])[away.id]?.establishedLeague == "Sky Bet League Two")
+        // Ten appearances do not, nor a league the table does not hold.
+        let ten = player("Away", loanedTo: "Barnet", appearances: "10")
+        #expect(try update(named, [ten], previous: [ten])[ten.id]?.establishedLeague == nil)
+        let gone = [away.id: LoanOutEntry(loanClub: "Barnet", loanLeague: "Vanarama North")]
+        #expect(try update(gone, [away], previous: [away])[away.id]?.establishedLeague == nil)
+    }
+
+    @Test func aLoanSeasonNeverLowersHisEstablishedLeague() throws {
         let away = player("Away", loanedTo: "Barnet", appearances: "30")
-        #expect(try update([:], [away])[away.id]?.establishedLeague == nil)
+        let higher = [away.id: LoanOutEntry(establishedLeague: "Sky Bet League One", loanClub: "Barnet", loanLeague: "Sky Bet League Two")]
+        #expect(try update(higher, [away], previous: [away])[away.id]?.establishedLeague == "Sky Bet League One")
+        let lower = [away.id: LoanOutEntry(establishedLeague: "Enterprise National", loanClub: "Barnet", loanLeague: "Sky Bet League Two")]
+        #expect(try update(lower, [away], previous: [away])[away.id]?.establishedLeague == "Sky Bet League Two")
+    }
+
+    /// A file saved before 14 December 2026 may hold a full-games figure, which the advice no longer reads.
+    @Test func anEntrySavedWithFullGamesIsStillRead() throws {
+        let data = Data(#"{"fullGames": 12, "establishedLeague": "Sky Bet League One"}"#.utf8)
+        let entry = try JSONDecoder().decode(LoanOutEntry.self, from: data)
+        #expect(entry == LoanOutEntry(establishedLeague: "Sky Bet League One"))
+        #expect(String(decoding: try JSONEncoder().encode(entry), as: UTF8.self).contains("fullGames") == false)
     }
 
     @Test func entriesOfPlayersGoneAreKept() throws {
         let gone = PlayerID(key: "gone")
-        let entry = LoanOutEntry(fullGames: 3)
+        let entry = LoanOutEntry(establishedLeague: "Enterprise National")
         #expect(try update([gone: entry], [])[gone] == entry)
     }
 }
