@@ -64,6 +64,8 @@ public struct RootView: View {
         navigation.trainingView = trainingStart.view
         navigation.individualHiddenListed = trainingStart.hiddenListed
         navigation.scoutingView = scoutingStart.view
+        navigation.scoutingOrder = scoutingStart.order
+        navigation.scoutingHidesOutsiders = scoutingStart.hidesOutsiders
         if scoutingStart.allOpen {
             navigation.scoutingOpen = model.allCandidateRowIDs(for: nil)
         }

@@ -44,14 +44,8 @@ struct ScoutingCandidatesTab: View {
                     } else {
                         CandidateGroups(sheet: sheet, model: model, navigation: navigation)
                     }
-                    HiddenCandidates(sheet: sheet, model: model, navigation: navigation)
-                    if !sheet.evidenceLines.isEmpty {
-                        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                            ForEach(Array(sheet.evidenceLines.enumerated()), id: \.offset) { _, line in
-                                ScoutingMutedLine(text: line, size: Theme.TypeSize.small)
-                            }
-                        }
-                    }
+                    HiddenCandidates(hidden: sheet.hidden, line: sheet.hiddenLine, model: model, navigation: navigation)
+                    EvidenceLines(lines: sheet.evidenceLines)
                 }
             }
         }
@@ -86,6 +80,113 @@ struct ScoutingCandidatesTab: View {
                     .buttonStyle(.secondary)
                     .fixedSize()
                     .disabled(!navigation.canExpandScoutingGroups(groups, on: list))
+                }
+            }
+        }
+    }
+
+    /// Why the last paste was refused, in the engine's sentence.
+    @ViewBuilder private var refusal: some View {
+        if let problem = model.scoutingPasteProblem {
+            CautionLine(problem)
+                .frame(maxWidth: Theme.Layout.readingWidth, alignment: .leading)
+        }
+    }
+}
+
+/// The All tab: "Paste players" and "Clear", then the order of the list and the switch that hides the players who
+/// would make neither eleven, what the paste read and left out, and why a paste was refused; then every pasted player
+/// in one list in the engine's order, each with the figure it is ordered by and, while closed, only his first line, or
+/// the engine's sentence when there is no row; then the players the owner has hidden and how far to trust it all. With nothing pasted, the sentence saying
+/// how to paste.
+struct ScoutingAllTab: View {
+    let model: AppModel
+    @Bindable var navigation: Navigation
+
+    var body: some View {
+        switch model.candidates(for: navigation.scoutingTacticID) {
+        case .notReady:
+            // The gate shows why while the advice is not ready.
+            EmptyView()
+        case .failed(let problems):
+            ScoutingFailed(problems: problems)
+        case .nothingPasted:
+            VStack(alignment: .leading, spacing: Theme.Spacing.l) {
+                pasteRow(ordered: false)
+                refusal
+                EmptyState(ScoutingPresentation.nothingPasted)
+            }
+        case .ready(let report):
+            if let sheet = model.allCandidatesSheet(report, order: navigation.scoutingOrder,
+                                                    hidingOutsiders: navigation.scoutingHidesOutsiders,
+                                                    for: navigation.scoutingTacticID) {
+                VStack(alignment: .leading, spacing: Theme.Scouting.partGap) {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+                        pasteRow(ordered: true)
+                        refusal
+                        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                            ScoutingMutedLine(text: sheet.readLine)
+                            if let leftOut = sheet.leftOutLine {
+                                ScoutingMutedLine(text: leftOut)
+                            }
+                            if let outsiders = sheet.outsidersLine {
+                                ScoutingMutedLine(text: outsiders)
+                            }
+                        }
+                    }
+                    if let empty = sheet.emptyLine {
+                        EmptyState(empty)
+                    } else {
+                        // A plain stack, so its length is exact: a lazy stack estimates it (see `ScrollCheck`).
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(sheet.rows) { row in
+                                FaintRule()
+                                ScoutingCandidateRowView(row: row, isBrief: sheet.isBrief,
+                                                         isOpen: navigation.scoutingOpen.contains(row.id)) {
+                                    navigation.toggleScoutingRow(row.id)
+                                } hide: {
+                                    model.hideCandidate(row.id, for: navigation.scoutingTacticID)
+                                }
+                            }
+                        }
+                    }
+                    HiddenCandidates(hidden: sheet.hidden, line: sheet.hiddenLine, model: model, navigation: navigation)
+                    EvidenceLines(lines: sheet.evidenceLines)
+                }
+            }
+        }
+    }
+
+    /// The two paste buttons, and, once there are players to order, the order and the switch.
+    private func pasteRow(ordered: Bool) -> some View {
+        WrappingRow(alignment: .center, spacing: Theme.Spacing.xl, pushesTrailing: false) {
+            HStack(alignment: .center, spacing: Theme.Spacing.m) {
+                Button(ScoutingPresentation.pasteButton) { model.pasteCandidates() }
+                    .buttonStyle(.main)
+                    .fixedSize()
+                    .disabled(model.isRefreshing)
+                Button(ScoutingPresentation.clearButton) { model.clearCandidates() }
+                    .buttonStyle(.secondary)
+                    .fixedSize()
+                    .disabled(!model.canClearCandidates)
+            }
+        } trailing: {
+            if ordered {
+                WrappingRow(alignment: .center, spacing: Theme.Spacing.xl, pushesTrailing: false) {
+                    // Labelled as the tactic menu is, so it does not read as a second row of tabs.
+                    HStack(alignment: .center, spacing: Theme.Spacing.m) {
+                        Text(ScoutingPresentation.orderLabel)
+                            .font(Theme.Typeface.text())
+                            .foregroundStyle(Theme.Colour.ink)
+                            .fixedSize()
+                        BoardTabs(choices: ScoutingPresentation.orderChoices.map { ($0.order, $0.title) },
+                                  selection: $navigation.scoutingOrder)
+                    }
+                } trailing: {
+                    Toggle(ScoutingPresentation.hideOutsidersLabel, isOn: $navigation.scoutingHidesOutsiders)
+                        .toggleStyle(.checkbox)
+                        .font(Theme.Typeface.text())
+                        .fixedSize()
                 }
             }
         }
@@ -170,12 +271,13 @@ private struct GroupHeading: View {
 /// The players the owner has hidden, under a heading of their own and closed behind a line saying how many: each by
 /// name over what the paste says of him, with "Show again". Nothing at all when nobody pasted is hidden.
 private struct HiddenCandidates: View {
-    let sheet: CandidatesSheet
+    let hidden: [ScoutingHiddenRow]
+    let line: String?
     let model: AppModel
     @Bindable var navigation: Navigation
 
     var body: some View {
-        if let line = sheet.hiddenLine {
+        if let line {
             VStack(alignment: .leading, spacing: Theme.Spacing.s) {
                 // Titled apart, so the list does not read as one more position group.
                 BoardHeading(ScoutingPresentation.hiddenHeading, size: Theme.TypeSize.boardTitle)
@@ -185,10 +287,10 @@ private struct HiddenCandidates: View {
                 }
                 if navigation.scoutingHiddenOpen {
                     VStack(alignment: .leading, spacing: 0) {
-                        ForEach(sheet.hidden) { row in
+                        ForEach(hidden) { row in
                             FaintRule()
                             HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.m) {
-                                CandidateIdentity(name: row.name, stamps: [], detailsText: row.detailsText)
+                                CandidateIdentity(name: row.name, stamps: [], figureText: nil, detailsText: row.detailsText)
                                     .accessibilityElement(children: .combine)
                                 Button(ScoutingPresentation.showAgainButton) {
                                     model.showCandidateAgain(row.id, for: navigation.scoutingTacticID)
@@ -207,10 +309,27 @@ private struct HiddenCandidates: View {
     }
 }
 
-/// A pasted player's name with any stamp, over what the paste says of him.
+/// How far to trust the tab, in the engine's lines; nothing at all for none.
+private struct EvidenceLines: View {
+    let lines: [String]
+
+    var body: some View {
+        if !lines.isEmpty {
+            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                    ScoutingMutedLine(text: line, size: Theme.TypeSize.small)
+                }
+            }
+        }
+    }
+}
+
+/// A pasted player's name with any stamp and, on the All tab, the figure its list is ordered by; under them, what
+/// the paste says of him.
 private struct CandidateIdentity: View {
     let name: String
     let stamps: [StatusStamp]
+    let figureText: String?
     let detailsText: String
 
     var body: some View {
@@ -222,6 +341,12 @@ private struct CandidateIdentity: View {
                     .lineLimit(Theme.Scouting.nameLines)
                     .fixedSize(horizontal: false, vertical: true)
                 ForEach(stamps, id: \.self) { StampView(stamp: $0).fixedSize() }
+                if let figureText {
+                    Text(figureText)
+                        .font(Theme.Typeface.text(Theme.TypeSize.body, weight: .bold))
+                        .foregroundStyle(Theme.Colour.mutedInk)
+                        .fixedSize()
+                }
             }
             Text(detailsText)
                 .font(Theme.Typeface.text(Theme.TypeSize.small))
@@ -346,7 +471,7 @@ private struct ScoutingCandidateRowView: View {
                 Disclosure(isOpen: isOpen)
                     .hidden()
             }
-            CandidateIdentity(name: row.name, stamps: row.stamps, detailsText: row.detailsText)
+            CandidateIdentity(name: row.name, stamps: row.stamps, figureText: row.figureText, detailsText: row.detailsText)
         }
         .accessibilityElement(children: .combine)
     }

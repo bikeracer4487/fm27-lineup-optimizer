@@ -479,9 +479,9 @@ import LineupEngine
     // MARK: Labels
 
     @Test func theTabsAndLabelsArePlainWords() {
-        #expect(ScoutingView.allCases == [.needs, .firstEleven, .secondEleven, .futureStarter, .others])
-        #expect(ScoutingView.allCases.map(\.title) == ["Needs", "First XI", "Second XI", "Future Starter", "Others"])
-        #expect(ScoutingView.allCases.map(\.list) == [nil, .firstEleven, .secondEleven, .futureStarter, .others])
+        #expect(ScoutingView.allCases == [.needs, .all, .firstEleven, .secondEleven, .futureStarter, .others])
+        #expect(ScoutingView.allCases.map(\.title) == ["Needs", "All", "First XI", "Second XI", "Future Starter", "Others"])
+        #expect(ScoutingView.allCases.map(\.list) == [nil, nil, .firstEleven, .secondEleven, .futureStarter, .others])
         #expect(CandidateList.allCases.map { ScoutingView($0).list } == CandidateList.allCases)
         #expect(ScoutingPresentation.collapseAllButton == "Collapse all" && ScoutingPresentation.expandAllButton == "Expand all")
         #expect(ScoutingPresentation.pasteButton == "Paste players")
@@ -512,10 +512,11 @@ import LineupEngine
     @Test func aTabCarriesItsCountWhilePlayersAreHeld() throws {
         let t = try ScoutingSetup.ready()
         #expect(ScoutingView.allCases.map { t.model.scoutingTabTitle($0, for: nil) }
-                == ["Needs", "First XI", "Second XI", "Future Starter", "Others"], "nothing pasted")
+                == ["Needs", "All", "First XI", "Second XI", "Future Starter", "Others"], "nothing pasted")
         try ScoutingSetup.paste(t)
         let report = try ScoutingSetup.report(t.model)
         #expect(t.model.scoutingTabTitle(.needs, for: nil) == "Needs")
+        #expect(t.model.scoutingTabTitle(.all, for: nil) == "All \(report.candidates.count)" && report.candidates.count == 6)
         for list in CandidateList.allCases {
             #expect(t.model.scoutingTabTitle(ScoutingView(list), for: nil)
                     == "\(AdvisorText.name(list)) \(report.count(on: list))")

@@ -176,7 +176,11 @@
 //                                              ("scouting-needs-going-…"), and with no squad
 //                                              ("scouting-notready-…"); its First XI tab with nothing pasted
 //                                              ("scouting-empty-…"); holding the owner's captured search of 109
-//                                              players, First XI, Second XI and Future Starter
+//                                              players, the All tab by league points ("scouting-all-…"), by
+//                                              reach ("scouting-all-reach-…"), in the smallest window
+//                                              ("scouting-all-small-…") and, holding the sample candidates, with
+//                                              its switch hiding those who would make neither eleven
+//                                              ("scouting-all-hiding-…"); First XI, Second XI and Future Starter
 //                                              ("scouting-first-…", "scouting-second-…", "scouting-future-…"),
 //                                              First XI with every position group closed
 //                                              ("scouting-first-closed-…") and in the smallest window
@@ -768,7 +772,7 @@ let narrowWindow = CGSize(width: 800, height: 700)
                              variant: "young-narrow", screens: [.removal])
 }
 
-/// The Scouting screen's five tabs: see the usage at the top.
+/// The Scouting screen's six tabs: see the usage at the top.
 @MainActor func drawScouting(_ root: String, to directory: URL, size: CGSize) throws {
     let small = Theme.Layout.minimumWindow
     let tall = CGSize(width: size.width, height: size.height * 2)
@@ -798,6 +802,12 @@ let narrowWindow = CGSize(width: 800, height: 700)
         try ScreenPictures.write(model: searched, to: directory, size: tall, variant: variant, screens: [.scouting],
                                  scoutingStart: ScoutingStart(view: view))
     }
+    try ScreenPictures.write(model: searched, to: directory, size: tall, variant: "all", screens: [.scouting],
+                             scoutingStart: ScoutingStart(view: .all))
+    try ScreenPictures.write(model: searched, to: directory, size: tall, variant: "all-reach", screens: [.scouting],
+                             scoutingStart: ScoutingStart(view: .all, order: .reach))
+    try ScreenPictures.write(model: searched, to: directory, size: small, variant: "all-small", screens: [.scouting],
+                             scoutingStart: ScoutingStart(view: .all))
     try ScreenPictures.write(model: searched, to: directory, size: size, variant: "first-closed", screens: [.scouting],
                              scoutingStart: ScoutingStart(view: .firstEleven, groupsClosed: true))
     try ScreenPictures.write(model: searched, to: directory, size: small, variant: "first-small", screens: [.scouting],
@@ -810,6 +820,9 @@ let narrowWindow = CGSize(width: 800, height: 700)
     try ScreenPictures.write(model: held, to: directory, size: CGSize(width: size.width, height: size.height * 2.5),
                              variant: "first-open", screens: [.scouting],
                              scoutingStart: ScoutingStart(view: .firstEleven, allOpen: true))
+    // The sample candidates on the All tab with its switch on: two of the six make neither eleven.
+    try ScreenPictures.write(model: held, to: directory, size: tall, variant: "all-hiding", screens: [.scouting],
+                             scoutingStart: ScoutingStart(view: .all, hidesOutsiders: true))
     // A tab nobody of the sample candidates is on, while the other tabs have players.
     guard case .ready(let judged) = held.candidates(for: nil),
           let nobodyOn = CandidateList.allCases.first(where: { judged.count(on: $0) == 0 }) else {
@@ -1128,6 +1141,8 @@ let narrowWindow = CGSize(width: 800, height: 700)
         ("squad-panel", { RootView(model: young, showing: .squad, squadSelection: samplePlayer("Brayden Daniel", in: young)) }),
         ("scouting-first-open", { RootView(model: candidates, showing: .scouting,
                                            scoutingStart: ScoutingStart(view: .firstEleven, allOpen: true)) }),
+        ("scouting-searched-all", { RootView(model: searched, showing: .scouting,
+                                             scoutingStart: ScoutingStart(view: .all, allOpen: true)) }),
         ("scouting-searched-first", { RootView(model: searched, showing: .scouting,
                                                scoutingStart: ScoutingStart(view: .firstEleven, allOpen: true)) }),
         ("scouting-searched-second", { RootView(model: searched, showing: .scouting,

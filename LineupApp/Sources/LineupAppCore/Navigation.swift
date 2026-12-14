@@ -58,6 +58,10 @@ public struct FixtureEditing: Identifiable, Equatable, Sendable {
     public var scoutingTacticID: UUID?
     public var scoutingOpen: Set<PlayerID> = []
     public var scoutingClosed: [CandidateList: Set<String>] = [:]
+    /// The order of the All tab's one list, and whether it hides the players who would make neither eleven. League
+    /// points and everyone shown at every launch.
+    public var scoutingOrder: CandidateOrder = .leaguePoints
+    public var scoutingHidesOutsiders = false
     public var scoutingHiddenOpen = false
     /// The Loan record's measure (ability, or the sum of the attributes), the players whose months are open, and the
     /// player it scrolls to when next shown (the panel's link sets him). In memory only: closed at every launch.

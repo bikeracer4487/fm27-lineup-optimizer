@@ -81,14 +81,19 @@ public struct ScoutingCandidateRow: Identifiable, Equatable, Sendable {
     /// another currency than the squads', or when he is paid nothing.
     public let wageCaution: String?
 
+    /// The figure the All tab's list is ordered by, beside his name, in the engine's words: "+8.1 league points a
+    /// season", "could reach about 93". nil on the four list tabs.
+    public let figureText: String?
+
     init(id: PlayerID, name: String, age: Int, positions: String, club: String?, onLoan: String?, askingPrice: String?,
          wage: String, detailsText: String, isInjured: Bool, todayLines: [String], laterLines: [String],
-         cautions: [String], otherSlots: [ScoutingOtherSlot], wageLines: [String] = [], wageCaution: String? = nil) {
+         cautions: [String], otherSlots: [ScoutingOtherSlot], wageLines: [String] = [], wageCaution: String? = nil,
+         figureText: String? = nil) {
         self.id = id; self.name = name; self.age = age; self.positions = positions; self.club = club
         self.onLoan = onLoan; self.askingPrice = askingPrice; self.wage = wage; self.detailsText = detailsText
         self.isInjured = isInjured; self.todayLines = todayLines; self.laterLines = laterLines
         self.cautions = cautions; self.otherSlots = otherSlots; self.wageLines = wageLines
-        self.wageCaution = wageCaution
+        self.wageCaution = wageCaution; self.figureText = figureText
     }
 
     /// Stamped beside his name: injured, which changes nothing else.
@@ -189,6 +194,36 @@ public struct CandidatesSheet: Equatable, Sendable {
     public var groupIDs: [String] { groups.map(\.id) }
 }
 
+/// Everything the All tab shows for the held players: every candidate in one list, in the order chosen.
+public struct AllCandidatesSheet: Equatable, Sendable {
+    /// "6 players read."
+    public let readLine: String
+    /// The players left out as already the owner's; nil for none.
+    public let leftOutLine: String?
+    /// Every row in the engine's order, each with the figure it is ordered by; without the players the switch hides.
+    public let rows: [ScoutingCandidateRow]
+    /// The engine's sentence saying how many players the switch hides, while it hides some and rows are left.
+    public let outsidersLine: String?
+    /// The engine's sentence when there is no row: nobody is left to judge, or the switch hides everyone.
+    public let emptyLine: String?
+    /// The pasted players the owner has hidden, in paste order.
+    public let hidden: [ScoutingHiddenRow]
+    /// How well backed the candidates shown are; nil for FM27 evidence or none shown.
+    public let evidenceNote: String?
+    /// The engine's sentence on what a wage range is, while any row has wage lines; nil otherwise.
+    public let wageEvidenceNote: String?
+
+    /// The evidence note's lines, the wage sentence last.
+    public var evidenceLines: [String] { [evidenceNote, wageEvidenceNote].compactMap { $0 } }
+
+    /// The line the hidden players are closed behind, "3 hidden players"; nil when none is hidden.
+    public var hiddenLine: String? { hidden.isEmpty ? nil : ScoutingPresentation.hiddenLine(hidden.count) }
+
+    /// A closed row shows only his first line today and his cautions, under his name and the figure the list is
+    /// ordered by: the list is of everyone pasted, to be read down, and a row opens to the rest.
+    public var isBrief: Bool { true }
+}
+
 /// One hidden player, as the hidden list shows him: his name and what the paste says of him. Nothing of his judgement,
 /// since a hidden player is not judged.
 public struct ScoutingHiddenRow: Identifiable, Equatable, Sendable {
@@ -217,6 +252,16 @@ public enum ScoutingPresentation {
     public static let showAgainButton = "Show again"
     /// Over the line the hidden players are closed behind, so they do not read as part of the rest above them.
     public static let hiddenHeading = "Hidden"
+    /// Before the All tab's two orders, whose names are the engine's.
+    public static let orderLabel = "Order by"
+    /// The All tab's switch.
+    public static let hideOutsidersLabel = "Hide players who would make neither eleven"
+
+    /// The All tab's two orders, in the engine's words.
+    public static var orderChoices: [(order: CandidateOrder, title: String)] {
+        CandidateOrder.allCases.map { ($0, AdvisorText.name($0)) }
+    }
+
     /// The two buttons that close and open every position group of the tab shown.
     public static let collapseAllButton = "Collapse all"
     public static let expandAllButton = "Expand all"
@@ -243,8 +288,13 @@ public enum ScoutingPresentation {
     /// A tab's title: "First XI 3" for a list while players are held and judged; the plain title otherwise, and for
     /// the needs.
     public static func tabTitle(_ view: ScoutingView, report: CandidatesReport?) -> String {
-        guard let list = view.list, let report else { return view.title }
-        return "\(view.title) \(report.count(on: list))"
+        guard let report else { return view.title }
+        switch view {
+        case .needs: return view.title
+        case .all: return "\(view.title) \(report.candidates.count)"
+        case .firstEleven, .secondEleven, .futureStarter, .others:
+            return view.list.map { "\(view.title) \(report.count(on: $0))" } ?? view.title
+        }
     }
 
     /// What VoiceOver says for a row's "Hide", so the button names the player it acts on: "Hide Brad Walker".
@@ -317,6 +367,36 @@ public enum ScoutingPresentation {
                                wageEvidenceNote: anyWage ? AdvisorText.wageEvidenceSentence : nil)
     }
 
+    /// The All tab's sheet for the held players: every candidate in the engine's `order`, each row with the figure it
+    /// is ordered by and his lines at the slot the engine shows him at; without those who would make neither eleven
+    /// when `hidingOutsiders`.
+    public static func allSheet(_ report: CandidatesReport, order: CandidateOrder, hidingOutsiders: Bool, pasted: Int,
+                                money: MoneyStyle, wages: CandidateWageBasis? = nil) -> AllCandidatesSheet {
+        let rows = report.everyone(orderedBy: order, hidingOutsiders: hidingOutsiders).map { listed -> ScoutingCandidateRow in
+            let figure: String
+            switch order {
+            case .leaguePoints: figure = AdvisorText.leaguePointsFigure(listed.candidate.bestLeaguePoints?.points)
+            case .reach: figure = AdvisorText.reachFigure(listed.candidate)
+            }
+            return row(listed, todayLines: listed.slot.map { AdvisorText.todayLines($0) }, figure: figure, money: money,
+                       wages: wages)
+        }
+        let hidden = report.hidden.map {
+            ScoutingHiddenRow(id: $0.id, name: $0.name, detailsText: details(of: $0, money: money))
+        }
+        let outsiders = report.outsiderCount
+        let emptyLine = report.candidates.isEmpty ? AdvisorText.nobodyToJudge
+            : rows.isEmpty ? AdvisorText.nobodyMakesAnEleven : nil
+        let anyWage = rows.contains { !$0.wageLines.isEmpty }
+        return AllCandidatesSheet(
+            readLine: AdvisorText.playersRead(pasted), leftOutLine: AdvisorText.leftOutAlreadyYours(report.leftOut),
+            rows: rows,
+            outsidersLine: hidingOutsiders && outsiders > 0 && !rows.isEmpty ? AdvisorText.outsidersHidden(outsiders) : nil,
+            emptyLine: emptyLine, hidden: hidden,
+            evidenceNote: rows.isEmpty ? nil : report.basis.flatMap(AdvisorText.note(for:)),
+            wageEvidenceNote: anyWage ? AdvisorText.wageEvidenceSentence : nil)
+    }
+
     /// His wage lines and the closed row's caution (`ScoutingCandidateRow.wageLines` and `wageCaution`): his best
     /// level's tier at its slot, with the range in the squads' money style; his wage now set beside it only when the
     /// paste's currency is the squads'. Nothing without `basis`, for a player who can play no slot, or while the
@@ -353,6 +433,14 @@ public enum ScoutingPresentation {
     /// slot he can play behind the opened row.
     static func row(_ listed: ListedCandidate, on list: CandidateList, money: MoneyStyle,
                     wages: CandidateWageBasis? = nil) -> ScoutingCandidateRow {
+        row(listed, todayLines: listed.slot.map { AdvisorText.todayLines($0, on: list) }, figure: nil, money: money,
+            wages: wages)
+    }
+
+    /// His row with the lines given for today (nil: he can play no slot, and the engine's sentence says so), his
+    /// lines for later at the slot he is shown at, every other slot behind the opened row, and `figure` beside his name.
+    static func row(_ listed: ListedCandidate, todayLines: [String]?, figure: String?, money: MoneyStyle,
+                    wages: CandidateWageBasis?) -> ScoutingCandidateRow {
         let candidate = listed.candidate, player = candidate.player
         let wage = wageLines(candidate, pasteMoney: money, basis: wages)
         return ScoutingCandidateRow(
@@ -361,12 +449,12 @@ public enum ScoutingPresentation {
             askingPrice: player.askingPrice.map { AdvisorText.askingPrice($0, money) },
             wage: Display.wage(perWeek: player.wagePerWeek, money), detailsText: details(of: player, money: money),
             isInjured: player.isInjured,
-            todayLines: listed.slot.map { AdvisorText.todayLines($0, on: list) } ?? [AdvisorText.playsNoSlot],
+            todayLines: todayLines ?? [AdvisorText.playsNoSlot],
             laterLines: AdvisorText.laterLines(candidate, at: listed.slot),
             cautions: candidate.cautions.map(AdvisorText.caution),
             otherSlots: candidate.slots.filter { $0.slot != listed.slot?.slot }.map {
                 ScoutingOtherSlot(slot: $0.slot, lines: AdvisorText.otherSlotLines($0))
             },
-            wageLines: wage.lines, wageCaution: wage.caution)
+            wageLines: wage.lines, wageCaution: wage.caution, figureText: figure)
     }
 }

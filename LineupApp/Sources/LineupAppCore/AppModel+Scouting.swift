@@ -159,15 +159,29 @@ extension AppModel {
                                                     wages: candidateWageBasis(for: chosen))
     }
 
+    /// What the All tab shows for `report`, in `order`, without the players who would make neither eleven when
+    /// `hidingOutsiders`; nil while no players are held. Wages as `candidatesSheet(_:list:for:)` sets them.
+    public func allCandidatesSheet(_ report: CandidatesReport, order: CandidateOrder, hidingOutsiders: Bool,
+                                   for chosen: UUID? = nil) -> AllCandidatesSheet? {
+        guard let paste = scoutingPaste else { return nil }
+        return ScoutingPresentation.allSheet(report, order: order, hidingOutsiders: hidingOutsiders,
+                                             pasted: paste.players.count, money: paste.money.byYear,
+                                             wages: candidateWageBasis(for: chosen))
+    }
+
     /// The judged candidates for the tactic shown, while there are any: what the tabs' counts are read from.
     private func judgedCandidates(for chosen: UUID?) -> CandidatesReport? {
         if case .ready(let report) = candidates(for: chosen) { return report }
         return nil
     }
 
-    /// A tab's title on the Scouting screen: a list carries how many pasted players are on it ("First XI 3").
+    /// A tab's title on the Scouting screen: a list carries how many pasted players are on it ("First XI 3", "All 7").
     public func scoutingTabTitle(_ view: ScoutingView, for chosen: UUID?) -> String {
-        ScoutingPresentation.tabTitle(view, report: view.list == nil ? nil : judgedCandidates(for: chosen))
+        switch view {
+        case .needs: ScoutingPresentation.tabTitle(view, report: nil)
+        case .all, .firstEleven, .secondEleven, .futureStarter, .others:
+            ScoutingPresentation.tabTitle(view, report: judgedCandidates(for: chosen))
+        }
     }
 
     /// What a pasted player's wage is set beside for the tactic the Scouting screen shows; nil while its elevens are not

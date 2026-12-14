@@ -3,8 +3,8 @@ import LineupEngine
 import SwiftUI
 
 /// Where the Scouting screen starts: which tab, whether every candidate's row is open (`allOpen`), whether every
-/// position group of the tab shown is closed, and whether the hidden players' list is open. The app starts with the
-/// defaults; the pictures choose.
+/// position group of the tab shown is closed, whether the hidden players' list is open, and the All tab's order and
+/// switch. The app starts with the defaults; the pictures choose.
 public struct ScoutingStart: Sendable {
     public var view: ScoutingView
     public var allOpen: Bool
@@ -12,17 +12,22 @@ public struct ScoutingStart: Sendable {
     public var groupsClosed: Bool
     /// The hidden players' list open.
     public var hiddenOpen: Bool
+    /// The All tab's order.
+    public var order: CandidateOrder
+    /// The All tab hiding the players who would make neither eleven.
+    public var hidesOutsiders: Bool
 
     public init(view: ScoutingView = .needs, allOpen: Bool = false, groupsClosed: Bool = false,
-                hiddenOpen: Bool = false) {
+                hiddenOpen: Bool = false, order: CandidateOrder = .leaguePoints, hidesOutsiders: Bool = false) {
         self.view = view; self.allOpen = allOpen
         self.groupsClosed = groupsClosed; self.hiddenOpen = hiddenOpen
+        self.order = order; self.hidesOutsiders = hidesOutsiders
     }
 }
 
-/// What to look for in the market, and how pasted players would answer it: the tactic menu and the five tabs (the
-/// needs, then a list for each thing shopped for, each with its count while players are held), the import line under
-/// them, then the chosen tab, scrolling down. All of it stands behind the advisor
+/// What to look for in the market, and how pasted players would answer it: the tactic menu and the six tabs (the
+/// needs, every pasted player in one list, then a list for each thing shopped for, each with its count while players
+/// are held), the import line under them, then the chosen tab, scrolling down. All of it stands behind the advisor
 /// screens' gate.
 public struct ScoutingScreen: View {
     let model: AppModel
@@ -39,10 +44,13 @@ public struct ScoutingScreen: View {
                 controls
             } content: { _ in
                 Group {
-                    if let list = navigation.scoutingView.list {
-                        ScoutingCandidatesTab(list: list, model: model, navigation: navigation)
-                    } else {
-                        ScoutingNeedsTab(model: model, navigation: navigation)
+                    switch navigation.scoutingView {
+                    case .needs: ScoutingNeedsTab(model: model, navigation: navigation)
+                    case .all: ScoutingAllTab(model: model, navigation: navigation)
+                    case .firstEleven: ScoutingCandidatesTab(list: .firstEleven, model: model, navigation: navigation)
+                    case .secondEleven: ScoutingCandidatesTab(list: .secondEleven, model: model, navigation: navigation)
+                    case .futureStarter: ScoutingCandidatesTab(list: .futureStarter, model: model, navigation: navigation)
+                    case .others: ScoutingCandidatesTab(list: .others, model: model, navigation: navigation)
                     }
                 }
                 .frame(maxWidth: Theme.Scouting.columnMaximumWidth, alignment: .leading)
@@ -51,7 +59,7 @@ public struct ScoutingScreen: View {
         }
     }
 
-    /// The tactic menu, as the Elevens screen's, and the five tabs, which go under it where the window is narrow.
+    /// The tactic menu, as the Elevens screen's, and the six tabs, which go under it where the window is narrow.
     private var controls: some View {
         WrappingRow(alignment: .center, spacing: Theme.Spacing.l, pushesTrailing: false) {
             Picker(ElevensPresentation.tacticMenuLabel, selection: Binding(
