@@ -21,6 +21,30 @@ public enum PositionText {
         }
     }
 
+    /// A position's short name, as a token writes it: "D C", "AM L", "GK", and "ST" for the striker. No parentheses, so
+    /// it can sit inside them ("(D C) Centre-Back").
+    public static func short(_ position: Position) -> String {
+        switch position {
+        case .striker: "ST"
+        default: position.rawValue.replacingOccurrences(of: "(", with: "").replacingOccurrences(of: ")", with: "")
+        }
+    }
+
+    /// The group the game's individual training screen lists a position's Out of Possession roles in: its 36 outfield
+    /// roles are grouped as Defenders (12), Midfielders (9) and Attackers (15), the wide midfielders' among the
+    /// Attackers and the wing-backs' among the Defenders (the owner's screenshots,
+    /// docs/Research/fm27-individual-training-focuses-and-roles.md). A goalkeeper is offered his three with no group
+    /// named; "Goalkeepers" is this app's word for them.
+    public static func trainingGroup(_ position: Position) -> String {
+        switch position {
+        case .goalkeeper: "Goalkeepers"
+        case .defenderLeft, .defenderCentral, .defenderRight, .wingBackLeft, .wingBackRight: "Defenders"
+        case .defensiveMidfielder, .midfielderCentral: "Midfielders"
+        case .midfielderLeft, .midfielderRight, .attackingMidLeft, .attackingMidCentral, .attackingMidRight, .striker:
+            "Attackers"
+        }
+    }
+
     /// A slot of the pitch, each row named left to right: "left centre-back" for D_CL.
     public static func plain(_ slot: SlotID) -> String {
         switch slot {

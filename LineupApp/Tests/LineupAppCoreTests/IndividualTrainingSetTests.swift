@@ -241,6 +241,28 @@ import LineupEngine
         #expect(shown.hiddenCount == 1)
     }
 
+    /// Until 14 December 2026 a goalkeeper was set to the game's "Playing position" and kept with no role. His role is
+    /// named now, so he is listed again to be set to it, and the row says what he was set to.
+    @Test func aGoalkeeperSetToPlayingPositionIsListedAgainWithHisRoleNamed() throws {
+        let t = try TestModel()
+        let model = try squad(t)
+        let advice = try report(model)
+        let keeper = try #require(advice.advice.first { $0.slot == .GK })
+        var was = keeper.setting
+        #expect(was.ipRole == keeper.ipRole.name)
+        was.ipRole = nil
+        let shown = IndividualTrainingPresentation.list(
+            advice, set: [keeper.player: IndividualTrainingMark(setting: was, squad: keeper.squad)])
+        #expect(shown.hiddenCount == 0)
+        let row = try #require(shown.groups.flatMap(\.rows).first { $0.id == keeper.player })
+        #expect(row.ipRole == "(GK) \(keeper.ipRole.name)")
+        #expect(row.changed == "Changed since you set him: In Possession role (was Playing position).")
+        // Set as it is now, he is hidden.
+        let set = IndividualTrainingPresentation.list(
+            advice, set: [keeper.player: IndividualTrainingMark(setting: keeper.setting, squad: keeper.squad)])
+        #expect(set.hiddenCount == 1)
+    }
+
     // MARK: The hidden players, and moving on from a focus
 
     @Test func theHiddenPlayersCanBeListedWithWhatWasSetAndWhen() throws {
@@ -252,7 +274,7 @@ import LineupEngine
         #expect(hidden.count == 1)
         let row = try #require(hidden.first)
         #expect(row.id == winger.player && row.name == winger.name && row.positionText == "AM L")
-        #expect(row.settingsText == "\(winger.focus.name) · \(AdvisorText.ipRole(winger)) · \(winger.oopRole.name)")
+        #expect(row.settingsText == "\(winger.focus.name) · \(AdvisorText.ipRole(winger)) · \(AdvisorText.oopRole(winger))")
         #expect(row.setOnText == "Set \(DayText.short(model.settings.currentDate))")
         #expect(row.canChangeFocus)
         #expect(row.spokenText == "\(winger.name), AM L, \(row.settingsText), \(try #require(row.setOnText))")

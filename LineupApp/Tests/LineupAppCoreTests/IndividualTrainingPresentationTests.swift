@@ -75,8 +75,9 @@ import LineupEngine
         #expect(row.positionText == "GK")
         #expect(row.focus == "GK Shot Stopping")
         #expect(row.ipRole == AdvisorText.ipRole(first))
-        #expect(row.ipRole.hasPrefix("Playing position ("))
-        #expect(row.oopRole == first.oopRole.name)
+        #expect(row.ipRole == "(GK) \(first.ipRole.name)")
+        #expect(row.oopRole == AdvisorText.oopRole(first))
+        #expect(row.oopRole == "(Goalkeepers) \(first.oopRole.name)")
         #expect(row.worthMost == AdvisorText.worthMost(first))
         #expect(row.judgedAt == nil)
         #expect(row.spokenText == "\(first.name), Age \(first.age), GK, Focus \(row.focus), In Possession role \(row.ipRole), "

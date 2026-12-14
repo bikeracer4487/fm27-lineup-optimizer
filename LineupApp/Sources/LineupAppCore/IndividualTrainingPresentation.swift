@@ -14,8 +14,9 @@ public struct IndividualTrainingRow: Identifiable, Equatable, Sendable {
     public let positionText: String
     public var line: PitchLine { PitchLine(position) }
     public let focus: String
-    /// The engine's words: the role's name, or "Playing position (Wing-Back)".
+    /// The engine's words: the role with the position the game lists it under, "(D R) Wing-Back".
     public let ipRole: String
+    /// The engine's words: the role with its group in the game's menu, "(Defenders) Pressing Full-Back".
     public let oopRole: String
     /// The engine's sentence naming the attributes worth most to him; nil with none.
     public let worthMost: String?

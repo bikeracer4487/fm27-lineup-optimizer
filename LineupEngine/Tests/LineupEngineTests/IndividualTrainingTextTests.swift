@@ -4,28 +4,74 @@ import Testing
 
 @Suite struct IndividualTrainingTextTests {
     func advice(slot: SlotID = .D_CL, basis: TrainingSlotBasis = .firstEleven, ipRole: String = "Wide Centre-Back",
-                ipIsTheTactics: Bool = false, oopRole: String = "Covering Centre-Back",
+                oopRole: String = "Covering Centre-Back",
                 worthMost: [Attribute] = [.jumpingReach, .anticipation, .acceleration, .pace],
-                ipPosition: Position? = nil, ipRolePosition: Position? = nil) -> IndividualTrainingAdvice {
+                ipPosition: Position? = nil, ipRolePosition: Position? = nil, oopPosition: Position? = nil) -> IndividualTrainingAdvice {
         let ipPosition = ipPosition ?? slot.position
         return IndividualTrainingAdvice(
             player: PlayerID(key: "a"), name: "A Player", age: 22, squad: .firstTeam, slot: slot, basis: basis,
-            ipPosition: ipPosition, ipRolePosition: ipRolePosition ?? ipPosition,
+            ipPosition: ipPosition, ipRolePosition: ipRolePosition ?? ipPosition, oopPosition: oopPosition ?? ipPosition,
             focus: TrainingOption(name: "Quickness", attributes: [.acceleration, .pace], worth: 1.5),
-            ipRole: TrainingOption(name: ipRole, attributes: [.heading], worth: 2), ipRoleIsTheTactics: ipIsTheTactics,
+            ipRole: TrainingOption(name: ipRole, attributes: [.heading], worth: 2),
             oopRole: TrainingOption(name: oopRole, attributes: [.marking], worth: 1), oopRoleIsTheTactics: false,
             worthMost: worthMost)
     }
 
-    @Test func theInPossessionRoleIsNamedOrIsThePlayingPosition() {
-        #expect(AdvisorText.ipRole(advice()) == "Wide Centre-Back")
-        #expect(AdvisorText.ipRole(advice(ipRole: "Ball-Playing Centre-Back", ipIsTheTactics: true))
-            == "Playing position (Ball-Playing Centre-Back)")
+    /// The In Possession role is written with the position the game's menu lists it under (the owner's request of 14
+    /// December 2026: "(ST) Centre Forward"), every player's named, a goalkeeper's too.
+    @Test func theInPossessionRoleIsNamedWithItsPosition() {
+        #expect(AdvisorText.ipRole(advice()) == "(D C) Wide Centre-Back")
+        #expect(AdvisorText.ipRole(advice(slot: .ST_C, ipRole: "Centre Forward")) == "(ST) Centre Forward")
+        #expect(AdvisorText.ipRole(advice(slot: .GK, ipRole: "Goalkeeper")) == "(GK) Goalkeeper")
+        #expect(AdvisorText.ipRole(advice(slot: .AM_L, ipRole: "Inside Forward")) == "(AM L) Inside Forward")
+        // The position is the one the role is chosen under, which a retraining can set apart from the slot's own.
+        #expect(AdvisorText.ipRole(advice(slot: .AM_L, ipRole: "Wide Midfielder", ipRolePosition: .midfielderLeft))
+            == "(M L) Wide Midfielder")
+        // The game's name for following the tactic is kept only to say what an earlier setting was.
         #expect(AdvisorText.playingPosition == "Playing position")
     }
 
-    @Test func theOutOfPossessionRoleIsNamed() {
-        #expect(AdvisorText.oopRole(advice()) == "Covering Centre-Back")
+    /// The Out of Possession role is written with the group the game's menu lists it in: "(Attackers) Wide Outlet Winger".
+    @Test func theOutOfPossessionRoleIsNamedWithItsGroup() {
+        #expect(AdvisorText.oopRole(advice()) == "(Defenders) Covering Centre-Back")
+        #expect(AdvisorText.oopRole(advice(slot: .AM_L, oopRole: "Wide Outlet Winger")) == "(Attackers) Wide Outlet Winger")
+        // The group is the Out of Possession position's: a left winger who defends at left midfield.
+        #expect(AdvisorText.oopRole(advice(slot: .AM_L, oopRole: "Tracking Wide Midfielder", oopPosition: .midfielderLeft))
+            == "(Attackers) Tracking Wide Midfielder")
+        #expect(AdvisorText.oopRole(advice(slot: .DM_L, oopRole: "Screening Defensive Midfielder", ipPosition: .defensiveMidfielder))
+            == "(Midfielders) Screening Defensive Midfielder")
+        #expect(AdvisorText.oopRole(advice(slot: .GK, oopRole: "Sweeper Keeper")) == "(Goalkeepers) Sweeper Keeper")
+    }
+
+    /// The game's training screen groups the 36 outfield Out of Possession roles as Defenders (12), Midfielders (9) and
+    /// Attackers (15) (docs/Research/fm27-individual-training-focuses-and-roles.md): the wide midfielders' roles are
+    /// among the Attackers, the wing-backs' among the Defenders.
+    @Test func everyPositionHasAShortNameAndATrainingGroup() throws {
+        let short: [Position: String] = [
+            .goalkeeper: "GK", .defenderLeft: "D L", .defenderCentral: "D C", .defenderRight: "D R", .wingBackLeft: "WB L",
+            .wingBackRight: "WB R", .defensiveMidfielder: "DM", .midfielderLeft: "M L", .midfielderCentral: "M C",
+            .midfielderRight: "M R", .attackingMidLeft: "AM L", .attackingMidCentral: "AM C", .attackingMidRight: "AM R",
+            .striker: "ST"]
+        let group: [Position: String] = [
+            .goalkeeper: "Goalkeepers", .defenderLeft: "Defenders", .defenderCentral: "Defenders", .defenderRight: "Defenders",
+            .wingBackLeft: "Defenders", .wingBackRight: "Defenders", .defensiveMidfielder: "Midfielders",
+            .midfielderCentral: "Midfielders", .midfielderLeft: "Attackers", .midfielderRight: "Attackers",
+            .attackingMidLeft: "Attackers", .attackingMidCentral: "Attackers", .attackingMidRight: "Attackers",
+            .striker: "Attackers"]
+        for position in Position.allCases {
+            #expect(PositionText.short(position) == short[position], "\(position)")
+            #expect(PositionText.trainingGroup(position) == group[position], "\(position)")
+        }
+        // The catalogue's roles fall in the groups in the game's numbers.
+        let catalog = try RoleCatalog.fm27()
+        var names: [String: Set<String>] = [:]
+        for position in Position.allCases {
+            for role in catalog.roles(phase: .outOfPossession, at: position) {
+                names[PositionText.trainingGroup(position), default: []].insert(role.name)
+            }
+        }
+        #expect(names["Defenders"]?.count == 12 && names["Midfielders"]?.count == 9 && names["Attackers"]?.count == 15)
+        #expect(names["Goalkeepers"]?.count == 3)
     }
 
     @Test func worthMostListsTheAttributesInOrder() {
@@ -68,8 +114,10 @@ import Testing
         #expect(lines[0].contains("worth most to his rating"))
         #expect(lines.contains { $0.contains("not measured") })
         #expect(lines.contains { $0.contains("Out of Possession") && $0.contains("FM26") })
-        #expect(lines[2] == "An outfield player is always given a named role: the game may not count him at the position "
-            + "you mean, so \"Playing position\" could train another role. A goalkeeper plays one position, and is set to it.")
+        #expect(lines[2] == "Every player is given a named role, never \"Playing position\": the game may not count him at the "
+            + "position you mean, and would then train another role. The In Possession role is written with the position "
+            + "the game lists it under, and the Out of Possession role with its group (Goalkeepers, Defenders, Midfielders "
+            + "or Attackers).")
         #expect(lines[4] == "This app cannot read what is set in the game. Press Set when a player's training is as "
             + "advised: he is then hidden until the advice for him changes, an import finds him out on loan, or he joins or "
             + "leaves the club's own players by a loan (the game clears his training then). A move between your squads "

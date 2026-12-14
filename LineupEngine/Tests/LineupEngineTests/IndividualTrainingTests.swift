@@ -131,7 +131,6 @@ import Testing
         // The game sets the trained position through the In Possession role menu, so the role is one of left midfield's.
         #expect(his.ipRolePosition == .midfielderLeft)
         #expect(catalog.roles(phase: .inPossession, at: .midfielderLeft).contains { $0.name == his.ipRole.name })
-        #expect(!his.ipRoleIsTheTactics)
         #expect(catalog.roles(phase: .outOfPossession, at: .midfielderLeft).contains { $0.name == his.oopRole.name })
         // A position the tactic has in possession keeps that slot's own menu, tactic's role and all.
         let back = [Retraining(player: PlannerFixture.id(.AM_L, "second"), position: .defenderLeft, acceptedOn: day)]
@@ -239,8 +238,8 @@ import Testing
         // No focus is worth more to him than none, and the tactic's own roles win a tie.
         #expect(his.focus.name == "None" && his.focus.attributes.isEmpty)
         #expect(his.focus.name == TrainingCatalog.noFocus)
-        // An outfield player's role is always named, never left to "Playing position".
-        #expect(!his.ipRoleIsTheTactics && his.ipRole.name == "Ball-Playing Centre-Back")
+        // A player's role is always named, never left to "Playing position".
+        #expect(his.ipRole.name == "Ball-Playing Centre-Back")
         #expect(his.setting.ipRole == "Ball-Playing Centre-Back")
         #expect(his.oopRoleIsTheTactics && his.oopRole.name == "Centre-Back")
         #expect(his.worthMost.isEmpty)
@@ -290,10 +289,9 @@ import Testing
         let winger = try advice(r, named(.AM_L, "first"))
         #expect(winger.setting == TrainingSetting(focus: winger.focus.name, ipRolePosition: .attackingMidLeft,
                                                   ipRole: winger.ipRole.name, oopRole: winger.oopRole.name))
-        #expect(!winger.ipRoleIsTheTactics)
-        // The tactic's own role is set as "Playing position", whatever role that is.
+        // A goalkeeper's role is named as any other player's, though it is the tactic's own.
         let keeper = try advice(r, named(.GK, "first"))
-        #expect(keeper.setting == TrainingSetting(focus: "GK Shot Stopping", ipRolePosition: .goalkeeper, ipRole: nil,
+        #expect(keeper.setting == TrainingSetting(focus: "GK Shot Stopping", ipRolePosition: .goalkeeper, ipRole: "Goalkeeper",
                                                   oopRole: keeper.oopRole.name))
         // The two left backs are set alike though they are two players at one slot.
         #expect(try advice(r, named(.D_L, "first")).setting == advice(r, named(.D_L, "second")).setting)
@@ -316,18 +314,20 @@ import Testing
             let assignment = try assignment(a.slot)
             #expect(catalog.roles(phase: .inPossession, at: assignment.ipPosition).contains { $0.name == a.ipRole.name })
             #expect(catalog.roles(phase: .outOfPossession, at: assignment.oopPosition).contains { $0.name == a.oopRole.name })
-            // Only a goalkeeper is set to "Playing position": he plays one position, so the game cannot take him for
-            // another. An outfield player's role is named even when it is the tactic's own.
-            #expect(a.ipRoleIsTheTactics == (a.slot == .GK && a.ipRole.name == assignment.ipRole.name))
-            #expect((a.setting.ipRole == nil) == (a.slot == .GK))
+            // Every player's role is named, a goalkeeper's too (the owner's request of 14 December 2026: no "Playing
+            // position"), and the Out of Possession role's group is his slot's defending position's.
+            #expect(a.setting.ipRole == a.ipRole.name)
+            #expect(a.oopPosition == assignment.oopPosition)
             #expect(a.oopRoleIsTheTactics == (a.oopRole.name == assignment.oopRole.name))
         }
         // The training screen marks the three goalkeeper roles alike, so the tactic's own is kept.
         let keeper = try advice(r, named(.GK, "first"))
-        #expect(keeper.ipRoleIsTheTactics && keeper.ipRole.name == "Goalkeeper")
+        #expect(keeper.ipRole.name == "Goalkeeper" && keeper.setting.ipRole == "Goalkeeper")
+        #expect(AdvisorText.ipRole(keeper) == "(GK) Goalkeeper")
+        #expect(AdvisorText.oopRole(keeper).hasPrefix("(Goalkeepers) "))
         // A centre back's best role is not the tactic's, which marks passing the rating gives nothing.
         let back = try advice(r, named(.D_CL, "first"))
-        #expect(!back.ipRoleIsTheTactics)
+        #expect(back.ipRole.name != (try assignment(.D_CL)).ipRole.name)
         // A left winger defends at left midfield, whose roles he is offered.
         let winger = try advice(r, named(.AM_L, "first"))
         #expect(catalog.roles(phase: .outOfPossession, at: .midfielderLeft).contains { $0.name == winger.oopRole.name })

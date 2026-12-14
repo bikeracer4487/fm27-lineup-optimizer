@@ -218,8 +218,8 @@ private struct IndividualTrainingGroupView: View {
             label(IndividualTrainingPresentation.playerLabel).frame(width: Theme.Training.individualNameWidth, alignment: .leading)
             label(IndividualTrainingPresentation.slotLabel).frame(width: Theme.Training.individualSlotWidth, alignment: .leading)
             label(IndividualTrainingPresentation.focusLabel).frame(width: Theme.Training.individualFocusWidth, alignment: .leading)
-            label(IndividualTrainingPresentation.ipLabel).frame(width: Theme.Training.individualRoleWidth, alignment: .leading)
-            label(IndividualTrainingPresentation.oopLabel).frame(width: Theme.Training.individualRoleWidth, alignment: .leading)
+            label(IndividualTrainingPresentation.ipLabel).frame(width: Theme.Training.individualIPRoleWidth, alignment: .leading)
+            label(IndividualTrainingPresentation.oopLabel).frame(width: Theme.Training.individualOOPRoleWidth, alignment: .leading)
             Color.clear.frame(width: Theme.Training.individualSetWidth, height: 0)
         }
     }
@@ -248,8 +248,8 @@ private struct IndividualTrainingRowView: View {
                         HStack(alignment: .firstTextBaseline, spacing: Theme.Training.individualColumnGap) {
                             token.frame(width: Theme.Training.individualSlotWidth, alignment: .leading)
                             setting(row.focus).frame(width: Theme.Training.individualFocusWidth, alignment: .leading)
-                            setting(row.ipRole).frame(width: Theme.Training.individualRoleWidth, alignment: .leading)
-                            setting(row.oopRole).frame(width: Theme.Training.individualRoleWidth, alignment: .leading)
+                            setting(row.ipRole).frame(width: Theme.Training.individualIPRoleWidth, alignment: .leading)
+                            setting(row.oopRole).frame(width: Theme.Training.individualOOPRoleWidth, alignment: .leading)
                         }
                         // As wide as the settings over them, said outright: left to the row to share out, the notes
                         // were measured at a narrower width than they are given and wrapped early.

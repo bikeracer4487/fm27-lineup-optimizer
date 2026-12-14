@@ -4,22 +4,25 @@ extension AdvisorText {
     public static var individualTrainingLines: [String] { [
         "For each player: the focus and the two roles whose attributes are worth most to his rating at the slot named, above what an average attribute is worth to him.",
         "A focus moves a player's growth toward its attributes and does not add to it (FM27, one tester's young players). That the attributes the game's training screen marks are the ones trained is not measured, and nor is how fast anything grows; age is not counted.",
-        "An outfield player is always given a named role: the game may not count him at the position you mean, so \"Playing position\" could train another role. A goalkeeper plays one position, and is set to it.",
+        "Every player is given a named role, never \"Playing position\": the game may not count him at the position you mean, and would then train another role. The In Possession role is written with the position the game lists it under, and the Out of Possession role with its group (Goalkeepers, Defenders, Midfielders or Attackers).",
         "The game marks no attributes for an Out of Possession role. The advice takes it to train the role's attributes, as Sports Interactive's FM26 guidance has it, and keeps to the roles of his position.",
         "This app cannot read what is set in the game. Press Set when a player's training is as advised: he is then hidden until the advice for him changes, an import finds him out on loan, or he joins or leaves the club's own players by a loan (the game clears his training then). A move between your squads keeps it.",
         "When your staff recommend ending a player's individual training, as unlikely to bring further improvement, list the hidden players and press Change focus: the next best focus is advised, which may be none. A focus moved on from is offered again if one of its attributes falls by \(EngineParameters.fm27.spentFocusReturnDrop.value) or more from where it stood, as after a long injury.",
     ] }
 
-    /// The game's name for training the role the tactic gives the player.
+    /// The game's name for training the role the tactic gives the player: never advised, and said only of a record
+    /// kept when it was (a goalkeeper set before 14 December 2026).
     public static let playingPosition = "Playing position"
 
-    /// "Wide Centre-Back", or "Playing position (Ball-Playing Centre-Back)" when the advised role is the tactic's own.
+    /// "(ST) Centre Forward": the advised In Possession role with the position the game's menu lists it under.
     public static func ipRole(_ advice: IndividualTrainingAdvice) -> String {
-        advice.ipRoleIsTheTactics ? "\(playingPosition) (\(advice.ipRole.name))" : advice.ipRole.name
+        "(\(PositionText.short(advice.ipRolePosition))) \(advice.ipRole.name)"
     }
 
-    /// The advised Out of Possession role's name.
-    public static func oopRole(_ advice: IndividualTrainingAdvice) -> String { advice.oopRole.name }
+    /// "(Attackers) Wide Outlet Winger": the advised Out of Possession role with the group the game's menu lists it in.
+    public static func oopRole(_ advice: IndividualTrainingAdvice) -> String {
+        "(\(PositionText.trainingGroup(advice.oopPosition))) \(advice.oopRole.name)"
+    }
 
     /// "Worth most to him at centre-back: Jumping Reach, Anticipation, Acceleration and Pace"; nil when no
     /// attribute is worth more to him than his average.

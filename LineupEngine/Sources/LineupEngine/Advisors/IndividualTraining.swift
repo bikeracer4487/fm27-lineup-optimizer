@@ -18,7 +18,8 @@ public struct TrainingSetting: Hashable, Codable, Sendable {
     public var focus: String
     /// The position the In Possession role is chosen under in the game's menu.
     public var ipRolePosition: Position
-    /// The In Possession role's name; nil for "Playing position", which follows the tactic.
+    /// The In Possession role's name. Nil only in a record kept before 14 December 2026, when a goalkeeper whose advised
+    /// role was the tactic's own was set to the game's "Playing position"; every player's role is named since.
     public var ipRole: String?
     public var oopRole: String
 
@@ -56,11 +57,13 @@ public struct IndividualTrainingAdvice: Equatable, Sendable {
     /// The position whose In Possession roles he is offered: the slot's own, or the position he is learning when the
     /// tactic uses it only out of possession. The game's role menu is set under this position.
     public let ipRolePosition: Position
+    /// The slot's Out of Possession position, whose roles he is offered: the game lists an Out of Possession role under
+    /// its group (`PositionText.trainingGroup`).
+    public let oopPosition: Position
     public let focus: TrainingOption
+    /// Always named, a goalkeeper's too: the game's "Playing position" is never advised (the owner's request of 14
+    /// December 2026).
     public let ipRole: TrainingOption
-    /// The advised In Possession role is set as the game's "Playing position", which trains the role the tactic gives:
-    /// only for a goalkeeper whose advised role is the tactic's own.
-    public let ipRoleIsTheTactics: Bool
     public let oopRole: TrainingOption
     public let oopRoleIsTheTactics: Bool
     /// Up to `IndividualTraining.attributesNamed` trainable attributes worth more to him than his average, most first.
@@ -69,7 +72,7 @@ public struct IndividualTrainingAdvice: Equatable, Sendable {
     /// The advice as it is set in the game's menus.
     public var setting: TrainingSetting {
         TrainingSetting(focus: focus.name, ipRolePosition: ipRolePosition,
-                        ipRole: ipRoleIsTheTactics ? nil : ipRole.name, oopRole: oopRole.name)
+                        ipRole: ipRole.name, oopRole: oopRole.name)
     }
 }
 
@@ -185,10 +188,9 @@ public enum IndividualTraining {
         let ipRoles = catalog.roles(phase: .inPossession, at: ipRolePosition)
         // The tactic's own role wins a tie in the slot's own menu.
         let tacticsIPRole = ipRolePosition == assignment.ipPosition ? assignment.ipRole.name : nil
-        // Only a goalkeeper is set to "Playing position": he plays one position. The game may count an outfield player
-        // at another position than the one meant, and "Playing position" would then train another role (the owner's
-        // word of 2 December 2026), so his role is always named.
-        let playingPosition = assignment.ipPosition == .goalkeeper ? tacticsIPRole : nil
+        // Nobody is set to the game's "Playing position": it may count an outfield player at another position than the
+        // one meant and train another role (the owner's word of 2 December 2026), and a goalkeeper's role is named
+        // too (his request of 14 December 2026).
         let oopRoles = catalog.roles(phase: .outOfPossession, at: assignment.oopPosition)
 
         var trainable = Set(focuses.flatMap(\.attributes))
@@ -240,8 +242,8 @@ public enum IndividualTraining {
 
         return IndividualTrainingAdvice(
             player: player.id, name: player.name, age: player.age, squad: player.squad, slot: assignment.slot, basis: basis,
-            ipPosition: assignment.ipPosition, ipRolePosition: ipRolePosition,
-            focus: focus, ipRole: ipRole, ipRoleIsTheTactics: ipRole.name == playingPosition,
+            ipPosition: assignment.ipPosition, ipRolePosition: ipRolePosition, oopPosition: assignment.oopPosition,
+            focus: focus, ipRole: ipRole,
             oopRole: oopRole, oopRoleIsTheTactics: oopRole.name == assignment.oopRole.name, worthMost: Array(worthMost))
     }
 }

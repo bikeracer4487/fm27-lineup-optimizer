@@ -663,21 +663,26 @@ public enum Theme {
         public static let tableCellGap: CGFloat = 6
         public static let tableCellCornerRadius: CGFloat = 8
         public static let tableCellOutline: CGFloat = 1.5
-        /// The Individual tab's columns: a player's name and age, his slot's token, the focus and each of the two roles,
-        /// room for "Splitting Outlet Attacking Midfielder" on two lines.
+        /// The Individual tab's columns: a player's name and age, his slot's token, the focus and each of the two roles.
+        /// A role is written with its position or its group (14 December 2026), measured in the tab's typeface: the
+        /// In Possession column holds the longest on one line ("(D C) No-Nonsense Centre-Back", 209 points); the Out
+        /// of Possession column holds all but the eleven longest on one line and those on two ("(Midfielders) Wide
+        /// Covering Defensive Midfielder", 314 points), none of them broken at a hyphen. Wider columns would take the six columns past the default
+        /// window.
         public static let individualNameWidth: CGFloat = 200
         public static let individualSlotWidth: CGFloat = 66
         public static let individualFocusWidth: CGFloat = 150
-        public static let individualRoleWidth: CGFloat = 200
+        public static let individualIPRoleWidth: CGFloat = 212
+        public static let individualOOPRoleWidth: CGFloat = 260
         public static let individualColumnGap: CGFloat = 16
         /// The slot, the focus and the two roles with the gaps between them: the width a row's notes run to.
         public static let individualSettingsWidth: CGFloat = individualSlotWidth + individualFocusWidth
-            + 2 * individualRoleWidth + 3 * individualColumnGap
+            + individualIPRoleWidth + individualOOPRoleWidth + 3 * individualColumnGap
         /// The Set button at the end of a row.
         public static let individualSetWidth: CGFloat = 60
         /// The tab's parts are no wider than its six columns and the gaps between them.
         public static let individualMaximumWidth: CGFloat = individualNameWidth + individualSlotWidth + individualFocusWidth
-            + 2 * individualRoleWidth + individualSetWidth + 5 * individualColumnGap
+            + individualIPRoleWidth + individualOOPRoleWidth + individualSetWidth + 5 * individualColumnGap
         /// What a hidden player's settings ask for beside his two buttons; they take what is left and wrap. A narrower
         /// row puts the buttons under.
         public static let individualHiddenSettingsWidth: CGFloat = 300
