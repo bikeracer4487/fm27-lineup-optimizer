@@ -101,7 +101,8 @@ extension SampleData {
             model.setLoanFitClubName(loanFitClubWithNoLeague)
             try choose(loanFitFirstName)
             try paste(club, grids: "first-team-with-id.grids.json")
-            model.chooseLoanFitLeague(ReputationBand.decent.leagueName)
+            // The longest band's name, so the pictures show the menu holds it.
+            model.chooseLoanFitLeague(ReputationBand.belowAverage.leagueName)
             if sample == .abroadWithGames { model.setLoanFitGames("34") }
             expected = loanFitFirstVerdict
         case .notComfortable:

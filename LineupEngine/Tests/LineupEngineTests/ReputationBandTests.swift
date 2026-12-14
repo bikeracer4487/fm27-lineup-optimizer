@@ -171,8 +171,8 @@ import Testing
     @Test func whatIsTypedWrongIsRefusedInWords() {
         #expect(AdvisorText.leagueReputationRefused("12.5")
             == "A league's reputation must be a whole number from 0 to 200, not 12.5.")
-        #expect(AdvisorText.loanFitGamesRefused("many")
-            == "A league's games in a season must be a whole number of 1 or more, not many.")
+        #expect(AdvisorText.loanFitGamesRefused("many", most: 99)
+            == "A league's games in a season must be a whole number from 1 to 99, not many.")
         #expect(AdvisorText.loanFitMonthsRefused("13") == "A season's months must be a whole number from 1 to 12, not 13.")
         #expect(AdvisorText.leagueReputationsHelp.contains("from 0 to 200"))
         #expect(AdvisorText.leagueReputationsHelp.contains("An empty field goes back to the figure this tool came with."))

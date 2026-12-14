@@ -58,7 +58,7 @@ extension AppModel {
     public func setLoanFitGames(_ typed: String) {
         switch AppSettings.readWhole(typed, in: 1...AppModel.loanFitGamesMost) {
         case .number(let games): changeLoanFit { $0.games = games }
-        case .refused: notices.append(Notice(text: AdvisorText.loanFitGamesRefused(typed)))
+        case .refused: notices.append(Notice(text: AdvisorText.loanFitGamesRefused(typed, most: AppModel.loanFitGamesMost)))
         }
     }
 

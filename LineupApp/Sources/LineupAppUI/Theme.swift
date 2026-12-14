@@ -784,8 +784,9 @@ public enum Theme {
         public static let columnMaximumWidth: CGFloat = 940
         /// How far a row's lines sit in from its title, so they read as its.
         public static let rowIndent: CGFloat = 16
-        /// A league menu: room for the longest league's name.
-        public static let menuWidth: CGFloat = 230
+        /// A league menu: room for the longest league's name, "Abroad: Below Average (40 to 59)" (about 211 points in
+        /// the menu's typeface, with the menu's own edges and arrows).
+        public static let menuWidth: CGFloat = 260
     }
 
     // MARK: Loan record

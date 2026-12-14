@@ -161,11 +161,12 @@ import LineupEngine
         try chosen(t)
         t.model.chooseLoanFitLeague("Abroad: Decent (80 to 99)")
         t.model.setLoanFitGames("38")
-        for typed in ["0", "many", "30.5", "-4"] {
+        // More games than a season has is refused too, and the sentence says the most.
+        for typed in ["0", "many", "30.5", "-4", "120"] {
             t.model.setLoanFitGames(typed)
-            #expect(t.model.notices.last?.text == AdvisorText.loanFitGamesRefused(typed))
+            #expect(t.model.notices.last?.text == AdvisorText.loanFitGamesRefused(typed, most: 99))
         }
-        #expect(t.model.notices.last?.text == "A league's games in a season must be a whole number of 1 or more, not -4.")
+        #expect(t.model.notices.last?.text == "A league's games in a season must be a whole number from 1 to 99, not 120.")
         for typed in ["0", "13", "ten"] {
             t.model.setLoanFitMonths(typed)
             #expect(t.model.notices.last?.text == AdvisorText.loanFitMonthsRefused(typed))
