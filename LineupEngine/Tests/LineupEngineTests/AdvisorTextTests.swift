@@ -452,12 +452,13 @@ import Testing
 
     /// An outlook whose best slot is left back behind `smith`, needing `points`, with the band On course; with
     /// `firstAt`, a slot he is first choice at, before it.
-    func standingOutlook(smith: Rival?, points: Int? = 14, firstAt: SlotID? = nil) -> Outlook {
+    func standingOutlook(smith: Rival?, points: Int? = 14, firstAt: SlotID? = nil, seasonGrowth: Double = 12.3,
+                         fallsLater: Bool = true) -> Outlook {
         let estimate = ReachEstimate(age: 19, current: 80, potential: 150, professionalism: 15, ambition: 10,
-                                     determination: 10, seasonGrowth: 12.3, bySeason: [80, 92, 104],
+                                     determination: 10, seasonGrowth: seasonGrowth, bySeason: [80, 92, 104],
                                      ceiling: Double(150), reachesCeiling: false, score: nil, likelyCaps: [],
                       assumedFacilities: nil, stall: nil,
-                                     professionalismHoldsBack: false, growthFallsLater: true)
+                                     professionalismHoldsBack: false, growthFallsLater: fallsLater)
         let best = smith.map { smith in
             SlotOutlook(slot: .D_L, rating: 50, reachRating: 75, isFirstChoice: false, firstChoice: smith,
                         secondChoice: nil, band: .onCourse, pointsNeeded: points, level: .couldPassFirst)
@@ -479,16 +480,16 @@ import Testing
     @Test func theStandingAtHisBestSlot() {
         let names: (SlotID) -> String = { PositionText.plain($0.position) }
         #expect(AdvisorText.standing(standingOutlook(smith: smith(age: 28)), names: names)
-                == "Needs about 14 more ability points to match Smith at left back; this tool expects about 12 a season. "
+                == "Needs about 14 more ability points to match Smith at left back; this tool expects about 12 a season now, fewer later. "
                     + "On course.")
         #expect(AdvisorText.standing(standingOutlook(smith: smith(age: 31)), names: names)
-                == "Needs about 14 more ability points to match Smith at left back; this tool expects about 12 a season. "
+                == "Needs about 14 more ability points to match Smith at left back; this tool expects about 12 a season now, fewer later. "
                     + "On course. Smith is 31.")
         #expect(AdvisorText.standing(standingOutlook(smith: smith(age: 29)), names: names)?.hasSuffix("On course.") == true)
         #expect(AdvisorText.standing(standingOutlook(smith: smith(age: 30)), names: names)?.hasSuffix(" Smith is 30.") == true)
         // A first choice still growing is compared at his reach.
         #expect(AdvisorText.standing(standingOutlook(smith: smith(age: 20, compared: 78)), names: names)
-                == "Needs about 14 more ability points to match Smith at left back; this tool expects about 12 a season. "
+                == "Needs about 14 more ability points to match Smith at left back; this tool expects about 12 a season now, fewer later. "
                     + "On course. Smith is 20 and still growing.")
         #expect(AdvisorText.standing(standingOutlook(smith: smith(age: 20)), names: names)?.hasSuffix("On course.") == true)
         // The position is named by the function handed in.
@@ -496,6 +497,46 @@ import Testing
                     .contains("to match Smith at the flank;") == true)
         #expect(AdvisorText.standing(standingOutlook(smith: smith(age: 28), points: 1), names: names)?
                     .hasPrefix("Needs about 1 more ability point to match Smith") == true)
+    }
+
+    /// The standing gives his pace in the working's words: a growth that is a share of his room falls each season and
+    /// can round to nothing.
+    @Test func theStandingSaysHisPaceAsTheWorkingDoes() {
+        let names: (SlotID) -> String = { PositionText.plain($0.position) }
+        func standing(_ growth: Double, fallsLater: Bool) -> String? {
+            AdvisorText.standing(standingOutlook(smith: smith(age: 28), seasonGrowth: growth, fallsLater: fallsLater), names: names)
+        }
+        #expect(standing(7, fallsLater: true)
+                == "Needs about 14 more ability points to match Smith at left back; this tool expects about 7 a season now, "
+                    + "fewer later. On course.")
+        // His last season: no later one to fall.
+        #expect(standing(7, fallsLater: false)
+                == "Needs about 14 more ability points to match Smith at left back; this tool expects about 7 a season. On course.")
+        // Under half a point is less than one, never "about 0", and too small to say it falls.
+        #expect(standing(0.3, fallsLater: true)
+                == "Needs about 14 more ability points to match Smith at left back; this tool expects less than 1 a season. "
+                    + "On course.")
+        #expect(standing(0, fallsLater: false)?.contains("; this tool expects less than 1 a season. ") == true)
+        #expect(standing(0.5, fallsLater: true)?.contains("; this tool expects about 1 a season now, fewer later. ") == true)
+    }
+
+    /// A player at or above his potential has no room: the working says so, and never that he could reach it.
+    @Test func aPlayerAtOrAboveHisPotentialIsSaidToBeThere() throws {
+        func working(_ ability: Int, _ potential: Int, _ parameters: EngineParameters) throws -> String {
+            let player = Player.fixture(age: 22, attributes: [.professionalism: 12, .ambition: 10, .determination: 10],
+                                        currentAbility: ability, potentialAbility: potential)
+            return AdvisorText.reachWorking(try Reach.estimate(for: player, parameters: parameters,
+                                                               growth: GrowthContext(trainingFacilities: 16, trends: [:])))
+        }
+        for parameters in [EngineParameters.fm27, .fm27WithoutCeiling] {
+            #expect(try working(95, 95, parameters)
+                    == "Ability 95, potential 95. At 22 he is at his potential: this tool expects no more growth.")
+            #expect(try working(120, 100, parameters)
+                    == "Ability 120, potential 100. At 22 he is above his potential: this tool expects no more growth.")
+        }
+        // A point short he still has growth to name.
+        #expect(try working(94, 95, .fm27WithoutCeiling)
+                .hasPrefix("Ability 94, potential 95. At 22 with Professionalism 12 this tool expects less than 1 point a season: "))
     }
 
     @Test func whyAReachCannotPassARivalOfHigherAbility() {
@@ -527,7 +568,7 @@ import Testing
         let able = Rival(player: PlayerID(key: "smith"), name: "Smith", age: 28, rating: 70, compared: 70, ability: 110,
                          comparedAbility: 110, isAgeNamed: false)
         #expect(AdvisorText.standing(standingOutlook(smith: able), names: names)
-                == "Needs about 14 more ability points to match Smith at left back; this tool expects about 12 a season. "
+                == "Needs about 14 more ability points to match Smith at left back; this tool expects about 12 a season now, fewer later. "
                     + "On course. His reach, about 104, is below Smith's ability, 110.")
         // A second choice of 17 whose reach rates 90 and reaches 140 passes Smith first: a reach rating of 75 passes
         // Smith's 70 and not him.
@@ -541,7 +582,7 @@ import Testing
             return Outlook(player: base.player, estimate: base.estimate, slots: [best], best: best, level: level, average: nil)
         }
         #expect(AdvisorText.standing(behind(level: .couldMakeSecond), names: names)
-                == "Needs about 14 more ability points to match Smith at left back; this tool expects about 12 a season. "
+                == "Needs about 14 more ability points to match Smith at left back; this tool expects about 12 a season now, fewer later. "
                     + "Not expected. Jones is 17 and expected to pass Smith there first.")
         // Not when he could pass the first choice after all, or when his reach does not rate past Smith anyway.
         #expect(AdvisorText.standing(behind(level: .couldPassFirst), names: names)?.hasSuffix("Not expected.") == true)
@@ -554,7 +595,7 @@ import Testing
         #expect(AdvisorText.standing(standingOutlook(smith: nil, firstAt: .ST_C), names: names) == "First choice at striker.")
         #expect(AdvisorText.standing(standingOutlook(smith: smith(age: 28), firstAt: .ST_C), names: names)
                 == "First choice at striker. Needs about 14 more ability points to match Smith at left back; this tool "
-                    + "expects about 12 a season. On course.")
+                    + "expects about 12 a season now, fewer later. On course.")
     }
 
     @Test func aFirstChoiceAtASlotOfTheSameNameIsNotComparedWithTheOther() {
@@ -648,7 +689,7 @@ import Testing
         let counted = young(.play, .firstChoice)
         #expect(AdvisorText.youngLines(counted, names: names) == [
             AdvisorText.reachWorking(try #require(counted.outlook).estimate),
-            "Needs about 14 more ability points to match Smith at left back; this tool expects about 12 a season. "
+            "Needs about 14 more ability points to match Smith at left back; this tool expects about 12 a season now, fewer later. "
                 + "On course.",
             "He has started 1 of the last 9 matches here.",
             "He is first choice here."])

@@ -145,7 +145,7 @@ extension AdvisorTextTests {
     @Test func possibleSaysSoHonestlyWhenTheCeilingIsBelowTheFirstChoice() {
         let names: (SlotID) -> String = { PositionText.plain($0.position) }
         #expect(AdvisorText.standing(possibleOutlook(ceiling: 81.6), names: names)
-                == "Needs about 3 more ability points to match Smith at left back; this tool expects about 8 a season. "
+                == "Needs about 3 more ability points to match Smith at left back; this tool expects about 8 a season now, fewer later. "
                     + "Possible only if his growth is not capped: his likely ceiling, about 82, is below Smith's ability, 83.")
         // A first choice who is developing too is named by where he could get.
         var developing = possibleOutlook(ceiling: 81.6)
@@ -162,7 +162,7 @@ extension AdvisorTextTests {
 
     @Test func possibleStaysPlainWhenTheCeilingReachesTheFirstChoiceOrTheBandIsAnother() {
         let names: (SlotID) -> String = { PositionText.plain($0.position) }
-        #expect(AdvisorText.standing(possibleOutlook(ceiling: 90), names: names)?.hasSuffix("expects about 8 a season. Possible.")
+        #expect(AdvisorText.standing(possibleOutlook(ceiling: 90), names: names)?.hasSuffix("expects about 8 a season now, fewer later. Possible.")
                 == true)
         #expect(AdvisorText.standing(possibleOutlook(ceiling: 83), names: names)?.hasSuffix("Possible.") == true)
         // Another band is never given the sentence, a short ceiling or not.

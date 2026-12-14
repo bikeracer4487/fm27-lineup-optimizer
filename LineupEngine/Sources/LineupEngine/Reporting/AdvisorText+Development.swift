@@ -62,7 +62,8 @@ extension AdvisorText {
     /// "now, fewer later" is said only when his estimate's growth falls in a later season (`growthFallsLater`), which
     /// it does in every season but his last, each taking its share of less room. Growth that rounds to nothing is "less
     /// than 1 point a season". A reach that rounds to his potential under a ceiling at his potential is ": could reach
-    /// his potential." Ambition and Determination are not named: they do not move his growth. A Professionalism that
+    /// his potential."; a player with no room is "At 22 he is at his potential: this tool expects no more growth."
+    /// ("above" when he is past it). Ambition and Determination are not named: they do not move his growth. A Professionalism that
     /// holds him back is said to, as the estimate's flag says. Figures are whole numbers. For a player with a score it
     /// goes on to where his ceiling comes from: "Players with his personality most often stop at 85% or 95% of their
     /// potential (85 or 95)." (left out when no cap has a chance), "This tool takes his ceiling as about 88 (its own
@@ -81,12 +82,14 @@ extension AdvisorText {
         let figures = "Ability \(estimate.current), potential \(estimate.potential)."
         // Past the last growth step there are no seasons ahead.
         guard estimate.bySeason.count > 1 else { return "\(figures) At \(estimate.age) this tool expects no more growth." }
+        // No room: he is at his potential or above it, and there is no growth or reach to name.
+        if estimate.potential <= estimate.current {
+            let place = estimate.potential == estimate.current ? "at" : "above"
+            return "\(figures) At \(estimate.age) he is \(place) his potential: this tool expects no more growth."
+        }
         let named = "Professionalism \(estimate.professionalism)"
-        // Under half a point rounds to none: said as less than one, and too small to say it falls.
-        let little = whole(estimate.seasonGrowth) < 1
-        let rate = little ? "less than 1 point a season" : "about \(points(estimate.seasonGrowth)) a season"
-        let later = estimate.growthFallsLater && !little ? " now, fewer later" : ""
-        let expects = "\(figures) At \(estimate.age) with \(named) this tool expects \(rate)\(later)"
+        let rate = pace(estimate, unit: true, later: false)
+        let expects = "\(figures) At \(estimate.age) with \(named) this tool expects \(pace(estimate, unit: true, later: true))"
         // His path nears his potential without landing on it. Only a ceiling at his potential makes his potential the
         // figure; below it, the figure of his reach is.
         if estimate.ceiling >= Double(estimate.potential), whole(estimate.reach) >= estimate.potential {
@@ -95,6 +98,16 @@ extension AdvisorText {
         let reach = "\(expects): could reach about \(whole(estimate.reach))."
         guard estimate.professionalismHoldsBack else { return reach }
         return "\(reach) At his Professionalism this tool expects \(rate); mentoring could change that."
+    }
+
+    /// The growth this tool expects of him this season, for the working ("about 13 points a season now, fewer later")
+    /// and, without the unit, for the standing ("about 13 a season now, fewer later"). Under half a point rounds to
+    /// none: it is said as "less than 1", never "about 0", and is too small to say it falls. "now, fewer later" is
+    /// said with `later` when a later season grows less (`growthFallsLater`).
+    private static func pace(_ estimate: ReachEstimate, unit: Bool, later: Bool) -> String {
+        guard whole(estimate.seasonGrowth) >= 1 else { return "less than 1\(unit ? " point" : "") a season" }
+        let amount = unit ? points(estimate.seasonGrowth) : "\(whole(estimate.seasonGrowth))"
+        return "about \(amount) a season\(later && estimate.growthFallsLater ? " now, fewer later" : "")"
     }
 
     /// Where the ceiling came from, for a player with a score: the caps players with his personality most often stop
@@ -143,7 +156,7 @@ extension AdvisorText {
     }
 
     /// Where he stands at his best slot: "Needs about 14 more ability points to match Smith at left back; this tool
-    /// expects about 12 a season. On course.", with " Smith is 31." for a first choice the engine names with his age
+    /// expects about 12 a season now, fewer later. On course." (his pace in the working's words, `pace`), with " Smith is 31." for a first choice the engine names with his age
     /// (`Rival.isAgeNamed`) and " Smith is 20 and
     /// still growing." for one compared at his own reach. It then says why he cannot pass the first choice when his
     /// ability decides it (`fallsShortLine`: " His potential, 72, is below Matthew Lusty's ability, 83."), or else, when
@@ -165,7 +178,7 @@ extension AdvisorText {
                 : "Needs about \(needed) more ability \(needed == 1 ? "point" : "points")"
             // A stalled player is not expected to grow, so the sentence does not say how much.
             let growth = outlook.estimate.stall == nil
-                ? "; this tool expects about \(whole(outlook.estimate.seasonGrowth)) a season" : ""
+                ? "; this tool expects \(pace(outlook.estimate, unit: false, later: true))" : ""
             var sentence = "\(need) to match \(first.name) at \(names(best.slot))\(growth). "
                 + "\(bandSentence(band, outlook.estimate, of: first))"
             if first.compared > first.rating {

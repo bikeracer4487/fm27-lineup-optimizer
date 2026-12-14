@@ -108,6 +108,23 @@ import Testing
         #expect(report.loanOut.outOnLoan.first?.judgement == .playingTime(growth: estimate.nextSeasonGrowth))
     }
 
+    /// On the shipped shares (this suite's own set closes his room in a season): at 19 and Professionalism 20 a season
+    /// takes 0.46 of his room, so 10 of room is 4.6, under the line of 5, and 12 is 5.52, over it.
+    @Test func onTheShippedSharesHisRoomDecidesHowHisLoanIsJudged() throws {
+        let little = young("Little", age: 19, professionalism: 20, ability: 100, potential: 110, loanedTo: "Barnet")
+        let more = young("More", age: 19, professionalism: 20, ability: 100, potential: 112, loanedTo: "Woking")
+        let report = try report([little, more], parameters: .fm27WithoutCeiling)
+        func judgement(_ player: Player) -> LoanJudgement? { report.loanOut.outOnLoan.first { $0.player == player.id }?.judgement }
+        guard case .playingTime(let small)? = judgement(little) else {
+            Issue.record("expected playing time, got \(String(describing: judgement(little)))"); return
+        }
+        #expect(abs(small - 4.6) < 1e-9)
+        guard case .matchPoints(let large)? = judgement(more) else {
+            Issue.record("expected match points, got \(String(describing: judgement(more)))"); return
+        }
+        #expect(abs(large - 5.52) < 1e-9)
+    }
+
     // MARK: Judged by growth (the owner's rule of 8 December 2026)
 
     @Test func aYoungPlayerStillGrowingKeepsThePointsRule() throws {

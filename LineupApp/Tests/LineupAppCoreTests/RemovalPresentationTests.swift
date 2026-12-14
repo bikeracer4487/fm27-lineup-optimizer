@@ -604,7 +604,7 @@ import Testing
                                AdvisorText.matchesHere(try #require(cases[0].matchesHere)),
                                AdvisorText.why(.play, for: cases[0])])
         #expect(play.lines[1] == "Needs about 14 more ability points to match Smith at striker; this tool expects about "
-                + "13 a season. On course. Smith is 31.")
+                + "13 a season now, fewer later. On course. Smith is 31.")
         #expect(play.actionText == "Keep and play")
         #expect(play.spokenText == "Tom Reed, Age 20, striker, Keep and play. " + play.lines.joined(separator: " "))
         // With no standing, no line for it.

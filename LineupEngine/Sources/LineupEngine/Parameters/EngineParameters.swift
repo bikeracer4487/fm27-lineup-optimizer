@@ -1383,13 +1383,15 @@ public struct EngineParameters: Sendable {
                 source: "the owner's save, docs/Research/fm27-development-in-the-save.md section 9: 70 players' growth over "
                     + "2030/31 as a share of their room below potential by age, times the Professionalism factor (each "
                     + "predicted from the other 69: R² 0.80, mean error 2.9 points; the first half of 2031/32, not fitted on: "
-                    + "R² 0.65, mean error 2.8), where the age steps it replaces gave 0.25 and 5.9; "
+                    + "R² 0.65, mean error 2.8), where the age steps it replaces gave 0.25 and 5.9. The last share is fitted "
+                    + "on ten players of 24 and over, nine of them 24 or 25; it runs to 26, the old table's last age, which the "
+                    + "monthly figures bear out (about 16% of room a year at 26, 3% at 27); "
                     + "docs/superpowers/specs/2026-12-14-fm27-growth-by-room-design.md"),
             growthProfessionalismRates: Parameter(
                 [1: 2.4, 10: 8.2, 20: 17], .carriedOverFM26,
                 source: "docs/Research/skill-potential-factors.md; the owner's save agrees with the curve and did not set it: "
-                    + "with it the shares of growthPerSeason fit as well as with a slope fitted afresh "
-                    + "(docs/Research/fm27-development-in-the-save.md section 9)"),
+                    + "with it the shares of growthPerSeason fit as well as with a slope fitted afresh (R² 0.80 against "
+                    + "0.81, each player predicted from the other 69; docs/Research/fm27-development-in-the-save.md section 9)"),
             onCourseBeforeAge: Parameter(
                 24, .carriedOverFM26,
                 source: "the target age Player Removal already uses (docs/Research/player-retention-strategy.md 3.1: peak age 24)"),
