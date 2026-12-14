@@ -1,11 +1,12 @@
-/// One step of the growth table: a player up to `upToAge` gains `points` of ability a season, at best.
+/// One step of the growth table: a player up to `upToAge` gains `share` of his room below his potential in a season, at
+/// Professionalism 20 (a lower Professionalism takes less of it, `growthProfessionalismRates`).
 public struct GrowthStep: Equatable, Sendable {
     public let upToAge: Int
-    public let points: Double
+    public let share: Double
 
-    public init(upToAge: Int, points: Double) {
+    public init(upToAge: Int, share: Double) {
         self.upToAge = upToAge
-        self.points = points
+        self.share = share
     }
 }
 
@@ -35,10 +36,6 @@ public struct ReachEstimate: Equatable, Sendable {
     public var facilitiesAssumed: Bool { assumedFacilities != nil }
     /// His growth has stopped, as his kept readings show; his ceiling is then his ability.
     public let stall: GrowthStall?
-    /// His Ambition is under `growthPersonalityFullFrom`, so it slows his growth.
-    public let ambitionSlows: Bool
-    /// His Determination is under `growthPersonalityFullFrom`, so it slows his growth.
-    public let determinationSlows: Bool
     /// His Professionalism is under `professionalismHoldsBackBelow`.
     public let professionalismHoldsBack: Bool
     /// A later season's growth, before the cap at his ceiling, is lower than this season's (`seasonGrowth`).
@@ -52,7 +49,6 @@ public struct ReachEstimate: Equatable, Sendable {
             && a.likelyCaps.count == b.likelyCaps.count
             && zip(a.likelyCaps, b.likelyCaps).allSatisfy { $0.share == $1.share && $0.ability == $1.ability }
             && a.assumedFacilities == b.assumedFacilities && a.stall == b.stall
-            && a.ambitionSlows == b.ambitionSlows && a.determinationSlows == b.determinationSlows
             && a.professionalismHoldsBack == b.professionalismHoldsBack && a.growthFallsLater == b.growthFallsLater
     }
 }
@@ -63,10 +59,12 @@ extension ReachEstimate {
 }
 
 public enum Reach {
-    /// Estimates his ability after each season up to the last age in `growthPerSeason`: the step for his age times a
-    /// factor for Professionalism, one for Ambition and one for Determination, never above his ceiling: `growth`'s
-    /// stall puts it at his ability, otherwise it is read from the score of his personality and the club's training
-    /// facilities (see `ceiling(of:growth:parameters:)`). His growth falls later when the step for a later age is lower than his own age's.
+    /// Estimates his ability after each season up to the last age in `growthPerSeason`. A season's growth is the share
+    /// for his age of his room (his potential less his ability at the season's start), times a factor for
+    /// Professionalism; each coming season takes its share of the room that is left, so his growth falls as he nears
+    /// his potential. Never above his ceiling: `growth`'s stall puts it at his ability, otherwise it is read from the
+    /// score of his personality and the club's training facilities (see `ceiling(of:growth:parameters:)`). Ambition
+    /// and Determination move the ceiling's score and not the growth (the owner's save, 14 December 2026).
     /// Throws `RatingError.missingAttribute` for a player without Professionalism, Ambition or Determination.
     /// The parameters must have passed `FitnessModel.problems(in:)`.
     public static func estimate(for player: Player, parameters: EngineParameters,
@@ -81,27 +79,29 @@ public enum Reach {
         let ambition = try value(.ambition)
         let determination = try value(.determination)
         let personality = professionalismFactor(professionalism, parameters)
-            * personalityFactor(ambition, atOne: parameters.growthAmbitionAtOne.value, parameters)
-            * personalityFactor(determination, atOne: parameters.growthDeterminationAtOne.value, parameters)
 
         let steps = parameters.growthPerSeason.value
-        func growth(atAge age: Int) -> Double {
+        let current = Double(player.currentAbility), potential = Double(player.potentialAbility)
+        /// The growth of a season he starts at `age` with `ability`; none past the last step or with no room.
+        func growth(atAge age: Int, from ability: Double) -> Double {
             guard let step = steps.first(where: { $0.upToAge >= age }) else { return 0 }
-            return step.points * personality
+            return step.share * personality * max(0, potential - ability)
         }
-        let thisSeason = growth(atAge: player.age)
-        // The later ages that still have a step; the cap at his ceiling is not a fall in his growth.
-        let lastAge = steps.last?.upToAge ?? player.age
-        let growthFallsLater = stride(from: player.age + 1, through: lastAge, by: 1)
-            .contains { growth(atAge: $0) < thisSeason }
-        let current = Double(player.currentAbility)
+        let thisSeason = growth(atAge: player.age, from: current)
         let limit = ceiling(of: player, personality: (professionalism, ambition, determination), growth: context,
                             parameters: parameters)
         let ceiling = limit.ceiling
         var bySeason = [current]
+        // The same seasons with no ceiling, to say whether a later one grows less: the cap is not a fall in his growth.
+        var uncapped = current
+        var growthFallsLater = false
         var age = player.age
         while let last = steps.last, age <= last.upToAge {
-            bySeason.append(min(ceiling, bySeason[bySeason.count - 1] + growth(atAge: age)))
+            let held = bySeason[bySeason.count - 1]
+            // The ceiling is never under his ability, and growth is never under 0, so he never falls.
+            bySeason.append(min(ceiling, held + growth(atAge: age, from: held)))
+            if age > player.age, growth(atAge: age, from: uncapped) < thisSeason { growthFallsLater = true }
+            uncapped += growth(atAge: age, from: uncapped)
             age += 1
         }
         return ReachEstimate(
@@ -111,8 +111,6 @@ public enum Reach {
             reachesCeiling: ceiling > current && bySeason.last! == ceiling,
             score: limit.score, likelyCaps: limit.likelyCaps, assumedFacilities: limit.assumedFacilities,
             stall: limit.stall,
-            ambitionSlows: ambition < parameters.growthPersonalityFullFrom.value,
-            determinationSlows: determination < parameters.growthPersonalityFullFrom.value,
             professionalismHoldsBack: professionalism < parameters.professionalismHoldsBackBelow.value,
             growthFallsLater: growthFallsLater)
     }
@@ -191,13 +189,5 @@ public enum Reach {
             rate = high
         }
         return rate / high
-    }
-
-    /// `atOne` at 1, rising in a straight line to 1 at `growthPersonalityFullFrom`, and 1 from there up.
-    private static func personalityFactor(_ level: Int, atOne: Double, _ parameters: EngineParameters) -> Double {
-        let full = parameters.growthPersonalityFullFrom.value
-        guard level < full else { return 1 }
-        // Import already keeps these within 1 to 20; the clamp to 1 only guards a player built by hand.
-        return atOne + (1 - atOne) * Double(max(level, 1) - 1) / Double(full - 1)
     }
 }

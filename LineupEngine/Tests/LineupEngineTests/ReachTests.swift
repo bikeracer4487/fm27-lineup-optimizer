@@ -16,26 +16,12 @@ import Testing
         return try Reach.estimate(for: player, parameters: parameters)
     }
 
-    @Test func theDesignsFirstWorkedPlayerReachesHisPotential() throws {
-        let result = try estimate(age: 16, professionalism: 15, ability: 55, potential: 140)
-        #expect(abs(result.seasonGrowth - 13.3) <= 0.05)
-        #expect(result.reach == 140)
-        #expect(result.reachesCeiling)
-        #expect(result.bySeason.count == 12)
-        #expect(result.bySeason.first == 55)
-    }
-
-    @Test func theDesignsSecondWorkedPlayerReachesAboutHalf() throws {
-        let result = try estimate(age: 16, professionalism: 3, ambition: 4, determination: 10, ability: 40, potential: 130)
-        #expect(abs(result.reach - 67) <= 0.6)
-        #expect(!result.reachesCeiling)
-    }
-
-    @Test func eachAgeStepIsUsedAtAndBesideItsBoundary() throws {
-        for (age, points) in [(18, 18.0), (19, 14), (20, 14), (21, 12), (26, 12)] {
+    @Test func aSeasonsGrowthIsTheShareOfHisRoomForHisAge() throws {
+        // Room 85 at Professionalism 20: 0.55 to 17, 0.46 to 23, 0.20 to 26, none after.
+        for (age, share) in [(16, 0.55), (17, 0.55), (18, 0.46), (23, 0.46), (24, 0.20), (26, 0.20)] {
             let result = try estimate(age: age)
-            #expect(abs(result.seasonGrowth - points) < 1e-9, "age \(age)")
-            #expect(abs(result.bySeason[1] - (55 + points)) < 1e-9, "age \(age)")
+            #expect(abs(result.seasonGrowth - share * 85) < 1e-9, "age \(age)")
+            #expect(abs(result.bySeason[1] - (55 + share * 85)) < 1e-9, "age \(age)")
         }
         let old = try estimate(age: 27)
         #expect(old.seasonGrowth == 0)
@@ -43,54 +29,72 @@ import Testing
         #expect(try estimate(age: 26).bySeason.count == 2)
     }
 
-    /// The Loans advice's "likely to keep developing" reads the first coming season's step, capped as `bySeason` is.
-    @Test func nextSeasonGrowthIsTheFirstSeasonsStep() throws {
+    @Test func growthFollowsHisRoomNotHisAbility() throws {
+        let narrow = try estimate(age: 21, ability: 100, potential: 120)
+        let wide = try estimate(age: 21, ability: 100, potential: 140)
+        #expect(abs(wide.seasonGrowth - 2 * narrow.seasonGrowth) < 1e-9)
+        // The same room at another ability grows the same.
+        let lower = try estimate(age: 21, ability: 60, potential: 80)
+        #expect(abs(lower.seasonGrowth - narrow.seasonGrowth) < 1e-9)
+    }
+
+    @Test func eachSeasonTakesItsShareOfTheRoomThatIsLeft() throws {
+        let result = try estimate(age: 24, ability: 100, potential: 200)
+        #expect(result.bySeason.count == 4)
+        for (got, want) in zip(result.bySeason, [100, 120, 136, 148.8]) { #expect(abs(got - want) < 1e-9) }
+    }
+
+    /// The design's two players (docs/superpowers/specs/2026-12-14-fm27-growth-by-room-design.md, "What the owner will see").
+    @Test func theDesignsTwoWorkedPlayers() throws {
+        let young = try estimate(age: 16, professionalism: 13, ability: 53, potential: 114)
+        #expect(abs(young.seasonGrowth - 21.4) <= 0.05)
+        let older = try estimate(age: 24, professionalism: 13, ability: 105, potential: 145)
+        #expect(abs(older.seasonGrowth - 5.1) <= 0.05)
+        #expect(abs(older.reach - 118.4) <= 0.05)
+    }
+
+    /// The Loans advice's "likely to keep developing" reads the first coming season's growth, capped as `bySeason` is.
+    @Test func nextSeasonGrowthIsTheFirstSeasonsGrowth() throws {
         let young = try estimate(age: 19)
         #expect(young.nextSeasonGrowth == young.bySeason[1] - young.bySeason[0])
-        #expect(abs(young.nextSeasonGrowth - 14) < 1e-9)
-        let capped = try estimate(age: 19, ability: 100, potential: 102)
-        #expect(abs(capped.nextSeasonGrowth - 2) < 1e-9)
+        #expect(abs(young.nextSeasonGrowth - 0.46 * 85) < 1e-9)
+        let near = try estimate(age: 19, ability: 100, potential: 102)
+        #expect(abs(near.nextSeasonGrowth - 0.46 * 2) < 1e-9)
         #expect(try estimate(age: 27).nextSeasonGrowth == 0)
     }
 
-    @Test func growthFallsLaterOnlyWhenALaterSeasonsStepIsLower() throws {
-        // 18 a season to 18, 14 to 20, 12 to 26: a later season grows less up to 20, the same from 21 on.
-        for age in [16, 18, 19, 20] {
+    @Test func growthFallsLaterWheneverALaterSeasonStillGrows() throws {
+        // Each season takes a share of less room, so every season but his last grows more than the ones after it.
+        for age in [16, 18, 23, 25] {
             #expect(try estimate(age: age).growthFallsLater, "age \(age)")
         }
-        for age in [21, 23, 25, 26, 27] {
+        for age in [26, 27] {
             #expect(try !estimate(age: age).growthFallsLater, "age \(age)")
         }
-        // The cap at his potential is not a fall in his growth: at 21, a season from his potential, it still does not.
-        #expect(try !estimate(age: 21, ability: 130, potential: 135).growthFallsLater)
+        // No room, no growth to fall.
+        #expect(try !estimate(age: 18, ability: 100, potential: 100).growthFallsLater)
     }
 
     @Test func professionalismIsReadOffStraightLines() throws {
         let rates: [Int: Double] = [1: 2.4, 5: 2.4 + 5.8 * 4 / 9, 10: 8.2, 15: 12.6, 20: 17]
         for (level, rate) in rates {
             let result = try estimate(age: 21, professionalism: level)
-            #expect(abs(result.seasonGrowth - 12 * rate / 17) < 1e-9, "Professionalism \(level)")
+            #expect(abs(result.seasonGrowth - 0.46 * 85 * rate / 17) < 1e-9, "Professionalism \(level)")
         }
     }
 
-    @Test func ambitionAndDeterminationCountOnlyBelowTen() throws {
-        let share: [Int: Double] = [1: 0.731, 5: 0.731 + 0.269 * 4 / 9, 10: 1, 15: 1]
-        for (level, expected) in share {
-            let ambition = try estimate(age: 21, ambition: level)
-            #expect(abs(ambition.seasonGrowth - 12 * expected) < 1e-9, "Ambition \(level)")
-        }
-        let shareDetermination: [Int: Double] = [1: 0.66, 5: 0.66 + 0.34 * 4 / 9, 10: 1, 15: 1]
-        for (level, expected) in shareDetermination {
-            let determination = try estimate(age: 21, determination: level)
-            #expect(abs(determination.seasonGrowth - 12 * expected) < 1e-9, "Determination \(level)")
+    @Test func ambitionAndDeterminationDoNotMoveHisGrowth() throws {
+        let base = try estimate(age: 21, ambition: 10, determination: 10)
+        for level in [1, 5, 20] {
+            #expect(try estimate(age: 21, ambition: level).bySeason == base.bySeason, "Ambition \(level)")
+            #expect(try estimate(age: 21, determination: level).bySeason == base.bySeason, "Determination \(level)")
         }
     }
 
-    @Test func aFactorOfOneChangesNothing() throws {
-        let best = try estimate(age: 21, professionalism: 20, ambition: 10, determination: 10)
-        let higher = try estimate(age: 21, professionalism: 20, ambition: 20, determination: 20)
-        #expect(best.seasonGrowth == 12)
-        #expect(best.bySeason == higher.bySeason)
+    @Test func aPlayerAboveHisPotentialDoesNotShrink() throws {
+        let above = try estimate(age: 18, ability: 120, potential: 100)
+        #expect(above.seasonGrowth == 0)
+        #expect(above.bySeason.allSatisfy { $0 == 120 })
     }
 
     @Test func reachIsNeverAbovePotentialNorBelowToday() throws {
@@ -103,9 +107,11 @@ import Testing
         let nothing = try estimate(age: 18, ability: 0, potential: 100)
         #expect(nothing.reach.isFinite)
         #expect(nothing.reach > 0 && nothing.reach <= 100)
-        let capped = try estimate(age: 18, ability: 95, potential: 100)
-        #expect(capped.bySeason.allSatisfy { $0 <= 100 })
-        #expect(capped.reachesCeiling)
+        // With no ceiling under his potential he nears it and never passes it.
+        let near = try estimate(age: 18, ability: 95, potential: 100)
+        #expect(near.bySeason.allSatisfy { $0 >= 95 && $0 <= 100 })
+        #expect(near.reach > 99)
+        #expect(!near.reachesCeiling)
     }
 
     @Test func aMissingPersonalityAttributeIsAnErrorNamingHim() {
@@ -144,19 +150,6 @@ import Testing
         q.professionalismHoldsBackBelow = Parameter(12, .derived, source: "test")
         #expect(try working(professionalism: 11, parameters: q).contains(mentoring))
         #expect(try !working(professionalism: 12, parameters: q).contains(mentoring))
-    }
-
-    @Test func anAmbitionOrDeterminationThatSlowsGrowthIsNamed() throws {
-        #expect(try estimate(ambition: 9).ambitionSlows && !estimate(ambition: 10).ambitionSlows)
-        #expect(try estimate(determination: 9).determinationSlows && !estimate(determination: 10).determinationSlows)
-        #expect(try working(ambition: 9).contains("with Professionalism 15 and Ambition 9 this tool"))
-        #expect(try working(ambition: 10).contains("with Professionalism 15 this tool"))
-        #expect(try working(determination: 9).contains("with Professionalism 15 and Determination 9 this tool"))
-        // From `growthPersonalityFullFrom`.
-        var q = EngineParameters.fm27
-        q.growthPersonalityFullFrom = Parameter(12, .derived, source: "test")
-        #expect(try working(ambition: 11, determination: 12, parameters: q).contains("and Ambition 11 this tool"))
-        #expect(try working(ambition: 12, determination: 12, parameters: q).contains("with Professionalism 15 this tool"))
     }
 
     // MARK: The ceiling
@@ -261,9 +254,12 @@ import Testing
         let result = try ceilingEstimate(player, facilities: 16)
         #expect(result.ceiling > result.reach)
         #expect(!result.reachesCeiling)
-        // His growth, season by season, as if nothing capped him but his potential.
+        // His growth, season by season, as if nothing capped him but his potential: 0.46 to 23 and 0.20 from 24, at
+        // Professionalism 1's rate of 2.4 over 17, of the room left under 100.
+        var expected = 60.0
         for (index, value) in result.bySeason.enumerated() {
-            #expect(abs(value - (60 + Double(index) * result.seasonGrowth)) < 1e-9)
+            #expect(abs(value - expected) < 1e-9, "season \(index)")
+            expected += (22 + index <= 23 ? 0.46 : 0.20) * 2.4 / 17 * (100 - expected)
         }
     }
 

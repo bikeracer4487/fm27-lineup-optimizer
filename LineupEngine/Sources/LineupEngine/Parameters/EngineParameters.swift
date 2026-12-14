@@ -788,17 +788,12 @@ public struct EngineParameters: Sendable {
     // The numbers behind the estimate of where a young player's ability could reach (`Reach.estimate`).
     /// The oldest age still counted as developing, a band that needs matches to grow.
     public var developingUpToAge: Parameter<Int>
-    /// The points of ability a player gains in a season at each age, at Professionalism 20 and Ambition and
-    /// Determination 10 or more. The first step whose `upToAge` is at or above his age applies; past the last there is none.
+    /// The share of his room below his potential a player gains in a season at each age, at Professionalism 20. The
+    /// first step whose `upToAge` is at or above his age applies; past the last there is none. Ambition and
+    /// Determination do not move it: the owner's save showed neither in growth (14 December 2026).
     public var growthPerSeason: Parameter<[GrowthStep]>
     /// The rate of growth at Professionalism 1, 10 and 20; between the anchors it is read off straight lines.
     public var growthProfessionalismRates: Parameter<[Int: Double]>
-    /// The share of growth kept at Ambition 1; it rises in a straight line to 1 at `growthPersonalityFullFrom`.
-    public var growthAmbitionAtOne: Parameter<Double>
-    /// The share of growth kept at Determination 1; it rises in a straight line to 1 at `growthPersonalityFullFrom`.
-    public var growthDeterminationAtOne: Parameter<Double>
-    /// The Ambition and Determination from which there is no loss of growth.
-    public var growthPersonalityFullFrom: Parameter<Int>
     // The numbers behind a young player's outlook at each slot he can play (`Development.outlooks`).
     /// A player first ahead of the first choice before this age is on course to pass him.
     public var onCourseBeforeAge: Parameter<Int>
@@ -1383,21 +1378,18 @@ public struct EngineParameters: Sendable {
                 23, .carriedOverFM26,
                 source: "18 to 23 as one band that needs matches (docs/Research/player-rotation-guide.md)"),
             growthPerSeason: Parameter(
-                [GrowthStep(upToAge: 18, points: 18), GrowthStep(upToAge: 20, points: 14), GrowthStep(upToAge: 26, points: 12)],
-                .derived,
-                source: "EBFM tests in docs/Research/fm27-development-matches-vs-training.md finding 3: 14 and 12 with 20 to 30 "
-                    + "matches; 18 = 12 with no matches + 0.75 x 8 for youth-team matches (finding 4)"),
+                [GrowthStep(upToAge: 17, share: 0.55), GrowthStep(upToAge: 23, share: 0.46), GrowthStep(upToAge: 26, share: 0.20)],
+                .fm27Measured,
+                source: "the owner's save, docs/Research/fm27-development-in-the-save.md section 9: 70 players' growth over "
+                    + "2030/31 as a share of their room below potential by age, times the Professionalism factor (each "
+                    + "predicted from the other 69: R² 0.80, mean error 2.9 points; the first half of 2031/32, not fitted on: "
+                    + "R² 0.65, mean error 2.8), where the age steps it replaces gave 0.25 and 5.9; "
+                    + "docs/superpowers/specs/2026-12-14-fm27-growth-by-room-design.md"),
             growthProfessionalismRates: Parameter(
-                [1: 2.4, 10: 8.2, 20: 17], .carriedOverFM26, source: "docs/Research/skill-potential-factors.md"),
-            growthAmbitionAtOne: Parameter(
-                0.731, .carriedOverFM26,
-                source: "docs/Research/fm27-development-matches-vs-training.md finding 10: Ambition 1 gives 73.1% of the growth at 10 (harvestgreen22, FM-Arena thread 13975)"),
-            growthDeterminationAtOne: Parameter(
-                0.66, .carriedOverFM26,
-                source: "docs/Research/fm27-development-matches-vs-training.md finding 10: Determination 1 gives 66% of the growth at 10 (harvestgreen22, FM-Arena thread 13975)"),
-            growthPersonalityFullFrom: Parameter(
-                10, .carriedOverFM26,
-                source: "docs/Research/fm27-development-matches-vs-training.md finding 10 (Ambition 20 gives 104.9%, Determination 20 gives 101%) and its recommendation 4: no bonus above 10"),
+                [1: 2.4, 10: 8.2, 20: 17], .carriedOverFM26,
+                source: "docs/Research/skill-potential-factors.md; the owner's save agrees with the curve and did not set it: "
+                    + "with it the shares of growthPerSeason fit as well as with a slope fitted afresh "
+                    + "(docs/Research/fm27-development-in-the-save.md section 9)"),
             onCourseBeforeAge: Parameter(
                 24, .carriedOverFM26,
                 source: "the target age Player Removal already uses (docs/Research/player-retention-strategy.md 3.1: peak age 24)"),

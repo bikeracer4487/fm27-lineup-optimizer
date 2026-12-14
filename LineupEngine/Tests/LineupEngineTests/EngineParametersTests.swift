@@ -824,20 +824,21 @@ import Testing
         let listed = Dictionary(uniqueKeysWithValues: EngineParameters.fm27.all.map { ($0.name, $0) })
         let expected: [(String, Evidence, String)] = [
             ("developingUpToAge", .carriedOverFM26, "player-rotation-guide.md"),
-            ("growthPerSeason", .derived, "fm27-development-matches-vs-training.md"),
-            ("growthProfessionalismRates", .carriedOverFM26, "skill-potential-factors.md"),
-            ("growthAmbitionAtOne", .carriedOverFM26, "fm27-development-matches-vs-training.md finding 10"),
-            ("growthDeterminationAtOne", .carriedOverFM26, "fm27-development-matches-vs-training.md finding 10"),
-            ("growthPersonalityFullFrom", .carriedOverFM26, "fm27-development-matches-vs-training.md finding 10")]
+            ("growthPerSeason", .fm27Measured, "docs/Research/fm27-development-in-the-save.md"),
+            ("growthProfessionalismRates", .carriedOverFM26, "skill-potential-factors.md")]
         for (name, evidence, quoted) in expected {
             #expect(listed[name]?.evidence == evidence, "\(name)")
             #expect(listed[name]?.source.contains(quoted) == true, "\(name) source")
         }
+        // Ambition and Determination no longer move the growth: the save showed neither (the same document).
+        for gone in ["growthAmbitionAtOne", "growthDeterminationAtOne", "growthPersonalityFullFrom"] {
+            #expect(listed[gone] == nil, "\(gone)")
+        }
         let q = EngineParameters.fm27
-        #expect(listed["growthPersonalityFullFrom"]?.source.contains("recommendation 4") == true)
+        #expect(listed["growthProfessionalismRates"]?.source.contains("fm27-development-in-the-save.md") == true)
         #expect(q.developingUpToAge.value == 23)
-        #expect(q.growthPerSeason.value == [GrowthStep(upToAge: 18, points: 18), GrowthStep(upToAge: 20, points: 14),
-                                            GrowthStep(upToAge: 26, points: 12)])
+        #expect(q.growthPerSeason.value == [GrowthStep(upToAge: 17, share: 0.55), GrowthStep(upToAge: 23, share: 0.46),
+                                            GrowthStep(upToAge: 26, share: 0.20)])
         #expect(q.growthProfessionalismRates.value == [1: 2.4, 10: 8.2, 20: 17])
         #expect(FitnessModel.problems(in: q).isEmpty)
     }
@@ -850,14 +851,21 @@ import Testing
         }
         #expect(problems { $0.growthPerSeason = Parameter([], .derived, source: "test") } == ["growthPerSeason is empty"])
         #expect(problems {
-            $0.growthPerSeason = Parameter([GrowthStep(upToAge: 20, points: 14), GrowthStep(upToAge: 20, points: 12)], .derived, source: "test")
+            $0.growthPerSeason = Parameter([GrowthStep(upToAge: 20, share: 0.4), GrowthStep(upToAge: 20, share: 0.2)], .derived, source: "test")
         } == ["growthPerSeason upToAge values are not strictly increasing"])
+        // A share is a part of his room: none to all of it.
         #expect(problems {
-            $0.growthPerSeason = Parameter([GrowthStep(upToAge: 20, points: -1)], .derived, source: "test")
-        } == ["growthPerSeason at up to age 20 is -1.0, not a finite number of 0 or more"])
+            $0.growthPerSeason = Parameter([GrowthStep(upToAge: 20, share: -0.1)], .derived, source: "test")
+        } == ["growthPerSeason at up to age 20 is -0.1, not between 0 and 1"])
         #expect(problems {
-            $0.growthPerSeason = Parameter([GrowthStep(upToAge: 20, points: .nan)], .derived, source: "test")
+            $0.growthPerSeason = Parameter([GrowthStep(upToAge: 20, share: 1.1)], .derived, source: "test")
+        } == ["growthPerSeason at up to age 20 is 1.1, not between 0 and 1"])
+        #expect(problems {
+            $0.growthPerSeason = Parameter([GrowthStep(upToAge: 20, share: .nan)], .derived, source: "test")
         }.count == 1)
+        #expect(problems {
+            $0.growthPerSeason = Parameter([GrowthStep(upToAge: 20, share: 0), GrowthStep(upToAge: 26, share: 1)], .derived, source: "test")
+        }.isEmpty)
         #expect(problems { $0.growthProfessionalismRates = Parameter([1: 2.4, 20: 17], .derived, source: "test") }
             == ["growthProfessionalismRates has anchors at 1 and 20, not at exactly 1, 10 and 20"])
         #expect(problems { $0.growthProfessionalismRates = Parameter([1: 2.4, 10: 0, 20: 17], .derived, source: "test") }
@@ -868,23 +876,10 @@ import Testing
             == ["growthProfessionalismRates has anchors at 1, 5, 10 and 20, not at exactly 1, 10 and 20"])
         #expect(problems { $0.growthProfessionalismRates = Parameter([1: 2.4, 20: 17], .derived, source: "test") }
             == ["growthProfessionalismRates has anchors at 1 and 20, not at exactly 1, 10 and 20"])
-        #expect(problems { $0.growthAmbitionAtOne = Parameter(1.2, .derived, source: "test") }
-            == ["growthAmbitionAtOne is 1.2, not between 0 and 1"])
-        #expect(problems { $0.growthDeterminationAtOne = Parameter(-0.1, .derived, source: "test") }
-            == ["growthDeterminationAtOne is -0.1, not between 0 and 1"])
-        #expect(problems { $0.growthPersonalityFullFrom = Parameter(1, .derived, source: "test") }
-            == ["growthPersonalityFullFrom is 1, not between 2 and 20"])
-        #expect(problems { $0.growthPersonalityFullFrom = Parameter(21, .derived, source: "test") }
-            == ["growthPersonalityFullFrom is 21, not between 2 and 20"])
         #expect(problems { $0.developingUpToAge = Parameter(0, .derived, source: "test") }
             == ["developingUpToAge is 0, not 1 or more"])
         // The edges that are allowed.
-        #expect(problems {
-            $0.growthPersonalityFullFrom = Parameter(2, .derived, source: "test")
-            $0.growthAmbitionAtOne = Parameter(0, .derived, source: "test")
-            $0.growthDeterminationAtOne = Parameter(1, .derived, source: "test")
-            $0.developingUpToAge = Parameter(1, .derived, source: "test")
-        }.isEmpty)
+        #expect(problems { $0.developingUpToAge = Parameter(1, .derived, source: "test") }.isEmpty)
     }
 
     @Test func theOutlookParametersAreListedWithEvidenceAndSource() {

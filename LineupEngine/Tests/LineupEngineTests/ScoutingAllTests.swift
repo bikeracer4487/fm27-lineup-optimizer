@@ -29,7 +29,7 @@ import Testing
             Outlook(player: PlayerID(key: name), estimate: ReachEstimate(
                 age: 19, current: ability, potential: 150, professionalism: 15, ambition: 10, determination: 10,
                 seasonGrowth: 8, bySeason: [Double(ability), reach], ceiling: 150, reachesCeiling: false, score: nil,
-                likelyCaps: [], assumedFacilities: nil, stall: nil, ambitionSlows: false, determinationSlows: false,
+                likelyCaps: [], assumedFacilities: nil, stall: nil,
                 professionalismHoldsBack: false, growthFallsLater: true), slots: [], best: nil, level: nil, average: nil)
         }
         return Candidate(player: .fixture(name: name, currentAbility: ability, club: "Wrexham"), slots: slots, listedAt: listed,

@@ -223,8 +223,7 @@ import Testing
     func estimate() -> ReachEstimate {
         ReachEstimate(age: 19, current: 80, potential: 150, professionalism: 15, ambition: 10, determination: 10,
                       seasonGrowth: 12.3, bySeason: [80, 92, 104], ceiling: Double(150), reachesCeiling: false, score: nil, likelyCaps: [],
-                      assumedFacilities: nil, stall: nil, ambitionSlows: false,
-                      determinationSlows: false, professionalismHoldsBack: false, growthFallsLater: true)
+                      assumedFacilities: nil, stall: nil, professionalismHoldsBack: false, growthFallsLater: true)
     }
 
     func slotOutlook(level: ReachLevel?, first: Rival?) -> SlotOutlook {

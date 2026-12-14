@@ -79,10 +79,7 @@ extension AdvisorText {
         let figures = "Ability \(estimate.current), potential \(estimate.potential)."
         // Past the last growth step there are no seasons ahead.
         guard estimate.bySeason.count > 1 else { return "\(figures) At \(estimate.age) this tool expects no more growth." }
-        var traits = ["Professionalism \(estimate.professionalism)"]
-        if estimate.ambitionSlows { traits.append("Ambition \(estimate.ambition)") }
-        if estimate.determinationSlows { traits.append("Determination \(estimate.determination)") }
-        let named = traits.count == 1 ? traits[0] : traits.dropLast().joined(separator: ", ") + " and " + traits.last!
+        let named = "Professionalism \(estimate.professionalism)"
         let rate = "about \(points(estimate.seasonGrowth)) a season"
         let later = estimate.growthFallsLater ? " now, fewer later" : ""
         let expects = "\(figures) At \(estimate.age) with \(named) this tool expects \(rate)\(later)"

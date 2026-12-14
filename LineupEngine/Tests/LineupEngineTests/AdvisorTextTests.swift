@@ -287,7 +287,7 @@ import Testing
         let estimate = ReachEstimate(age: 19, current: 80, potential: 120, professionalism: 15, ambition: 10,
                                      determination: 10, seasonGrowth: 10, bySeason: [80, 90, 100, 110, 120],
                                      ceiling: Double(120), reachesCeiling: true, score: nil, likelyCaps: [],
-                      assumedFacilities: nil, stall: nil, ambitionSlows: false, determinationSlows: false,
+                      assumedFacilities: nil, stall: nil,
                                      professionalismHoldsBack: false, growthFallsLater: true)
         let best = slot.map { slot in
             SlotOutlook(slot: slot, rating: 50, reachRating: 75, isFirstChoice: false,
@@ -336,7 +336,6 @@ import Testing
                       ambition: ambition, determination: determination, seasonGrowth: seasonGrowth,
                       bySeason: [Double(current), reach], ceiling: Double(potential), reachesCeiling: reachesPotential,
                       score: nil, likelyCaps: [], assumedFacilities: nil, stall: nil,
-                      ambitionSlows: ambition < 10, determinationSlows: determination < 10,
                       professionalismHoldsBack: professionalism < 10, growthFallsLater: age <= 20)
     }
 
@@ -366,8 +365,7 @@ import Testing
         #expect(AdvisorText.reachWorking(ReachEstimate(age: 27, current: 90, potential: 95, professionalism: 15,
                                                        ambition: 10, determination: 10, seasonGrowth: 0, bySeason: [90],
                                                        ceiling: Double(95), reachesCeiling: false, score: nil, likelyCaps: [],
-                      assumedFacilities: nil, stall: nil, ambitionSlows: false,
-                                                       determinationSlows: false, professionalismHoldsBack: false,
+                      assumedFacilities: nil, stall: nil, professionalismHoldsBack: false,
                                                        growthFallsLater: false))
                 == "Ability 90, potential 95. At 27 this tool expects no more growth.")
     }
@@ -445,7 +443,7 @@ import Testing
         let estimate = ReachEstimate(age: 19, current: 80, potential: 150, professionalism: 15, ambition: 10,
                                      determination: 10, seasonGrowth: 12.3, bySeason: [80, 92, 104],
                                      ceiling: Double(150), reachesCeiling: false, score: nil, likelyCaps: [],
-                      assumedFacilities: nil, stall: nil, ambitionSlows: false, determinationSlows: false,
+                      assumedFacilities: nil, stall: nil,
                                      professionalismHoldsBack: false, growthFallsLater: true)
         let best = smith.map { smith in
             SlotOutlook(slot: .D_L, rating: 50, reachRating: 75, isFirstChoice: false, firstChoice: smith,
@@ -495,7 +493,7 @@ import Testing
         // The owner's case: his reach is his potential.
         let milburn = ReachEstimate(age: 18, current: 54, potential: 72, professionalism: 11, ambition: 3, determination: 5,
                                     seasonGrowth: 6.2, bySeason: [54, 60.2, 65, 69.8, 72], ceiling: Double(72), reachesCeiling: true, score: nil, likelyCaps: [],
-                      assumedFacilities: nil, stall: nil, ambitionSlows: true, determinationSlows: true, professionalismHoldsBack: false,
+                      assumedFacilities: nil, stall: nil, professionalismHoldsBack: false,
                                     growthFallsLater: true)
         #expect(AdvisorText.fallsShortLine(milburn, of: rival("Matthew Lusty", ability: 83, compared: 83))
                 == "His potential, 72, is below Matthew Lusty's ability, 83.")

@@ -330,8 +330,9 @@ public enum FitnessModel {
             if !zip(growth, growth.dropFirst()).allSatisfy({ $0.upToAge < $1.upToAge }) {
                 found.append("growthPerSeason upToAge values are not strictly increasing")
             }
-            for step in growth where !usable(step.points) {
-                found.append("growthPerSeason at up to age \(step.upToAge) is \(step.points), \(notUsable)")
+            // A share of his room: none to all of it. NaN fails both comparisons.
+            for step in growth where !(step.share >= 0 && step.share <= 1) {
+                found.append("growthPerSeason at up to age \(step.upToAge) is \(step.share), not between 0 and 1")
             }
         }
         let rates = parameters.growthProfessionalismRates.value
@@ -347,15 +348,6 @@ public enum FitnessModel {
             } else if !(values[0] < values[1] && values[1] < values[2]) {
                 found.append("growthProfessionalismRates does not rise from Professionalism 1 to 10 to 20")
             }
-        }
-        for (name, share) in [("growthAmbitionAtOne", parameters.growthAmbitionAtOne.value),
-                              ("growthDeterminationAtOne", parameters.growthDeterminationAtOne.value)]
-            where !(share >= 0 && share <= 1) {
-            found.append("\(name) is \(share), not between 0 and 1")
-        }
-        let fullFrom = parameters.growthPersonalityFullFrom.value
-        if !(2...20).contains(fullFrom) {
-            found.append("growthPersonalityFullFrom is \(fullFrom), not between 2 and 20")
         }
         let developing = parameters.developingUpToAge.value
         if developing < 1 {

@@ -352,9 +352,8 @@ extension Scouting {
                             parameters.scoutingWeakShare.evidence, parameters.removalRules.evidence]
             if estimate != nil {
                 evidence += [parameters.growthPerSeason.evidence, parameters.growthProfessionalismRates.evidence,
-                             parameters.growthAmbitionAtOne.evidence, parameters.growthDeterminationAtOne.evidence,
-                             parameters.growthPersonalityFullFrom.evidence, parameters.markedlyLowerShare.evidence,
-                             parameters.markedlyLowerShareYoungest.evidence, parameters.firstChoiceAgeNamedFrom.evidence]
+                             parameters.markedlyLowerShare.evidence, parameters.markedlyLowerShareYoungest.evidence,
+                             parameters.firstChoiceAgeNamedFrom.evidence]
             }
             found.append(Candidate(
                 player: player, slots: slots, listedAt: listedAt, outlook: outlook, isAgeNamed: player.age >= parameters.firstChoiceAgeNamedFrom.value,

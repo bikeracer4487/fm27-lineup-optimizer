@@ -12,7 +12,7 @@ extension AdvisorTextTests {
         return ReachEstimate(age: 19, current: current, potential: potential, professionalism: 15, ambition: 10,
                              determination: 10, seasonGrowth: 8, bySeason: [Double(current), top], ceiling: ceiling,
                              reachesCeiling: top >= ceiling && ceiling > Double(current), score: score, likelyCaps: caps,
-                             assumedFacilities: assumed, stall: stall, ambitionSlows: false, determinationSlows: false,
+                             assumedFacilities: assumed, stall: stall,
                              professionalismHoldsBack: false, growthFallsLater: true)
     }
 
