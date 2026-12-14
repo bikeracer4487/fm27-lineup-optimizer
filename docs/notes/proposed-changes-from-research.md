@@ -611,3 +611,48 @@ The research is in `docs/Research/fm27-individual-training-focuses-and-roles.md`
 - **Change:** the Loans tab advises a loan only to develop a player the club wants back. A player not worth developing here is listed under "Not considered" in the group "Not worth developing here" (the command line prints the engine's sentence, "Not worth developing here, and a loan does not raise his value."; the tab and the player panel show the group's label, as for every reason); the oldest age considered is 23 again; Player Removal no longer says "A loan could raise his value: see Loans."
 - **Kept:** the playing-time test for a player worth developing whose growth over the next season is under 5 (the owner's decision), and the check on loans already running at any age.
 - **Open:** nothing measured says whether ability gained on a loan lifts a young player's price; the report's better routes to a sale (contract length, selling before 31, the asking price under the buyer's limit, a loan with an obligation) are not in the app.
+
+## From the owner's save: how his players developed at home and on loan (13 December 2026)
+
+**Source:** `docs/Research/fm27-development-in-the-save.md` (D1: 1,723 player-months from the app's 499 kept imports, 26 January 2030 to 7 January 2032; measured in the save). The owner asked for a review of what the app has gathered on development, at home and on loan, by the league loaned to and the league established in. **Nothing here is built or decided.** P43 to P49 continue the numbers above.
+
+**P43. Estimate a young player's growth from his room and his age.**
+- **Now:** `Reach.estimate` adds an age step each season (18 points to 18, 14 to 20, 12 to 26), scaled by Professionalism, Ambition and Determination, and stops at his ceiling.
+- **Evidence (D1, section 9):** over 2030/31 that estimate explained a quarter of the differences between 70 players (mean error 5.9 points). A share of his room below potential by age explained three quarters, each player predicted from the other 69 (mean error 3.3): 34% of room at 17 and under, 26% at 18 to 23, 13% at 24 and over. On the first half of 2031/32 the same shares gave a mean error of 3.0 against the app's 3.6. The app expected +10 for the 16-year-olds, who gained +20, and +7 for players of 24 and 25, who gained +3. Professionalism raised the share by about 2 points for each point above 12; Ambition and Determination showed nothing.
+- **Change:** a season's growth would be the share for his age of his room, moved by Professionalism only, still stopped at his ceiling. It would move every young player's reach: the verdicts on Development and Player Removal, the renewals on Contracts, Scouting's Reach order and Future Starter tab, and which loans are judged on next season's growth.
+- **Open:** one full season at one club with one level of training facilities; the shares are the average of how his players were used that season, starters and non-starters together; whether a pasted candidate at another club grows the same way is not measured.
+
+**P44. Ask a loan for starts, not for match points.**
+- **Now:** for a player likely to keep developing, the Loans tab asks the starts that make 125 match points a month by the arithmetic carried over from FM24: about 3.3 a month for a player with no established level and more for one loaned at his established level, whose matches score about half.
+- **Evidence (D1, sections 2 and 7):** growth rose by 0.16 ability a month for each start up to about 4 a month and was flat beyond. Loans at a player's established level (69 months, 9 players) grew as home months of his age and room did, 0.11 a month under the rest after allowing for age, room and starts (se 0.15): the halving does not show, though one of half a start's worth cannot be ruled out.
+- **Change:** one bar for every loan: on course at 3 starts a month, whatever his established level.
+- **Open:** whether to keep offering only leagues at or above his established level (P41). Loans below it grew 0.5 a month less on seven players, three of them stalled, which neither confirms nor refutes the rule.
+
+**P45. Prefer the higher league only while he starts.**
+- **Now:** the tab offers leagues in the tier where his ability makes him a comfortable starter and the tier below it, never a stronger one.
+- **Evidence (D1, section 3):** at the same age, room and starts, each 10 points of a league's reputation added 0.06 to 0.07 ability a month over home and loan months together, about +0.15 a division; among loans alone the figure is 0.05 a level (se 0.04), and what shows there is the league against the player: +0.25 a month for each 10 points the league's reputation stood above his ability (se 0.08). Starts fell with the level, from 3.6 a month below North and South to 3.0 in League One.
+- **Change:** the advice and the Loan fit tab would say what a division is worth: about one start a month. Loan fit, which already estimates his starts at a pasted club, could set two clubs side by side on that scale.
+- **Open:** the effect among loans alone is not firm; the home figures change league and season together.
+
+**P46. Say when staying is the better choice.**
+- **Now:** the tab considers a loan for any young player who is not getting his matches here, from 17 on a youth contract.
+- **Evidence (D1, section 5):** at 17 the U18s grew +2.1 ability a month (28 months, 11 players), a loan with 3 or more starts +1.9, the U21s +1.2 and a loan with 1 or 2 starts +1.0. At 18 the U21s grew +0.5 and a loan with 3 or more starts +1.0 to +1.2. At 19 to 23 the U21s grew +0.2, a loan with 3 or more starts +0.7 to +1.0, and 1 or 2 first-team starts a month at home +0.8.
+- **Change:** three sentences on the Loans tab. For a 17-year-old still in the U18s: he grows as fast there as on a loan with regular starts, so loan him only for a starting place. For a loan running under 3 starts a month at 18 or under: he would have grown more at home. For a player of 19 to 23: one or two first-team starts a month here are worth as much as a loan with regular starts.
+- **Open:** the U18s' figure at 17 rests on 11 players; what a U18 or U21 player played in youth matches is not in FMRTE's figures.
+
+**P47. Loan record: mark the stalled players.**
+- **Now:** the tab's rows count every loan month.
+- **Evidence (D1, section 4):** eleven players kept one ability for over 400 days whatever they played; ten spent more than half of it on loan. They hold a fifth of the loan months. The National League's row reads 0.57 a month under home with them and 0.40 under without.
+- **Change:** a player the app already reads as stalled (`Growth.trend`) would be marked in the record, and each row would give its figure with and without stalled players' months.
+- **Open:** leaving them out is a choice made after the fact; both figures should stay in sight.
+
+**P48. Do not expect a loan to restart a stalled player.**
+- **Now:** a stalled player worth developing is still considered for a loan, judged on playing time.
+- **Evidence (D1, section 4):** six stalled players went to a new loan club during the stall and one grew again (+3). `fm27-progression-tier-ca-cap.md` says a completed move rolls the tier again, up or down.
+- **Change:** a stalled player's loan advice would say that a loan restarted one of six such players in this save.
+- **Open:** six players.
+
+**P49. The established league: follow a loan season, or stop using it.**
+- **Now:** the app raises a player's established league only from 11 or more appearances at home in a season.
+- **Evidence (D1, section 7):** for 19 of its 67 entries the imports show a different level, mostly loanees with 11 or more appearances at a higher level on loan.
+- **Change:** if P44 is taken, the established league no longer sets the starts asked and only decides which leagues are offered; it could then be raised from a loan season as well, using the club-league sheet, or left to the owner to set.
