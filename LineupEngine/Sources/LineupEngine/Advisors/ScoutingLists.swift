@@ -1,0 +1,226 @@
+import Foundation
+
+/// The four lists a pasted player can be on, one for each thing the owner shops for (his words of 13 December 2026:
+/// "more starters, more depth, or more young players"), and a fourth so that nobody pasted disappears.
+public enum CandidateList: String, CaseIterable, Sendable { case firstEleven, secondEleven, futureStarter, others }
+
+/// A pasted player on one list, with the slot he is listed under there.
+public struct ListedCandidate: Equatable, Sendable, Identifiable {
+    public var id: PlayerID { candidate.id }
+    public let candidate: Candidate
+    /// nil when he can play no slot of the tactic.
+    public let slot: CandidateSlot?
+}
+
+/// One slot of the tactic, as the position groups need it.
+struct TacticSlot: Equatable, Sendable {
+    let slot: SlotID
+    let ipPosition: Position
+    let oopPosition: Position
+}
+
+/// The slots of a tactic that share their two positions: three striker slots are one group.
+struct TacticGroup: Equatable, Sendable {
+    let id: String
+    let slots: [SlotID]
+    let ipPosition: Position
+    let oopPosition: Position
+    let namesOutOfPossession: Bool
+}
+
+/// The players of one list who are listed under the slots of one position, best first.
+public struct CandidatePositionGroup: Equatable, Sendable, Identifiable {
+    /// The two positions' raw values joined by a hyphen; "none" for the players who can play no slot.
+    public let id: String
+    /// The group's slots in the tactic's order; empty for "none".
+    public let slots: [SlotID]
+    public let ipPosition: Position?
+    public let oopPosition: Position?
+    /// Another group of the tactic has the same in-possession position, so the heading names this one's
+    /// out-of-possession position too.
+    public let namesOutOfPossession: Bool
+    /// One of the group's slots has a better-player need.
+    public let needsBetterPlayer: Bool
+    /// One of the group's slots has a depth need.
+    public let needsMoreDepth: Bool
+    public let candidates: [ListedCandidate]
+
+    static let noSlotID = "none"
+}
+
+extension CandidateSlot {
+    /// His rating over the second choice's, minus 1; nil with no second choice.
+    public var marginOverSecond: Double? { secondChoice.map { rating / $0.rating - 1 } }
+}
+
+extension Candidate {
+    /// Whether he is on `list`. Others takes whoever is on none of the other three, a player who can play no slot of
+    /// the tactic among them.
+    public func isOn(_ list: CandidateList) -> Bool {
+        switch list {
+        case .firstEleven, .secondEleven, .futureStarter: listedAt[list] != nil
+        case .others: listedAt[.firstEleven] == nil && listedAt[.secondEleven] == nil && listedAt[.futureStarter] == nil
+        }
+    }
+
+    /// The slot he is listed under on `list`; nil when he is not on it, or can play no slot.
+    public func slot(on list: CandidateList) -> CandidateSlot? {
+        listedAt[list].flatMap { id in slots.first { $0.slot == id } }
+    }
+}
+
+extension Scouting {
+    /// The greatest value among `list`, nil counting as the greatest; an earlier slot wins a tie.
+    static func greatest(_ list: [CandidateSlot], by value: (CandidateSlot) -> Double?) -> CandidateSlot? {
+        var best: CandidateSlot?
+        for s in list {
+            guard let current = best else { best = s; continue }
+            switch (value(s), value(current)) {
+            case (nil, nil), (_?, nil): break
+            case (nil, _?): best = s
+            case (let x?, let y?): if x > y + roundingNoise { best = s }
+            }
+        }
+        return best
+    }
+
+    /// Where a slot stands on Others, best first: a place in the second eleven he holds only because it is open,
+    /// rating under `depthCoverShare` of the first choice, ranks below cover.
+    static func othersRank(_ slot: CandidateSlot, parameters: EngineParameters) -> Int {
+        switch slot.level {
+        case .wouldStart: 0
+        case .wouldMakeSecond: isRealSecondElevenPlace(slot, parameters: parameters) ? 1 : 3
+        case .wouldCountAsCover: 2
+        case .belowCover: 4
+        }
+    }
+
+    /// He would make the second eleven at the slot and rates within `depthCoverShare` of its first choice. A place
+    /// that is open takes anyone who can play the slot, whatever his rating; this keeps one thin slot from putting
+    /// every such player on Second XI.
+    static func isRealSecondElevenPlace(_ slot: CandidateSlot, parameters: EngineParameters) -> Bool {
+        slot.level == .wouldMakeSecond
+            && Depth.isWithinCoverShare(rating: slot.rating, firstChoiceRating: slot.firstChoice?.rating, parameters: parameters)
+    }
+
+    /// The slot he is listed under on each list he is on (`slots` in the tactic's order):
+    ///
+    /// | List | He is on it when | Listed under |
+    /// |---|---|---|
+    /// | First XI | he would start at a slot | the greatest margin over the first choice |
+    /// | Second XI | he would start nowhere and holds a real second-eleven place | the greatest margin over the second choice |
+    /// | Future Starter | he would start nowhere and his reach could pass a first choice | the greatest reach margin |
+    /// | Others | he is on none of those | the best level today, then the greatest margin over the first choice |
+    ///
+    /// A missing rival counts as the greatest margin, and the earlier slot wins a tie. A player with no slot has no
+    /// entry and is on Others.
+    static func listings(of slots: [CandidateSlot], parameters: EngineParameters) -> [CandidateList: SlotID] {
+        var found: [CandidateList: SlotID] = [:]
+        if let s = greatest(slots.filter { $0.level == .wouldStart }, by: \.marginOverFirst) {
+            found[.firstEleven] = s.slot
+            return found
+        }
+        let second = slots.filter { isRealSecondElevenPlace($0, parameters: parameters) }
+        if let s = greatest(second, by: \.marginOverSecond) { found[.secondEleven] = s.slot }
+        if let s = greatest(slots.filter { $0.later?.level == .couldPassFirst }, by: \.reachMargin) {
+            found[.futureStarter] = s.slot
+        }
+        if found.isEmpty, let best = slots.map({ othersRank($0, parameters: parameters) }).min(),
+           let s = greatest(slots.filter { othersRank($0, parameters: parameters) == best }, by: \.marginOverFirst) {
+            found[.others] = s.slot
+        }
+        return found
+    }
+}
+
+extension CandidatesReport {
+    /// The tactic's slots grouped by their two positions, in the order of each group's first slot.
+    static func tacticGroups(_ slots: [TacticSlot]) -> [TacticGroup] {
+        var order: [String] = []
+        var members: [String: [TacticSlot]] = [:]
+        for slot in slots {
+            let id = "\(slot.ipPosition.rawValue)-\(slot.oopPosition.rawValue)"
+            if members[id] == nil { order.append(id) }
+            members[id, default: []].append(slot)
+        }
+        return order.map { id in
+            let group = members[id]!
+            let first = group[0]
+            let sharesName = order.contains { other in other != id && members[other]![0].ipPosition == first.ipPosition }
+            return TacticGroup(id: id, slots: group.map(\.slot), ipPosition: first.ipPosition,
+                               oopPosition: first.oopPosition, namesOutOfPossession: sharesName)
+        }
+    }
+
+    /// How many players are on `list`.
+    public func count(on list: CandidateList) -> Int { candidates.count { $0.isOn(list) } }
+
+    /// The list's position groups in the tactic's order, without empty ones; on Others, the players who can play no
+    /// slot are a last group of their own. Inside a group, best first:
+    ///
+    /// | List | By |
+    /// |---|---|
+    /// | First XI | margin over the first choice |
+    /// | Second XI | margin over the second choice |
+    /// | Future Starter | reach margin |
+    /// | Others | level today, then margin over the first choice |
+    ///
+    /// A player with no rival to be measured against comes first; the rating at the slot breaks a tie, then the key.
+    public func groups(for list: CandidateList) -> [CandidatePositionGroup] {
+        let listed = candidates.filter { $0.isOn(list) }.map { ListedCandidate(candidate: $0, slot: $0.slot(on: list)) }
+        var found = Self.tacticGroups(tacticSlots).compactMap { group -> CandidatePositionGroup? in
+            let members = listed.filter { one in one.slot.map { group.slots.contains($0.slot) } == true }
+            guard !members.isEmpty else { return nil }
+            return CandidatePositionGroup(
+                id: group.id, slots: group.slots, ipPosition: group.ipPosition, oopPosition: group.oopPosition,
+                namesOutOfPossession: group.namesOutOfPossession,
+                needsBetterPlayer: group.slots.contains(where: betterPlayerSlots.contains),
+                needsMoreDepth: group.slots.contains(where: moreDepthSlots.contains),
+                candidates: sorted(members, on: list))
+        }
+        let nowhere = listed.filter { $0.slot == nil }
+        if !nowhere.isEmpty {
+            found.append(CandidatePositionGroup(
+                id: CandidatePositionGroup.noSlotID, slots: [], ipPosition: nil, oopPosition: nil,
+                namesOutOfPossession: false, needsBetterPlayer: false, needsMoreDepth: false,
+                candidates: nowhere.sorted { $0.candidate.player.id.key < $1.candidate.player.id.key }))
+        }
+        return found
+    }
+
+    /// A slot's place among those of Others, best first. Nobody on Others holds a real second-eleven place (he would
+    /// be on Second XI), so a second-eleven place here is one held only because it is open, and ranks below cover, as
+    /// `Scouting.othersRank` has it.
+    static func rankOnOthers(_ slot: CandidateSlot) -> Int {
+        switch slot.level {
+        case .wouldStart: 0
+        case .wouldCountAsCover: 2
+        case .wouldMakeSecond: 3
+        case .belowCover: 4
+        }
+    }
+
+    private func sorted(_ members: [ListedCandidate], on list: CandidateList) -> [ListedCandidate] {
+        func value(_ slot: CandidateSlot) -> Double? {
+            switch list {
+            case .firstEleven, .others: slot.marginOverFirst
+            case .secondEleven: slot.marginOverSecond
+            case .futureStarter: slot.reachMargin
+            }
+        }
+        return members.sorted { a, b in
+            guard let x = a.slot, let y = b.slot else { return a.candidate.player.id.key < b.candidate.player.id.key }
+            if list == .others, Self.rankOnOthers(x) != Self.rankOnOthers(y) {
+                return Self.rankOnOthers(x) < Self.rankOnOthers(y)
+            }
+            switch (value(x), value(y)) {
+            case (nil, nil): break
+            case (nil, _?): return true
+            case (_?, nil): return false
+            case (let p?, let q?): if abs(p - q) > Scouting.roundingNoise { return p > q }
+            }
+            if abs(x.rating - y.rating) > Scouting.roundingNoise { return x.rating > y.rating }
+            return a.candidate.player.id.key < b.candidate.player.id.key
+        }
+    }
+}

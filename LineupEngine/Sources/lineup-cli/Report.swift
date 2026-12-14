@@ -200,37 +200,39 @@ enum Report {
     }
 
     /// The pasted candidates under a heading carrying the weakest evidence among them: how many were read, who was left
-    /// out as already the owner's, then each group under its part's name and heading with each candidate's details, his
-    /// lines for today and for later, his cautions and his other slots, each with its lines. Wages and asking prices are
+    /// out as already the owner's, then each of the four lists under its name, each position group under its heading
+    /// with each candidate's details, his lines for today and for later at the slot he is listed under, his cautions
+    /// and his other slots, each with its lines; a player on two lists is printed on both. Wages and asking prices are
     /// written in the candidates' own paste's style.
     static func candidates(_ report: CandidatesReport, read count: Int, money: MoneyStyle) -> [String] {
         var out = ["", "=== Candidates ===\(report.basis.map(mark) ?? "")", AdvisorText.playersRead(count)]
         if let left = AdvisorText.leftOutAlreadyYours(report.leftOut) { out.append(left) }
-        for group in report.groups(orderedBy: .today) {
-            var heading = AdvisorText.name(group.part)
-            if let slot = group.slot {
-                heading += " - " + (group.answer.map { AdvisorText.groupHeading(slot: slot, answer: $0) }
-                                    ?? AdvisorText.groupHeading(slot: slot))
-            }
-            out += ["", heading]
-            for candidate in group.candidates {
-                let player = candidate.player
-                var details = ["\(player.name), \(player.age)"]
-                if !player.positionsText.isEmpty { details.append(player.positionsText) }
-                if let club = AdvisorText.club(of: player) { details.append(club) }
-                if let loanedTo = player.loanedTo { details.append(AdvisorText.onLoan(at: loanedTo)) }
-                if let price = player.askingPrice { details.append(AdvisorText.askingPrice(price, money)) }
-                details.append(Display.wage(perWeek: player.wagePerWeek, money))
-                out.append("  " + details.joined(separator: ", "))
-                if let headline = candidate.slots.first(where: { $0.slot == candidate.headline }) {
-                    for line in AdvisorText.todayLines(headline) + AdvisorText.laterLines(candidate) { out.append("    \(line)") }
-                } else {
-                    out.append("    \(AdvisorText.playsNoSlot)")
-                }
-                for caution in candidate.cautions { out.append("    \(AdvisorText.caution(caution))") }
-                for slot in candidate.slots where slot.slot != candidate.headline {
-                    out.append("    Also at \(PositionText.plain(slot.slot)):")
-                    for line in AdvisorText.otherSlotLines(slot) { out.append("      \(line)") }
+        for list in CandidateList.allCases {
+            out += ["", "--- \(AdvisorText.name(list)) ---"]
+            let groups = report.groups(for: list)
+            if groups.isEmpty { out.append(AdvisorText.nobody(on: list)) }
+            for group in groups {
+                out += ["", AdvisorText.heading(group)]
+                for listed in group.candidates {
+                    let candidate = listed.candidate, player = candidate.player
+                    var details = ["\(player.name), \(player.age)"]
+                    if !player.positionsText.isEmpty { details.append(player.positionsText) }
+                    if let club = AdvisorText.club(of: player) { details.append(club) }
+                    if let loanedTo = player.loanedTo { details.append(AdvisorText.onLoan(at: loanedTo)) }
+                    if let price = player.askingPrice { details.append(AdvisorText.askingPrice(price, money)) }
+                    details.append(Display.wage(perWeek: player.wagePerWeek, money))
+                    out.append("  " + details.joined(separator: ", "))
+                    if let slot = listed.slot {
+                        let lines = AdvisorText.todayLines(slot, on: list) + AdvisorText.laterLines(candidate, at: slot)
+                        for line in lines { out.append("    \(line)") }
+                    } else {
+                        out.append("    \(AdvisorText.playsNoSlot)")
+                    }
+                    for caution in candidate.cautions { out.append("    \(AdvisorText.caution(caution))") }
+                    for slot in candidate.slots where slot.slot != listed.slot?.slot {
+                        out.append("    Also at \(PositionText.plain(slot.slot)):")
+                        for line in AdvisorText.otherSlotLines(slot) { out.append("      \(line)") }
+                    }
                 }
             }
         }

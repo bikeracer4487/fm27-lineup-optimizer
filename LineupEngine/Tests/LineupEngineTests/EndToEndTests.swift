@@ -601,31 +601,32 @@ import Testing
         // As the run gives them since 2 December 2026. Jonny Maxted, the only goalkeeper at the club, is advised to
         // leave, so the squad that stays has nobody in goal. With solid cover starting at a position rating of 10 the
         // squad has no depth need any of the outfield candidates would answer at his own slots.
-        let expectedParts: [String: (part: CandidatePart, headline: SlotID, answer: NeedAnswer?)] = [
+        let expected: [String: [CandidateList: SlotID]] = [
             // He would start where the squad that stays has nobody.
-            "Max Treml": (.answersToday, .GK, .betterPlayerToday),
+            "Max Treml": [.firstEleven: .GK],
             // Four are judged at the other of two slots at their position since the first choices moved with the role
             // score's share and the lab's cells (3 December 2026): until then AM_R, DM_R, D_CR and D_CR.
-            "Kauan Bitencourt de Oliveira": (.rest, .AM_L, nil),
-            "Brayden Daniel": (.rest, .AM_R, nil),
-            "Tyrae Njogu": (.rest, .DM_L, nil),
-            "Caleb Moir": (.rest, .D_CL, nil),
-            "Aydin Ulas": (.rest, .D_CL, nil),
+            "Kauan Bitencourt de Oliveira": [.others: .AM_L],
+            "Brayden Daniel": [.others: .AM_R],
+            "Tyrae Njogu": [.others: .DM_L],
+            "Caleb Moir": [.others: .D_CL],
+            "Aydin Ulas": [.others: .D_CL],
         ]
-        #expect(Set(strangers.candidates.map(\.player.name)) == Set(expectedParts.keys))
-        #expect(strangers.groups(orderedBy: .today).map(\.part) == [.answersToday, .rest])
+        #expect(Set(strangers.candidates.map(\.player.name)) == Set(expected.keys))
         let words = SlotID.allCases.map(\.rawValue).filter { $0.contains("_") }
         for candidate in strangers.candidates {
             let name = candidate.player.name
-            let expected = try #require(expectedParts[name], "\(name)")
-            #expect(candidate.part == expected.part && candidate.headline == expected.headline
-                        && candidate.headlineAnswer == expected.answer, "\(name)")
+            #expect(candidate.listedAt == expected[name], "\(name): \(candidate.listedAt)")
             if candidate.player.age <= parameters.developingUpToAge.value {
                 #expect(candidate.outlook != nil, "\(name)")
             } else {
                 #expect(candidate.outlook == nil, "\(name)")
             }
-            let lines = candidate.slots.flatMap { AdvisorText.otherSlotLines($0) } + AdvisorText.laterLines(candidate)
+            let lines = candidate.slots.flatMap { AdvisorText.otherSlotLines($0) }
+                + CandidateList.allCases.filter(candidate.isOn).flatMap { list in
+                    (candidate.slot(on: list).map { AdvisorText.todayLines($0, on: list) } ?? [])
+                        + AdvisorText.laterLines(candidate, at: candidate.slot(on: list))
+                }
             for line in lines {
                 #expect(line.hasSuffix("."), "\(name): \(line)")
                 #expect(!words.contains { line.contains($0) }, "\(name): \(line)")

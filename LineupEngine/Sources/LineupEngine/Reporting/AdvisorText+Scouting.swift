@@ -130,35 +130,65 @@ extension AdvisorText {
         }
     }
 
-    public static func name(_ part: CandidatePart) -> String {
-        switch part {
-        case .answersToday: "Answers a need today"
-        case .answersLater: "Could answer a need later"
-        case .wouldStartElsewhere: "Would start where you have no need"
-        case .couldPassElsewhere: "Could pass a first choice where you have no need"
-        case .rest: "The rest"
+    /// The four lists, as the Scouting screen's tabs name them.
+    public static func name(_ list: CandidateList) -> String {
+        switch list {
+        case .firstEleven: "First XI"
+        case .secondEleven: "Second XI"
+        case .futureStarter: "Future Starter"
+        case .others: "Others"
         }
     }
 
-    public static func name(_ order: CandidateOrder) -> String {
-        switch order {
-        case .today: "Today"
-        case .later: "Later"
+    /// The labels before a pasted player's lines for today and for later.
+    public static let todayLabel = "Today"
+    public static let laterLabel = "Later"
+
+    /// A position group's heading: "Left back", "Left back · needs a better player", "Goalkeeper · needs more depth",
+    /// "Centre-back · needs a better player and more depth"; "Striker (central attacking midfield out of possession)"
+    /// where another group of the tactic is striker in possession too; "No position in this tactic" for the players
+    /// who can play no slot.
+    public static func heading(_ group: CandidatePositionGroup) -> String {
+        guard let ip = group.ipPosition, let oop = group.oopPosition else { return "No position in this tactic" }
+        var words = capitalised(PositionText.plain(ip))
+        if group.namesOutOfPossession { words += " (\(PositionText.plain(oop)) out of possession)" }
+        switch (group.needsBetterPlayer, group.needsMoreDepth) {
+        case (true, true): return words + " · needs a better player and more depth"
+        case (true, false): return words + " · needs a better player"
+        case (false, true): return words + " · needs more depth"
+        case (false, false): return words
         }
     }
 
-    /// "Left back · needs a better player", "Goalkeeper · needs more depth".
-    public static func groupHeading(slot: SlotID, answer: NeedAnswer) -> String {
-        let need: String
-        switch answer {
-        case .betterPlayerToday, .betterPlayerLater: need = "needs a better player"
-        case .moreDepth: need = "needs more depth"
+    /// What a list with nobody on it says, while other lists have players.
+    public static func nobody(on list: CandidateList) -> String {
+        switch list {
+        case .firstEleven: "None of the pasted players would start today."
+        case .secondEleven: "None of the pasted players would make your second eleven without starting."
+        case .futureStarter: "None of the pasted players is a young player whose reach could pass a first choice."
+        case .others: "Every pasted player is on another tab."
         }
-        return "\(capitalised(PositionText.plain(slot))) · \(need)"
     }
 
-    /// "Right back": the heading of a group at a slot with no need, in the parts that answer none.
-    public static func groupHeading(slot: SlotID) -> String { capitalised(PositionText.plain(slot)) }
+    /// How he rates against the second choice at the slot, which is what Second XI is ordered by: "Rates 4.2% above
+    /// Tom Jones, your second choice there."; "Nobody is second choice there." when the place is open.
+    public static func againstSecondChoice(_ slot: CandidateSlot) -> String {
+        guard let second = slot.secondChoice, let margin = slot.marginOverSecond else { return "Nobody is second choice there." }
+        let size = Display.onePercentDecimal(margin)
+        let how = size == Display.onePercentDecimal(0) ? "level with" : margin > 0 ? "\(size) above" : "\(size) under"
+        return "Rates \(how) \(second.name), your second choice there."
+    }
+
+    /// His lines for today at the slot he is listed under on `list`: `todayLines`, with the sentence against the
+    /// second choice after the first on Second XI.
+    public static func todayLines(_ slot: CandidateSlot, on list: CandidateList) -> [String] {
+        var lines = todayLines(slot)
+        switch list {
+        case .secondEleven: lines.insert(againstSecondChoice(slot), at: min(1, lines.count))
+        case .firstEleven, .futureStarter, .others: break
+        }
+        return lines
+    }
 
     /// How he would stand at the slot today, then whether he is solid there and whether the slot would stay weak.
     public static func todayLines(_ slot: CandidateSlot) -> [String] {
@@ -192,11 +222,11 @@ extension AdvisorText {
         return lines
     }
 
-    /// For his headline slot: his reach and where it leaves him there, or that he is judged as he is. Empty when he
-    /// can play no slot. Every sentence about his reach names the slot.
-    public static func laterLines(_ candidate: Candidate) -> [String] {
-        guard let slot = candidate.headlineSlot else { return [] }
-        guard let outlook = candidate.outlook else {
+    /// For the slot he is listed under: his reach and where it leaves him there, or that he is judged as he is. Empty
+    /// when he can play no slot. Every sentence about his reach names the slot.
+    public static func laterLines(_ candidate: Candidate, at slot: CandidateSlot?) -> [String] {
+        guard let slot else { return [] }
+        guard let outlook = candidate.outlook(at: slot) else {
             return ["Judged as he is today." + (candidate.isAgeNamed ? " He is \(candidate.player.age): decline is not measured." : "")]
         }
         let names: (SlotID) -> String = { PositionText.plain($0) }
@@ -215,7 +245,7 @@ extension AdvisorText {
         return lines
     }
 
-    /// For a slot that is not his headline: his lines for today there, then, with a reach, one line for later.
+    /// For a slot he is not listed under: his lines for today there, then, with a reach, one line for later.
     public static func otherSlotLines(_ slot: CandidateSlot) -> [String] {
         var lines = todayLines(slot)  // ends with the league-points line when there is one
         if let later = slot.later, let reach = reachAt(later) {

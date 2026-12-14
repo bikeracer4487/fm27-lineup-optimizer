@@ -192,12 +192,12 @@ import Testing
     func candidateSlot(_ slot: SlotID, _ level: CandidateLevel, margin: Double?) -> CandidateSlot {
         CandidateSlot(slot: slot, rating: 70, ipFamiliarity: 15, oopFamiliarity: 15, isSolid: true, level: level,
                       firstChoice: nil, secondChoice: nil, firstChoiceIsOutOfPosition: false, marginOverFirst: margin,
-                      stillWeakBy: nil, later: nil, laterAgainstWeakLine: nil, answers: [], results: nil)
+                      stillWeakBy: nil, later: nil, laterAgainstWeakLine: nil, results: nil)
     }
 
     func candidate(_ slots: [CandidateSlot], headline: SlotID?) -> Candidate {
-        Candidate(player: .fixture(name: "Pasted", club: "Other FC"), slots: slots, headline: headline,
-                  headlineAnswer: headline == nil ? nil : .moreDepth, part: .rest, outlook: nil, isAgeNamed: false,
+        Candidate(player: .fixture(name: "Pasted", club: "Other FC"), slots: slots,
+                  listedAt: headline.map { [.others: $0] } ?? [:], outlook: nil, isAgeNamed: false,
                   cautions: [], basis: .derived)
     }
 

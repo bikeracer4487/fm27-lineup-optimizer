@@ -83,7 +83,7 @@ import Testing
         #expect(try needs(players).elevens.unfilledFirst == [.D_L])
         let slot = try #require(today(candidate(.D_L, level: 4), players: players).first)
         #expect(slot.level == .wouldStart && slot.firstChoice == nil && slot.marginOverFirst == nil)
-        #expect(slot.answers.contains(.betterPlayerToday) && slot.stillWeakBy != nil)
+        #expect(slot.stillWeakBy != nil)
         #expect(try #require(today(candidate(.D_L, level: 14), players: players).first).stillWeakBy == nil)
     }
     /// With the left back's two players gone, someone fills in there out of position: the candidate is compared with him.
@@ -93,27 +93,6 @@ import Testing
         #expect(place.isOutOfPosition)
         let slot = try #require(today(candidate(.D_L, level: 14), players: players).first)
         #expect(slot.level == .wouldStart && slot.firstChoice?.name == place.name && (slot.marginOverFirst ?? 0) > 0)
-        #expect(slot.answers.contains(.betterPlayerToday))
-    }
-    @Test func heAnswersABetterPlayerNeedOnlyWhereHeWouldStart() throws {
-        let players = try squadWithAWeakLeftBack()
-        #expect(try #require(today(candidate(.D_L, level: 14), players: players).first).answers == [.betterPlayerToday])
-        #expect(try #require(today(candidate(.D_L, level: 11), players: players).first).answers.isEmpty)
-        // Better than a weak first choice at 10 and still far under the others at 14: he answers it, and the slot stays weak.
-        let weaker = try squadWithAWeakLeftBack(first: 10, second: 9)
-        let slot = try #require(today(candidate(.D_L, level: 11), players: weaker).first)
-        #expect(slot.answers == [.betterPlayerToday] && (slot.stillWeakBy?.gap ?? 0) > 0.05)
-    }
-    @Test func heAnswersADepthNeedOnlyWhenHeCountsAndIsSolid() throws {
-        let players = try PlannerFixture.squad().filter { $0.name != PlannerFixture.name(.D_L, "second") }
-        #expect(try #require(today(candidate(.D_L, level: 12), players: players).first).answers == [.moreDepth])
-        // With nobody in position second, a level-4 player "would make the second eleven", yet does not count as cover.
-        let weak = try #require(today(candidate(.D_L, level: 4), players: players).first)
-        #expect(weak.level == .wouldMakeSecond && weak.answers.isEmpty)
-        let notSolid = candidate(.D_L, level: 12, also: [.D_L: 14])
-        #expect(try #require(today(notSolid, players: players).first).answers.isEmpty)
-        // At a slot with no need he answers nothing.
-        #expect(try #require(today(candidate(.D_L, level: 15), players: PlannerFixture.squad()).first).answers.isEmpty)
     }
     @Test func aCandidateOnLoanAtAThirdClubIsJudged() throws {
         let c = candidate(.D_L, level: 14) { $0.loanedTo = "Barnet" }
@@ -179,6 +158,7 @@ import Testing
         let players = try PlannerFixture.squad()
         let young = try #require(report([candidate(.D_L, level: 12) { $0.age = 23; $0.potentialAbility = 160 }], players: players).candidates.first)
         #expect(young.outlook != nil && young.slots[0].later != nil && young.outlook?.best?.slot == .D_L)
+        #expect(young.outlook(at: young.slots[0])?.best == young.slots[0].later)
         let older = try #require(report([candidate(.D_L, level: 12) { $0.age = 24; $0.potentialAbility = 160 }], players: players).candidates.first)
         #expect(older.outlook == nil && older.slots[0].later == nil && !older.isAgeNamed)
         #expect(try #require(report([candidate(.D_L, level: 12) { $0.age = 30 }], players: players).candidates.first).isAgeNamed)
@@ -201,45 +181,6 @@ import Testing
         let rival = try #require(report([c], players: players).candidates.first?.slots.first?.later?.firstChoice)
         #expect(rival.compared > rival.rating)
     }
-    @Test func theHeadlineSlotFollowsItsRule() throws {
-        // Weak left back (a better-player need) and no second right back (a depth need).
-        let players = try squadWithAWeakLeftBack().filter { $0.name != PlannerFixture.name(.D_R, "second") }
-        func headline(_ c: Player) throws -> (SlotID?, NeedAnswer?, CandidatePart) {
-            let r = try #require(report([c], players: players).candidates.first); return (r.headline, r.headlineAnswer, r.part)
-        }
-        #expect(try headline(candidate(.D_L, level: 14, also: [.D_R: 20])) == (.D_L, .betterPlayerToday, .answersToday))
-        #expect(try headline(candidate(.D_R, level: 12)) == (.D_R, .moreDepth, .answersToday))
-        // Under the first choice at 12 today, and expected to pass him.
-        let prospect = candidate(.D_L, level: 11) { $0.age = 18; $0.potentialAbility = 190 }
-        #expect(try headline(prospect) == (.D_L, .betterPlayerLater, .answersLater))
-        #expect(try headline(candidate(.AM_C, level: 15)) == (.AM_C, nil, .wouldStartElsewhere))
-        #expect(try headline(candidate(.AM_C, level: 13)) == (.AM_C, nil, .rest))
-        let nowhere = Player.fixture(name: "Nowhere", club: "Wrexham")
-        #expect(try headline(nowhere) == (nil, nil, .rest))
-    }
-    @Test func theGroupsComeInTheirOrderWithEachCandidateOnce() throws {
-        let players = try squadWithAWeakLeftBack().filter { $0.name != PlannerFixture.name(.D_R, "second") }
-        func c(_ name: String, _ slot: SlotID, _ level: Int, _ edit: @escaping (inout Player) -> Void = { _ in }) -> Player {
-            candidate(slot, level: level) { $0.name = name; $0.id = PlayerID(key: name); edit(&$0) }
-        }
-        let pasted = [c("rest", .AM_C, 13), c("elsewhere", .AM_C, 15), c("later", .D_L, 11) { $0.age = 18; $0.potentialAbility = 190 },
-                      c("depth", .D_R, 12), c("better b", .D_L, 14), c("better a", .D_L, 15)]
-        let groups = try report(pasted, players: players).groups(orderedBy: .today)
-        #expect(groups.map(\.part) == [.answersToday, .answersToday, .answersLater, .wouldStartElsewhere, .rest])
-        #expect(groups.map(\.slot) == [.D_L, .D_R, .D_L, .AM_C, nil])        // would start elsewhere is by slot; the rest is not
-        #expect(groups.map(\.answer) == [.betterPlayerToday, .moreDepth, .betterPlayerLater, nil, nil])
-        #expect(groups[0].candidates.map(\.player.name) == ["better a", "better b"])
-        #expect(groups.flatMap(\.candidates).count == 6)
-    }
-    @Test func theLaterOrderRanksByReachInsideAGroupAndMovesNobodyBetweenGroups() throws {
-        let players = try squadWithAWeakLeftBack()
-        let now = candidate(.D_L, level: 15) { $0.name = "now"; $0.id = PlayerID(key: "now"); $0.age = 28 }
-        let grower = candidate(.D_L, level: 14) { $0.name = "grower"; $0.id = PlayerID(key: "grower"); $0.age = 19; $0.potentialAbility = 190 }
-        let r = try report([now, grower], players: players)
-        #expect(r.groups(orderedBy: .today).first?.candidates.map(\.player.name) == ["now", "grower"])
-        #expect(r.groups(orderedBy: .later).first?.candidates.map(\.player.name) == ["grower", "now"])
-        #expect(r.groups(orderedBy: .later).map(\.part) == r.groups(orderedBy: .today).map(\.part))
-    }
     @Test func heldPlayersAreLeftOutAndNamed() throws {
         let players = try PlannerFixture.squad()
         let mine = candidate(.D_L, level: 14) { $0.name = "Mine"; $0.id = PlayerID(key: "mine"); $0.club = "Oxford City" }
@@ -251,34 +192,20 @@ import Testing
         let b = candidate(.D_L, level: 13) { $0.id = PlayerID(key: "candidate#130"); $0.potentialAbility = 130 }
         let r = try report([a, b], players: PlannerFixture.squad())
         #expect(r.candidates.count == 2 && Set(r.candidates.map(\.id)).count == 2)
-        #expect(r.groups(orderedBy: .today).flatMap(\.candidates).count == 2)
+        #expect(r.candidates.count == 2 && CandidateList.allCases.map(r.count(on:)).reduce(0, +) == 2)
     }
     @Test func atASlotWithNoFirstChoiceTheReachIsSetAgainstTheWeakLine() throws {
         let players = try firstElevenWithout(.D_L)
         let grower = candidate(.D_L, level: 12) { $0.age = 19; $0.potentialAbility = 190 }
         let r = try #require(report([grower], players: players).candidates.first)
-        #expect(r.slots[0].later?.level == nil && r.reachClearsWeakLine == true)
+        #expect(r.slots[0].later?.level == nil && r.slots[0].laterAgainstWeakLine?.clears == true)
         let capped = candidate(.D_L, level: 4) { $0.age = 19; $0.potentialAbility = 101 }
-        #expect(try #require(report([capped], players: players).candidates.first).reachClearsWeakLine == false)
+        #expect(try #require(report([capped], players: players).candidates.first).slots[0].laterAgainstWeakLine?.clears == false)
     }
     @Test func theSameInputsGiveTheSameReport() throws {
         let players = try squadWithAWeakLeftBack()
         let pasted = [candidate(.D_L, level: 14), candidate(.AM_C, level: 15) { $0.name = "B"; $0.id = PlayerID(key: "b") }]
         #expect(try report(pasted, players: players) == (try report(pasted, players: players.reversed())))
-    }
-    @Test func theLastTwoGroupsAreRankedByMarginAndTiesFallToTheKey() throws {
-        let players = try PlannerFixture.squad()
-        func c(_ name: String, _ level: Int) -> Player {
-            candidate(.AM_C, level: level) { $0.name = name; $0.id = PlayerID(key: name) }
-        }
-        let nowhere = Player.fixture(name: "Nowhere", club: "Wrexham")
-        let pasted = [nowhere, c("b", 13), c("a", 13), c("far", 15), c("near", 14), c("low", 12)]
-        for order in CandidateOrder.allCases {
-            let groups = try report(pasted, players: players).groups(orderedBy: order)
-            #expect(groups.map(\.part) == [.wouldStartElsewhere, .rest])
-            #expect(groups[0].candidates.map(\.player.name) == ["far", "near"])
-            #expect(groups[1].candidates.map(\.player.name) == ["a", "b", "low", "Nowhere"])
-        }
     }
     /// The goalkeeper's reach is taken as ability through the offset (70) against the weak share (0.95) of the outfield
     /// first choices' average of offset + ability (the fixture squad's abilities are 100: 0.95 x 170 = 161.5): a reach
@@ -288,11 +215,11 @@ import Testing
         let players = try firstElevenWithout(.GK)
         let reaches = candidate(.GK, level: 12) { $0.age = 19; $0.currentAbility = 95; $0.potentialAbility = 100 }
         let r = try #require(report([reaches], players: players).candidates.first)
-        #expect(r.headline == .GK && r.slots[0].firstChoice == nil && r.reachClearsWeakLine == true)
+        #expect(r.listedAt == [.firstEleven: .GK] && r.slots[0].firstChoice == nil && r.slots[0].laterAgainstWeakLine?.clears == true)
         let capped = candidate(.GK, level: 12) { $0.age = 19; $0.currentAbility = 80; $0.potentialAbility = 80 }
-        #expect(try #require(report([capped], players: players).candidates.first).reachClearsWeakLine == false)
+        #expect(try #require(report([capped], players: players).candidates.first).slots[0].laterAgainstWeakLine?.clears == false)
     }
-    // MARK: The headline slot, the five parts and their orders
+    // MARK: Helpers the lists' tests share (`ScoutingListsTests`)
 
     /// The fixture squad with the named players' every attribute set to the level given, and those in `without` gone.
     func squad(levels: [String: Int] = [:], without: Set<String> = []) throws -> [Player] {
@@ -332,131 +259,19 @@ import Testing
         try #require(report([c], players: players).candidates.first)
     }
 
-    /// Left back at 13 with Pace at 12 is weak (the others at 14; at 13 all round the standard rates him 0.9503 of the
-    /// first choices' average, a hair over the weak line), and right back has no second choice (a depth need). At 12 he
-    /// is under the left back today and could pass him later, and counts as cover at right back: depth comes first.
-    @Test func aDepthNeedTodayBeatsABetterPlayerNeedLater() throws {
-        let players = try squad(levels: [named(.D_L, "first"): 13], without: [named(.D_R, "second")]).map { p in
-            var p = p
-            if p.name == named(.D_L, "first") { p.attributes[.pace] = 12 }
-            return p
-        }
-        let needs = try needs(players)
-        #expect(needs.betterPlayers.map(\.slot) == [.D_L] && needs.moreDepth.map(\.depth.slot) == [.D_R])
-        let c = try judged(pasted("both", .D_L, 12, also: [.D_R: 20], age: 18, potential: 190), players: players)
-        #expect(try #require(c.slots.first { $0.slot == .D_L }).answers == [.betterPlayerLater])
-        #expect(c.headline == .D_R && c.headlineAnswer == .moreDepth && c.part == .answersToday)
-    }
-    /// Right back at 11 is the larger gap, so it comes before left back at 12 in the needs, while left back comes first
-    /// in the tactic: a candidate who would start at both is headed by right back.
-    @Test func theFirstBetterPlayerSlotIsTakenInNeedOrder() throws {
-        let players = try squad(levels: [named(.D_L, "first"): 12, named(.D_L, "second"): 10,
-                                         named(.D_R, "first"): 11, named(.D_R, "second"): 10])
-        #expect(try needs(players).betterPlayers.map(\.slot) == [.D_R, .D_L])
-        let c = try judged(pasted("both", .D_L, 14, also: [.D_R: 20]), players: players)
-        #expect(c.slots.map(\.slot) == [.D_L, .D_R] && c.headline == .D_R && c.headlineAnswer == .betterPlayerToday)
-    }
-    /// No needs. At 15 he would start at attacking midfield (first at 14) and could pass the left back (raised to 16)
-    /// later: would start comes first. The left back's second choice is raised to 14 as well: under the standard rating
-    /// a second choice at 12 is under the cover share of a first choice at 16, which would be a depth need.
-    @Test func wouldStartBeatsCouldPassElsewhere() throws {
-        let players = try squad(levels: [named(.D_L, "first"): 16, named(.D_L, "second"): 14])
-        let none = try needs(players)
-        #expect(none.betterPlayers.isEmpty && none.moreDepth.isEmpty)
-        let c = try judged(pasted("young", .D_L, 15, also: [.AM_C: 20], age: 19, potential: 190), players: players)
-        #expect(try #require(c.slots.first { $0.slot == .D_L }).later?.level == .couldPassFirst)
-        #expect(c.headline == .AM_C && c.part == .wouldStartElsewhere)
-    }
-    /// A young player under the first choice at a slot with no need: could pass him later, or not.
-    @Test func aCouldPassLaterWhereThereIsNoNeedIsItsOwnPart() throws {
-        let players = try PlannerFixture.squad()
-        let grower = try judged(pasted("grower", .AM_C, 13, age: 19, potential: 190), players: players)
-        let slot = try #require(grower.slots.first)
-        #expect(slot.later?.level == .couldPassFirst && !slot.answers.contains(.betterPlayerLater))
-        #expect(grower.headline == .AM_C && grower.headlineAnswer == nil && grower.part == .couldPassElsewhere)
-        let capped = try judged(pasted("capped", .AM_C, 13, age: 19, potential: 101), players: players)
-        #expect(capped.slots.first?.later?.level != .couldPassFirst && capped.part == .rest)
-    }
-    /// The fallback: the better level wins over the tactic's order, then the greater margin, then the earlier slot.
-    @Test func theFallbackTakesTheBestLevelThenTheMarginThenTheTacticsOrder() throws {
-        // At 11 he is under the left back's second (12); the attacking midfielder's second is lowered to 11, still
-        // cover there, so the slot needs nothing.
-        let players = try squad(levels: [named(.AM_C, "second"): 11])
-        #expect(try needs(players).moreDepth.isEmpty && (try needs(players)).betterPlayers.isEmpty)
-        let level = try judged(pasted("p", .D_L, 11, also: [.AM_C: 20]), players: players)
-        #expect(level.slots.map(\.level) == [.wouldCountAsCover, .wouldMakeSecond])
-        #expect(level.headline == .AM_C && level.part == .rest)
-        // Level with the second choice at both; the attacking midfielder's first is lowered to 13: the smaller gap.
-        let margin = try judged(pasted("p", .D_L, 12, also: [.AM_C: 20]),
-                                players: squad(levels: [named(.AM_C, "first"): 13]))
-        #expect(margin.slots.map(\.level) == [.wouldMakeSecond, .wouldMakeSecond] && margin.headline == .AM_C)
-        // The same at both backs: the earlier slot.
-        let tie = try judged(pasted("p", .D_L, 12, also: [.D_R: 20]), players: PlannerFixture.squad())
-        #expect(tie.slots.map(\.level) == [.wouldMakeSecond, .wouldMakeSecond] && tie.headline == .D_L)
-    }
     /// Left back: first choice raised to 20 and no second choice, so at 12 he makes the second eleven only because
     /// nobody in position is there, rating under the cover share. Right back: second raised to 13, so at 12 he is real
-    /// cover. The place he holds only by default ranks below cover.
+    /// cover. The place he holds only by default ranks below cover, so Others lists him at right back.
     @Test func aSecondElevenPlaceUnderTheCoverShareRanksBelowCover() throws {
         let players = try squad(levels: [named(.D_L, "first"): 20, named(.D_R, "second"): 13],
                                 without: [named(.D_L, "second")])
         let c = try judged(pasted("p", .D_L, 12, also: [.D_R: 20]), players: players)
         #expect(c.slots.map(\.level) == [.wouldMakeSecond, .wouldCountAsCover])
-        #expect(c.headline == .D_R && c.part == .rest)
-        // At 17 he is within the share at left back, and its second-eleven place ranks above cover again.
-        let near = try judged(pasted("p", .D_L, 17, also: [.D_R: 20]), players: players)
-        #expect(near.slots.first?.level == .wouldMakeSecond && near.headline == .D_L)
-    }
-
-    func order(_ list: [Player], players: [Player], _ order: CandidateOrder) throws -> [[String]] {
-        try report(list, players: players).groups(orderedBy: order).map { $0.candidates.map(\.player.name) }
-    }
-    /// Part 1: today by rating, later by reach rating.
-    @Test func answersTodayIsOrderedByRatingThenByReach() throws {
-        let players = try squadWithAWeakLeftBack()
-        let list = [pasted("now", .D_L, 15, age: 28), pasted("grower", .D_L, 14, age: 19, potential: 190)]
-        #expect(try report(list, players: players).candidates.allSatisfy { $0.part == .answersToday })
-        #expect(try order(list, players: players, .today) == [["now", "grower"]])
-        #expect(try order(list, players: players, .later) == [["grower", "now"]])
-    }
-    /// Part 2: by reach rating in both orders, though "b" rates higher today.
-    @Test func answersLaterIsOrderedByReachInBothOrders() throws {
-        let players = try squadWithAWeakLeftBack()
-        let list = [pasted("b", .D_L, 11, age: 18, potential: 130), pasted("a", .D_L, 10, age: 18, potential: 190)]
-        let r = try report(list, players: players)
-        #expect(r.candidates.allSatisfy { $0.part == .answersLater })
-        #expect(r.candidates[0].slots[0].rating > r.candidates[1].slots[0].rating)
-        #expect(try order(list, players: players, .today) == [["a", "b"]])
-        #expect(try order(list, players: players, .later) == [["a", "b"]])
-    }
-    /// Part 3: today by margin, later by reach margin.
-    @Test func wouldStartElsewhereIsOrderedByMarginThenByReachMargin() throws {
-        let players = try PlannerFixture.squad()
-        let list = [pasted("now", .AM_C, 16, age: 28), pasted("grower", .AM_C, 15, age: 19, potential: 190)]
-        #expect(try report(list, players: players).candidates.allSatisfy { $0.part == .wouldStartElsewhere })
-        #expect(try order(list, players: players, .today) == [["now", "grower"]])
-        #expect(try order(list, players: players, .later) == [["grower", "now"]])
-    }
-    /// Part 4: by reach margin in both orders, though "b" rates higher today.
-    @Test func couldPassElsewhereIsOrderedByReachMarginInBothOrders() throws {
-        let players = try PlannerFixture.squad()
-        let list = [pasted("b", .AM_C, 13, age: 19, potential: 130), pasted("a", .AM_C, 12, age: 19, potential: 190)]
-        let r = try report(list, players: players)
-        #expect(r.candidates.allSatisfy { $0.part == .couldPassElsewhere })
-        #expect((r.candidates[0].slots[0].marginOverFirst ?? 0) > (r.candidates[1].slots[0].marginOverFirst ?? 0))
-        #expect(try order(list, players: players, .today) == [["a", "b"]])
-        #expect(try order(list, players: players, .later) == [["a", "b"]])
-    }
-    /// Part 5: today by margin, later by reach margin; a young player whose reach stays under the first choice can still
-    /// come first by it. Those who play no slot come last in both.
-    @Test func theRestIsOrderedByMarginThenByReachMargin() throws {
-        let players = try PlannerFixture.squad()
-        let list = [Player.fixture(name: "Nowhere", club: "Wrexham"), pasted("steady", .AM_C, 13, age: 28),
-                    pasted("grower", .AM_C, 12, age: 19, potential: 114)]
-        let r = try report(list, players: players)
-        #expect(r.candidates.allSatisfy { $0.part == .rest })
-        #expect(try order(list, players: players, .today) == [["steady", "grower", "Nowhere"]])
-        #expect(try order(list, players: players, .later) == [["grower", "steady", "Nowhere"]])
+        #expect(c.listedAt == [.others: .D_R])
+        // With the right back's second choice at 12, as the fixture has it, he makes the second eleven there in earnest.
+        let real = try judged(pasted("p", .D_L, 12, also: [.D_R: 20]),
+                              players: squad(levels: [named(.D_L, "first"): 20], without: [named(.D_L, "second")]))
+        #expect(real.slots.map(\.level) == [.wouldMakeSecond, .wouldMakeSecond] && real.listedAt == [.secondEleven: .D_R])
     }
 
     // The one-sided tests.
@@ -473,7 +288,6 @@ import Testing
     @Test func atTheGoalkeepersSlotStillWeakIsByAbility() throws {
         let players = try firstElevenWithout(.GK)
         let weak = try #require(today(candidate(.GK, level: 12) { $0.currentAbility = 60 }, players: players).first)
-        #expect(weak.answers.contains(.betterPlayerToday))
         #expect(weak.stillWeakBy == WeakGap(gap: 1 - 150.0 / 190.0, measure: .ability(his: 60, average: 100)))   // the offset of 90
         #expect(try #require(today(candidate(.GK, level: 12), players: players).first).stillWeakBy == nil)
     }
@@ -481,14 +295,6 @@ import Testing
         let c = candidate(.D_L, level: 14) { $0.loanedTo = "Barnet" }
         #expect(!Scouting.isHeld(c, among: try PlannerFixture.squad(), ownClub: "Oxford City"))
         #expect(try report([c], players: PlannerFixture.squad()).candidates.count == 1)
-    }
-    @Test func atASlotWithNoFirstChoiceOnlyASolidCandidateAnswersTheDepthNeed() throws {
-        let players = try firstElevenWithout(.D_L)
-        #expect(try needs(players).moreDepth.contains { $0.depth.slot == .D_L })
-        #expect(try #require(today(candidate(.D_L, level: 12), players: players).first).answers.contains(.moreDepth))
-        let notSolid = candidate(.D_L, level: 12, also: [.D_L: 14])
-        let slot = try #require(today(notSolid, players: players).first)
-        #expect(!slot.answers.contains(.moreDepth) && slot.answers.contains(.betterPlayerToday))
     }
     @Test func theReportCarriesTheWeakestEvidenceAmongItsCandidates() throws {
         let players = try PlannerFixture.squad()
@@ -500,46 +306,6 @@ import Testing
 
     // MARK: A group for each position in the two mixed parts
 
-    /// Two slots with neither need in the fixture squad, in the tactic's order.
-    func twoFineSlots(_ players: [Player]) throws -> (SlotID, SlotID) {
-        let fine = try needs(players).fine
-        try #require(fine.count >= 2)
-        return (fine[0], fine[1])
-    }
-    @Test func wouldStartElsewhereIsOneGroupForEachSlotInTheTacticsOrder() throws {
-        let players = try PlannerFixture.squad()
-        let (early, late) = try twoFineSlots(players)
-        // Pasted with the later slot first: the groups follow the tactic's order, not the paste's.
-        let list = [pasted("late", late, 16, age: 28), pasted("early", early, 16, age: 28), pasted("late too", late, 15, age: 28)]
-        let r = try report(list, players: players)
-        #expect(r.candidates.allSatisfy { $0.part == .wouldStartElsewhere })
-        for order in CandidateOrder.allCases {
-            let groups = r.groups(orderedBy: order).filter { $0.part == .wouldStartElsewhere }
-            #expect(groups.map(\.slot) == [early, late])
-            #expect(groups.allSatisfy { $0.answer == nil })
-            #expect(groups.map { $0.candidates.map(\.player.name) } == [["early"], ["late", "late too"]])
-        }
-    }
-    @Test func couldPassElsewhereIsOneGroupForEachSlotToo() throws {
-        let players = try PlannerFixture.squad()
-        let (early, late) = try twoFineSlots(players)
-        let list = [pasted("late", late, 12, age: 19, potential: 190), pasted("early", early, 12, age: 19, potential: 190)]
-        let r = try report(list, players: players)
-        #expect(r.candidates.allSatisfy { $0.part == .couldPassElsewhere })
-        let groups = r.groups(orderedBy: .today)
-        #expect(groups.map(\.part) == [.couldPassElsewhere, .couldPassElsewhere])
-        #expect(groups.map(\.slot) == [early, late] && groups.allSatisfy { $0.answer == nil })
-        #expect(groups.map { $0.candidates.map(\.player.name) } == [["early"], ["late"]])
-    }
-    @Test func theRestStaysOneGroupWithNoSlot() throws {
-        let players = try PlannerFixture.squad()
-        let (early, late) = try twoFineSlots(players)
-        let list = [pasted("late", late, 4, age: 28), pasted("early", early, 4, age: 28)]
-        let groups = try report(list, players: players).groups(orderedBy: .today)
-        #expect(groups.map(\.part) == [.rest])
-        #expect(groups[0].slot == nil && groups[0].answer == nil && groups[0].candidates.count == 2)
-    }
-
     // MARK: Hidden players
 
     @Test func aHiddenPlayerIsLeftOutAndReturnedApart() throws {
@@ -549,7 +315,7 @@ import Testing
         let r = try report([a, b], hidden: [HiddenCandidate(a)], players: players)
         #expect(r.candidates.map(\.player.name) == ["Brad Walker"])
         #expect(r.hidden == [a])
-        #expect(r.groups(orderedBy: .today).flatMap(\.candidates).map(\.player.name) == ["Brad Walker"])
+        #expect(CandidateList.allCases.flatMap { r.groups(for: $0) }.flatMap(\.candidates).map(\.candidate.player.name) == ["Brad Walker"])
     }
     @Test func withNobodyHiddenTheReportIsAsBefore() throws {
         let players = try PlannerFixture.squad()
@@ -645,12 +411,11 @@ import Testing
         let with = try judged(.fm27), without = try judged(emptied)
         #expect(with.candidates.flatMap(\.slots).contains { $0.results?.figure != .notMeasured })
         #expect(without.candidates.flatMap(\.slots).allSatisfy { $0.results == nil || $0.results?.figure == .notMeasured })
-        for order in CandidateOrder.allCases {
-            let a = with.groups(orderedBy: order), b = without.groups(orderedBy: order)
-            #expect(a.map { "\($0.part)\($0.slot?.rawValue ?? "")\($0.candidates.map(\.id.key))" }
-                    == b.map { "\($0.part)\($0.slot?.rawValue ?? "")\($0.candidates.map(\.id.key))" })
+        for list in CandidateList.allCases {
+            let a = with.groups(for: list), b = without.groups(for: list)
+            #expect(a.map { "\($0.id)\($0.candidates.map(\.id.key))" } == b.map { "\($0.id)\($0.candidates.map(\.id.key))" })
         }
         #expect(with.candidates.map { $0.slots.map(\.level) } == without.candidates.map { $0.slots.map(\.level) })
-        #expect(with.candidates.map(\.headline) == without.candidates.map(\.headline))
+        #expect(with.candidates.map(\.listedAt) == without.candidates.map(\.listedAt))
     }
 }

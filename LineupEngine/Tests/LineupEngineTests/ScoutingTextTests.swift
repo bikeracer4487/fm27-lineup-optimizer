@@ -217,7 +217,7 @@ import Testing
         CandidateSlot(slot: slot, rating: 70, ipFamiliarity: ip, oopFamiliarity: oop, isSolid: solid, level: level,
                       firstChoice: margin == nil ? nil : (first ?? rival()), secondChoice: nil,
                       firstChoiceIsOutOfPosition: outOfPosition, marginOverFirst: margin, stillWeakBy: stillWeakBy,
-                      later: later, laterAgainstWeakLine: weakLine, answers: [], results: results)
+                      later: later, laterAgainstWeakLine: weakLine, results: results)
     }
 
     func estimate() -> ReachEstimate {
@@ -232,12 +232,12 @@ import Testing
                     band: first == nil ? nil : .onCourse, pointsNeeded: first == nil ? nil : 14, level: level)
     }
 
-    /// A candidate whose headline slot is `slot` (left back by default).
+    /// A candidate listed under `slot` (left back by default) on Others; on no list's slot with `headline` false.
     func candidate(_ slot: CandidateSlot, young: Bool = false, level: ReachLevel? = .couldPassFirst, age: Int = 27,
                    clearsWeakLine: Bool? = nil, headline: Bool = true) -> Candidate {
         var slot = slot
         if let clearsWeakLine, let later = slot.later {
-            slot = slot.with(later: later, against: WeakLineReach(reach: .rating(112), clears: clearsWeakLine, shortByAbility: nil), answers: [])
+            slot = slot.with(later: later, against: WeakLineReach(reach: .rating(112), clears: clearsWeakLine, shortByAbility: nil))
         }
         var outlook: Outlook?
         if young {
@@ -245,28 +245,87 @@ import Testing
             outlook = Outlook(player: id("young"), estimate: estimate(), slots: slot.later.map { [$0] } ?? [], best: best,
                               level: best?.level, average: nil)
         }
-        return Candidate(player: .fixture(name: "Young", age: age), slots: [slot], headline: headline ? slot.slot : nil,
-                         headlineAnswer: nil, part: .rest, outlook: outlook, isAgeNamed: age >= 30, cautions: [], basis: .derived)
+        return Candidate(player: .fixture(name: "Young", age: age), slots: [slot], listedAt: headline ? [.others: slot.slot] : [:],
+                         outlook: outlook, isAgeNamed: age >= 30, cautions: [], basis: .derived)
+    }
+
+    /// His later lines at the slot he is listed under.
+    func laterLines(_ candidate: Candidate) -> [String] {
+        AdvisorText.laterLines(candidate, at: candidate.slot(on: .others))
     }
 
     @Test func candidateNames() {
         #expect(CandidateLevel.allCases.map { AdvisorText.name($0) } == [
             "Would start", "Would make the second eleven", "Would count as cover", "Below cover"])
-        #expect(CandidatePart.allCases.map { AdvisorText.name($0) } == [
-            "Answers a need today", "Could answer a need later", "Would start where you have no need",
-            "Could pass a first choice where you have no need", "The rest"])
-        #expect(CandidateOrder.allCases.map { AdvisorText.name($0) } == ["Today", "Later"])
+        #expect(CandidateList.allCases.map { AdvisorText.name($0) } == ["First XI", "Second XI", "Future Starter", "Others"])
+        #expect(AdvisorText.todayLabel == "Today" && AdvisorText.laterLabel == "Later")
     }
 
-    @Test func groupHeadings() {
-        #expect(AdvisorText.groupHeading(slot: .D_L, answer: .betterPlayerToday) == "Left back · needs a better player")
-        #expect(AdvisorText.groupHeading(slot: .D_L, answer: .betterPlayerLater) == "Left back · needs a better player")
-        #expect(AdvisorText.groupHeading(slot: .GK, answer: .moreDepth) == "Goalkeeper · needs more depth")
+    func group(_ ip: Position?, _ oop: Position? = nil, namesOther: Bool = false, better: Bool = false,
+               depth: Bool = false) -> CandidatePositionGroup {
+        CandidatePositionGroup(id: "test", slots: [], ipPosition: ip, oopPosition: oop ?? ip, namesOutOfPossession: namesOther,
+                               needsBetterPlayer: better, needsMoreDepth: depth, candidates: [])
+    }
+
+    @Test func aGroupHeadingCarriesItsNeeds() {
+        #expect(AdvisorText.heading(group(.defenderLeft, better: true)) == "Left back · needs a better player")
+        #expect(AdvisorText.heading(group(.goalkeeper, depth: true)) == "Goalkeeper · needs more depth")
+        #expect(AdvisorText.heading(group(.defenderCentral, better: true, depth: true))
+                == "Centre-back · needs a better player and more depth")
     }
 
     @Test func aGroupHeadingWithNoNeedIsThePositionAlone() {
-        #expect(AdvisorText.groupHeading(slot: .D_R) == "Right back")
-        #expect(AdvisorText.groupHeading(slot: .GK) == "Goalkeeper")
+        #expect(AdvisorText.heading(group(.defenderRight)) == "Right back")
+        #expect(AdvisorText.heading(group(.goalkeeper)) == "Goalkeeper")
+    }
+
+    @Test func aGroupHeadingNamesTheOtherPositionOnlyWhenAsked() {
+        #expect(AdvisorText.heading(group(.striker, .attackingMidCentral, namesOther: true))
+                == "Striker (central attacking midfield out of possession)")
+        #expect(AdvisorText.heading(group(.striker, .striker, namesOther: true, better: true))
+                == "Striker (striker out of possession) · needs a better player")
+        #expect(AdvisorText.heading(group(.striker, .attackingMidCentral)) == "Striker")
+    }
+
+    @Test func thePlayersWithNoSlotHaveAHeadingOfTheirOwn() {
+        #expect(AdvisorText.heading(group(nil)) == "No position in this tactic")
+    }
+
+    @Test func aListWithNobodySaysSo() {
+        #expect(CandidateList.allCases.map { AdvisorText.nobody(on: $0) } == [
+            "None of the pasted players would start today.",
+            "None of the pasted players would make your second eleven without starting.",
+            "None of the pasted players is a young player whose reach could pass a first choice.",
+            "Every pasted player is on another tab."])
+    }
+
+    func secondEleven(rating: Double, second: Double?) -> CandidateSlot {
+        CandidateSlot(slot: .D_L, rating: rating, ipFamiliarity: 15, oopFamiliarity: 15, isSolid: true, level: .wouldMakeSecond,
+                      firstChoice: rival(), secondChoice: second.map {
+                          Rival(player: id("tom jones"), name: "Tom Jones", age: 25, rating: $0, compared: $0, ability: 70,
+                                comparedAbility: 70, isAgeNamed: false)
+                      }, firstChoiceIsOutOfPosition: false, marginOverFirst: -0.05, stillWeakBy: nil, later: nil,
+                      laterAgainstWeakLine: nil, results: nil)
+    }
+
+    @Test func theSecondChoiceIsNamedWithTheMargin() {
+        #expect(AdvisorText.againstSecondChoice(secondEleven(rating: 104.2, second: 100))
+                == "Rates 4.2% above Tom Jones, your second choice there.")
+        #expect(AdvisorText.againstSecondChoice(secondEleven(rating: 99, second: 100))
+                == "Rates 1.0% under Tom Jones, your second choice there.")
+        #expect(AdvisorText.againstSecondChoice(secondEleven(rating: 100, second: 100))
+                == "Rates level with Tom Jones, your second choice there.")
+        #expect(AdvisorText.againstSecondChoice(secondEleven(rating: 100, second: nil)) == "Nobody is second choice there.")
+    }
+
+    @Test func onlySecondElevenAddsTheSentenceAgainstTheSecondChoice() {
+        let slot = secondEleven(rating: 104.2, second: 100), plain = AdvisorText.todayLines(slot)
+        let second = AdvisorText.todayLines(slot, on: .secondEleven)
+        #expect(second.count == plain.count + 1 && second[0] == plain[0])
+        #expect(second[1] == AdvisorText.againstSecondChoice(slot) && Array(second.dropFirst(2)) == Array(plain.dropFirst()))
+        for list in [CandidateList.firstEleven, .futureStarter, .others] {
+            #expect(AdvisorText.todayLines(slot, on: list) == plain, "\(list)")
+        }
     }
 
     @Test func todayLinesNameTheMarginAndTheFirstChoice() {
@@ -311,14 +370,14 @@ import Testing
         let base = [AdvisorText.reachLine(outlook, names: names)! + ".", AdvisorText.reachWorking(outlook.estimate),
                     AdvisorText.standing(outlook, names: names)!]
         #expect(base[0] == "Could pass Smith at left back.")
-        #expect(AdvisorText.laterLines(young) == base)
+        #expect(laterLines(young) == base)
         // Cover or below adds the assumption last.
         let caveat = "The estimate assumes regular matches, which he may not get here."
         for level in [CandidateLevel.wouldCountAsCover, .belowCover] {
             let low = candidate(candidateSlot(level: level, first: first, later: later), young: true)
-            #expect(AdvisorText.laterLines(low) == base + [caveat])
+            #expect(laterLines(low) == base + [caveat])
         }
-        #expect(!AdvisorText.laterLines(candidate(candidateSlot(level: .wouldStart, first: first, later: later), young: true))
+        #expect(!laterLines(candidate(candidateSlot(level: .wouldStart, first: first, later: later), young: true))
             .contains(caveat))
     }
 
@@ -326,7 +385,7 @@ import Testing
         let first = rival("Smith", age: 28)
         func reachLine(_ level: ReachLevel) -> String? {
             let later = slotOutlook(level: level, first: first)
-            return AdvisorText.laterLines(candidate(candidateSlot(level: .wouldMakeSecond, first: first, later: later), young: true)).first
+            return laterLines(candidate(candidateSlot(level: .wouldMakeSecond, first: first, later: later), young: true)).first
         }
         #expect(reachLine(.couldPassFirst) == "Could pass Smith at left back.")
         #expect(reachLine(.couldMakeSecond) == "Could make the second eleven at left back.")
@@ -338,7 +397,7 @@ import Testing
         let later = slotOutlook(level: nil, first: nil)
         func lines(_ slot: SlotID, _ reach: ReachFigure, clears: Bool) -> [String] {
             let s = candidateSlot(slot, margin: nil, later: later, weakLine: WeakLineReach(reach: reach, clears: clears, shortByAbility: nil))
-            return AdvisorText.laterLines(candidate(s, young: true, level: nil))
+            return laterLines(candidate(s, young: true, level: nil))
         }
         let working = AdvisorText.reachWorking(estimate())
         #expect(lines(.D_L, .rating(112.4), clears: true)
@@ -350,15 +409,15 @@ import Testing
         #expect(lines(.GK, .ability(80), clears: false)
                 == [working, "His reach of about 80 ability at goalkeeper is still under the line for a weak slot."])
         // With no average to set it against, only the working.
-        #expect(AdvisorText.laterLines(candidate(candidateSlot(margin: nil, later: later), young: true, level: nil)) == [working])
+        #expect(laterLines(candidate(candidateSlot(margin: nil, later: later), young: true, level: nil)) == [working])
     }
 
     @Test func laterLinesWithNoOutlook() {
-        #expect(AdvisorText.laterLines(candidate(candidateSlot())) == ["Judged as he is today."])
-        #expect(AdvisorText.laterLines(candidate(candidateSlot(), age: 31))
+        #expect(laterLines(candidate(candidateSlot())) == ["Judged as he is today."])
+        #expect(laterLines(candidate(candidateSlot(), age: 31))
                 == ["Judged as he is today. He is 31: decline is not measured."])
-        #expect(AdvisorText.laterLines(candidate(candidateSlot(), headline: false)) == [])
-        #expect(AdvisorText.laterLines(candidate(candidateSlot(), young: true, headline: false)) == [])
+        #expect(laterLines(candidate(candidateSlot(), headline: false)) == [])
+        #expect(laterLines(candidate(candidateSlot(), young: true, headline: false)) == [])
     }
 
     @Test func otherSlotLinesAreTheTodayLinesThenOneForLater() {
@@ -473,8 +532,8 @@ import Testing
     @Test func theLaterVerdictHasNoFigure() {
         let results = comparison(.points(1.8), slot: .D_L, against: "Evan Humphries")
         let slot = candidateSlot(.D_L, later: nil, results: results)
-        let pasted = Candidate(player: .fixture(name: "Pasted"), slots: [slot], headline: .D_L, headlineAnswer: nil,
-                               part: .rest, outlook: nil, isAgeNamed: false, cautions: [], basis: .fm27Measured)
-        #expect(AdvisorText.laterLines(pasted).allSatisfy { !$0.contains("league points") })
+        let pasted = Candidate(player: .fixture(name: "Pasted"), slots: [slot], listedAt: [.firstEleven: .D_L], outlook: nil,
+                               isAgeNamed: false, cautions: [], basis: .fm27Measured)
+        #expect(AdvisorText.laterLines(pasted, at: slot).allSatisfy { !$0.contains("league points") })
     }
 }

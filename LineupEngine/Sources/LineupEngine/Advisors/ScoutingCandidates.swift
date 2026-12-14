@@ -3,9 +3,6 @@ import Foundation
 /// Where a pasted player would stand at a slot today, best first.
 public enum CandidateLevel: String, CaseIterable, Sendable { case wouldStart, wouldMakeSecond, wouldCountAsCover, belowCover }
 
-/// The needs a pasted player could answer.
-public enum NeedAnswer: String, CaseIterable, Sendable { case betterPlayerToday, moreDepth, betterPlayerLater }
-
 /// His reach set against the weak line at a slot with no first choice, as the text gives it.
 public enum ReachFigure: Equatable, Sendable {
     /// An outfield slot: his reach rating there.
@@ -77,10 +74,6 @@ public struct CandidateSlot: Equatable, Sendable {
     /// With `later` and no first choice, when the outfield first choices have an average: his reach against the weak
     /// line. nil otherwise.
     public let laterAgainstWeakLine: WeakLineReach?
-    /// `betterPlayerToday`: a better-player need at the slot where he would start. `moreDepth`: a depth need at the
-    /// slot where Depth would count him as cover (`Depth.isCover`); his level does not decide it. `betterPlayerLater`:
-    /// a better-player need at the slot where his reach could pass the first choice.
-    public let answers: Set<NeedAnswer>
     /// What he would add over the first choice in league points a season, today; nil when the slot has no first choice.
     /// It sorts nothing and changes no level.
     public let results: ResultsComparison?
@@ -93,12 +86,11 @@ public struct CandidateSlot: Equatable, Sendable {
     }
 
     /// The same slot with his reach.
-    func with(later: SlotOutlook, against weakLine: WeakLineReach?, answers: Set<NeedAnswer>) -> CandidateSlot {
+    func with(later: SlotOutlook, against weakLine: WeakLineReach?) -> CandidateSlot {
         CandidateSlot(slot: slot, rating: rating, ipFamiliarity: ipFamiliarity, oopFamiliarity: oopFamiliarity,
                       isSolid: isSolid, level: level, firstChoice: firstChoice, secondChoice: secondChoice,
                       firstChoiceIsOutOfPosition: firstChoiceIsOutOfPosition, marginOverFirst: marginOverFirst,
-                      stillWeakBy: stillWeakBy, later: later, laterAgainstWeakLine: weakLine, answers: answers,
-                      results: results)
+                      stillWeakBy: stillWeakBy, later: later, laterAgainstWeakLine: weakLine, results: results)
     }
 }
 
@@ -170,10 +162,8 @@ extension Scouting {
                                    secondPlaceIsOpen: secondPlaceIsOpen(at: slot, in: needs.elevens),
                                    parameters: parameters)
 
-            var answers: Set<NeedAnswer> = []
             var stillWeakBy: WeakGap?
             if let need = needs.betterPlayers.first(where: { $0.slot == slot }), level == .wouldStart {
-                answers.insert(.betterPlayerToday)
                 switch need.kind {
                 case .nobody, .weak:
                     if let weak = averages.weakGap(isGoalkeeper: isGoalkeeperSlot(assignment), rating: rating,
@@ -185,11 +175,6 @@ extension Scouting {
                 }
             }
             let isSolid = ip >= solidFrom && oop >= solidFrom
-            if needs.moreDepth.contains(where: { $0.depth.slot == slot }),
-               Depth.isCover(isSolid: isSolid, rating: rating, firstChoiceRating: rivals.first?.rating,
-                             parameters: parameters) {
-                answers.insert(.moreDepth)
-            }
             var results: ResultsComparison?
             if let first = rivals.first {
                 guard let firstPlayer = squad.first(where: { $0.id == first.player }) else {
@@ -206,7 +191,7 @@ extension Scouting {
                 firstChoice: rivals.first, secondChoice: rivals.second,
                 firstChoiceIsOutOfPosition: needs.elevens.first.first { $0.slot == slot }?.isOutOfPosition == true,
                 marginOverFirst: rivals.first.map { rating / $0.rating - 1 }, stillWeakBy: stillWeakBy, later: nil,
-                laterAgainstWeakLine: nil, answers: answers, results: results))
+                laterAgainstWeakLine: nil, results: results))
         }
         return slots
     }
@@ -263,12 +248,7 @@ extension Scouting {
     }
 }
 
-// MARK: The list
-
-public enum CandidatePart: String, CaseIterable, Sendable {
-    case answersToday, answersLater, wouldStartElsewhere, couldPassElsewhere, rest
-}
-public enum CandidateOrder: String, CaseIterable, Sendable { case today, later }
+// MARK: The report
 
 public struct Candidate: Equatable, Sendable, Identifiable {
     public var id: PlayerID { player.id }
@@ -276,34 +256,25 @@ public struct Candidate: Equatable, Sendable, Identifiable {
     public let player: Player
     /// The slots he can play, in the tactic's order; each has `later` when he is `developingUpToAge` or under.
     public let slots: [CandidateSlot]
-    /// nil when he can play no slot of the tactic.
-    public let headline: SlotID?
-    /// The need his headline slot answers; nil when it answers none.
-    public let headlineAnswer: NeedAnswer?
-    public let part: CandidatePart
-    /// `developingUpToAge` or under: his estimate, his slots' outlooks, and `best` his headline slot's when it has
-    /// a level, so `AdvisorText.reachWorking` and `standing` read as they do for a squad player.
+    /// The slot he is listed under on each list he is on (`Scouting.listings`). A player who can play no slot has no
+    /// entry, and is on Others (`isOn`).
+    public let listedAt: [CandidateList: SlotID]
+    /// `developingUpToAge` or under: his estimate and his slots' outlooks. `best` is the outlook of the slot he is
+    /// listed under on the first list he is on, when it has a level; `outlook(at:)` gives it for any slot.
     public let outlook: Outlook?
     /// He is at or over `firstChoiceAgeNamedFrom`.
     public let isAgeNamed: Bool
     public let cautions: [CandidateCaution]
     public let basis: Evidence
 
-    var headlineSlot: CandidateSlot? { headline.flatMap { slot in slots.first { $0.slot == slot } } }
-
-    /// At a headline slot with no first choice, for a player with a reach: whether it clears the weak line. nil
-    /// otherwise.
-    public var reachClearsWeakLine: Bool? { headlineSlot?.laterAgainstWeakLine?.clears }
-}
-
-public struct CandidateGroup: Equatable, Sendable {
-    public let part: CandidatePart
-    /// The slot the group's players are listed under; nil for `rest`, which is one group.
-    public let slot: SlotID?
-    /// The need they answer there; nil for `wouldStartElsewhere` and `couldPassElsewhere`, which are a group for each
-    /// slot and answer none, and for `rest`.
-    public let answer: NeedAnswer?
-    public let candidates: [Candidate]
+    /// His outlook with `slot`'s as the best, so `AdvisorText.reachWorking` and `standing` read for that slot as they
+    /// do for a squad player; nil when he has no estimate.
+    public func outlook(at slot: CandidateSlot?) -> Outlook? {
+        guard let outlook else { return nil }
+        let best = slot?.later.flatMap { $0.level == nil ? nil : $0 }
+        return Outlook(player: outlook.player, estimate: outlook.estimate, slots: outlook.slots, best: best,
+                       level: best?.level, average: nil)
+    }
 }
 
 public struct CandidatesReport: Equatable, Sendable {
@@ -312,76 +283,14 @@ public struct CandidatesReport: Equatable, Sendable {
     /// The names of the pasted players already held, in paste order.
     public let leftOut: [String]
     /// The pasted players left out as hidden by the owner, as pasted and in paste order. A player already held is in
-    /// `leftOut` and not here. They are not judged and are in no group.
+    /// `leftOut` and not here. They are not judged and are on no list.
     public let hidden: [Player]
     /// The weakest evidence among the candidates; nil when there are none.
     public let basis: Evidence?
     let betterPlayerSlots: [SlotID]
     let moreDepthSlots: [SlotID]
-    /// The tactic's slots in its own order.
-    let slotOrder: [SlotID]
-
-    /// The groups in order, without empty ones: those answering a need today (the better-player slots in their order,
-    /// then the depth slots in theirs), those who could answer one later, those who would start where there is no need
-    /// (a group for each slot, in the tactic's order), those who could pass a first choice where there is no need (the
-    /// same), and the rest, which is one group.
-    public func groups(orderedBy order: CandidateOrder) -> [CandidateGroup] {
-        func members(_ part: CandidatePart, _ slot: SlotID?, _ answer: NeedAnswer?) -> [Candidate] {
-            candidates.filter {
-                $0.part == part && $0.headlineAnswer == answer && (slot == nil || $0.headline == slot)
-            }
-        }
-        var found: [CandidateGroup] = []
-        func add(_ part: CandidatePart, _ slot: SlotID?, _ answer: NeedAnswer?) {
-            let list = members(part, slot, answer)
-            guard !list.isEmpty else { return }
-            found.append(CandidateGroup(part: part, slot: slot, answer: answer,
-                                        candidates: Self.sorted(list, part: part, order: order)))
-        }
-        for slot in betterPlayerSlots { add(.answersToday, slot, .betterPlayerToday) }
-        for slot in moreDepthSlots { add(.answersToday, slot, .moreDepth) }
-        for slot in betterPlayerSlots { add(.answersLater, slot, .betterPlayerLater) }
-        for slot in slotOrder { add(.wouldStartElsewhere, slot, nil) }
-        for slot in slotOrder { add(.couldPassElsewhere, slot, nil) }
-        add(.rest, nil, nil)
-        return found
-    }
-
-    /// By the design's table, greatest first, a nil value counting as the greatest; those who play no slot last; the
-    /// key breaks every tie. In a "Later" order a candidate with no reach is placed by today's figure.
-    ///
-    /// | Part | Today | Later |
-    /// |---|---|---|
-    /// | answers today | rating | reach rating |
-    /// | answers later | reach rating | reach rating |
-    /// | would start elsewhere | margin | reach margin |
-    /// | could pass elsewhere | reach margin | reach margin |
-    /// | rest | margin | reach margin |
-    private static func sorted(_ list: [Candidate], part: CandidatePart, order: CandidateOrder) -> [Candidate] {
-        func value(_ c: Candidate) -> Double? {
-            guard let slot = c.headlineSlot else { return -.infinity }
-            // Today's figure stands in for a candidate with no reach.
-            let reachRating = slot.later?.reachRating ?? slot.rating
-            let reachMargin = slot.later == nil ? slot.marginOverFirst : slot.reachMargin
-            switch (part, order) {
-            case (.answersToday, .today): return slot.rating
-            case (.answersToday, .later), (.answersLater, _): return reachRating
-            case (.wouldStartElsewhere, .today), (.rest, .today): return slot.marginOverFirst
-            case (.wouldStartElsewhere, .later), (.couldPassElsewhere, _), (.rest, .later): return reachMargin
-            }
-        }
-        return list.sorted { a, b in
-            let x = value(a), y = value(b)
-            switch (x, y) {
-            case (nil, nil): break
-            case (nil, _?): return true
-            case (_?, nil): return false
-            case (let x?, let y?):
-                if abs(x - y) > Scouting.roundingNoise { return x > y }
-            }
-            return a.player.id.key < b.player.id.key
-        }
-    }
+    /// The tactic's slots in its own order, with each slot's two positions.
+    let tacticSlots: [TacticSlot]
 }
 
 extension Scouting {
@@ -419,24 +328,21 @@ extension Scouting {
                                                         ownClub: ownClub, parameters: parameters, growth: growth)
                     let later = Development.slotOutlook(for: player, estimate: reach, rating: slot.rating, at: slot.slot,
                                                         rivals: rivals, parameters: parameters)
-                    var answers = slot.answers
-                    if betterSlots.contains(slot.slot), later.level == .couldPassFirst { answers.insert(.betterPlayerLater) }
                     var weakLine: WeakLineReach?
                     if later.firstChoice == nil, let assignment = assignments.first(where: { $0.slot == slot.slot }) {
                         weakLine = averages.reachAgainstLine(isGoalkeeper: isGoalkeeperSlot(assignment),
                                                              reachRating: later.reachRating, reach: reach.reach,
                                                              parameters: parameters)
                     }
-                    return slot.with(later: later, against: weakLine, answers: answers)
+                    return slot.with(later: later, against: weakLine)
                 }
             }
 
-            let (headline, headlineAnswer, part) = headline(of: slots, betterSlots: betterSlots, depthSlots: depthSlots,
-                                                            parameters: parameters)
-
+            let listedAt = listings(of: slots, parameters: parameters)
             var outlook: Outlook?
             if let estimate {
-                let best = headline?.later.flatMap { $0.level == nil ? nil : $0 }
+                let shown = CandidateList.allCases.lazy.compactMap { listedAt[$0] }.first
+                let best = slots.first { $0.slot == shown }?.later.flatMap { $0.level == nil ? nil : $0 }
                 outlook = Outlook(player: player.id, estimate: estimate, slots: slots.compactMap(\.later), best: best,
                                   level: best?.level, average: nil)
             }
@@ -451,61 +357,14 @@ extension Scouting {
                              parameters.markedlyLowerShareYoungest.evidence, parameters.firstChoiceAgeNamedFrom.evidence]
             }
             found.append(Candidate(
-                player: player, slots: slots, headline: headline?.slot, headlineAnswer: headlineAnswer, part: part,
-                outlook: outlook, isAgeNamed: player.age >= parameters.firstChoiceAgeNamedFrom.value,
+                player: player, slots: slots, listedAt: listedAt, outlook: outlook, isAgeNamed: player.age >= parameters.firstChoiceAgeNamedFrom.value,
                 cautions: try cautions(for: player, parameters: parameters), basis: Evidence.weakest(evidence)!))
         }
         return CandidatesReport(candidates: found, leftOut: leftOut, hidden: hiddenPlayers,
                                 basis: Evidence.weakest(found.map(\.basis)),
                                 betterPlayerSlots: betterSlots, moreDepthSlots: depthSlots,
-                                slotOrder: assignments.map(\.slot))
-    }
-
-    /// His headline slot, the need it answers and his part: the first of a slot where he answers a better-player need
-    /// today (in the needs' order); a depth need (in theirs); a better-player need later; a slot where he would start
-    /// (the greatest margin, then the tactic's order); a slot where his reach could pass the first choice (the greatest
-    /// reach margin, then the tactic's order); otherwise the best level today, then the greatest margin, then the
-    /// tactic's order, where a place in the second eleven held under `depthCoverShare` of the first choice's rating
-    /// ranks below cover. No slot: the rest.
-    static func headline(of slots: [CandidateSlot], betterSlots: [SlotID], depthSlots: [SlotID],
-                         parameters: EngineParameters) -> (slot: CandidateSlot?, answer: NeedAnswer?, part: CandidatePart) {
-        func first(in order: [SlotID], answering answer: NeedAnswer) -> CandidateSlot? {
-            for slot in order { if let s = slots.first(where: { $0.slot == slot }), s.answers.contains(answer) { return s } }
-            return nil
-        }
-        // The greatest value, nil counting as the greatest; an earlier slot wins a tie.
-        func greatest(_ list: [CandidateSlot], by value: (CandidateSlot) -> Double?) -> CandidateSlot? {
-            var best: CandidateSlot?
-            for s in list {
-                guard let current = best else { best = s; continue }
-                switch (value(s), value(current)) {
-                case (nil, nil), (_?, nil): break
-                case (nil, _?): best = s
-                case (let x?, let y?): if x > y + roundingNoise { best = s }
-                }
-            }
-            return best
-        }
-        if let s = first(in: betterSlots, answering: .betterPlayerToday) { return (s, .betterPlayerToday, .answersToday) }
-        if let s = first(in: depthSlots, answering: .moreDepth) { return (s, .moreDepth, .answersToday) }
-        if let s = first(in: betterSlots, answering: .betterPlayerLater) { return (s, .betterPlayerLater, .answersLater) }
-        if let s = greatest(slots.filter { $0.level == .wouldStart }, by: \.marginOverFirst) {
-            return (s, nil, .wouldStartElsewhere)
-        }
-        if let s = greatest(slots.filter { $0.later?.level == .couldPassFirst }, by: \.reachMargin) {
-            return (s, nil, .couldPassElsewhere)
-        }
-        func rank(_ s: CandidateSlot) -> Int {
-            switch s.level {
-            case .wouldStart: 0
-            case .wouldMakeSecond:
-                Depth.isWithinCoverShare(rating: s.rating, firstChoiceRating: s.firstChoice?.rating, parameters: parameters)
-                    ? 1 : 3
-            case .wouldCountAsCover: 2
-            case .belowCover: 4
-            }
-        }
-        guard let best = slots.map(rank).min() else { return (nil, nil, .rest) }
-        return (greatest(slots.filter { rank($0) == best }, by: \.marginOverFirst), nil, .rest)
+                                tacticSlots: assignments.map {
+                                    TacticSlot(slot: $0.slot, ipPosition: $0.ipPosition, oopPosition: $0.oopPosition)
+                                })
     }
 }
