@@ -821,7 +821,7 @@ public struct EngineParameters: Sendable {
         let retrainingLinesSource = "docs/superpowers/specs/2026-12-02-fm27-retraining-by-choice-design.md section 5: the owner "
             + "chooses who learns a position and asked that Match Selection follow it; the lines carried over from FM26 (10, "
             + "15 and 18) dated from when a rating under 10 was unplayable, and FM27 Match Lab's Studies 35 and 38 found any "
-            + "rating playable at a cost of at most 0.75 attribute points (0.85 by the finished Study 47, 13 December 2026). This design's call of "
+            + "rating playable at a cost of at most 0.75 attribute points (0.90 by Studies 47 and 48, 13 December 2026). This design's call of "
             + "2 December 2026, the owner's to change"
         let sharpnessNeedSource = "docs/Research/match-sharpness.md"
         func steps(_ pairs: [(Int, Double)]) -> [ConsecutiveStartStep] { pairs.map { ConsecutiveStartStep(starts: $0.0, factor: $0.1) } }
@@ -839,31 +839,45 @@ public struct EngineParameters: Sendable {
                 .carriedOverFM26,
                 source: "\(pythonSource); FM27 Match Lab Study 5 (cap 15 costs 0.26 points per game, cap 10 costs 0.85) is consistent with 0.95 and 0.80"),
             familiarityCost: Parameter(
-                FamiliarityCost(points: [CostPoint(x: 20, points: 0), CostPoint(x: 15, points: 0.28), CostPoint(x: 10, points: 0.57),
-                                         CostPoint(x: 5, points: 0.71), CostPoint(x: 1, points: 0.85)],
-                                atStriker: 1.8, elsewhere: 0.8),
+                FamiliarityCost(points: [CostPoint(x: 20, points: 0), CostPoint(x: 15, points: 0.26), CostPoint(x: 10, points: 0.59),
+                                         CostPoint(x: 5, points: 0.76), CostPoint(x: 1, points: 0.90)],
+                                atStriker: 1.6, elsewhere: 0.85),
                 .fm27Measured,
-                source: "FM27 Match Lab, Study 47, finished 13 December 2026 on FM27 27.2 (docs/studies/47-position-ratings-check.md "
-                    + "and docs/app-findings/2026-12-13-position-rating-cost-real-players.md in the Lab; 147,250 replays): with every "
-                    + "outfield starter natural in one other position, as a real player out of position is, slot ratings of 17, 15, "
-                    + "14, 12, 10, 5 and 1 cost 0.13, 0.28, 0.37, 0.41, 0.57, 0.71 and 0.85 attribute points a player (SE 0.065, 1,200 "
-                    + "paired replays a level); the curve is the measurement at 15, 10, 5 and 1 with straight lines between, which "
-                    + "pass within 1 SE of 17, 14 and 12. The curve of 12 December 2026 (0.30, 1.04, 1.24, 1.28) was read from the "
-                    + "study's first run, which left each lowered starter natural in no position; it is 1.5 to 1.8 times too high "
-                    + "for a real player. The costs add up (one starter alone costs what he costs among ten; curvature t -0.4 and "
-                    + "-1.3 in 11,985 replays) and the engine's 27.1.1 and 27.0.1 settings give the same. A slot's two positions "
-                    + "share the cost evenly: both ratings count, out of possession a little more (t 2.4), and the Lab's advice is "
-                    + "to keep the mean. The owner's saved line-ups fit the curve at 0.91 of its size on the current tactic (SE 0.23) "
-                    + "and 1.28 on the older one (SE 0.55). The sizes: one starter at a rating of 1 costs 1.87 attribute points at "
-                    + "striker (SE 0.27), 1.00 in central midfield, 1.09 wide, 0.54 at centre back and 0.40 at full back (SE 0.27 to "
-                    + "0.38; striker above central midfield t -3.2, defence below midfield only 1.6 SE); 1.8 is the striker's cost "
-                    + "over the mean of the ten starters (1.04), and 0.8 the other four weighted by their starters (0.80) over the "
-                    + "same mean, rounded from 0.76. The split was measured only at a rating of 1 and by the in-possession position: that "
-                    + "the size holds at every rating, and that the in-possession position decides it, are this design's calls, the "
-                    + "owner's to change, as is leaving out a related natural position (0.59 against 0.85 at a rating of 1; the "
-                    + "owner's choices of 13 December 2026). Study 44, in play: sizes from 0.0375 to 0.075 a rating point played "
-                    + "the same and smaller ones lost. Ratings 11 to 14 apart from 12 and 14, and 2 to 4, were not measured; "
-                    + "docs/superpowers/specs/2026-12-13-fm27-familiarity-cost-study-47-final-design.md"),
+                source: "FM27 Match Lab, Studies 47 and 48 on FM27 27.2, both finished 13 December 2026 "
+                    + "(docs/studies/47-position-ratings-check.md and docs/app-findings/2026-12-13-position-rating-cost-real-players.md "
+                    + "in the Lab, 147,250 replays; docs/studies/48-position-cost-by-slot.md and "
+                    + "docs/app-findings/2026-12-13-position-cost-by-slot-and-phase.md, its main run of 79,863 replays, with three "
+                    + "smaller runs still going). With every outfield starter natural in one other position, as a real player out "
+                    + "of position is, Study 47 measured slot ratings of 17, 15, 14, 12, 10, 5 and 1 at 0.13, 0.28, 0.37, 0.41, "
+                    + "0.57, 0.71 and 0.85 attribute points a player (SE 0.065, 1,200 paired replays a level), and Study 48, on new "
+                    + "seeds and a random design, 15, 12, 10, 5 and 1 at 0.25, 0.43, 0.59, 0.81 and 0.91 (SE 0.06 at 15, 12 and 5, "
+                    + "0.03 at 10 and 1). The curve is the two studies weighted by their SEs at 15, 10, 5 and 1 (0.26, 0.59, 0.76 "
+                    + "and 0.90) with straight lines between, which give 0.46 at 12 against a pooled 0.42 (SE 0.04); until Study "
+                    + "48 it was Study 47's alone (0.28, 0.57, 0.71, 0.85). The curve of 12 December 2026 (0.30, 1.04, 1.24, 1.28) "
+                    + "was read from Study 47's first run, which left each lowered starter natural in no position; it is 1.5 to "
+                    + "1.8 times too high for a real player. The costs add up (Study 47: one starter alone costs what he costs "
+                    + "among ten, curvature t -0.4 and -1.3 in 11,985 replays; Study 48, with 1, 2, 4 or 10 starters at once: "
+                    + "squared term t 0.2 at a rating of 1, t 1.9 at 10, t 1.0 over all replays) and the engine's 27.1.1 and 27.0.1 "
+                    + "settings give the same. A slot's two positions share the cost evenly: both ratings count, out of possession "
+                    + "a little more (Study 47, t 2.4), and the Lab's advice is to keep the mean. The owner's saved line-ups fit "
+                    + "Study 47's curve at 0.91 of its size on the current tactic (SE 0.23) and 1.28 on the older one (SE 0.55). "
+                    + "The sizes: in Study 48 a striker's slot costs 0.69, 0.63, 0.80, 1.18 and 1.50 attribute points at 15, 12, 10, "
+                    + "5 and 1 and the other outfield slots 0.14, 0.37, 0.53, 0.72 and 0.76, so the striker pays 1.82 times the rest "
+                    + "(SE 0.16, the five ratings pooled); scaled so that two striker slots and eight others average 1 that is "
+                    + "1.56 and 0.86, taken as 1.6 and 0.85, the Lab's suggestion. They were 1.8 and 0.8 from Study 47, which "
+                    + "measured the split at a rating of 1 only (1.87 at striker, SE 0.27). A fixed extra amount for the striker "
+                    + "(0.46 attribute points) fits as well as a multiple, and the multiple is kept. Measured and left out of the "
+                    + "rule: defence costs what midfield does (0.74 against 0.79 at a rating of 1; Study 47's half was 1.6 SE), "
+                    + "a size for each of five position groups fits no better than two (chi-squared 17.6 on 16 against 23.5 on "
+                    + "19), the captain out of position costs nothing more in play (+0.006 expected points a game, SE 0.005), and "
+                    + "the cost is the same in the closer and the easier half of the fixtures. The owner's choice of 13 December "
+                    + "2026 took the curve and the sizes from Study 48's main run. Its strikers are strikers in both phases: that "
+                    + "the in-possession position decides the size is this design's call, the owner's to change, as is leaving "
+                    + "out a related natural position (0.59 against 0.85 at a rating of 1 in Study 47); Study 48's runs on the two "
+                    + "phases, related positions and the earlier tactic's slots were not finished. Study 44, in play: sizes from "
+                    + "0.0375 to 0.075 a rating point played the same and smaller ones lost. Ratings 11, 13 and 2 to 4 were not "
+                    + "measured, and no saved match has a wing back; "
+                    + "docs/superpowers/specs/2026-12-13-fm27-familiarity-cost-study-48-design.md"),
             defensivePhaseWeightIP: carried(0.5),
             otherPhaseWeightIP: carried(0.7),
             outOfPositionBelow: Parameter(10, .derived, source: "the Competent step of the familiarity table: below it a player is out of position"),
@@ -1096,9 +1110,9 @@ public struct EngineParameters: Sendable {
                 source: "an adjustment that costs a player less than one rating point is not given as the reason he was left out"),
             depthCoverFamiliarity: Parameter(
                 1, .fm27Measured,
-                source: "FM27 Match Lab, Study 47, finished 13 December 2026: a real player covers any outfield slot for 0.85 "
-                    + "attribute points or less before the slot's size (a position rating of 5 costs 0.71 and one of 1 costs 0.85; a "
-                    + "striker's slot 1.8 times that), so no rating is too low to be an option; the owner's choice of 2 December "
+                source: "FM27 Match Lab, Study 47 and Study 48, 13 December 2026: a real player covers any outfield slot for 0.90 "
+                    + "attribute points or less before the slot's size (a position rating of 5 costs 0.76 and one of 1 costs 0.90; a "
+                    + "striker's slot 1.6 times that, another 0.85), so no rating is too low to be an option; the owner's choice of 2 December "
                     + "2026, made on Studies 35 and 38 (0.75 or less) and kept"),
             depthSolidFamiliarity: Parameter(
                 12, .fm27Measured,
@@ -1106,7 +1120,8 @@ public struct EngineParameters: Sendable {
                     + "for a real player the cost rises with no step, 0.28 attribute points at a position rating of 15, 0.37 at 14, "
                     + "0.41 at 12, 0.57 at 10 and 0.85 at 1, so no line is forced; 12 costs halfway between 15 and 10 and about half "
                     + "a stranger's cost. The owner's choice of 13 December 2026. It was 10 from 2 December 2026 and 15 on 12 December, "
-                    + "on the study's first run, which read 10 at 1.04"),
+                    + "on the study's first run, which read 10 at 1.04. Study 48's main run the same day read 15, 12 and 10 at 0.25, "
+                    + "0.43 and 0.59, which leaves 12 where it is"),
             depthThinBelow: Parameter(2, .derived, source: "design spec 8.7's starting rule: fewer than two is thin"),
             depthCoverShare: Parameter(
                 0.80, .carriedOverFM26,
@@ -1310,7 +1325,8 @@ public struct EngineParameters: Sendable {
                     + "at 15 and the cost read from Study 47's first run (12 December 2026) the line ran through 20 players: "
                     + "a = 60.7, b = 0.685, R² 0.72, an offset of 88.6. Since solid starts at 12 and a position rating costs what "
                     + "the finished Study 47 measured (13 December 2026) it runs through 22 players again: a = 60.8, b = 0.688, "
-                    + "R² 0.72, an offset of 88.4, so it stays at 90"),
+                    + "R² 0.72, an offset of 88.4, so it stays at 90; Study 48's curve and sizes the same day leave those "
+                    + "figures as they are"),
             matchesHereShare: Parameter(
                 1.0 / 3, .derived,
                 source: "derived: docs/Research/fm27-development-matches-vs-training.md gives 15 full matches a season as the least "

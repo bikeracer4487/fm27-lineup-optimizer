@@ -225,7 +225,7 @@ public struct RatingEngine: Sendable {
     }
 
     /// What multiplies the cost at this slot: its in-possession position decides, for both phases, as the lab grouped
-    /// the slots when it found a stranger at striker costs about twice the rest (FM27 Match Lab, Study 47;
+    /// the slots when it found a stranger at striker costs about twice the rest (FM27 Match Lab, Studies 47 and 48;
     /// `familiarityCost`).
     private func costSize(of assignment: SlotAssignment) -> Double {
         parameters.familiarityCost.value.size(at: assignment.ipPosition)

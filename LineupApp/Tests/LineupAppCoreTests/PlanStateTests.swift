@@ -238,7 +238,10 @@ import Testing
         // sharpness the others gained in it, not for the rejection.)
         let second = lineup(plan(model, ids[1]))
         let reason = second?.omissions.first { $0.player == player }?.reason
-        #expect(second?.picks.contains { $0.player == player } == true || reason?.contains("sharpness") == true)
+        // On the costs of Studies 47 and 48 pooled (13 December 2026) he is Evan Humphries, the left back: left out of the
+        // first, he is left out of the second because the two who played it hold their slots, not for the rejection.
+        #expect(second?.picks.contains { $0.player == player } == true || reason?.contains("sharpness") == true
+                    || reason?.contains("Held this slot in his last start") == true)
         #expect(reason?.contains("rejected") != true)
         #expect(model.fixtures[1].rejected.isEmpty)
     }

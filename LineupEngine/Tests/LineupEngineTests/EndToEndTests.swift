@@ -126,10 +126,14 @@ import Testing
         // with Deago Nelson moved to the left, because Evan Humphries is projected at 72% sharpness that day: on
         // full-fitness ratings that pair totals 2.4 less than Humphries and Nelson, so the last fixture's eleven,
         // which has those two, totals more than the high fixture's (1098.077 against 1095.602). The planner picked
-        // the high fixture's eleven on the day's fitness, which this sum leaves out.
+        // the high fixture's eleven on the day's fitness, which this sum leaves out. On the curve and sizes of Studies 47
+        // and 48 pooled (13 December 2026) a slot that is not a striker's costs a little more out of position, and Bloom
+        // no longer starts the high fixture at right back: Humphries and Nelson are the full backs there, as in the
+        // last fixture, and the high fixture's eleven is the strongest of every fixture again (1098.040 against the
+        // last's 1097.434, which has Canice Carroll for Josh Ashby).
         #expect(strength[high] > strength[0])
-        #expect(abs(strength[0] - 1095.424) < 0.001 && abs(strength[high] - 1095.602) < 0.001, "\(strength[0]) and \(strength[high])")
-        #expect(abs(strength[strength.count - 1] - 1098.077) < 0.001, "\(strength)")
+        #expect(abs(strength[0] - 1094.868) < 0.001 && abs(strength[high] - 1098.040) < 0.001, "\(strength[0]) and \(strength[high])")
+        #expect(abs(strength[strength.count - 1] - 1097.434) < 0.001, "\(strength)")
         for (index, total) in strength.enumerated() where index > 0 && index < strength.count - 1 {
             #expect(strength[high] >= total, "\(ordered[index].id.raw) totals \(total), more than the high fixture's \(strength[high])")
         }
@@ -137,8 +141,8 @@ import Testing
                     && plan.fixtures[high].lineup.picks.contains { $0.slot == .AM_L && $0.name == "Ewan Clark" })
         #expect(plan.fixtures[high].lineup.picks.first { $0.slot == .GK }?.name == "Brayden Daniel")
         #expect(plan.fixtures[high].lineup.picks.first { $0.slot == .AM_R }?.name == "Dillon De Silva")
-        #expect(plan.fixtures[high].lineup.picks.first { $0.slot == .D_L }?.name == "Deago Nelson")
-        #expect(plan.fixtures[high].lineup.picks.first { $0.slot == .D_R }?.name == "Keegan Bloom")
+        #expect(plan.fixtures[high].lineup.picks.first { $0.slot == .D_L }?.name == "Evan Humphries")
+        #expect(plan.fixtures[high].lineup.picks.first { $0.slot == .D_R }?.name == "Deago Nelson")
 
         // Saving players changes no pick before the high fixture on this squad (below: why). There must be a fixture
         // before it, or the loops below check nothing.
@@ -466,11 +470,13 @@ import Testing
         // best at each and a little closer (they were 6.4%, 6.2% and 4.4% under on 3 December).
         #expect(needs.moreDepth.map(\.depth.slot) == [.GK, .DM_L, .D_L, .DM_R])
         #expect(needs.moreDepth.allSatisfy { !$0.lastsOnlyWhileInjured })
-        #expect(needs.moreDepth.dropFirst().allSatisfy { need in
-            need.depth.options.first { $0.player == need.depth.nextBest }?.name == "Keegan Bloom"
-        })
+        // On the curve and sizes of Studies 47 and 48 pooled (13 December 2026), which charge a slot that is not a
+        // striker's a little more from a rating of 10 down, each next best is a point further under, and at left back he
+        // is Ludwig Francillette in place of Keegan Bloom.
+        #expect(needs.moreDepth.dropFirst().map { need in need.depth.options.first { $0.player == need.depth.nextBest }?.name }
+                == ["Keegan Bloom", "Ludwig Francillette", "Keegan Bloom"])
         #expect(needs.moreDepth.compactMap(\.nextBestShareUnder).map { Display.onePercentDecimal($0) }
-                == ["5.6%", "5.4%", "3.9%"])
+                == ["6.6%", "6.4%", "4.9%"])
     }
 
     @Test func theCapturedSquadsHaveScoutingNeedsWithTheGoalkeeperKept() throws {
@@ -495,7 +501,7 @@ import Testing
             #expect(abs(share - (1 - next.rating / first.rating)) < 1e-9, "\(need.depth.slot.rawValue)")
         }
         let shares = needs.moreDepth.compactMap(\.nextBestShareUnder).map { Display.onePercentDecimal($0) }
-        #expect(shares == ["5.6%", "5.4%", "3.9%"])
+        #expect(shares == ["6.6%", "6.4%", "4.9%"])
     }
 
     /// The captured goalkeeper is ageing, so his need has no measure; at a current ability of 30 he is weak, measured
@@ -779,7 +785,8 @@ import Testing
         // (12 December 2026) two players with no slot at 15 or over in both phases leave the fit:
         // a = 60.7, b = 0.685, an offset of 88.6, R² 0.72 over 20 players. Since solid starts at 12 and the cost is the
         // finished Study 47's (13 December 2026) the two are back: a = 60.8, b = 0.688, an offset of 88.4, R² 0.72 over
-        // 22 players, so the parameter stays at 90.
+        // 22 players, so the parameter stays at 90. The curve and sizes of Studies 47 and 48 pooled (13 December 2026) leave
+        // the fit where it was, to three figures: each player is fitted at slots where he is solid.
         #expect(fit.count == 22, "a change to the captures that drops players from the fit: \(fit)")
         #expect(fit.b > 0)
         #expect(fit.rSquared >= 0.6)

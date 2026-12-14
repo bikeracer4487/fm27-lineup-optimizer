@@ -90,9 +90,9 @@ import Testing
         #expect(EngineParameters.fm27.outOfPositionBelow.evidence == .derived)
     }
 
-    /// The finished Study 47's levels for a real player, straight lines between them (18, 12 and 3 are read off the
-    /// lines), held at the ends outside 1...20.
-    @Test(arguments: [(20, 0.0), (18, 0.112), (15, 0.28), (12, 0.454), (10, 0.57), (5, 0.71), (3, 0.78), (1, 0.85), (0, 0.85), (21, 0.0)])
+    /// Studies 47 and 48 pooled for a real player at 15, 10, 5 and 1, straight lines between them (18, 12 and 3 are
+    /// read off the lines), held at the ends outside 1...20.
+    @Test(arguments: [(20, 0.0), (18, 0.104), (15, 0.26), (12, 0.458), (10, 0.59), (5, 0.76), (3, 0.83), (1, 0.90), (0, 0.90), (21, 0.0)])
     func familiarityCostFollowsTheMeasuredCurve(_ rating: Int, _ points: Double) {
         #expect(abs(EngineParameters.fm27.familiarityCost.value.points(at: rating) - points) < 1e-9)
     }
@@ -107,10 +107,12 @@ import Testing
 
     @Test func theStrikersSlotIsChargedMore() {
         let rule = EngineParameters.fm27.familiarityCost.value
-        #expect(rule.atStriker == 1.8 && rule.elsewhere == 0.8)
+        #expect(rule.atStriker == 1.6 && rule.elsewhere == 0.85)
         for position in Position.allCases {
-            #expect(rule.size(at: position) == (position == .striker ? 1.8 : 0.8), "\(position)")
+            #expect(rule.size(at: position) == (position == .striker ? 1.6 : 0.85), "\(position)")
         }
+        // Two striker slots and eight others charge the curve on average, as the Lab scaled the sizes.
+        #expect(abs((2 * rule.atStriker + 8 * rule.elsewhere) / 10 - 1) < 1e-12)
     }
 
     @Test(arguments: [0.0, -1.0, Double.nan, Double.infinity])
@@ -133,10 +135,11 @@ import Testing
 
     @Test func familiarityCostIsMeasuredAndNamesItsStudies() {
         let p = EngineParameters.fm27.familiarityCost
-        #expect(p.value == FamiliarityCost(points: [CostPoint(x: 20, points: 0), CostPoint(x: 15, points: 0.28),
-            CostPoint(x: 10, points: 0.57), CostPoint(x: 5, points: 0.71), CostPoint(x: 1, points: 0.85)], atStriker: 1.8, elsewhere: 0.8))
+        #expect(p.value == FamiliarityCost(points: [CostPoint(x: 20, points: 0), CostPoint(x: 15, points: 0.26),
+            CostPoint(x: 10, points: 0.59), CostPoint(x: 5, points: 0.76), CostPoint(x: 1, points: 0.90)], atStriker: 1.6, elsewhere: 0.85))
         #expect(p.evidence == .fm27Measured)
-        for named in ["Study 47", "47-position-ratings-check.md", "2026-12-13-position-rating-cost-real-players.md", "Study 44"] {
+        for named in ["Study 47", "47-position-ratings-check.md", "2026-12-13-position-rating-cost-real-players.md", "Study 44",
+                      "Study 48", "48-position-cost-by-slot.md", "2026-12-13-position-cost-by-slot-and-phase.md", "79,863"] {
             #expect(p.source.contains(named), "\(named)")
         }
     }
