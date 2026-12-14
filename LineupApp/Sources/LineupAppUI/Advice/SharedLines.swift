@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Small pieces the Scouting, Loans and Loan record screens share.
+// Small pieces the Contracts, Loans and Loan record screens share.
 
 /// The engine's sentences, one under another, in ink.
 struct InkLines: View {
@@ -63,6 +63,6 @@ struct AmountField: View {
             .labelsHidden()
             .boardField()
             .multilineTextAlignment(.trailing)
-            .frame(width: Theme.WageFigures.amountFieldWidth)
+            .frame(width: Theme.Contracts.amountFieldWidth)
     }
 }

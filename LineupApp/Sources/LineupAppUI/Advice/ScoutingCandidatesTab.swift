@@ -2,8 +2,8 @@ import LineupAppCore
 import LineupEngine
 import SwiftUI
 
-/// The Candidates tab: "Paste players" and "Clear", the Today and Later control, the club's three wage figures, what
-/// the paste read and left out, and why a paste was refused; then the candidates part by part, each group under its heading with its best few rows and
+/// The Candidates tab: "Paste players" and "Clear", the Today and Later control, what the paste read and left out, and
+/// why a paste was refused; then the candidates part by part, each group under its heading with its best few rows and
 /// a line that opens the others, the rest closed behind a line saying how many are in it; then the players the owner
 /// has hidden, closed behind a line of their own, and how far to trust it all. Every candidate's row has "Hide", and
 /// every hidden player "Show again". With nothing pasted, the sentence saying how to paste.
@@ -22,7 +22,6 @@ struct ScoutingCandidatesTab: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.l) {
                 pasteRow(ordered: false)
                 refusal
-                wageFigures
                 EmptyState(ScoutingPresentation.nothingPasted)
             }
         case .ready(let report):
@@ -32,7 +31,6 @@ struct ScoutingCandidatesTab: View {
                     VStack(alignment: .leading, spacing: Theme.Spacing.m) {
                         pasteRow(ordered: true)
                         refusal
-                        wageFigures
                         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                             ScoutingMutedLine(text: sheet.readLine)
                             if let leftOut = sheet.leftOutLine {
@@ -51,15 +49,6 @@ struct ScoutingCandidatesTab: View {
                     }
                 }
             }
-        }
-    }
-
-    /// The club's wage budget, wages spent and highest wage, under the engine's line saying what they set. Typed here
-    /// since the Contracts screen was removed (13 December 2026).
-    private var wageFigures: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-            ScoutingMutedLine(text: WageLimitsPresentation.intro, size: Theme.TypeSize.small)
-            WageLimitFields(rows: model.wageLimitRows) { field, text in model.setWageLimit(field, text: text) }
         }
     }
 
@@ -393,35 +382,5 @@ private struct Labelled<Content: View>: View {
             content()
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-    }
-}
-
-/// The club's three wage figures, each label before its field, so the fields line up: all three on a row when they
-/// fit across, one under another when not.
-private struct WageLimitFields: View {
-    let rows: [WageLimitRow]
-    let set: @MainActor @Sendable (WageLimitField, String) -> Void
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            grid(perRow: rows.count)
-            grid(perRow: 1)
-        }
-    }
-
-    private func grid(perRow: Int) -> some View {
-        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Theme.Spacing.s,
-             verticalSpacing: Theme.Spacing.s) {
-            ForEach(Array(stride(from: 0, to: rows.count, by: perRow)), id: \.self) { start in
-                GridRow {
-                    ForEach(rows[start..<min(start + perRow, rows.count)], id: \.field) { row in
-                        FieldLabel(text: row.label, small: true)
-                        AmountField(label: row.label, text: row.text) { set(row.field, $0) }
-                            .padding(.trailing, Theme.WageFigures.figureGap)
-                    }
-                }
-            }
-        }
-        .fixedSize()
     }
 }

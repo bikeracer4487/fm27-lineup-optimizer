@@ -732,20 +732,70 @@ public enum SampleData {
         return model
     }
 
-    // MARK: Growth readings
+    // MARK: Contracts
 
-    /// Today in the game in the growth sample: the last day of the 2027–28 season.
-    static let growthSampleDate = Day(year: 2028, month: 6, day: 30)!
+    /// Today in the game in the contracts sample: the last day of the 2027–28 season, so the contracts that end that
+    /// day are in their last six months and those that end on 30 June 2029 in their last year.
+    static let contractsDate = Day(year: 2028, month: 6, day: 30)!
 
-    /// The growth sample (the contracts sample until the Contracts screen was removed on 13 December 2026): the first
-    /// team as the owner pasted it on 23 November 2026, with FMRTE's expiry-date column and FMRTE set to dollars a
-    /// month, alone in a new model with the sample 4-2-3-1, imported with today in the game `growthSampleDate`; an
-    /// earlier reading of two young players, so one reads as stalled and one as growing
-    /// (`addGrowthReadings`); and the club's three wage figures typed (a wage budget of $1,560,000, wages spent of
-    /// $1,416,000 and a highest wage of $108,000, each a year).
-    @MainActor public static func modelWithGrowthReadings(repositoryRoot: URL) throws -> AppModel {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("lineup-growth-\(UUID().uuidString)")
-        let input = ScriptedInput(today: growthSampleDate)
+    /// The player the contracts sample makes out of contract (second choice at right back, but for 2 December 2026, when he was first choice).
+    public static let contractsOutOfContractName = "Iestyn Hughes"
+    /// The player the contracts sample is not renewing, one the tool recommends (Sammy Henia-Kamau until a young player's reach stopped at a ceiling, Zack Clarke
+    /// until the four-tactic profile became the standard rating, which stopped recommending him, Sammy Henia-Kamau again after it, and Laolu
+    /// Omobolaji since a position rating costs what the lab measured, 2 December 2026, which stopped recommending Henia-Kamau). He is young, so
+    /// his row carries the lines about his tier.
+    public static let contractsDismissedName = "Laolu Omobolaji"
+    /// The player the tool does not recommend renewing whom the contracts sample keeps with "Renew anyway" (Dejan Tetek
+    /// until the role score's share fell to 0.05 and the lab's cells were set, 3 December 2026, since when the tool
+    /// recommends him itself; Sammy Henia-Kamau since, who counts as cover and so carries the line about replacing him).
+    public static let contractsWantedName = "Sammy Henia-Kamau"
+    /// The first choice the contracts sample does not recommend renewing, for the decline his age is expected to bring:
+    /// the first choice at central attacking midfield, 31 as captured, whom the tool stopped setting aside when the
+    /// role score's share fell to 0.05 (3 December 2026: two seasons on he would rate 2.3% under the first eleven's
+    /// average, inside the line). The sample makes him `contractsDecliningAge`, so the row that says to sign a
+    /// replacement for a first choice before he goes still shows.
+    public static let contractsDecliningName = "Ciaran O'Connor"
+    static let contractsDecliningAge = 34
+    /// The player out on loan whom the contracts sample keeps a recommended row for, as the capture had him until the
+    /// four-tactic profile became the standard rating: his `contractsLoanedRaised` attributes are raised by `contractsLoanedRaise`
+    /// (Pace alone until 2 December 2026, when the first eleven's average rose and Acceleration was added).
+    public static let contractsLoanedName = "Darnell Johnson"
+    static let contractsLoanedRaised: [Attribute] = [.pace, .acceleration]
+    static let contractsLoanedRaise = 2
+    /// The player the contracts sample types an agent's figure for, one the tool recommends.
+    public static let contractsFigureName = "Evan Humphries"
+
+    /// The contracts sample: the first team as the owner pasted it on 23 November 2026, with FMRTE's expiry-date column
+    /// and FMRTE set to dollars a month, alone in a new model with the sample 4-2-3-1, imported with today in the game
+    /// `contractsDate` (the paste's months left are as FMRTE wrote them some four months earlier; the list reads the
+    /// end days). One player of the second eleven, `contractsOutOfContractName`, is made out of contract, as an
+    /// import would have him; `contractsDismissedName` is not being renewed; `contractsWantedName`, whom the tool does
+    /// not recommend, is renewed anyway; the club's three figures are typed
+    /// (a wage budget of $1,560,000, wages spent of $1,416,000 and a highest wage of $108,000, each a year, which is
+    /// $130,000, $118,000 and $9,000 a month); and an agent's figure of $114,000 a year, above the highest wage, is
+    /// typed for `contractsFigureName`. The scripted clock moves a
+    /// second at each reading, so no action is taken for a double click.
+    @MainActor public static func modelWithContracts(repositoryRoot: URL) throws -> AppModel {
+        let model = try modelWithContractsNoFigures(repositoryRoot: repositoryRoot)
+        model.setWageLimit(.wageBudget, text: "1560000")
+        model.setWageLimit(.wagesSpent, text: "1416000")
+        model.setWageLimit(.highestWage, text: "108000")
+        let figure = try player(named: contractsFigureName, in: model)
+        model.setAgentFigure(text: "114000", for: figure)
+        guard case .ready(let sheet) = model.contractsSheet,
+              let row = sheet.rows.first(where: { $0.id == figure }), !row.verdictLines.isEmpty else {
+            throw SampleDataError(description: "The contracts sample does not list \(contractsFigureName) with a verdict.")
+        }
+        return model
+    }
+
+    /// The contracts sample with nothing typed: no club figure and no agent's figure. One player is still out of
+    /// contract, one still not being renewed and one still renewed anyway. Fails unless the list holds the player made
+    /// out of contract, the player renewed anyway as wanted and the player for the agent's figure, the player set aside
+    /// is the only one not being renewed, and someone is not recommended.
+    @MainActor public static func modelWithContractsNoFigures(repositoryRoot: URL) throws -> AppModel {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("lineup-contracts-\(UUID().uuidString)")
+        let input = ScriptedInput(today: contractsDate)
         let model = AppModel(store: Store(directory: directory), environment: input.environment)
         guard var layouts = try JSONSerialization.jsonObject(
             with: try fixture("captures/first-team-with-expiry.grids.json", under: repositoryRoot)) as? [String: Any] else {
@@ -772,30 +822,60 @@ public enum SampleData {
         }
         let tacticID = model.addTactic(named: tactic.name)
         model.update(StoredTactic(id: tacticID, tactic: tactic))
-        try addGrowthReadings(to: model)
-        model.setWageLimit(.wageBudget, text: "1560000")
-        model.setWageLimit(.wagesSpent, text: "1416000")
-        model.setWageLimit(.highestWage, text: "108000")
+
+        edit(model) { player in
+            if player.name == contractsLoanedName {
+                for attribute in contractsLoanedRaised {
+                    player.attributes[attribute] = min(20, (player.attributes[attribute] ?? 0) + contractsLoanedRaise)
+                }
+            }
+            if player.name == contractsDecliningName { player.age = contractsDecliningAge }
+            guard player.name == contractsOutOfContractName else { return }
+            player.contractType = .outOfContract
+            player.monthsLeft = nil
+            player.contractEnds = nil
+            player.wagePerWeek = 0
+        }
+        try addContractsGrowthReadings(to: model)
+        model.dismissContract(try player(named: contractsDismissedName, in: model))
+        model.renewAnyway(try player(named: contractsWantedName, in: model))
+
+        guard case .ready(let sheet) = model.contractsSheet else {
+            throw SampleDataError(description: "The contracts sample gives no list: \(model.contractsSheet)")
+        }
+        let listed = Dictionary(sheet.rows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let outOfContract = try player(named: contractsOutOfContractName, in: model)
+        let wanted = try player(named: contractsWantedName, in: model)
+        let figure = try player(named: contractsFigureName, in: model)
+        let dismissed = try player(named: contractsDismissedName, in: model)
+        guard listed[outOfContract] != nil, listed[figure] != nil, listed[wanted]?.wantedLine != nil,
+              sheet.dismissed.map(\.id) == [dismissed], !sheet.notRecommended.isEmpty else {
+            throw SampleDataError(description: "The contracts sample's names no longer fit its list: listed "
+                                  + "\(sheet.rows.map(\.name)), not recommended \(sheet.notRecommended.map(\.name)), "
+                                  + "not being renewed \(sheet.dismissed.map(\.name))")
+        }
         return model
     }
 
-    /// The young player the growth sample shows with a stalled growth: an earlier reading, 190 days before the
-    /// import, holds the ability and potential he has now (he is within 2 points of the 85% cap).
-    public static let growthStalledName = "Josh Lewis"
-    /// The young player the growth sample shows growing: the same earlier reading holds an ability 4 points lower.
-    public static let growthGrowingName = "Jack Thompson"
-    static let growthGrowingBy = 4
+    /// The young player the contracts sample shows with a stalled growth: an earlier reading, 190 days before the
+    /// import, holds the ability and potential he has now (he is within 2 points of the 85% cap). Samuel Onyekachukwu
+    /// until the role score's share fell to 0.05 (3 December 2026), when the tool stopped recommending him and his row
+    /// went behind the closed line; Josh Lewis, the first choice at left back, since.
+    public static let contractsStalledName = "Josh Lewis"
+    /// The young player the contracts sample shows growing: the same earlier reading holds an ability 4 points lower.
+    public static let contractsGrowingName = "Jack Thompson"
+    static let contractsGrowingBy = 4
 
-    /// Adds to the growth sample an earlier reading of `growthStalledName` and `growthGrowingName`, so the first
-    /// reads as stalled and the second as growing; every other young player has the import's reading alone and reads
-    /// as unknown. Fails unless both read so.
-    @MainActor private static func addGrowthReadings(to model: AppModel) throws {
+    /// Adds to the contracts sample an earlier reading of `contractsStalledName` and `contractsGrowingName`, so the
+    /// first reads as stalled and the second as growing; every other young player has the import's reading alone and
+    /// reads as unknown. Fails unless both read so.
+    @MainActor private static func addContractsGrowthReadings(to model: AppModel) throws {
         let today = model.settings.currentDate
         var readings = model.fitness.readings
-        for (name, lower) in [(growthStalledName, 0), (growthGrowingName, growthGrowingBy)] {
+        for (name, lower) in [(contractsStalledName, 0), (contractsGrowingName, contractsGrowingBy)] {
             guard let player = model.players.first(where: { $0.name == name }),
                   let last = readings[player.id]?.last, last.day == today else {
-                throw SampleDataError(description: "The growth sample has no reading of \(name) from its import.")
+                throw SampleDataError(description: "The contracts sample has no reading of \(name) from its import.")
             }
             let earlier = FitnessReading(
                 day: today.adding(days: -190), jadedness: last.jadedness, condition: last.condition,
@@ -805,13 +885,21 @@ public enum SampleData {
         }
         model.fitness.readings = readings
         model.save(.fitness)
-        guard let stalled = model.players.first(where: { $0.name == growthStalledName })?.id,
-              let growing = model.players.first(where: { $0.name == growthGrowingName })?.id,
+        guard let stalled = model.players.first(where: { $0.name == contractsStalledName })?.id,
+              let growing = model.players.first(where: { $0.name == contractsGrowingName })?.id,
               case .stalled? = model.growthContext.trends[stalled],
               case .growing? = model.growthContext.trends[growing] else {
-            throw SampleDataError(description: "The growth sample's readings do not show \(growthStalledName) "
-                                  + "stalled and \(growthGrowingName) growing.")
+            throw SampleDataError(description: "The contracts sample's readings do not show \(contractsStalledName) "
+                                  + "stalled and \(contractsGrowingName) growing.")
         }
+    }
+
+    /// The key of the first-team player of this name in the sample.
+    @MainActor private static func player(named name: String, in model: AppModel) throws -> PlayerID {
+        guard let player = model.squad.book.current[.firstTeam]?.first(where: { $0.name == name }) else {
+            throw SampleDataError(description: "The sample's first team has no \(name).")
+        }
+        return player.id
     }
 
     /// The attributes a sample's edit to a player's ability leaves as they are: the personality and hidden ones.

@@ -141,6 +141,10 @@ public struct AppEnvironment: Sendable {
     @ObservationIgnored var lastTrainingAction: TimeInterval?
     /// When the last "Hide" or "Show again" on the Scouting screen ended, by the environment's clock.
     @ObservationIgnored var lastScoutingAction: TimeInterval?
+    /// When the last "Dismiss" or "Show again" on the Contracts screen ended, by the environment's clock.
+    @ObservationIgnored var lastContractsAction: TimeInterval?
+    /// The squads imported since a player with a contract entry was last seen, as `marksAbsentFrom` is for marks.
+    @ObservationIgnored var contractsAbsentFrom: [PlayerID: Set<Squad>] = [:]
     /// When the last suggestion was taken from the Fixtures table, on `environment.now`'s clock; nil before the first.
     @ObservationIgnored var lastSuggestionAction: TimeInterval?
 
@@ -153,10 +157,12 @@ public struct AppEnvironment: Sendable {
     /// The players of the last paste on the Scouting screen, held in memory only: never saved, so gone when the app
     /// quits. Changed only through `hold(_:)`, which `pasteCandidates()`, `clearCandidates()` and the sample data call.
     public internal(set) var scoutingPaste: ScoutingPaste?
-    /// The pasted players the owner has hidden, changed only through `hideCandidate(_:for:)` and
-    /// `showCandidateAgain(_:for:)` (a paste and "Clear" leave them alone), and the club's wage figures, changed only
-    /// through `setWageLimit(_:text:)`.
+    /// The pasted players the owner has hidden. Changed only through `hideCandidate(_:for:)` and
+    /// `showCandidateAgain(_:for:)`; a paste and "Clear" leave it alone.
     public internal(set) var scouting: ScoutingState
+    /// The club's wage figures, the agents' figures and the players not being renewed. Changed only through the
+    /// actions in `AppModel+Contracts.swift`, which save it and nothing else; none plans.
+    public internal(set) var contracts: ContractsState
     /// The owner's loan entries, and what each import records of the loans running and the level a player is
     /// established at. Changed only through `AppModel+Loans.swift`, which saves it and works the advice out again.
     public internal(set) var loans: LoansState
@@ -243,6 +249,7 @@ public struct AppEnvironment: Sendable {
         let league = store.load(.league, as: LeagueState.self, otherwise: LeagueState())
         let fitness = store.load(.fitness, as: FitnessState.self, otherwise: FitnessState())
         let scouting = store.load(.scouting, as: ScoutingState.self, otherwise: ScoutingState())
+        let contracts = store.load(.contracts, as: ContractsState.self, otherwise: ContractsState())
         let loans = store.load(.loans, as: LoansState.self, otherwise: LoansState())
         let loanFit = store.load(.loanFit, as: LoanFitState.self, otherwise: LoanFitState())
         var leaguesNotice: String?
@@ -262,6 +269,7 @@ public struct AppEnvironment: Sendable {
         self.league = league.value
         self.fitness = fitness.value
         self.scouting = scouting.value
+        self.contracts = contracts.value
         self.loans = loans.value
         self.loanFit = loanFit.value
         self.leagueFormatDraft = LeagueFormatDraft(league.value.format)
@@ -275,7 +283,7 @@ public struct AppEnvironment: Sendable {
         self.tacticDrafts = Dictionary(kept.map { ($0.id, TacticDraft($0.tactic)) }, uniquingKeysWith: { first, _ in first })
         self.notices = [settings.notice, tactics.notice, fixtures.notice, history.notice, squad.notice, drafts.notice,
                         training.notice, marks.notice, league.notice, fitness.notice, scouting.notice,
-                        loans.notice, loanFit.notice, leaguesNotice]
+                        contracts.notice, loans.notice, loanFit.notice, leaguesNotice]
             .compactMap { $0 }.map(Notice.init(text:))
         self.lastImport = nil
         self.planState = .needsSquad
@@ -288,10 +296,9 @@ public struct AppEnvironment: Sendable {
                                             (.training, training.replaceOnDisk), (.marks, marks.replaceOnDisk),
                                             (.league, league.replaceOnDisk), (.fitness, fitness.replaceOnDisk),
                                             (.scouting, scouting.replaceOnDisk),
-                                            (.loans, loans.replaceOnDisk),
+                                            (.contracts, contracts.replaceOnDisk), (.loans, loans.replaceOnDisk),
                                             (.loanFit, loanFit.replaceOnDisk)]
         for (file, replace) in replaced where replace { save(file) }
-        carryOverWageLimits(from: store)
         // A state saved before fitness was read at each import has no reading: start from the squads held. Not when the
         // file could be neither read nor moved aside, which is never written over.
         if self.fitness.readings.isEmpty && !store.isLeftUnread(.fitness) {
@@ -333,6 +340,7 @@ public struct AppEnvironment: Sendable {
             case .league: try store.save(league, to: .league)
             case .fitness: try store.save(fitness, to: .fitness)
             case .scouting: try store.save(scouting, to: .scouting)
+            case .contracts: try store.save(contracts, to: .contracts)
             case .loans: try store.save(loans, to: .loans)
             case .loanFit: try store.save(loanFit, to: .loanFit)
             }

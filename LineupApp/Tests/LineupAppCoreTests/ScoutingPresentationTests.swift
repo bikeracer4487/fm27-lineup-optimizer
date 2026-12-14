@@ -188,11 +188,6 @@ import LineupEngine
 
     @Test func thePartTitleIsOnTheFirstGroupOfEachPartOnly() throws {
         let t = try ScoutingSetup.ready()
-        // Every first-team player of 30 or over is marked to sell, so several slots have a need and a part has more than
-        // one group. (Until 13 December 2026 the players the Contracts screen was not renewing made those needs.)
-        for player in t.model.players where player.squad == .firstTeam && player.age >= 30 {
-            t.model.setMark(.toSell, for: player.id)
-        }
         // Each pasted twice under another name, so most parts have more than one group's worth.
         let renamed = try Captures.u21AtAnotherClub.replacingOccurrences(of: "\"Brayden Daniel\"", with: "\"Kofi Mensah\"")
         var players = try pasted().players + (try pasted(renamed).players)

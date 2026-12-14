@@ -16,13 +16,13 @@ public enum Area: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// The area's tabs, in the order they are drawn. Transfers' are in the order of use: what the squad needs, who
-    /// should go, who to loan out and where, how loans have gone, and where a loan would fit.
+    /// should go, who to loan out and where, how loans have gone, who to renew.
     public var tabs: [AreaTab] {
         switch self {
         case .matchDay: [.matchSelection, .fixtures, .league, .rest]
         case .squad: [.players, .tactics, .elevens, .depth]
         case .training: [.retraining, .record, .individual]
-        case .transfers: [.scouting, .removal, .loans, .loanRecord, .loanFit]
+        case .transfers: [.scouting, .removal, .loans, .loanRecord, .contracts, .loanFit]
         }
     }
 }
@@ -33,7 +33,7 @@ public enum AreaTab: String, CaseIterable, Identifiable, Sendable {
     case matchSelection, fixtures, league, rest
     case players, tactics, elevens, depth
     case retraining, record, individual
-    case scouting, removal, loans, loanRecord, loanFit
+    case scouting, removal, loans, loanRecord, contracts, loanFit
 
     public var id: String { rawValue }
 
@@ -47,7 +47,7 @@ public enum AreaTab: String, CaseIterable, Identifiable, Sendable {
         case .record: TrainingView.record.title
         case .individual: TrainingView.individual.title
         case .matchSelection, .fixtures, .league, .rest, .tactics, .elevens, .scouting, .removal, .loans, .loanRecord,
-             .loanFit:
+             .contracts, .loanFit:
             screen.title
         }
     }
@@ -57,7 +57,7 @@ public enum AreaTab: String, CaseIterable, Identifiable, Sendable {
         case .matchSelection, .fixtures, .league, .rest: .matchDay
         case .players, .tactics, .elevens, .depth: .squad
         case .retraining, .record, .individual: .training
-        case .scouting, .removal, .loans, .loanRecord, .loanFit: .transfers
+        case .scouting, .removal, .loans, .loanRecord, .contracts, .loanFit: .transfers
         }
     }
 
@@ -76,6 +76,7 @@ public enum AreaTab: String, CaseIterable, Identifiable, Sendable {
         case .removal: .removal
         case .loans: .loans
         case .loanRecord: .loanRecord
+        case .contracts: .contracts
         case .loanFit: .loanFit
         }
     }
@@ -106,6 +107,7 @@ public enum AreaTab: String, CaseIterable, Identifiable, Sendable {
         case .removal: .removal
         case .loans: .loans
         case .loanRecord: .loanRecord
+        case .contracts: .contracts
         case .loanFit: .loanFit
         }
     }
@@ -117,8 +119,50 @@ extension Screen {
     public var destinationTitle: String {
         switch self {
         case .squad: AreaTab.players.title
-        case .tactics, .fixtures, .league, .matchSelection, .elevens, .rest, .training, .removal, .scouting,
+        case .tactics, .fixtures, .league, .matchSelection, .elevens, .rest, .training, .removal, .contracts, .scouting,
              .loans, .loanRecord, .loanFit, .settings: title
         }
+    }
+}
+
+extension AppModel {
+    /// The tab's name: "Contracts 3" with players listed; any other tab, or no count, its own name.
+    public static func title(_ tab: AreaTab, count: Int?) -> String {
+        switch tab {
+        case .contracts: count.map { "\(tab.title) \($0)" } ?? tab.title
+        case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .elevens, .depth, .retraining, .record,
+             .individual, .scouting, .removal, .loans, .loanRecord, .loanFit: tab.title
+        }
+    }
+
+    /// What the tab says to assistive technology: "Contracts, 3 players"; any other tab, or no count, its own name.
+    public static func accessibilityLabel(_ tab: AreaTab, count: Int?) -> String {
+        switch tab {
+        case .contracts: count.map { "\(tab.title), \(players($0))" } ?? tab.title
+        case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .elevens, .depth, .retraining, .record,
+             .individual, .scouting, .removal, .loans, .loanRecord, .loanFit: tab.title
+        }
+    }
+
+    /// The area's name on its pill: "Transfers 3" with players listed on Contracts, so the count is in sight from every
+    /// area; any other area, or no count, its own name.
+    public static func title(_ area: Area, count: Int?) -> String {
+        switch area {
+        case .transfers: count.map { "\(area.title) \($0)" } ?? area.title
+        case .matchDay, .squad, .training: area.title
+        }
+    }
+
+    /// What the area's pill says to assistive technology: "Transfers, 3 players on Contracts"; any other area, or no
+    /// count, its own name.
+    public static func accessibilityLabel(_ area: Area, count: Int?) -> String {
+        switch area {
+        case .transfers: count.map { "\(area.title), \(players($0)) on \(AreaTab.contracts.title)" } ?? area.title
+        case .matchDay, .squad, .training: area.title
+        }
+    }
+
+    private static func players(_ count: Int) -> String {
+        "\(count) \(count == 1 ? "player" : "players")"
     }
 }

@@ -46,6 +46,7 @@ Squad:
 Training:
 
 - **Retraining:** who is worth retraining to which position.
+- **Record:** how long retraining has taken in your save.
 - **Individual:** which focus and roles to set for each player.
 
 Transfers:
@@ -54,6 +55,7 @@ Transfers:
 - **Player Removal:** who to move on, and why.
 - **Loans:** who to loan out, to what level of league and for how much playing time.
 - **Loan record:** how your players have developed on loan against those who stayed.
+- **Contracts:** who is worth renewing, and a wage range for each.
 - **Loan fit:** how often one of your players would start for a club asking to borrow him.
 
 ## Requirements
@@ -148,7 +150,7 @@ LineupEngine/                  the engine: a Swift package with no user interfac
     Rating/                    rating engine and rating profiles
     Selection/                 fitness factors, risk rules, assignment solver, lineup selector
     Planner/                   the plan across fixtures, projected fitness, saving players
-    Advisors/                  elevens, depth, training, rest, removal, scouting, loans, wage range, league
+    Advisors/                  elevens, depth, training, rest, removal, scouting, loans, contracts, league
     Parameters/                every tunable number, with its evidence label and source
     Reporting/                 every sentence the engine says
     Resources/                 the role list, the standard rating profile and the FM26 rating tables

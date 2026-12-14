@@ -83,7 +83,7 @@ extension AppModel {
         if before.leagueSituation != settings.leagueSituation || before.clubOverride != settings.clubOverride {
             adviceCache?.suggestions = nil
         }
-        // Scouting is judged again on a new day (kept from when the date decided who was not being renewed).
+        // Who is in his last year moves with the date, and so who Contracts does not renew and Scouting counts as going.
         if before.currentDate != settings.currentDate {
             adviceCache?.scoutingNeeds = [:]
             adviceCache?.candidates = [:]

@@ -8,10 +8,13 @@ extension AppModel {
     public static let scoutingActionInterval: TimeInterval = 0.5
 
     /// The needs for the tactic the Scouting screen shows (`scoutingTacticShown`), with the players counted as going
-    /// worked out from the ready advice whatever tactic is shown: those on loan here, marked or advised to leave by
-    /// Player Removal. Worked out when first read after a replan or a change of today's date, and kept until the next.
+    /// worked out from the ready advice whatever tactic is shown: those on loan here, marked, advised to leave by
+    /// Player Removal, or not being renewed by the Contracts list for the primary tactic (`notBeingRenewed`). Worked out
+    /// when first read after a replan, a change on Contracts or a change of today's date, and kept until the next.
     public func scoutingNeeds(for chosen: UUID?) -> ScoutingNeedsState {
-        // Read first, before anything kept is returned, so whatever shows this is told of a change of today's date.
+        // Read first, before anything kept is returned, so whatever shows this is told of a change on Contracts or of
+        // today's date, which decide who is not being renewed.
+        _ = contracts
         _ = settings.currentDate
         let state = adviceState
         guard case .ready(let report) = state else { return .notReady(state) }
@@ -28,7 +31,7 @@ extension AppModel {
     /// they are not ready or failed, then nothing pasted while no players are held. Judged when first read after a
     /// paste, a "Clear" or a replan (an import, a tactic change, a mark, a change of today's date), and kept until the
     /// next; so a player since signed and imported is left out the next time they are read. A hide or a show-again
-    /// empties what is kept, too.
+    /// empties what is kept, too, and so does a Contracts action that changes who is not being renewed.
     public func candidates(for chosen: UUID?) -> CandidatesState {
         // Both read first, before anything kept is returned, so whatever shows this is told of a new paste and of a
         // player hidden or shown again. The kept judgement is not observed, and `scoutingAction` fills it again before
@@ -149,7 +152,7 @@ extension AppModel {
     /// What the Candidates tab shows for `report` in `order`, counting the held players and writing money as their
     /// paste did; nil while no players are held. Each row's wage is set beside what the whole squad's elevens for the
     /// tactic the screen shows (`chosen`, the primary for nil) are paid, with the club's figures as typed now, so a
-    /// figure typed over the candidates shows the next time the rows are read, with no paste and no replan; while those
+    /// figure typed on Contracts shows the next time the rows are read, with no paste and no replan; while those
     /// elevens are not ready, no row has wage lines.
     public func candidatesSheet(_ report: CandidatesReport, order: CandidateOrder,
                                 for chosen: UUID? = nil) -> CandidatesSheet? {
@@ -164,7 +167,7 @@ extension AppModel {
         guard case .ready(let elevens, _) = elevens(for: scoutingTacticShown(chosen)) else { return nil }
         return CandidateWageBasis(
             wages: WageRange.tierWages(tiers: elevens.tiers, players: squad.book.allPlayers, ownClub: ownClub),
-            limits: scouting.limits, money: squad.book.moneyStyle, parameters: planParameters)
+            limits: contracts.limits, money: squad.book.moneyStyle, parameters: planParameters)
     }
 
     // MARK: Working it out
@@ -201,7 +204,7 @@ extension AppModel {
         let players = squad.book.allPlayers
         let club = ownClub
         let going = Scouting.going(players: players, ownClub: club, marks: marks,
-                                   advisedToLeave: advice.removal.advisedToLeave)
+                                   advisedToLeave: advice.removal.advisedToLeave, notBeingRenewed: notBeingRenewed)
         do {
             return .ready(try Scouting.needs(tactic: tactic, players: players, ownClub: club, going: going,
                                              retraining: retrainingForPlan, catalog: catalog, profile: profile,

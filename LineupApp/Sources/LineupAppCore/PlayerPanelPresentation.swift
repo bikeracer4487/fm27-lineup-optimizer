@@ -3,12 +3,13 @@ import LineupEngine
 
 /// The parts of the player panel, in the order it shows them.
 public enum PanelSectionKind: CaseIterable, Hashable, Sendable {
-    case development, selling, training, matchDay
+    case development, selling, contract, training, matchDay
 
     public var title: String {
         switch self {
         case .development: "Development"
         case .selling: "Selling and loans"
+        case .contract: "Contract"
         case .training: "Training"
         case .matchDay: "Match day"
         }
@@ -74,7 +75,7 @@ public struct PlayerPanel: Equatable, Sendable {
     public let player: PlayerID
     public let head: PanelHead
     /// Development first, always; then the others in `PanelSectionKind`'s order, each left out when it has nothing for
-    /// him. While the advice is not ready, Selling and loans says why and Training and Match day, which rest
+    /// him. While the advice is not ready, Selling and loans says why and Contract, Training and Match day, which rest
     /// on the same advice, are left out rather than say it again.
     public let sections: [PanelSection]
 }
@@ -136,6 +137,7 @@ extension AppModel {
         }
         if let report, let removal {
             add(.selling, sellingBlocks(player, report: report, removal: removal))
+            add(.contract, contractBlocks(player))
             add(.training, trainingBlocks(player))
             let tactic = primaryTactic.map { "\(PanelSectionKind.matchDay.title) · \($0.tactic.name)" }
             add(.matchDay, matchDayBlocks(player, report: report), heading: tactic)
@@ -206,6 +208,30 @@ extension AppModel {
                                      lines: [NotConsideredGroup.label(for: skipped.reason)], note: nil, link: PanelLink(.loans)))
         }
         return blocks
+    }
+
+    // MARK: Contract
+
+    private func contractBlocks(_ player: PlayerID) -> [PanelBlock] {
+        switch contractsSheet {
+        case .notReady(let state):
+            return notReadyBlocks(state, link: PanelLink(.contracts))
+        case .failed(let lines):
+            return [PanelBlock(id: "contract", title: nil, stamp: nil, lines: lines, note: nil, link: PanelLink(.contracts))]
+        case .ready(let sheet):
+            let parts: [(String?, [ContractRow])] = [(nil, sheet.rows),
+                                                     (ContractsPresentation.notRecommendedHeading, sheet.notRecommended),
+                                                     (ContractsPresentation.notRenewingHeading, sheet.dismissed)]
+            for (title, rows) in parts {
+                guard let row = rows.first(where: { $0.id == player }) else { continue }
+                let lines = [row.standingLine] + [row.timingLine, row.worthLine, row.resultsLine].compactMap { $0 }
+                    + row.tierRollLines + row.reasonLines + [row.replaceFirstText, row.wantedLine, row.cautionVerdictLine]
+                        .compactMap { $0 } + row.verdictLines
+                return [PanelBlock(id: "contract", title: title, stamp: nil, lines: lines, note: nil,
+                                   link: PanelLink(.contracts))]
+            }
+            return []
+        }
     }
 
     // MARK: Training

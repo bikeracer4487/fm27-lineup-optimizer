@@ -1,7 +1,7 @@
 /// The app's screens, in the order they were built. The top row groups them into areas (`Area`), each screen a tab
 /// (`AreaTab`), with Settings a pill of its own.
 public enum Screen: String, CaseIterable, Identifiable, Sendable {
-    case squad, tactics, fixtures, league, matchSelection, elevens, rest, training, removal, scouting,
+    case squad, tactics, fixtures, league, matchSelection, elevens, rest, training, removal, contracts, scouting,
          loans, loanRecord, loanFit, settings
 
     public var id: String { rawValue }
@@ -18,6 +18,7 @@ public enum Screen: String, CaseIterable, Identifiable, Sendable {
         case .rest: "Rest"
         case .training: "Training"
         case .removal: "Player Removal"
+        case .contracts: "Contracts"
         case .scouting: "Scouting"
         case .loans: "Loans"
         case .loanRecord: LoanRecordPresentation.title

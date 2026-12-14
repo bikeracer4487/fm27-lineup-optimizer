@@ -68,8 +68,8 @@ import Testing
     }
 
     @Test func theRecordLineIsTheEnginesSentence() throws {
-        let model = try sample(SampleData.modelWithGrowthReadings)
-        let growing = try id(SampleData.growthGrowingName, in: model)
+        let model = try sample(SampleData.modelWithContracts)
+        let growing = try id(SampleData.contractsGrowingName, in: model)
         let first = try #require(blocks(try panel(model, growing), .development).first)
         #expect(first.lines.count == 1)
         #expect(first.lines[0].hasPrefix("His ability has risen 4 since "))
@@ -77,8 +77,8 @@ import Testing
     }
 
     @Test func aStalledPlayerShowsTheStallLine() throws {
-        let model = try sample(SampleData.modelWithGrowthReadings)
-        let stalled = try id(SampleData.growthStalledName, in: model)
+        let model = try sample(SampleData.modelWithContracts)
+        let stalled = try id(SampleData.contractsStalledName, in: model)
         guard case .stalled(let stall)? = model.growthContext.trends[stalled] else {
             Issue.record("the sample's stalled player is not stalled"); return
         }
@@ -135,6 +135,26 @@ import Testing
             #expect(block?.title == LoansPresentation.notConsideredHeading)
             #expect(block?.lines == [NotConsideredGroup.label(for: skipped.reason)])
         }
+    }
+
+    @Test func contractsShowHisRow() throws {
+        let model = try sample(SampleData.modelWithContracts)
+        guard case .ready(let sheet) = model.contractsSheet else { Issue.record("contracts not ready"); return }
+        for row in sheet.rows {
+            let block = try #require(blocks(try panel(model, row.id), .contract).first)
+            #expect(block.title == nil && block.lines.first == row.standingLine && row.verdictLines.allSatisfy(block.lines.contains))
+            #expect(block.link?.tab == .contracts)
+        }
+        let dismissed = try id(SampleData.contractsDismissedName, in: model)
+        #expect(blocks(try panel(model, dismissed), .contract).first?.title == ContractsPresentation.notRenewingHeading)
+    }
+
+    @Test func aPlayerNotUpForAContractHasNoContractSection() throws {
+        let model = try sample(SampleData.modelWithContracts)
+        guard case .ready(let sheet) = model.contractsSheet else { Issue.record("contracts not ready"); return }
+        let listed = Set((sheet.rows + sheet.notRecommended + sheet.dismissed).map(\.id))
+        let other = try #require(model.players.first { !listed.contains($0.id) })
+        #expect(blocks(try panel(model, other.id), .contract).isEmpty)
     }
 
     @Test func aRetrainingUnderWayShowsItsProgress() throws {
@@ -227,7 +247,7 @@ import Testing
         let shown = try panel(model, player.id)
         #expect(shown.sections.first?.kind == .development)
         #expect(blocks(shown, .selling).first?.lines.first == message)
-        #expect(!shown.sections.contains { [.training, .matchDay].contains($0.kind) })
+        #expect(!shown.sections.contains { [.contract, .training, .matchDay].contains($0.kind) })
     }
 
     @Test func aTitleNeverRepeatsItsStamp() throws {
@@ -257,7 +277,7 @@ import Testing
     }
 
     @Test func depthRanksAmongTheOptionsAsTheScreenDoes() throws {
-        let model = try sample(SampleData.modelWithGrowthReadings)
+        let model = try sample(SampleData.modelWithContracts)
         guard case .ready(_, let depth) = model.elevens(for: nil) else { Issue.record("not ready"); return }
         let details = depth.slots.compactMap { model.depthDetail(for: $0.slot, in: depth) }
         let withLoans = try #require(details.first { !$0.onLoan.isEmpty && !$0.options.isEmpty })

@@ -11,9 +11,12 @@ struct AreaTabsRow: View {
 
     var body: some View {
         if let area = navigation.area {
+            // Worked out on every read, so read once for the row: only the Contracts tab carries it.
+            let count = model.contractsCount
             FlowLayout(spacing: Theme.AreaTabs.gap, lineSpacing: Theme.AreaTabs.lineGap) {
                 ForEach(area.tabs) { tab in
-                    AreaTabButton(title: tab.title, accessibilityLabel: tab.title,
+                    AreaTabButton(title: AppModel.title(tab, count: count),
+                                  accessibilityLabel: AppModel.accessibilityLabel(tab, count: count),
                                   isChosen: navigation.tab == tab) { navigation.show(tab) }
                 }
             }

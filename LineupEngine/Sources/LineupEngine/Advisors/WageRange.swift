@@ -3,6 +3,10 @@ import Foundation
 /// The numbers behind the wage range (`WageRange`). Every share is of the club's wage budget. See
 /// `EngineParameters.wageRangeRules`.
 public struct WageRangeRules: Equatable, Sendable {
+    /// Months left at or under which a contract is in its last year.
+    public var lastYearMonths: Int
+    /// Months left at or under which the game lets the club approach a player for a new contract.
+    public var approachMonths: Int
     /// The most a key player is taken to be paid, as a share of the wage budget.
     public var keyPlayerShare: Double
     /// The same for a starter.
@@ -12,7 +16,9 @@ public struct WageRangeRules: Equatable, Sendable {
     /// The fewest wages a tier needs before its own range is given.
     public var fewestWages: Int
 
-    public init(keyPlayerShare: Double, starterShare: Double, backupShare: Double, fewestWages: Int) {
+    public init(lastYearMonths: Int, approachMonths: Int, keyPlayerShare: Double, starterShare: Double,
+                backupShare: Double, fewestWages: Int) {
+        self.lastYearMonths = lastYearMonths; self.approachMonths = approachMonths
         self.keyPlayerShare = keyPlayerShare; self.starterShare = starterShare
         self.backupShare = backupShare; self.fewestWages = fewestWages
     }
@@ -101,6 +107,12 @@ public enum WageRange {
     /// What is wrong with the rules, in plain words; empty when they can be used.
     static func problems(in rules: WageRangeRules) -> [String] {
         var found: [String] = []
+        for (name, months) in [("lastYearMonths", rules.lastYearMonths), ("approachMonths", rules.approachMonths)] where months < 1 {
+            found.append("wageRangeRules \(name) is \(months), not 1 or more")
+        }
+        if rules.approachMonths > rules.lastYearMonths {
+            found.append("wageRangeRules approachMonths is \(rules.approachMonths), more than lastYearMonths, \(rules.lastYearMonths)")
+        }
         for (name, share) in [("keyPlayerShare", rules.keyPlayerShare), ("starterShare", rules.starterShare),
                               ("backupShare", rules.backupShare)] where !(share.isFinite && share > 0 && share <= 1) {
             found.append("wageRangeRules \(name) is \(share), not a number above 0 and at most 1")

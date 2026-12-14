@@ -33,10 +33,12 @@ struct TopRow: View {
     @Bindable var navigation: Navigation
 
     var body: some View {
+        // Worked out on every read, so read once for the row: only the Transfers pill carries it.
+        let count = model.contractsCount
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .center, spacing: Theme.Board.topRowGap) {
                 ClubTitle(text: model.boardTitle)
-                pills(FlowLayout()).fixedSize()
+                pills(FlowLayout(), count: count).fixedSize()
                 Spacer(minLength: 0)
                 TodayNote(model: model)
             }
@@ -47,16 +49,18 @@ struct TopRow: View {
                     Spacer(minLength: 0)
                     TodayNote(model: model)
                 }
-                pills(FlowLayout())
+                pills(FlowLayout(), count: count)
             }
         }
     }
 
-    /// The row's pills: the four areas, then Settings.
-    private func pills(_ layout: FlowLayout) -> some View {
+    /// The row's pills: the four areas, then Settings. `count` is the number of players on Contracts, nil for none;
+    /// the Transfers pill carries it, so it is in sight from every area.
+    private func pills(_ layout: FlowLayout, count: Int?) -> some View {
         layout {
             ForEach(Area.allCases) { area in
-                ScreenPill(title: area.title, accessibilityLabel: area.title,
+                ScreenPill(title: AppModel.title(area, count: count),
+                           accessibilityLabel: AppModel.accessibilityLabel(area, count: count),
                            isCurrent: navigation.area == area) { navigation.show(area) }
             }
             ScreenPill(title: Screen.settings.title, accessibilityLabel: Screen.settings.title,
@@ -112,7 +116,7 @@ struct PillLabel: View {
     }
 }
 
-/// One area's pill, or Settings'.
+/// One area's pill, or Settings'; the count of players on Contracts is part of the Transfers pill's text.
 struct ScreenPill: View {
     let title: String
     let accessibilityLabel: String

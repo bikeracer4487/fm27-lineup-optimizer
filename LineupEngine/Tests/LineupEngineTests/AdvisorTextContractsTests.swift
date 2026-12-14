@@ -1,7 +1,7 @@
 import Testing
 @testable import LineupEngine
 
-@Suite struct AdvisorTextWagesTests {
+@Suite struct AdvisorTextContractsTests {
     let money = MoneyStyle(symbol: "$", period: .monthly)
     /// Wages are kept by the week; a month is 52/12 of them.
     func week(_ month: Double) -> Double { month * 12 / 52 }
@@ -16,11 +16,161 @@ import Testing
 
     var paid: PaidRange { PaidRange(lowerQuartile: week(2786), highest: week(3905), count: 6) }
 
+    func entry(part: ContractPart = .lastYear, standing: ContractStanding, action: RemovalAction? = nil,
+               approachableFrom: Day? = nil, reasons: [ContractReason] = [], tierRoll: GrowthTrend? = nil,
+               canGainFromCaptaincy: Bool = false) -> ContractEntry {
+        ContractEntry(player: PlayerID(key: "a"), name: "A", part: part, ends: nil, approachableFrom: approachableFrom,
+                      standing: standing, action: action, tier: .neither, slot: nil, presentWagePerWeek: 0, worth: nil, results: nil,
+                      reasons: reasons, isWanted: false, tierRoll: tierRoll, canGainFromCaptaincy: canGainFromCaptaincy)
+    }
+
+    let opening = "A new contract rolls his growth tier again on the day it starts (carried over from FM24)."
+    let morale = "The best time is when his morale is high."
+    let captaincy = "Making him captain or vice-captain first also helps."
+
+    @Test func aStalledPlayersTierRollLines() {
+        let stall = GrowthStall(capShare: 0.75, isAtCap: true, since: Day(iso: "2026-05-01")!)
+        #expect(AdvisorText.tierRollLines(entry(standing: .neither, tierRoll: .stalled(stall)))
+                == [opening, "His growth has stalled, so a new roll is a chance of a higher ceiling.", morale])
+    }
+
+    @Test func aGrowingPlayersTierRollLinesAndTheCaptaincyLine() {
+        let growing = GrowthTrend.growing(points: 3, since: Day(iso: "2026-05-01")!)
+        let risk = "He is growing (3 points since 1 May 2026), so a new roll is a risk: it can lower his ceiling as well as raise it."
+        #expect(AdvisorText.tierRollLines(entry(standing: .neither, tierRoll: growing, canGainFromCaptaincy: true))
+                == [opening, risk, morale, captaincy])
+        let one = GrowthTrend.growing(points: 1, since: Day(iso: "2026-05-01")!)
+        #expect(AdvisorText.tierRollLines(entry(standing: .neither, tierRoll: one))[1]
+                == "He is growing (1 point since 1 May 2026), so a new roll is a risk: it can lower his ceiling as well as raise it.")
+    }
+
+    @Test func anUnknownTrendMakesNeitherClaim() {
+        #expect(AdvisorText.tierRollLines(entry(standing: .neither, tierRoll: .unknown))
+                == [opening, "It can raise or lower his ceiling; his readings do not show whether he is growing or has stalled.", morale])
+    }
+
+    @Test func noRollGivesNoLines() {
+        #expect(AdvisorText.tierRollLines(entry(standing: .neither, canGainFromCaptaincy: true)).isEmpty)
+    }
+
+    @Test func theFigureOnAnEntryReadsNextBestForAFirstChoice() {
+        let results = ResultsComparison(slot: .ST_C, against: PlayerID(key: "z"), againstName: "Zac McEachran",
+                                        figure: .points(1.0), isGoalkeeperSlot: false, againstIsNextBest: true)
+        #expect(AdvisorText.resultsLine(results)
+                == "Worth about +1.0 league points a season over Zac McEachran, the next best at striker (FM27 measured on one tactic).")
+    }
+
     @Test func fixedLines() {
-        #expect(AdvisorText.wageFiguresIntro == "Your club's wage figures, typed from FMRTE: they set the ceiling, the budget left and the most you can offer in each candidate's wage lines.")
+        #expect(AdvisorText.contractsIntro == "Players worth renewing whose contracts are running down, most important first, with what your own squad is paid as a guide to a reasonable wage.")
+        #expect(AdvisorText.nobodyInLastYear == "Nobody worth renewing is in the last year of his contract.")
+        #expect(AdvisorText.listedAtYourChoice == "The tool does not recommend renewing him; he is listed at your choice.")
         #expect(AdvisorText.candidateAskNotKnown == "What he would ask of you is not known; check the agent's figure before you bid.")
         #expect(AdvisorText.candidateWageOtherCurrency == "His wage is in another currency than your squads', so it cannot be compared with them.")
         #expect(AdvisorText.wageEvidenceSentence == "A wage range is what your own players are paid now, not what a player will ask: no test in any version says what a player asks (this tool's estimate).")
+    }
+
+    @Test func standing() {
+        #expect(AdvisorText.standingLine(entry(standing: .first(.D_L))) == "First choice at left back.")
+        #expect(AdvisorText.standingLine(entry(standing: .second(.ST_C))) == "Second choice at striker.")
+        #expect(AdvisorText.standingLine(entry(standing: .neither, action: .develop)) == "In neither eleven; Player Removal says keep and develop.")
+        #expect(AdvisorText.standingLine(entry(standing: .neither)) == "In neither eleven.")
+        let levels: [(CandidateLevel, String)] = [
+            (.wouldStart, "he would start at left back"), (.wouldMakeSecond, "he would make the second eleven at left back"),
+            (.wouldCountAsCover, "he would count as cover at left back"), (.belowCover, "he would be below cover at left back")]
+        for (level, words) in levels {
+            #expect(AdvisorText.standingLine(entry(standing: .outOnLoan(to: "Wallingford", level: level, slot: .D_L)))
+                    == "Out on loan at Wallingford; \(words).")
+        }
+        #expect(AdvisorText.standingLine(entry(standing: .outOnLoan(to: "Wallingford", level: nil, slot: nil)))
+                == "Out on loan at Wallingford; he can play no slot of this tactic.")
+    }
+
+    @Test func theStandingLeavesPlayerRemovalOutWhenAReasonSaysIt() {
+        // Advised to go: the reason says what Player Removal advises, so the standing does not.
+        #expect(AdvisorText.standingLine(entry(standing: .neither, action: .terminate,
+                                               reasons: [.advisedToLeave(.terminate), .noSlot]))
+                == "In neither eleven.")
+        // Not advised to go, with other reasons: the standing says what Player Removal says.
+        #expect(AdvisorText.standingLine(entry(standing: .neither, action: .monitor, reasons: [.markedToSell]))
+                == "In neither eleven; Player Removal says monitor.")
+        #expect(AdvisorText.standingLine(entry(standing: .neither, action: .terminate))
+                == "In neither eleven; Player Removal says terminate.")
+    }
+
+    @Test func aRowsReasonsLeaveOutWhatTheStandingSays() {
+        // Out on loan at no slot: the standing says he can play no slot, so the reasons do not.
+        let away = entry(standing: .outOnLoan(to: "Wallingford", level: nil, slot: nil), reasons: [.markedToSell, .noSlot])
+        #expect(AdvisorText.contractReasonLines(away).lines == ["You have marked him to sell."])
+        #expect(AdvisorText.contractReasonLines(away).replaceFirst == nil)
+        #expect(away.reasons == [.markedToSell, .noSlot])
+        // Here at the club, or out on loan at a slot he can play, the sentence stands.
+        let here = entry(standing: .neither, reasons: [.noSlot])
+        #expect(AdvisorText.contractReasonLines(here).lines == ["He can play no slot of this tactic."])
+        let atSlot = entry(standing: .outOnLoan(to: "Wallingford", level: .belowCover, slot: .D_L), reasons: [.noSlot])
+        #expect(AdvisorText.contractReasonLines(atSlot).lines == ["He can play no slot of this tactic."])
+        // The one that says to sign a replacement first stands apart, the rest in order.
+        let first = entry(standing: .first(.D_L), reasons: [.markedToSell, .advisedToLeave(.sell),
+                                                            .replaceFirst(slot: .D_L, why: .firstChoice)])
+        #expect(AdvisorText.contractReasonLines(first).lines
+                == ["You have marked him to sell.", "Player Removal advises selling him."])
+        #expect(AdvisorText.contractReasonLines(first).replaceFirst
+                == "He is first choice at left back: sign a replacement before he goes.")
+    }
+
+    @Test func theRuleLineSaysWhereTheLineIs() {
+        #expect(AdvisorText.contractsRuleLine(.fm27)
+                == "A player is recommended when he would rate within 5% of the average of your outfield first choices over a new contract: on where his ability could reach at 23 or under, and after the fall expected from 30 (this tool's estimate: no test sets the line or measures the fall).")
+        var changed = EngineParameters.fm27
+        changed.scoutingWeakShare = Parameter(0.925, .derived, source: "test")
+        changed.developingUpToAge = Parameter(21, .derived, source: "test")
+        changed.declineRules = Parameter(DeclineRules(steps: [DeclineStep(fromAge: 28, points: 0),
+                                                              DeclineStep(fromAge: 31, points: 4)], seasons: 2),
+                                         .derived, source: "test")
+        #expect(AdvisorText.contractsRuleLine(changed)
+                == "A player is recommended when he would rate within 7.5% of the average of your outfield first choices over a new contract: on where his ability could reach at 21 or under, and after the fall expected from 31 (this tool's estimate: no test sets the line or measures the fall).")
+        changed.scoutingWeakShare = Parameter(0.9, .derived, source: "test")
+        #expect(AdvisorText.contractsRuleLine(changed).contains("within 10% of"))
+        // With no step that takes anything off, no fall is spoken of.
+        changed.declineRules = Parameter(DeclineRules(steps: [DeclineStep(fromAge: 30, points: 0)], seasons: 2),
+                                         .derived, source: "test")
+        #expect(AdvisorText.contractsRuleLine(changed)
+                == "A player is recommended when he would rate within 10% of the average of your outfield first choices over a new contract: on where his ability could reach at 21 or under (this tool's estimate: no test sets the line).")
+    }
+
+    @Test func theReasons() {
+        #expect(AdvisorText.contractReasonLine(.markedToSell) == "You have marked him to sell.")
+        #expect(AdvisorText.contractReasonLine(.advisedToLeave(.sell)) == "Player Removal advises selling him.")
+        #expect(AdvisorText.contractReasonLine(.advisedToLeave(.release)) == "Player Removal advises releasing him.")
+        #expect(AdvisorText.contractReasonLine(.advisedToLeave(.terminate))
+                == "Player Removal advises ending his contract by agreement.")
+        for action in [RemovalAction.monitor, .develop, .play, .loanForMatches, .keep] {
+            #expect(AdvisorText.contractReasonLine(.advisedToLeave(action)) == "Player Removal advises moving him on.")
+        }
+        let worth = RenewalWorth(player: PlayerID(key: "a"), slot: .DM_R, isGoalkeeperSlot: false, age: 26, ability: 76,
+                                 ahead: .today, shareToday: 0.894, share: 0.894, meetsStandard: false, line: 0.95,
+                                 basis: .derived)
+        #expect(AdvisorText.contractReasonLine(.underStandard(worth)) == AdvisorText.worthLine(worth))
+        #expect(AdvisorText.contractReasonLine(.underStandard(worth))
+                == "Rates 10.6% under the average of your first eleven, at right defensive midfield.")
+        #expect(AdvisorText.contractReasonLine(.noSlot) == "He can play no slot of this tactic.")
+        #expect(AdvisorText.contractReasonLine(.noStandard)
+                == "Your first eleven has no outfield player in position, so nobody can be measured against it.")
+        #expect(AdvisorText.contractReasonLine(.replaceFirst(slot: .DM_R, why: .firstChoice))
+                == "He is first choice at right defensive midfield: sign a replacement before he goes.")
+        #expect(AdvisorText.contractReasonLine(.replaceFirst(slot: .ST_C, why: .secondChoice))
+                == "He is second choice at striker: sign a replacement before he goes.")
+        #expect(AdvisorText.contractReasonLine(.replaceFirst(slot: .D_L, why: .cover))
+                == "He counts as cover at left back: sign a replacement before he goes.")
+        #expect(AdvisorText.contractReasonLine(.replaceFirst(slot: .D_L, why: .standIn))
+                == "Too few players can step in at left back without him: sign a replacement before he goes.")
+    }
+
+    @Test func timing() {
+        let day = Day(year: 2026, month: 12, day: 30)!
+        #expect(AdvisorText.timingLine(entry(part: .approachable, standing: .neither)) == "Other clubs can approach him now.")
+        #expect(AdvisorText.timingLine(entry(part: .lastYear, standing: .neither, approachableFrom: day)) == "Other clubs can approach him from Wed 30 Dec.")
+        #expect(AdvisorText.timingLine(entry(part: .lastYear, standing: .neither)) == nil)
+        #expect(AdvisorText.timingLine(entry(part: .noContract, standing: .neither)) == "He has no contract and can leave at any time.")
     }
 
     @Test func rangeLines() {
@@ -121,6 +271,20 @@ import Testing
         #expect(AdvisorText.candidateWageLead(level: .belowCover, slot: .ST_C) == "For wages he is set beside your players in neither eleven: he would be below cover at striker.")
         #expect(AdvisorText.candidatePresentWage(perWeek: week(5536), money: money) == "He is paid $5,536 a month now.")
         #expect(AdvisorText.candidatePresentWage(perWeek: 0, money: money) == "He is paid no wage now.")
+    }
+
+    @Test func countsAndEvidence() {
+        #expect(AdvisorText.notRecommendedLine(1) == "1 player not recommended for renewal")
+        #expect(AdvisorText.notRecommendedLine(21) == "21 players not recommended for renewal")
+        #expect(AdvisorText.notRenewingLine(1) == "1 player you are not renewing")
+        #expect(AdvisorText.notRenewingLine(3) == "3 players you are not renewing")
+        let rules = EngineParameters.fm27.wageRangeRules.value
+        #expect(AdvisorText.contractsEvidenceNote(rules) == [
+            AdvisorText.wageEvidenceSentence,
+            "The shares of the wage budget are one author's rule of thumb for FM23: 7.5% for each of four key players, 4.3% for a starter and 2.7% for a backup.",
+            "The wage budget, the wages spent and the most you can offer one player are the figures you typed from FMRTE.",
+            "Other clubs can approach a player in his last 6 months; that is the game's rule (carried over from FM26).",
+        ])
     }
 
     @Test func amountsWrittenAlikeAreWrittenOnce() {

@@ -116,8 +116,8 @@ import Testing
 
     @Test func badParametersThrow() {
         var bad = parameters
-        bad.wageRangeRules = Parameter(WageRangeRules(keyPlayerShare: 0.075, starterShare: 0.043, backupShare: 0.027,
-                                                      fewestWages: 0),
+        bad.wageRangeRules = Parameter(WageRangeRules(lastYearMonths: 12, approachMonths: 6, keyPlayerShare: 0.075,
+                                                      starterShare: 0.043, backupShare: 0.027, fewestWages: 0),
                                        .derived, source: "test")
         #expect(throws: PlanError.self) {
             try WageRange.guide(tier: .neither, slot: nil, wages: [:], excluding: nil, presentWagePerWeek: nil,
@@ -296,6 +296,8 @@ import Testing
         #expect(breaking { $0.starterShare = 0.1 }.count == 1)
         #expect(breaking { $0.backupShare = 0 }.count >= 1)
         #expect(breaking { $0.fewestWages = 0 }.count == 1)
+        #expect(breaking { $0.approachMonths = 13 }.count == 1)
+        #expect(breaking { $0.lastYearMonths = 0 }.count >= 1)
         #expect(breaking { $0.keyPlayerShare = .nan }.count >= 1)
     }
 

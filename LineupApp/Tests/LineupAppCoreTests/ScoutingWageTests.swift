@@ -39,7 +39,7 @@ import LineupEngine
     /// The engine's guide for `candidate` with the model's limits.
     private func guide(for candidate: LineupEngine.Candidate, in t: TestModel) throws
         -> (level: CandidateLevel, slot: SlotID, guide: WageGuide) {
-        try #require(try WageRange.candidateGuide(candidate, wages: try tierWages(t), limits: t.model.scouting.limits,
+        try #require(try WageRange.candidateGuide(candidate, wages: try tierWages(t), limits: t.model.contracts.limits,
                                                   parameters: t.model.planParameters))
     }
 
@@ -49,7 +49,7 @@ import LineupEngine
         let report = try ScoutingSetup.report(t.model)
         for candidate in report.candidates {
             guard let found = try WageRange.candidateGuide(candidate, wages: try tierWages(t),
-                                                           limits: t.model.scouting.limits,
+                                                           limits: t.model.contracts.limits,
                                                            parameters: t.model.planParameters),
                   let perWeek = wage(found.guide) else { continue }
             let paste = try #require(t.model.scoutingPaste)
@@ -298,7 +298,7 @@ import LineupEngine
         }
         let wages = WageRange.tierWages(tiers: elevens.tiers, players: t.model.squad.book.allPlayers,
                                         ownClub: t.model.ownClub)
-        let basis = CandidateWageBasis(wages: wages, limits: t.model.scouting.limits, money: money,
+        let basis = CandidateWageBasis(wages: wages, limits: t.model.contracts.limits, money: money,
                                        parameters: t.model.planParameters)
         let paste = try #require(t.model.scoutingPaste)
         let shown = try #require(t.model.candidatesSheet(report, order: .today, for: second))
