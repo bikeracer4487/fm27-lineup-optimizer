@@ -109,12 +109,19 @@ extension AppModel {
 
     /// After an import of `target` on `day`, against `previous` (every player held before it) and whether the squad had
     /// been imported before: each loan's club and first day seen (none for a loan already running), and the level 11
-    /// appearances establish (`LoanOut.updatedEntries`). Saved only when something changed.
+    /// appearances establish, at home or at a loan club whose league is set for the season (`LoanOut.updatedEntries`). Saved only when something changed.
     func recordLoans(of target: Squad, on day: Day, previous: [Player], squadWasHeld: Bool) {
-        let updated = LoanOut.updatedEntries(loans.entries, players: squad.book.current[target] ?? [],
+        let players = squad.book.current[target] ?? []
+        // Each loanee's loan club's league for the season of the import: the club leagues hold it, his entry does not.
+        var loanClubLeagues: [PlayerID: String] = [:]
+        for player in players {
+            guard case .loanedOut(let club) = LoanStatus.of(player, ownClub: ownClub) else { continue }
+            loanClubLeagues[player.id] = loans.clubLeagues[ClubSeason(club: club, season: Season(containing: day))]
+        }
+        let updated = LoanOut.updatedEntries(loans.entries, players: players,
                                              previous: previous, squadWasHeld: squadWasHeld, ownClub: ownClub,
-                                             clubLeague: settings.fmrteLeagueTab, leagues: loanLeagues, today: day,
-                                             parameters: planParameters)
+                                             clubLeague: settings.fmrteLeagueTab, loanLeagues: loanClubLeagues,
+                                             leagues: loanLeagues, today: day, parameters: planParameters)
         guard updated != loans.entries else { return }
         loans.entries = updated
         save(.loans)

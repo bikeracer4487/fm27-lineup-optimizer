@@ -143,8 +143,8 @@ public enum LoanRecord {
     /// Age and room are the start's; the changes are the end's less the start's. Starts and minutes are the end's less
     /// the start's when both are present, both ends are in one season and no reading between them is lower than the
     /// one before it; nil otherwise. A month is stalled when, at its start, he is below his potential and `stallDays` or
-    /// more have passed since the last day his readings show him at a lower ability (since his first reading, when
-    /// none does). Sorted by player key, then year and month.
+    /// more have passed since the first reading after the last that shows him at a lower ability (since his first
+    /// reading, when none does). Sorted by player key, then year and month.
     public static func months(from readings: [LoanRecordReading], stallDays: Int) -> [LoanRecordMonth] {
         var byPlayer: [PlayerID: [LoanRecordReading]] = [:]
         for reading in readings { byPlayer[reading.player, default: []].append(reading) }
@@ -171,8 +171,11 @@ public enum LoanRecord {
                 let situation = Self.situation(of: start)
                 guard span.allSatisfy({ Self.situation(of: $0) == situation }) else { continue }
                 let oneSeason = Season(containing: start.day) == Season(containing: end.day)
-                // The last day he was lower than at the month's start, else his first reading: he has not risen since.
-                let since = (own[...before.index].last { $0.ability < start.ability } ?? own[0]).day
+                // The first reading that shows him at no less than the month's start with none lower after it, his first
+                // reading when none was lower: he has not risen since. A rise is dated from the reading that shows it, so
+                // with a gap between readings a stall is called late and never early.
+                let lower = own[...before.index].lastIndex { $0.ability < start.ability }
+                let since = own[lower.map { $0 + 1 } ?? 0].day
                 let isStalled = start.potential > start.ability && since.days(to: start.day) >= stallDays
                 months.append(LoanRecordMonth(
                     player: player, name: end.name, year: after.year, month: after.month, situation: situation,

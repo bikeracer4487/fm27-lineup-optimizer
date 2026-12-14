@@ -257,7 +257,7 @@ public enum Removal {
             let tier = tiers.tier(of: player.id)
             var firstChoiceAt: SlotID?
             if case .first(let slot)? = tier { firstChoiceAt = slot }
-            // Whether a loan is judged on match points or playing time reads his reach estimate: his outlook's. One of
+            // Whether he is taken as still developing or judged on playing time reads his reach estimate: his outlook's. One of
             // an age the advice considers with no outlook (his current ability is not known) has it worked out here,
             // though he is turned away as not worth developing whatever it is; a player too old to be considered is
             // turned away before his growth is read, so none is worked out for him.

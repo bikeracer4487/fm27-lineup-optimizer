@@ -154,6 +154,36 @@ import Testing
         #expect(enough.stayReason == nil)
     }
 
+    /// Sweden's top division: 0.8 × 30 ÷ 8 is a regular starter's 3 starts a month exactly, whatever the arithmetic's
+    /// last digit: a league at the bar is offered.
+    @Test func aLeagueAtExactlyTheBarIsOffered() throws {
+        let sweden = try #require(try LoanLeagueCatalog.bundled().league(named: "Premier Division (Sweden)"))
+        #expect(abs(LoanTiers.expectedStarts(league: sweden, rules: rules) - 3) < 1e-9)
+        for (games, months) in [(30, 8), (15, 4), (45, 12)] {
+            let exact = LoanLeague(name: "Exact", nation: "England", reputation: 80, gamesPerSeason: games,
+                                   monthsPerSeason: months, evidence: .derived, source: "test")
+            let advice = try advice(lad(age: 18, ability: 95), leagues: try LoanLeagueCatalog(leagues: [exact]),
+                                    rules: rules(belowNationalGames: 30))
+            #expect(advice.optimal?.options.map(\.league.name) == ["Exact"], "\(games) in \(months)")
+        }
+    }
+
+    /// For a player established at a level, the reason says which leagues it speaks of: one below his level may give
+    /// the starts and still not be offered.
+    @Test func tooFewStartsAtHisLevelWhenALowerLeagueWouldGiveThem() throws {
+        // Established at level 12; Tier 4's leagues at his level give under 3, League One below it gives 3.7.
+        let high = LoanLeague(name: "High League", nation: "England", reputation: 120, gamesPerSeason: 34,
+                              monthsPerSeason: 10, evidence: .derived, source: "test")
+        let one = try #require(try LoanLeagueCatalog.bundled().league(named: "Sky Bet League One"))
+        let player = lad(age: 20, ability: 135)
+        let advice = try advice(player, entries: [player.id: LoanOutEntry(establishedLeague: "High League")],
+                                leagues: try LoanLeagueCatalog(leagues: [high, one]))
+        #expect(!advice.loanHimOut)
+        #expect(advice.stayReason == .tooFewStarts)
+        #expect(AdvisorText.loanStayReason(.tooFewStarts, established: advice.established, rules: rules)
+            == "No league at or above High League where he would start gives a regular starter about 3 starts a month.")
+    }
+
     @Test func aDevelopingPlayerIsNeverOfferedALeagueBelowHisEstablishedLevel() throws {
         let player = lad()
         let advice = try advice(player, entries: [player.id: LoanOutEntry(establishedLeague: "Sky Bet League One")])
@@ -234,7 +264,7 @@ import Testing
         #expect(try place(lad(potential: 104), prospect: notWorth) == .notConsidered(.atPotential))
     }
 
-    // MARK: Judged on match points or playing time
+    // MARK: Still developing or judged on playing time
 
     func growing(_ growth: Double, couldPassFirstAt: SlotID? = nil) -> LoanOutProspect {
         LoanOutProspect(worthDeveloping: true, couldPassFirstAt: couldPassFirstAt, nextSeasonGrowth: growth)

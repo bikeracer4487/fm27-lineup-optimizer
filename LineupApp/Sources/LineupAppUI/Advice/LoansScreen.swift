@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Whom to loan out, where and on what terms: the line when the club's league is not known, then the sections (to
 /// loan out, out on loan, better staying, not considered), each a heading over its rows. Each player's
-/// lines are the engine's; under them his full games field and the league menus.
+/// lines are the engine's; under them the league menus.
 public struct LoansScreen: View {
     let model: AppModel
 

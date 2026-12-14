@@ -239,6 +239,18 @@ import Testing
         #expect(found[7].abilityChange == 1)
     }
 
+    /// A rise is dated from the first reading that shows it, not the last before it: with months between the two, a
+    /// stall is never called early.
+    @Test func aRiseIsDatedFromTheFirstReadingThatShowsIt() throws {
+        // 100 on 28 January, then nothing until 101 on 28 May, and flat from there to December.
+        let snapshots = [snapshot(day: day(2030, 1, 28), players: [player(ability: 100)])]
+            + (5...12).map { snapshot(day: day(2030, $0, 28), players: [player(ability: 101)]) }
+        let found = try months(snapshots)
+        #expect(found.map(\.month) == [6, 7, 8, 9, 10, 11, 12])
+        // The month from 28 November begins 184 days after 28 May; the one from 28 October, 153.
+        #expect(found.map(\.isStalled) == [false, false, false, false, false, false, true])
+    }
+
     @Test func aPlayerAtHisPotentialIsNeverStalled() throws {
         #expect(try months(monthly(Array(repeating: 100, count: 10), potential: 100)).allSatisfy { !$0.isStalled })
         #expect(try months(monthly(Array(repeating: 100, count: 10), potential: 101)).contains { $0.isStalled })

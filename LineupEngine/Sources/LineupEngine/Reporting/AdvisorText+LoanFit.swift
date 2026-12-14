@@ -31,9 +31,9 @@ extension AdvisorText {
         "About \(oneDecimal(starts)) starts a month (this tool's estimate)."
     }
 
-    /// "The Loans tab asks about 3.4 a month of him in Sky Bet League Two."
+    /// "The Loans tab asks about 3 a month of him in Sky Bet League Two.": the bar, whole when it is whole.
     public static func loanFitAsked(_ asked: LoanAsked, league: String) -> String {
-        "The Loans tab asks about \(oneDecimal(asked.needed)) a month of him in \(league)."
+        "The Loans tab asks about \(bar(asked.needed)) a month of him in \(league)."
     }
 
     public static let loanFitNoLeague = "Choose the club's league to see his starts a month."

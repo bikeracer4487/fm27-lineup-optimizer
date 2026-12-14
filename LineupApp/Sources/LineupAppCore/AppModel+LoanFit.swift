@@ -143,7 +143,7 @@ extension AppModel {
 
     /// What the Loans tab would ask of him in `league`: his growth as the loan advice reads it
     /// (`LoanOut.nextSeasonGrowth`, from his reach estimate: the advice's outlook, when he has one, is worked out from
-    /// the same estimate), judged and costed by the engine as for a loan running.
+    /// the same estimate), judged by the engine as for a loan running, at the same bar.
     private func loanFitAsked(for player: Player, in league: LoanLeague?) throws -> LoanAsked? {
         guard league != nil else { return nil }
         let rules = planParameters.loanOutRules.value

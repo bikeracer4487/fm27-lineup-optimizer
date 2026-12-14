@@ -146,6 +146,40 @@ import LineupEngine
         #expect(reopened.notices.contains { $0.text.contains("loans.unreadable-1.json") })
     }
 
+    /// A loanee with 11 appearances at a loan club whose league is set for the season is established there at the next
+    /// import; the league is the club's and the season's, kept apart from his entry, which gains no loan league.
+    @Test func anImportEstablishesALoaneeAtHisLoanClubsLeague() throws {
+        let t = try listing()
+        let treml = try #require(t.model.players.first { $0.name == "Max Treml" })
+        #expect(treml.loanedTo == "Wallingford")
+        t.model.changePlayers(of: .u21) { players in
+            for index in players.indices where players[index].name == "Max Treml" {
+                players[index].extras["StatsContainer.OverallClub.Appearances"] = "11"
+            }
+        }
+        let held = t.model.squad.book.current[.u21] ?? []
+        // No league set for Wallingford: nothing to establish him at.
+        t.model.recordLoans(of: .u21, on: t.model.settings.currentDate, previous: held, squadWasHeld: true)
+        #expect(t.model.loans.entries[treml.id]?.establishedLeague == nil)
+        t.model.setClubLeague("Sky Bet League Two", for: ClubSeason(club: "Wallingford", season: t.model.currentSeason))
+        t.model.recordLoans(of: .u21, on: t.model.settings.currentDate, previous: held, squadWasHeld: true)
+        #expect(t.model.loans.entries[treml.id]?.establishedLeague == "Sky Bet League Two")
+        #expect(t.model.loans.entries[treml.id]?.loanLeague == nil)
+        #expect(t.reopened().loans.entries[treml.id]?.establishedLeague == "Sky Bet League Two")
+        // Another season's league for the club is not this season's.
+        let other = try listing()
+        other.model.changePlayers(of: .u21) { players in
+            for index in players.indices where players[index].name == "Max Treml" {
+                players[index].extras["StatsContainer.OverallClub.Appearances"] = "11"
+            }
+        }
+        let earlier = Season(startYear: other.model.currentSeason.startYear - 1)
+        other.model.setClubLeague("Sky Bet League Two", for: ClubSeason(club: "Wallingford", season: earlier))
+        other.model.recordLoans(of: .u21, on: other.model.settings.currentDate,
+                                previous: other.model.squad.book.current[.u21] ?? [], squadWasHeld: true)
+        #expect(other.model.loans.entries[treml.id]?.establishedLeague == nil)
+    }
+
     @Test func theAdviceIsHandedTheEntries() throws {
         let t = try listing()
         let id = try #require(t.model.players.first { $0.name == "Ewan Clark" }).id

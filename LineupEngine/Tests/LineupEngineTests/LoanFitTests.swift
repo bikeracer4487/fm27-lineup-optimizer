@@ -456,6 +456,9 @@ import Testing
         #expect(AdvisorText.loanFitAsked(LoanAsked(needed: 3.4, judgement: .developing(growth: 6)),
                                          league: "Sky Bet League Two")
             == "The Loans tab asks about 3.4 a month of him in Sky Bet League Two.")
+        // The bar is said whole when it is whole, as the Loans tab says it.
+        #expect(AdvisorText.loanFitAsked(LoanAsked(needed: 3, judgement: .developing(growth: 6)), league: "Sky Bet League Two")
+            == "The Loans tab asks about 3 a month of him in Sky Bet League Two.")
         #expect(AdvisorText.loanFitNoLeague == "Choose the club's league to see his starts a month.")
         #expect(AdvisorText.loanFitPasteHint == "Copy the loan club's squad in FMRTE, then press Paste squad.")
         #expect(AdvisorText.loanFitChoosePlayer == "Choose one of your players to see where he would stand at this club.")

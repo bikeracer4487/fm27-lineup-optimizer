@@ -127,7 +127,7 @@ import Testing
 
     // MARK: Judged by growth (the owner's rule of 8 December 2026)
 
-    @Test func aYoungPlayerStillGrowingKeepsThePointsRule() throws {
+    @Test func aYoungPlayerStillGrowingKeepsTheEstablishedLevelRule() throws {
         let player = young("Growing", age: 19, ability: 100, potential: 170)
         let report = try report([player], entries: [player.id: LoanOutEntry(establishedLeague: "Sky Bet League One")])
         let stays = try #require(report.loanOut.betterStaying.first { $0.player == player.id })
@@ -142,6 +142,13 @@ import Testing
                                 growth: GrowthContext(trainingFacilities: nil, trends: [player.id: .stalled(stall)]))
         let loan = try #require(report.loanOut.loanOut.first { $0.player == player.id })
         #expect(loan.judgement == .playingTime(growth: 0))
+        // Player Removal hands the stall through from his outlook's estimate, and the advice says what a loan did for
+        // such players in the owner's save.
+        #expect(loan.isStalled)
+        #expect(AdvisorText.loanLines(loan, rules: parameters.loanOutRules.value, monthsOrFewer: 12)
+            .contains("His growth has stalled: in your save a new loan club restarted one of six such players."))
+        let growing = try self.report([young("Growing", age: 19)])
+        #expect(growing.loanOut.loanOut.allSatisfy { !$0.isStalled })
     }
 
     @Test func aConsideredPlayerWithoutAmbitionNamesHim() throws {

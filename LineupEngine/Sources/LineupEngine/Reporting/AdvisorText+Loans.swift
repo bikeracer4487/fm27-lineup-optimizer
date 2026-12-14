@@ -69,13 +69,16 @@ extension AdvisorText {
     public static func loanStayReason(_ reason: StayReason, established: LoanLeague?, rules: LoanOutRules) -> String {
         switch reason {
         case .inTheU18s(let age):
-            "At \(age) in the U18s he grows as fast as on a loan with regular starts, and faster than on one without "
-                + "(your save): loan him only for a certain starting place."
+            // The save's figures are for players of 17 or under in the U18s, where it has loans at 17 only.
+            "At \(age) he is in the U18s, where in your save a player of \(rules.save.value.stayInTheU18sToAge) grew as fast "
+                + "as on a loan with regular starts, and faster than on one without: loan him only for a certain starting place."
         case .belowEstablished:
             "Every league where he would start is below \(established?.name ?? "the level he is established at"), "
                 + "where he is established."
         case .tooFewStarts:
-            "No league where he would start gives a regular starter about \(bar(rules.startsAMonth.value)) starts a month."
+            // With an established level, only leagues at or above it were looked at: one below it may give the starts.
+            "No league \(established.map { "at or above \($0.name) " } ?? "")where he would start gives a regular starter "
+                + "about \(bar(rules.startsAMonth.value)) starts a month."
         case .noLeagueListed:
             "No league in the list is in the tiers where he would start."
         }

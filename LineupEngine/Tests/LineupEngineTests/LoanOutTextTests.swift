@@ -41,16 +41,21 @@ import Testing
     }
 
     @Test func eachReasonToStayHasASentence() throws {
+        // The save's figures are for players of 17 (it has no loans at 16): the sentence says whose they are.
         #expect(AdvisorText.loanStayReason(.inTheU18s(age: 17), established: nil, rules: rules)
-            == "At 17 in the U18s he grows as fast as on a loan with regular starts, and faster than on one without "
-                + "(your save): loan him only for a certain starting place.")
-        #expect(AdvisorText.loanStayReason(.inTheU18s(age: 16), established: nil, rules: rules).hasPrefix("At 16 in the U18s "))
+            == "At 17 he is in the U18s, where in your save a player of 17 grew as fast as on a loan with regular starts, "
+                + "and faster than on one without: loan him only for a certain starting place.")
+        #expect(AdvisorText.loanStayReason(.inTheU18s(age: 16), established: nil, rules: rules)
+            == "At 16 he is in the U18s, where in your save a player of 17 grew as fast as on a loan with regular starts, "
+                + "and faster than on one without: loan him only for a certain starting place.")
         #expect(AdvisorText.loanStayReason(.belowEstablished, established: try league("Sky Bet League One"), rules: rules)
             == "Every league where he would start is below Sky Bet League One, where he is established.")
         #expect(AdvisorText.loanStayReason(.belowEstablished, established: nil, rules: rules)
             == "Every league where he would start is below the level he is established at, where he is established.")
         #expect(AdvisorText.loanStayReason(.tooFewStarts, established: nil, rules: rules)
             == "No league where he would start gives a regular starter about 3 starts a month.")
+        #expect(AdvisorText.loanStayReason(.tooFewStarts, established: try league("Sky Bet League One"), rules: rules)
+            == "No league at or above Sky Bet League One where he would start gives a regular starter about 3 starts a month.")
         #expect(AdvisorText.loanStayReason(.noLeagueListed, established: nil, rules: rules)
             == "No league in the list is in the tiers where he would start.")
     }
@@ -266,7 +271,8 @@ import Testing
         #expect(!AdvisorText.loanLines(growing, rules: rules, monthsOrFewer: 12).contains(stalled))
     }
 
-    /// The stall is his outlook's estimate's, so Player Removal and the Loan fit tab hand it through unasked.
+    /// The stall is his outlook's estimate's, so Player Removal hands it through with his outlook
+    /// (`LoanOutRemovalTests.aStalledYoungPlayerIsLoanedForPlayingTime`).
     @Test func aProspectTakesTheStallFromHisOutlook() {
         func outlook(stall: GrowthStall?) -> Outlook {
             let estimate = ReachEstimate(age: 19, current: 80, potential: 100, professionalism: 12, seasonGrowth: 0,

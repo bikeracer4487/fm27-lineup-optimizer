@@ -1574,7 +1574,7 @@ public enum SampleData {
         // The notice saying what was accepted is not a problem with the sample; notices are not saved in any case.
         for notice in model.notices where notice.id == model.trainingNotice { model.dismiss(notice) }
 
-        // Loan entries, so the Loans tab shows every section: a player's full games, two established at League One
+        // Loan entries, so the Loans tab shows every section: two established at League One
         // (Brayden Daniel, still growing, is better staying; Ewan Clark, growing under 5 a season, is loaned for playing
         // time, his level not counting), and the league of the loan running. The league tab is left as the sample
         // has it, unset.

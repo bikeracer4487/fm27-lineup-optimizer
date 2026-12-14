@@ -614,7 +614,7 @@ The research is in `docs/Research/fm27-individual-training-focuses-and-roles.md`
 
 ## From the owner's save: how his players developed at home and on loan (13 December 2026)
 
-**Source:** `docs/Research/fm27-development-in-the-save.md` (D1: 1,723 player-months from the app's 499 kept imports, 26 January 2030 to 7 January 2032; measured in the save). The owner asked for a review of what the app has gathered on development, at home and on loan, by the league loaned to and the league established in. Nothing here was built or decided when it was written; the owner then chose P43, built on 14 December 2026 (below). P44 to P49 are not decided. P43 to P49 continue the numbers above.
+**Source:** `docs/Research/fm27-development-in-the-save.md` (D1: 1,723 player-months from the app's 499 kept imports, 26 January 2030 to 7 January 2032; measured in the save). The owner asked for a review of what the app has gathered on development, at home and on loan, by the league loaned to and the league established in. Nothing here was built or decided when it was written; the owner then chose P43, built on 14 December 2026 (below), and later the same day P44 with P49, P46, P47 and P48, built by `docs/superpowers/plans/2026-12-14-fm27-loans-on-starts.md` to the design in `docs/superpowers/specs/2026-12-14-fm27-loans-on-starts-design.md`. P45 he did not take. P43 to P49 continue the numbers above.
 
 **P43. Estimate a young player's growth from his room and his age.**
 - **Now:** `Reach.estimate` adds an age step each season (18 points to 18, 14 to 20, 12 to 26), scaled by Professionalism, Ambition and Determination, and stops at his ceiling.

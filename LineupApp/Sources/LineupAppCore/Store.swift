@@ -17,7 +17,7 @@ public enum StoreFile: String, CaseIterable, Sendable {
     case scouting
     /// The club's wage figures, the figures agents asked and the players not being renewed.
     case contracts
-    /// The owner's loan entries: full games a season, the league a player is established at, and each loan's club,
+    /// The owner's loan entries: the league a player is established at, and each loan's club,
     /// first day seen and league.
     case loans
     /// The loan clubs' formations, positions and leagues the Loan fit tab was set to.
