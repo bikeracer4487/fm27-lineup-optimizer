@@ -39,9 +39,7 @@ extension AdvisorText {
 
     /// A league as a sentence names it: its name, or "a league abroad of Good reputation" for a band.
     public static func inSentence(_ league: LoanLeague) -> String {
-        guard league.isBand, let band = ReputationBand.allCases.first(where: { $0.leagueName == league.name }) else {
-            return league.name
-        }
+        guard let band = league.band else { return league.name }
         return "a league abroad of \(band.word) reputation"
     }
 

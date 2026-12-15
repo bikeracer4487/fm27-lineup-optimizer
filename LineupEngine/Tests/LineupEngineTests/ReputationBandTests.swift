@@ -64,6 +64,29 @@ import Testing
         }
     }
 
+    /// A suggestion names a band under every tier its reputations reach into, since a league of the band could be in
+    /// either (the owner's choice of 14 December 2026, when no band's middle fell in Tier 4): Good, 120 to 139, is in
+    /// Tier 3 (130 to 149) and Tier 4 (120 to 129).
+    @Test func aBandIsOfferedInEveryTierItsRangeReachesInto() throws {
+        let tiers = rules.tiers.value
+        #expect(LoanTiers.reputations(ofTier: 1, rules: tiers) == 170...200)
+        #expect(LoanTiers.reputations(ofTier: 2, rules: tiers) == 150...169)
+        #expect(LoanTiers.reputations(ofTier: 4, rules: tiers) == 120...129)
+        #expect(LoanTiers.reputations(ofTier: 7, rules: tiers) == 0...69)
+        let expected: [ReputationBand: [Int]] = [.superb: [1], .excellent: [1, 2], .impressive: [2, 3], .good: [3, 4],
+                                                 .fairlyGood: [5], .decent: [5, 6], .average: [6, 7], .belowAverage: [7],
+                                                 .poor: [7], .noRating: [7]]
+        for band in ReputationBand.allCases {
+            #expect(LoanTiers.tiersOffered(band.league, rules: tiers) == expected[band], "\(band)")
+        }
+        // An English league is offered in the one tier of its own figure.
+        let table = try LoanLeagueCatalog.bundled()
+        #expect(LoanTiers.tiersOffered(try #require(table.league(named: "Sky Bet League One")), rules: tiers) == [5])
+        #expect(LoanTiers.tiersOffered(try #require(table.league(named: "Sky Bet Championship")), rules: tiers) == [3])
+        #expect(ReputationBand.good.league.band == .good)
+        #expect(try #require(table.league(named: "Sky Bet League One")).band == nil)
+    }
+
     @Test func aBandHasNoStartsUntilItsSeasonIsGiven() throws {
         let band = ReputationBand.good.league
         #expect(LoanTiers.expectedStarts(league: band, rules: rules) == nil)

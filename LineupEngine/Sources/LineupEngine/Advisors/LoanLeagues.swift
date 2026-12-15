@@ -101,6 +101,11 @@ extension LoanLeague {
     /// A reputation band, standing for every league outside England of that reputation.
     public var isBand: Bool { nation == ReputationBand.nation }
 
+    /// The band this league is, when it is one.
+    public var band: ReputationBand? {
+        isBand ? ReputationBand.allCases.first { $0.leagueName == name } : nil
+    }
+
     /// The league with a season of `games` over `months`: a band whose league's games the owner has given.
     public func playing(games: Int, months: Int) -> LoanLeague {
         LoanLeague(name: name, nation: nation, reputation: reputation, gamesPerSeason: games, monthsPerSeason: months,

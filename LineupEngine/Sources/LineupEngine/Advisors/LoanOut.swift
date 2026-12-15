@@ -296,7 +296,7 @@ public enum LoanOut {
         let bar = rules.startsAMonth.value
         func leagues(in tier: Int) -> [LoanLeague] {
             let all = tier == last ? [tiers.belowNationalLeague]
-                : inputs.leagues.leagues.filter { LoanTiers.tier(ofLevel: $0.level, rules: tiers) == tier }
+                : inputs.leagues.leagues.filter { LoanTiers.tiersOffered($0, rules: tiers).contains(tier) }
             let allowed = englandOnly ? all.filter { $0.nation == "England" } : all
             return allowed.filter { $0.nation == "England" } + allowed.filter { $0.nation != "England" }
         }

@@ -9,6 +9,21 @@ public enum LoanTiers {
         (rules.tierMinimumLevel.firstIndex { level >= $0 } ?? rules.tierMinimumLevel.count - 1) + 1
     }
 
+    /// The reputations a tier holds: from ten times its least level to the point under the tier above, and Tier 1 to
+    /// the scale's end.
+    public static func reputations(ofTier tier: Int, rules: LoanTierRules) -> ClosedRange<Int> {
+        let least = rules.tierMinimumLevel[tier - 1] * 10
+        return least...(tier == 1 ? 200 : rules.tierMinimumLevel[tier - 2] * 10 - 1)
+    }
+
+    /// The tiers a suggestion names a league under, strongest first: the one of its own figure, and for a reputation
+    /// band every tier its reputations reach into, since a league of the band could be in any of them (the owner's
+    /// choice of 14 December 2026: placed by its middle alone, no band fell in Tier 4).
+    public static func tiersOffered(_ league: LoanLeague, rules: LoanTierRules) -> [Int] {
+        guard let band = league.band else { return [tier(ofLevel: league.level, rules: rules)] }
+        return (1...rules.tierMinimumLevel.count).filter { reputations(ofTier: $0, rules: rules).overlaps(band.range) }
+    }
+
     /// The strongest tier where a player of this current ability is likely a regular starter.
     public static func comfortableTier(ability: Int, rules: LoanTierRules) -> Int {
         rules.comfortableTierFromAbility.first { ability >= $0.minimumAbility }?.tier

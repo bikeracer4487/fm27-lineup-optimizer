@@ -73,6 +73,6 @@ What a band cannot give is the league's games and months a season, which the app
 
 ## Calls this design makes, the owner's to change
 
-- A band is placed by its middle.
+- A band is placed by its middle against an established level and in the Loan record's order. In a suggestion it is named under every tier its reputations reach into (the owner's choice of 14 December 2026, after the review found that no band's middle fell in Tier 4).
 - The bands are called "Abroad", though Scotland and Wales are among them.
 - Months in Loan fit start at 10.

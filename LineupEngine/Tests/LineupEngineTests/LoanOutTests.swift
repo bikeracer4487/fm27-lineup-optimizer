@@ -134,10 +134,11 @@ import Testing
         #expect(abs((advice.optimal?.options.first?.expectedStarts ?? 0) - 3.68) < 0.001)
         // Then the band of the tier, with no starts figure: a league abroad's games are not known.
         #expect(advice.optimal?.options.map(\.league.name)
-            == ["Sky Bet League Two", "Enterprise National", "Abroad: Average (60 to 79)"])
+            == ["Sky Bet League Two", "Enterprise National", "Abroad: Decent (80 to 99)", "Abroad: Average (60 to 79)"])
         #expect(advice.optimal?.options.last?.expectedStarts == nil)
         let lines = AdvisorText.loanLines(advice, rules: rules, monthsOrFewer: 12)
-        #expect(lines.contains("Optimal tier: Tier 6 · Sky Bet League Two, Enterprise National, Abroad: Average (60 to 79)"))
+        #expect(lines.contains("Optimal tier: Tier 6 · Sky Bet League Two, Enterprise National, Abroad: Decent (80 to 99), "
+            + "Abroad: Average (60 to 79)"))
         #expect(lines.contains("He needs about 3 starts a month; a regular starter there gets about 3.7."))
         #expect(lines.contains("Abroad, a regular starter gets that in a league of 38 games or more over 10 months."))
         #expect(advice.minimum?.tier == 7)
@@ -148,20 +149,41 @@ import Testing
 
     /// A band passes with no starts figure; with no English league in the tier it is the only option.
     @Test func aTierWithOnlyABandIsOfferedWithTheAbroadLine() throws {
-        let player = lad(age: 20, ability: 152, potential: 180)   // comfortable tier 2: no English league, the Impressive band
+        let player = lad(age: 20, ability: 152, potential: 180)   // comfortable tier 2: no English league, two bands
         let advice = try advice(player)
         #expect(advice.optimal?.tier == 2)
-        #expect(advice.optimal?.options.map(\.league.name) == ["Abroad: Impressive (140 to 159)"])
+        #expect(advice.optimal?.options.map(\.league.name)
+            == ["Abroad: Excellent (160 to 179)", "Abroad: Impressive (140 to 159)"])
         let lines = AdvisorText.loanLines(advice, rules: rules, monthsOrFewer: 12)
-        #expect(lines.contains("Optimal tier: Tier 2 · Abroad: Impressive (140 to 159)"))
+        #expect(lines.contains("Optimal tier: Tier 2 · Abroad: Excellent (160 to 179), Abroad: Impressive (140 to 159)"))
         #expect(lines.contains(
             "He needs about 3 starts a month; abroad, a regular starter gets that in a league of 38 games or more over 10 months."))
         // The minimum tier, Tier 3, has the Championship: its own figure follows its own line.
-        #expect(advice.minimum?.options.map(\.league.name) == ["Sky Bet Championship", "Abroad: Good (120 to 139)"])
+        #expect(advice.minimum?.options.map(\.league.name)
+            == ["Sky Bet Championship", "Abroad: Impressive (140 to 159)", "Abroad: Good (120 to 139)"])
         let minimum = try #require(lines.firstIndex { $0.hasPrefix("Minimum tier: Tier 3") })
         #expect(Array(lines[(minimum + 1)...(minimum + 2)]) == [
             "He needs about 3 starts a month; a regular starter there gets about 3.7.",
             "Abroad, a regular starter gets that in a league of 38 games or more over 10 months."])
+    }
+
+    /// Tier 4, reputation 120 to 129, holds no English league and no band's middle: the Good band reaches into it, so a
+    /// player of ability 130 to 139 has an optimal tier (it had none until 14 December 2026).
+    @Test func aPlayerOfTierFourIsOfferedTheGoodBand() throws {
+        let advice = try advice(lad(age: 20, ability: 135, potential: 180))
+        #expect(advice.optimal?.tier == 4)
+        #expect(advice.optimal?.options.map(\.league.name) == ["Abroad: Good (120 to 139)"])
+        #expect(advice.minimum?.tier == 5)
+        let lines = AdvisorText.loanLines(advice, rules: rules, monthsOrFewer: 12)
+        #expect(lines.contains("Optimal tier: Tier 4 · Abroad: Good (120 to 139)"))
+        #expect(lines.contains { $0.hasPrefix("Minimum tier: Tier 5 · Sky Bet League One, Abroad: Fairly Good (100 to 119)") })
+        // One who must stay in England has no band, and Tier 4 no English league: his minimum tier is his only one, as
+        // it was.
+        let pass = LoanOutProspect(worthDeveloping: true, couldPassFirstAt: .D_L, nextSeasonGrowth: 10)
+        let home = try self.advice(lad(age: 20, ability: 135, potential: 180), prospect: pass)
+        #expect(home.englandOnly)
+        #expect(home.optimal == nil)
+        #expect(home.minimum?.tier == 5 && home.minimum?.options.map(\.league.name) == ["Sky Bet League One"])
     }
 
     /// A band at his established level's step is not below it: Fairly Good is placed at 110, League One's own figure.
