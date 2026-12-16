@@ -886,9 +886,9 @@ import Testing
     @Test func aMarkedPlayerAdvisedToLeaveKeepsTheShopWindowFavour() {
         let p = Player.fixture(age: 19, currentAbility: 100, potentialAbility: 130)
         for importance in [Importance.low, .sharpness] {
-            let r = run(p, importance, marks: [p.id: .toSell], outlooks: outlooks(p), advisedToLeave: [p.id])
+            let r = run(p, importance, marks: [p.id: .toLoanOut], outlooks: outlooks(p), advisedToLeave: [p.id])
             #expect(r.everySlot == [Adjustment(kind: .shopWindow, factor: 1.03,
-                                               reason: "Marked to sell: favoured for minutes, an untested way to bring offers (×1.03)")],
+                                               reason: "Marked to loan out: favoured for minutes, an untested way to bring offers (×1.03)")],
                     "\(importance)")
             #expect(r.bySlot.values.allSatisfy { $0.isEmpty }, "\(importance)")
         }
@@ -896,12 +896,14 @@ import Testing
 
     // MARK: Marked to sell or loan out
 
-    @Test func aMarkedPlayerIsFavouredInALowOrSharpnessFixture() {
+    /// A mark to loan out favours him in the lesser fixtures; a mark to sell no longer does (the owner's request of 16
+    /// December 2026), in any fixture.
+    @Test func aPlayerMarkedToLoanOutIsFavouredInALowOrSharpnessFixtureAndOneToSellIsNot() {
         let p = Player.fixture(age: 28, currentAbility: 100, potentialAbility: 100)
+        for importance in Importance.allCases {
+            #expect(every(run(p, importance, marks: [p.id: .toSell]), .shopWindow) == nil, "\(importance)")
+        }
         for importance in [Importance.low, .sharpness] {
-            let sell = every(run(p, importance, marks: [p.id: .toSell]), .shopWindow)
-            #expect(sell?.factor == 1.03)
-            #expect(sell?.reason == "Marked to sell: favoured for minutes, an untested way to bring offers (×1.03)")
             let loan = every(run(p, importance, marks: [p.id: .toLoanOut]), .shopWindow)
             #expect(loan?.factor == 1.03)
             #expect(loan?.reason == "Marked to loan out: favoured for minutes, an untested way to bring offers (×1.03)")
@@ -910,23 +912,23 @@ import Testing
 
     @Test func aMarkDoesNothingInAMediumOrHighFixture() {
         let p = Player.fixture(age: 28, currentAbility: 100, potentialAbility: 100)
-        #expect(every(run(p, .medium, marks: [p.id: .toSell]), .shopWindow) == nil)
-        #expect(every(run(p, .high, marks: [p.id: .toSell]), .shopWindow) == nil)
+        #expect(every(run(p, .medium, marks: [p.id: .toLoanOut]), .shopWindow) == nil)
+        #expect(every(run(p, .high, marks: [p.id: .toLoanOut]), .shopWindow) == nil)
     }
 
     @Test func anUnmarkedPlayerIsNotFavoured() {
         let p = Player.fixture(age: 28, currentAbility: 100, potentialAbility: 100)
         let other = Player.fixture(name: "Someone else")
         #expect(every(run(p, .low), .shopWindow) == nil)
-        #expect(every(run(p, .low, marks: [other.id: .toSell]), .shopWindow) == nil)
+        #expect(every(run(p, .low, marks: [other.id: .toLoanOut]), .shopWindow) == nil)
     }
 
     @Test func aMarkedPlayerOnLoanHereIsNotFavoured() {
         // A mark made before he became a loanee must not favour another club's player.
         let loanee = Player.fixture(age: 28, currentAbility: 100, potentialAbility: 100, club: "Other FC")
-        #expect(every(run(loanee, .low, marks: [loanee.id: .toSell]), .shopWindow) == nil)
+        #expect(every(run(loanee, .low, marks: [loanee.id: .toLoanOut]), .shopWindow) == nil)
         // With the club unknown nobody reads as a loanee, so the mark stands.
-        #expect(every(run(loanee, .low, marks: [loanee.id: .toSell], ownClub: nil), .shopWindow) != nil)
+        #expect(every(run(loanee, .low, marks: [loanee.id: .toLoanOut], ownClub: nil), .shopWindow) != nil)
     }
 
     @Test func aMarkedProspectGetsBothAndInKindOrder() {
@@ -941,18 +943,15 @@ import Testing
         #expect(order.firstIndex(of: .development)! < order.firstIndex(of: .shopWindow)!)
     }
 
-    @Test func aMarkToSellCountsOnAYouthContractAndAMarkToLoanOutDoesNotUnder17() {
-        // A player on a youth contract can be sold, and loaned out only from 17 (the owner's correction of 5 December
-        // 2026).
+    @Test func aMarkToLoanOutDoesNotCountOnAYouthContractUnder17() {
+        // A player on a youth contract can be loaned out only from 17 (the owner's correction of 5 December 2026); a mark
+        // to sell favours nobody since 16 December 2026.
         var p = Player.fixture(age: 16, currentAbility: 100, potentialAbility: 100)
         #expect(every(run(p, .sharpness, marks: [p.id: .toLoanOut]), .shopWindow)?.factor == 1.03)
         p.contractType = .youth
-        #expect(every(run(p, .low, marks: [p.id: .toSell]), .shopWindow)?.factor == 1.03)
-        #expect(every(run(p, .sharpness, marks: [p.id: .toSell]), .shopWindow)?.factor == 1.03)
+        #expect(every(run(p, .low, marks: [p.id: .toSell]), .shopWindow) == nil)
         #expect(every(run(p, .low, marks: [p.id: .toLoanOut]), .shopWindow) == nil)
         #expect(every(run(p, .sharpness, marks: [p.id: .toLoanOut]), .shopWindow) == nil)
-        // Only in the fixtures where any mark counts.
-        #expect(every(run(p, .medium, marks: [p.id: .toSell]), .shopWindow) == nil)
         // From 17 a mark to loan out counts on a youth contract too.
         p.age = 17
         #expect(every(run(p, .low, marks: [p.id: .toLoanOut]), .shopWindow)?.factor == 1.03)
@@ -960,19 +959,17 @@ import Testing
     }
 
     @Test func aMarkToLoanOutCountsOnAYouthContractWithNoMonthsLeftAndNotOnOneWithMonthsLeft() {
-        // A youth contract with 0 months left is no contract, as Player Removal reads it: both marks count, at 16 too.
+        // A youth contract with 0 months left is no contract, as Player Removal reads it: a mark to loan out counts, at
+        // 16 too. (A mark to sell favours nobody since 16 December 2026.)
         var p = Player.fixture(age: 16, currentAbility: 100, potentialAbility: 100)
         p.contractType = .youth
         p.monthsLeft = 0
-        #expect(every(run(p, .low, marks: [p.id: .toSell]), .shopWindow)?.factor == 1.03)
+        #expect(every(run(p, .low, marks: [p.id: .toLoanOut]), .shopWindow)?.factor == 1.03)
         #expect(every(run(p, .sharpness, marks: [p.id: .toLoanOut]), .shopWindow)?.factor == 1.03)
-        // With months left, or months unknown, it is a youth contract: a mark to loan out means nothing, a mark to sell
-        // counts.
+        // With months left, or months unknown, it is a youth contract: a mark to loan out means nothing.
         for months in [1, 24, nil] {
             p.monthsLeft = months
             #expect(every(run(p, .low, marks: [p.id: .toLoanOut]), .shopWindow) == nil, "\(String(describing: months))")
-            #expect(every(run(p, .low, marks: [p.id: .toSell]), .shopWindow)?.factor == 1.03,
-                    "\(String(describing: months))")
         }
     }
 

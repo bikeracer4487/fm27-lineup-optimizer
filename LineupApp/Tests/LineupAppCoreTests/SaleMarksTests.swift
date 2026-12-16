@@ -189,18 +189,17 @@ import LineupEngine
         #expect(t.model.marks.isEmpty)
     }
 
-    @Test func aYouthContractPlayerMarkedToSellIsFavouredInTheLowFixture() throws {
+    /// A mark to sell no longer favours anyone for minutes (the owner's request of 16 December 2026), on a youth
+    /// contract or not.
+    @Test func aYouthContractPlayerMarkedToSellIsNotFavouredInTheLowFixture() throws {
         let (t, low, _) = try ready()
         let starter = try #require(picks(t.model, low).first)
         let row = try #require(try rows().firstIndex { $0[2] == "\"\(starter.name)\"" })
         t.importSquad(.firstTeam, paste: paste(onYouthContracts(try rows(), [row])), grids: try Captures.firstTeamGrids)
         #expect(t.model.players.first { $0.id == starter.player }?.contractType == .youth)
         t.model.setMark(.toSell, for: starter.player)
-        let marked = try #require(picks(t.model, low).first { $0.player == starter.player })
-        #expect(marked.adjustments.contains {
-            $0.kind == .shopWindow
-                && $0.reason == "Marked to sell: favoured for minutes, an untested way to bring offers (×1.03)"
-        })
+        #expect(t.model.marks == [starter.player: .toSell])
+        #expect(!picks(t.model, low).contains { $0.adjustments.contains { $0.kind == .shopWindow } })
     }
 
     @Test func aPlayerNotInAnySquadCannotBeMarked() throws {
@@ -217,11 +216,14 @@ import LineupEngine
         #expect(!picks(t.model, low).contains { $0.adjustments.contains { $0.kind == .shopWindow } })
         let starter = try #require(picks(t.model, low).first).player
 
+        // A mark to sell favours nobody (16 December 2026); a mark to loan out does, in the lesser fixtures.
         t.model.setMark(.toSell, for: starter)
+        #expect(!picks(t.model, low).contains { $0.adjustments.contains { $0.kind == .shopWindow } })
+        t.model.setMark(.toLoanOut, for: starter)
         let marked = try #require(picks(t.model, low).first { $0.player == starter })
         #expect(marked.adjustments.contains {
             $0.kind == .shopWindow
-                && $0.reason == "Marked to sell: favoured for minutes, an untested way to bring offers (×1.03)"
+                && $0.reason == "Marked to loan out: favoured for minutes, an untested way to bring offers (×1.03)"
         })
         #expect(!picks(t.model, high).isEmpty)
         #expect(!picks(t.model, high).contains { $0.adjustments.contains { $0.kind == .shopWindow } })

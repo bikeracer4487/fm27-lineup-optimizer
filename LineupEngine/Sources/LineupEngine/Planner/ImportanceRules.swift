@@ -320,15 +320,14 @@ public enum ImportanceRules {
         // A player on a youth contract can be sold, and loaned out only from 17 (the owner's correction of 5 December
         // 2026), so a mark to sell favours him as it does anyone, and a mark to loan out held from a file means nothing
         // while he is younger. Read as Player Removal reads it: one with 0 months left is no contract.
-        let words: String
+        // A mark to sell no longer favours him (the owner's request of 16 December 2026): only a mark to loan out does.
         switch mark {
-        case .toSell: words = "to sell"
+        case .toSell: return []
         case .toLoanOut:
             if Removal.youthContractLoanBar(player, rules: parameters.loanOutRules.value) != nil { return [] }
-            words = "to loan out"
         }
         return [Adjustment(kind: .shopWindow, factor: factor,
-                           reason: "Marked \(words): favoured for minutes, an untested way to bring offers (×\(Display.twoDecimals(factor)))")]
+                           reason: "Marked to loan out: favoured for minutes, an untested way to bring offers (×\(Display.twoDecimals(factor)))")]
     }
 
     private static func retraining(_ player: Player, _ assignment: SlotAssignment, _ context: RuleContext,

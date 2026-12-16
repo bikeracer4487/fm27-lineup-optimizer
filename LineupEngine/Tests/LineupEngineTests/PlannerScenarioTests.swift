@@ -615,13 +615,17 @@ import Testing
         try #require(gap > 0.972 && gap < 1)
 
         // One fixture on the day of the import, so fitness is level and only the mark separates the two.
-        let marks: [PlayerID: SaleMark] = [marked.id: .toSell]
+        let marks: [PlayerID: SaleMark] = [marked.id: .toLoanOut]
         let result = try plan([fixture("l", .low, day: 0)], players, settings: PlanSettings(savingPlayers: 0), marks: marks)
         let low = try #require(pick(result.fixtures[0], .ST_C))
         #expect(low.player == marked.id)
         #expect(low.adjustments.map(\.kind).contains(.shopWindow))
         let striker = try #require(result.fixtures[0].lineup.omissions.first { $0.player == id(.ST_C) })
-        #expect(striker.reason.contains("Marked to sell: favoured for minutes, an untested way to bring offers (×1.03)"))
+        #expect(striker.reason.contains("Marked to loan out: favoured for minutes, an untested way to bring offers (×1.03)"))
+        // Marked to sell he is no longer favoured (16 December 2026): the better player keeps the place.
+        let sold = try plan([fixture("l", .low, day: 0)], players, settings: PlanSettings(savingPlayers: 0),
+                            marks: [marked.id: .toSell])
+        #expect(pick(sold.fixtures[0], .ST_C)?.player == id(.ST_C))
     }
 
     @Test func aMarkedPlayerDoesNotWinTheNearTieInAMediumOrHighFixture() throws {
@@ -630,7 +634,7 @@ import Testing
         players.append(marked)
         for importance in [Importance.medium, .high] {
             let result = try plan([fixture("f", importance, day: 0)], players, settings: PlanSettings(savingPlayers: 0),
-                                  marks: [marked.id: .toSell])
+                                  marks: [marked.id: .toLoanOut])
             #expect(pick(result.fixtures[0], .ST_C)?.player == id(.ST_C))
         }
     }
