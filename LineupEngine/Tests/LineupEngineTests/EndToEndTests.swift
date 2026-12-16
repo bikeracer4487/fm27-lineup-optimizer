@@ -313,7 +313,7 @@ import Testing
         let request = AdvisorsRequest(primary: tactic, tactics: [tactic, other], players: book.allPlayers,
                                       ownClub: book.ownClub(override: ownClubName), history: StartHistory(history),
                                       asOf: try #require(Day(iso: "2026-11-13")), training: .standard, accepted: [],
-                                      rejected: [])
+                                      rejected: [], renewing: Set(book.allPlayers.map(\.id)))
         let together = try Advisors.report(request, money: book.moneyStyle, catalog: catalog, profile: profile,
                                            parameters: .fm27)
         #expect(together == (try AdvisorsTests.oneByOne(request, money: book.moneyStyle, catalog: catalog,
@@ -378,9 +378,12 @@ import Testing
         // Training: every thin slot is covered by a recommendation, already being retrained, or a need nobody suits;
         // every recommendation is explained and names one of the club's own players, and none a player Player
         // Removal advises moving on.
+        // Every captured contract has 10 months left; these stories were written before a player under the standard in his
+        // last year was sold before it runs out (16 December 2026), so the squad is kept with "Renew anyway" here.
         let removal = try Removal.report(tactic: tactic, players: players, ownClub: ownClub, money: .weeklyPounds,
                                          history: StartHistory(history), asOf: asOf, retraining: [],
-                                         catalog: catalog, profile: profile, parameters: parameters)
+                                         catalog: catalog, profile: profile, parameters: parameters,
+                                         renewing: Set(players.map(\.id)))
         let training = try Training.report(tactics: [tactic], players: players, ownClub: ownClub, accepted: [], rejected: [],
                                            leaving: removal.advisedToLeave, catalog: catalog, profile: profile,
                                            parameters: parameters)
@@ -542,9 +545,12 @@ import Testing
         let parameters = EngineParameters.fm27
         let asOf = try #require(Day(iso: "2026-11-13"))
         let history = try JSONDecoder().decode([ConfirmedLineup].self, from: Fixtures.data("plans/sample-history.json"))
+        // Every captured contract has 10 months left; these stories were written before a player under the standard in his
+        // last year was sold before it runs out (16 December 2026), so the squad is kept with "Renew anyway" here.
         let removal = try Removal.report(tactic: tactic, players: players, ownClub: ownClub, money: book.moneyStyle,
                                          history: StartHistory(history), asOf: asOf, retraining: [],
-                                         catalog: catalog, profile: profile, parameters: parameters)
+                                         catalog: catalog, profile: profile, parameters: parameters,
+                                         renewing: Set(players.map(\.id)))
         let going = Scouting.going(players: players, ownClub: ownClub, marks: [:],
                                    advisedToLeave: removal.advisedToLeave.filter { !keepingKeeper || $0.key != "jonny maxted" })
         let needs = try Scouting.needs(tactic: tactic, players: players, ownClub: ownClub, going: going, retraining: [],
@@ -570,6 +576,28 @@ import Testing
 
     /// The captured first team (with FMRTE's Id) is the squad and the captured U21 search grid is the paste, once with
     /// every player's club set to another club and once as captured, when they are the owner's own.
+    /// Every captured contract has 10 months left: each player of the club's own under the standard, not growing to
+    /// sell, is advised to sell before his contract runs out, with the line saying so (16 December 2026).
+    @Test func theCapturedSquadSellsThoseUnderTheStandardBeforeTheirContractsRunOut() throws {
+        let book = try realBook()
+        let players = book.allPlayers
+        let ownClub = book.ownClub(override: ownClubName)
+        let tactic = try JSONDecoder().decode(Tactic.self, from: Fixtures.data("tactics/sample-4231.json"))
+        let removal = try Removal.report(tactic: tactic, players: players, ownClub: ownClub, money: book.moneyStyle,
+                                         history: StartHistory([]), asOf: try #require(Day(iso: "2026-11-13")),
+                                         retraining: [], catalog: try .fm27(), profile: try .standard(),
+                                         parameters: .fm27)
+        let ruled = removal.advice.filter { $0.reasons.contains { $0.text == AdvisorText.sellBeforeContractEnds } }
+        #expect(!ruled.isEmpty)
+        for a in ruled {
+            #expect(a.worth?.meetsStandard == false && a.growingToSell == nil, "\(a.name)")
+            #expect(removal.advisedToLeave.contains(a.player), "\(a.name)")
+        }
+        for a in removal.advice where a.worth?.meetsStandard == true {
+            #expect(!a.reasons.contains { $0.text == AdvisorText.sellBeforeContractEnds }, "\(a.name)")
+        }
+    }
+
     @Test func capturedRowsReadAsCandidates() throws {
         var book = SquadBook()
         let firstTeam = try Importer.importPlayers(clipboard: Fixtures.text("captures/first-team-with-id.tsv"),
@@ -586,9 +614,12 @@ import Testing
         let parameters = EngineParameters.fm27
         let asOf = try #require(Day(iso: "2026-11-13"))
         let history = try JSONDecoder().decode([ConfirmedLineup].self, from: Fixtures.data("plans/sample-history.json"))
+        // Every captured contract has 10 months left; these stories were written before a player under the standard in his
+        // last year was sold before it runs out (16 December 2026), so the squad is kept with "Renew anyway" here.
         let removal = try Removal.report(tactic: tactic, players: players, ownClub: ownClub, money: book.moneyStyle,
                                          history: StartHistory(history), asOf: asOf, retraining: [],
-                                         catalog: catalog, profile: profile, parameters: parameters)
+                                         catalog: catalog, profile: profile, parameters: parameters,
+                                         renewing: Set(players.map(\.id)))
         let going = Scouting.going(players: players, ownClub: ownClub, marks: [:], advisedToLeave: removal.advisedToLeave)
         let needs = try Scouting.needs(tactic: tactic, players: players, ownClub: ownClub, going: going, retraining: [],
                                        catalog: catalog, profile: profile, parameters: parameters)
@@ -659,7 +690,7 @@ import Testing
         let removal = try Removal.report(tactic: tactic, players: players, ownClub: ownClub, money: book.moneyStyle,
                                          history: StartHistory(history), asOf: try #require(Day(iso: "2026-11-13")),
                                          retraining: [], catalog: try .fm27(), profile: try .standard(),
-                                         parameters: .fm27)
+                                         parameters: .fm27, renewing: Set(players.map(\.id)))
         let young = players.filter {
             LoanStatus.of($0, ownClub: ownClub) == .own && $0.age <= EngineParameters.fm27.developingUpToAge.value
         }

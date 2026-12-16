@@ -118,6 +118,8 @@ extension AppModel {
             contracts.wanted[player] = settings.currentDate
             contracts.dismissed[player] = nil
             save(.contracts)
+            // Player Removal no longer sells him before his contract runs out (16 December 2026): plan again.
+            replan()
             return true
         }
     }
@@ -128,6 +130,8 @@ extension AppModel {
             guard contracts.wanted[player] != nil else { return false }
             contracts.wanted[player] = nil
             save(.contracts)
+            // Player Removal may sell him again before his contract runs out: plan again.
+            replan()
             return true
         }
     }

@@ -64,7 +64,7 @@ extension AppModel {
             players: players, ownClub: ownClub, history: StartHistory(history.map(\.lineup)), asOf: asOf,
             training: settings.plan.training, accepted: retrainingForPlan, rejected: training.rejected,
             trends: fitnessTrends, justPlayed: justPlayed, growth: growthContext, loans: loanInputs,
-            readings: fitness.readings)
+            readings: fitness.readings, renewing: Set(contracts.wanted.keys))
         do {
             return .ready(try Advisors.report(request, money: squad.book.moneyStyle, catalog: catalog, profile: profile,
                                               parameters: planParameters))

@@ -26,11 +26,16 @@ public struct AdvisorsRequest: Sendable {
     /// The readings kept at each import, by player, for whether he was fit for each confirmed match; empty when none
     /// are kept.
     public var readings: [PlayerID: [FitnessReading]]
+    /// The players the owner keeps with "Renew anyway" on Contracts: Player Removal does not sell them before their
+    /// contracts run out (16 December 2026).
+    public var renewing: Set<PlayerID>
 
     public init(primary: Tactic, tactics: [Tactic], players: [Player], ownClub: String?, history: StartHistory,
                 asOf: Day, training: TrainingTable, accepted: [Retraining], rejected: Set<RetrainingChoice>,
                 trends: FitnessTrends = .none, justPlayed: Set<PlayerID> = [], growth: GrowthContext = .unknown,
-                loans: LoanOutInputs = .none, readings: [PlayerID: [FitnessReading]] = [:]) {
+                loans: LoanOutInputs = .none, readings: [PlayerID: [FitnessReading]] = [:],
+                renewing: Set<PlayerID> = []) {
+        self.renewing = renewing
         self.primary = primary
         self.tactics = tactics
         self.players = players
@@ -91,7 +96,7 @@ public enum Advisors {
                                          readings: request.readings, asOf: request.asOf, retraining: request.accepted,
                                          assignments: try request.primary.assignments(catalog: catalog),
                                          elevens: primary.elevens, depth: primary.depth, parameters: parameters,
-                                         loans: request.loans, growth: request.growth)
+                                         loans: request.loans, growth: request.growth, renewing: request.renewing)
 
         var tactics = [request.primary]
         for tactic in request.tactics where !tactics.contains(tactic) { tactics.append(tactic) }

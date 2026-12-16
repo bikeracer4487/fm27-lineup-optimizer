@@ -127,13 +127,15 @@ import LineupEngine
         let rows = t.model.loansSheet(try report(t.model)).sections[2].rows
         // Nobody in the sample is not worth developing and growing under 5, so that group is left out: Tyrae Njogu,
         // there from 13 to 15 December 2026, is grown to sell and loaned out.
-        #expect(rows.map(\.title) == ["24 or over (12)", "First choice at a slot (3)", "Needed as cover (1)",
-                                      "Next in line where cover is thin (1)", "Getting his matches here (2)",
-                                      "Player Removal advises moving him on (2)"])
-        #expect(rows[5].lines == ["Aydin Ulas, Scott Pollock"])
-        #expect(rows.first?.lines.first?.hasPrefix("Alfie Potter, Canice Carroll") == true)
-        // Second choice at left back, where only the first choice is cover.
-        #expect(rows[3].lines == ["Brayden Daniel"])
+        // Every sample contract has 10 months left, so those under the standard are advised to sell before it runs out
+        // (16 December 2026): the groups for the next in line and for getting his matches empty into the last one.
+        #expect(rows.map(\.title) == ["24 or over (8)", "First choice at a slot (3)", "Needed as cover (1)",
+                                      "Player Removal advises moving him on (9)"])
+        #expect(rows[3].lines == ["Alfie Potter, Aydin Ulas, Brayden Daniel, Caleb Moir, Jonny Maxted, Josh Ashby, "
+                                  + "Kauan Bitencourt de Oliveira, Matty Taylor, Scott Pollock"])
+        #expect(rows[2].lines == ["Keegan Bloom"])
+        #expect(rows.first?.lines.first?.hasPrefix("Canice Carroll, Darnell Johnson") == true)
+
     }
 
     /// The groups of reasons, in the engine's order, with their plain labels.

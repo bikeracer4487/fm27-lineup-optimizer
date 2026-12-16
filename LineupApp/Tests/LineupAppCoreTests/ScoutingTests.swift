@@ -180,8 +180,9 @@ import LineupEngine
             Issue.record("expected advice, got \(model.adviceState)")
             return
         }
-        // Not recommended and not chosen, and set aside by the owner: both not being renewed.
-        #expect(going("Ciaran O'Connor", in: needs) == .notBeingRenewed)
+        // Not recommended and not chosen, under the standard in his last year: Player Removal sells him before his contract
+        // runs out (16 December 2026), an earlier reason. Set aside by the owner: not being renewed.
+        #expect(going("Ciaran O'Connor", in: needs) == .advisedToLeave)
         #expect(going(SampleData.contractsDismissedName, in: needs) == .notBeingRenewed)
         // Renewed anyway: staying.
         #expect(going(SampleData.contractsWantedName, in: needs) == nil)
@@ -192,7 +193,7 @@ import LineupEngine
                                       advisedToLeave: advice.removal.advisedToLeave,
                                       notBeingRenewed: model.notBeingRenewed)
         #expect(needs.going == expected)
-        #expect(AdvisorText.countedAsGoing(needs.going)?.contains("Ciaran O'Connor (not being renewed)") == true)
+        #expect(AdvisorText.countedAsGoing(needs.going)?.contains("Ciaran O'Connor (advised to leave)") == true)
         // The squad is judged without him: he is first choice today and is first choice nowhere among those staying.
         let oConnor = try #require(model.players.first { $0.name == "Ciaran O'Connor" }).id
         #expect(advice.elevens.first.contains { $0.player == oConnor })
@@ -211,7 +212,7 @@ import LineupEngine
         model.renewAnyway(oConnor)
         #expect(going("Ciaran O'Connor", in: try ScoutingSetup.needs(model)) == nil)
         model.followAdvice(oConnor)
-        #expect(going("Ciaran O'Connor", in: try ScoutingSetup.needs(model)) == .notBeingRenewed)
+        #expect(going("Ciaran O'Connor", in: try ScoutingSetup.needs(model)) == .advisedToLeave)
     }
 
     @Test func theCandidatesAreJudgedAgainAfterAChangeOnContracts() throws {
@@ -223,7 +224,8 @@ import LineupEngine
         #expect(t.model.timesCandidatesJudged == judged, "kept until something changes")
         let taylor = try #require(t.model.players.first { $0.name == "Matty Taylor" }).id
         let needs = try ScoutingSetup.needs(t.model)
-        #expect(needs.going.first { $0.player == taylor }?.reason == .notBeingRenewed)
+        // Not recommended and under the standard in his last year: sold before his contract runs out (16 December 2026).
+        #expect(needs.going.first { $0.player == taylor }?.reason == .advisedToLeave)
         t.model.renewAnyway(taylor)
         #expect(try ScoutingSetup.needs(t.model).going.first { $0.player == taylor } == nil)
         _ = try ScoutingSetup.report(t.model)

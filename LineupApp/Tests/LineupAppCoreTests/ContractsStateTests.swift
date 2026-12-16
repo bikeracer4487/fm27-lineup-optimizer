@@ -207,6 +207,35 @@ import LineupEngine
         #expect(row.wantedLine == AdvisorText.listedAtYourChoice)
     }
 
+    /// Under the standard in his last year Player Removal sells him before his contract runs out; kept with "Renew
+    /// anyway" he is not, and "Follow the advice" brings the sale back (16 December 2026).
+    @Test func renewAnywayStopsTheSaleBeforeTheContractRunsOut() throws {
+        let t = try listing()
+        func removal() throws -> RemovalAdvice? {
+            guard case .ready(let advice) = t.model.adviceState else {
+                Issue.record("expected advice, got \(t.model.adviceState)")
+                return nil
+            }
+            return advice.removal.advice.first { a in
+                a.action == .sell && a.level == .high && a.reasons.contains { $0.text == AdvisorText.sellBeforeContractEnds }
+            }
+        }
+        let sold = try #require(try removal())
+        #expect(sold.action == .sell)
+        #expect(try sheet(t.model).notRecommended.contains { $0.id == sold.player })
+        advance(t)
+        t.model.renewAnyway(sold.player)
+        guard case .ready(let after) = t.model.adviceState else { Issue.record("no advice"); return }
+        let kept = try #require(after.removal.advice.first { $0.player == sold.player })
+        #expect(!kept.reasons.contains { $0.text == AdvisorText.sellBeforeContractEnds })
+        #expect(!after.removal.advisedToLeave.contains(sold.player) || kept.action != .sell)
+        advance(t)
+        t.model.followAdvice(sold.player)
+        guard case .ready(let again) = t.model.adviceState else { Issue.record("no advice"); return }
+        #expect(again.removal.advice.first { $0.player == sold.player }?.reasons
+                    .contains { $0.text == AdvisorText.sellBeforeContractEnds } == true)
+    }
+
     @Test func renewAnywayDoesNothingForAPlayerTheToolRecommendsOrNobodyHolds() throws {
         let t = try listing()
         let nelson = try id(of: try name(onRow: Self.recommendedRow), t.model)
@@ -266,32 +295,32 @@ import LineupEngine
         #expect(t.model.contracts.dismissed[taylor] == nil, "inside the interval of following the advice")
     }
 
-    @Test func everyActionWritesTheContractsFileAndNoOtherAndDoesNotPlan() throws {
+    /// Every action writes the contracts file and no other. Only "Renew anyway" and "Follow the advice" plan again:
+    /// they change whom Player Removal sells before his contract runs out (16 December 2026).
+    @Test func everyActionWritesTheContractsFileAndNoOtherAndOnlyTheRenewalChoicesPlan() throws {
         let t = try listing()
         let held = try id(of: try name(onRow: 0), t.model)
         let taylor = try id(of: try name(onRow: Self.notRecommendedRow), t.model)
-        let planned = t.model.timesPlanned
-        let generation = t.model.adviceGeneration
-        let state = t.model.planState
-        let steps: [() -> Void] = [
-            { t.model.setWageLimit(.wageBudget, text: "9000") },
-            { t.model.setAgentFigure(text: "700", for: held) },
-            { t.model.dismissContract(held) },
-            { t.model.showContractAgain(held) },
-            { t.model.renewAnyway(taylor) },
-            { t.model.followAdvice(taylor) },
+        let steps: [(action: () -> Void, plans: Bool)] = [
+            ({ t.model.setWageLimit(.wageBudget, text: "9000") }, false),
+            ({ t.model.setAgentFigure(text: "700", for: held) }, false),
+            ({ t.model.dismissContract(held) }, false),
+            ({ t.model.showContractAgain(held) }, false),
+            ({ t.model.renewAnyway(taylor) }, true),
+            ({ t.model.followAdvice(taylor) }, true),
         ]
-        for step in steps {
+        for (index, step) in steps.enumerated() {
             let before = try others(t)
             let saved = try? Data(contentsOf: t.directory.appendingPathComponent("contracts.json"))
+            let planned = t.model.timesPlanned
+            let generation = t.model.adviceGeneration
             advance(t)
-            step()
-            #expect(try others(t) == before)
-            #expect(try Data(contentsOf: t.directory.appendingPathComponent("contracts.json")) != saved)
+            step.action()
+            #expect(try others(t) == before, "\(index)")
+            #expect(try Data(contentsOf: t.directory.appendingPathComponent("contracts.json")) != saved, "\(index)")
+            #expect((t.model.timesPlanned != planned) == step.plans, "\(index)")
+            #expect((t.model.adviceGeneration != generation) == step.plans, "\(index)")
         }
-        #expect(t.model.timesPlanned == planned)
-        #expect(t.model.adviceGeneration == generation)
-        #expect(t.model.planState == state)
     }
 
     // MARK: At an import

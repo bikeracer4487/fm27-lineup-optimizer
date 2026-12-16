@@ -194,7 +194,7 @@ public enum Removal {
                               history: StartHistory, readings: [PlayerID: [FitnessReading]] = [:], asOf: Day,
                               retraining: [Retraining], catalog: RoleCatalog, profile: RatingProfile,
                               parameters: EngineParameters, loans: LoanOutInputs = .none,
-                              growth: GrowthContext = .unknown) throws -> RemovalReport {
+                              growth: GrowthContext = .unknown, renewing: Set<PlayerID> = []) throws -> RemovalReport {
         let problems = FitnessModel.problems(in: parameters)
         guard problems.isEmpty else { throw PlanError.badParameters(problems) }
         let elevens = try Elevens.report(tactic: tactic, players: players, ownClub: ownClub, catalog: catalog,
@@ -203,7 +203,8 @@ public enum Removal {
                                      profile: profile, parameters: parameters)
         return try report(players: players, ownClub: ownClub, money: money, history: history, readings: readings, asOf: asOf,
                           retraining: retraining, assignments: try tactic.assignments(catalog: catalog),
-                          elevens: elevens, depth: depth, parameters: parameters, loans: loans, growth: growth)
+                          elevens: elevens, depth: depth, parameters: parameters, loans: loans, growth: growth,
+                          renewing: renewing)
     }
 
     /// The same, from `elevens` and `depth` already worked out for the tactic and these players (`Elevens.report`
@@ -213,7 +214,7 @@ public enum Removal {
     static func report(players: [Player], ownClub: String?, money: MoneyStyle, history: StartHistory,
                        readings: [PlayerID: [FitnessReading]] = [:], asOf: Day, retraining: [Retraining], assignments: [SlotAssignment], elevens: ElevensReport,
                        depth depthReport: DepthReport, parameters: EngineParameters, loans: LoanOutInputs = .none,
-                       growth: GrowthContext = .unknown) throws -> RemovalReport {
+                       growth: GrowthContext = .unknown, renewing: Set<PlayerID> = []) throws -> RemovalReport {
         let tiers = elevens.tiers
         let depth = depthReport.slots
 
@@ -273,9 +274,13 @@ public enum Removal {
             case .notConsidered(.nextWhereThin): isNextWhereThin = true
             case .notConsidered: break
             }
+            // In the last year of his contract and not kept with "Renew anyway": under the standard, he is sold before
+            // he leaves for nothing (16 December 2026).
+            let part = Contracts.part(of: player, today: asOf, parameters: parameters)
+            let contractRunningOut = (part == .lastYear || part == .approachable) && !renewing.contains(player.id)
             let one = Self.advice(for: player, traits: traits[player.id]!, outlook: outlook, matchesHere: matchesHere,
                                   worth: worths[player.id], loan: loan, isNextWhereThin: isNextWhereThin, squad: squad,
-                                  money: money, parameters: parameters)
+                                  contractRunningOut: contractRunningOut, money: money, parameters: parameters)
             if advisesLeaving(one.level, one.action) {
                 leaving.insert(player.id)
                 wagesAtStake += player.wagePerWeek
@@ -343,7 +348,8 @@ public enum Removal {
     /// as cover here too.
     private static func advice(for player: Player, traits: Traits, outlook: Outlook?, matchesHere: MatchesHere?,
                                worth: RenewalWorth?, loan: LoanOutAdvice?, isNextWhereThin: Bool, squad: SquadFacts,
-                               money: MoneyStyle, parameters: EngineParameters) -> RemovalAdvice {
+                               contractRunningOut: Bool = false, money: MoneyStyle,
+                               parameters: EngineParameters) -> RemovalAdvice {
         let rules = parameters.removalRules.value
         var reasons = Reasons()
         var evidence = [parameters.removalRules.evidence, parameters.removalLevels.evidence]
@@ -505,7 +511,7 @@ public enum Removal {
 
         let score = reasons.score
         let levels = parameters.removalLevels.value
-        let level: RemovalLevel = score >= levels.critical ? .critical
+        var level: RemovalLevel = score >= levels.critical ? .critical
             : score >= levels.high ? .high
             : score >= levels.medium ? .medium : .keep
 
@@ -530,7 +536,7 @@ public enum Removal {
         // contract's rules, except that where a full-time contract would be terminated he is released: nothing is known
         // about ending a youth contract by agreement. A young false prospect is sold, not terminated: buyers still pay
         // for his potential.
-        let action: RemovalAction
+        var action: RemovalAction
         var keepReason: KeepReason?
         var watchReason: WatchReason?
         switch level {
@@ -556,6 +562,20 @@ public enum Removal {
                 evidence += young.evidence
             } else {
                 action = level == .keep ? .keep : .monitor
+            }
+        }
+
+        // In his last year, under the standard (a worth he does not meet), not growing to sell and not kept with "Renew
+        // anyway": sold before he leaves for nothing, at the high level when his points would keep him (the owner's
+        // request of 16 December 2026). Advice already at high or critical stands.
+        if contractRunningOut, let worth, !worth.meetsStandard, growingToSell == nil {
+            reasons.add(0, AdvisorText.sellBeforeContractEnds)
+            evidence.append(worth.basis)
+            switch level {
+            case .medium, .keep:
+                (level, action, keepReason, watchReason) = (.high, .sell, nil, nil)
+            case .high, .critical:
+                break
             }
         }
 

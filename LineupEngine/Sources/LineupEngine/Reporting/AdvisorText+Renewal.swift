@@ -3,6 +3,11 @@ import Foundation
 /// The words of a player's worth against the first eleven's standard (`RenewalWorth`). Every figure comes from the
 /// worth; nothing is worked out here but the rounding, the percentages and the words for the seasons.
 extension AdvisorText {
+    /// Player Removal's line for a player in his last year under the first eleven's standard, sold before his contract
+    /// runs out (16 December 2026).
+    public static let sellBeforeContractEnds =
+        "Under the standard of your first eleven with his contract ending: sell him before he leaves for nothing"
+
     /// A count in words up to ten, "none" for 0, and in digits above.
     static func numberWord(_ n: Int) -> String {
         let words = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]

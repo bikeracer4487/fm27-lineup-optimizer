@@ -353,7 +353,7 @@ extension AppModel {
                 history: StartHistory(history.map(\.lineup)), readings: fitness.readings, asOf: asOf,
                 retraining: retrainingForPlan,
                 catalog: catalog, profile: profile, parameters: planParameters, loans: loanInputs,
-                growth: growthContext).advisedToLeave
+                growth: growthContext, renewing: Set(contracts.wanted.keys)).advisedToLeave
         } catch {
             return []   // the advice says why; the plan leaves nobody out
         }

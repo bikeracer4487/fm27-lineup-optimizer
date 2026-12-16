@@ -23,10 +23,10 @@ import Testing
 
     func report(_ players: [Player], ownClub: String? = "Oxford City", parameters: EngineParameters? = nil,
                 money: MoneyStyle = .weeklyPounds, history: [ConfirmedLineup] = [],
-                retraining: [Retraining] = []) throws -> RemovalReport {
+                retraining: [Retraining] = [], renewing: Set<PlayerID> = []) throws -> RemovalReport {
         try Removal.report(tactic: tactic, players: players, ownClub: ownClub, money: money,
                            history: StartHistory(history), asOf: asOf, retraining: retraining, catalog: catalog,
-                           profile: profile, parameters: parameters ?? self.parameters)
+                           profile: profile, parameters: parameters ?? self.parameters, renewing: renewing)
     }
 
     /// A weak player of the club's own, in neither eleven and among the weakest: every attribute 10, familiarity 1
@@ -50,6 +50,12 @@ import Testing
     /// The planner's squad: 22 players of current ability 100 on £500 a week with 12 months left, every attribute 14
     /// for the first eleven and 12 for the second.
     func squad(_ extra: [Player] = []) throws -> [Player] { try PlannerFixture.squad() + extra }
+
+    /// The planner's squad with two years left on every contract, and `extra`: a backdrop out of its last year, so a
+    /// second eleven under the standard is not sold before its contracts run out (16 December 2026).
+    func settled(_ extra: [Player] = []) throws -> [Player] {
+        try PlannerFixture.squad().map { p in var p = p; p.monthsLeft = 24; return p } + extra
+    }
 
     /// The planner's squad with one of its players changed.
     func squad(changing id: PlayerID, _ change: (inout Player) -> Void) throws -> [Player] {
@@ -372,10 +378,11 @@ import Testing
         try #require(try depth(players, .D_CL).cover == parameters.depthThinBelow.value + 1)
         try #require(try depth(players, .D_CR).cover == parameters.depthThinBelow.value + 1)
         // Depth's line is behind none of them. The first choice meets the standard, so his 12 months say to renew it and
-        // his advice rests also on his worth, which is derived; the second choices' rest on the removal rules alone.
+        // his advice rests also on his worth, which is derived; the second choices, under it in their last year, are sold
+        // before their contracts run out (16 December 2026), which rests on their worth too.
         let expected: [(PlayerID, Evidence)] = [(PlannerFixture.id(.D_CL, "first"), .derived),
-                                                (PlannerFixture.id(.D_CL, "second"), .carriedOverFM26),
-                                                (PlannerFixture.id(.D_CR, "second"), .carriedOverFM26)]
+                                                (PlannerFixture.id(.D_CL, "second"), .derived),
+                                                (PlannerFixture.id(.D_CR, "second"), .derived)]
         for (id, basis) in expected {
             let a = try advice(id, in: players)
             #expect(a.neededAt == nil && a.replaceBeforeGoing == nil, "\(id.key)")
@@ -689,9 +696,48 @@ import Testing
             let a = try advice(id, in: players)
             #expect(a.worth == worth)
             #expect(reasons(a.reasons, "Contract") == [reason("Contract ends in \(months) months", points)], "\(months)")
-            #expect(a.basis == .carriedOverFM26)
+            // In his last year he is sold before it runs out (16 December 2026), which rests on his worth: derived.
+            #expect(a.basis == Evidence.weakest([.carriedOverFM26, worth.basis]))
         }
         #expect(rules.contractEndingPoints == 15 && rules.contractEndingSoonPoints == 25)
+    }
+
+    // MARK: Sell before the contract runs out (16 December 2026)
+
+    /// Under the standard in his last year, not kept with "Renew anyway": sold before he leaves for nothing, whatever
+    /// his points (the owner: not renewed but not sold meant losing any fee).
+    @Test func aPlayerUnderTheStandardInHisLastYearIsAdvisedToSell() throws {
+        let id = PlannerFixture.id(.D_L, "second")
+        for months in [12, 8, 6] {
+            let players = try squad(changing: id) { $0.age = 27; $0.monthsLeft = months }
+            try #require(try worths(players)[id]?.meetsStandard == false)
+            let r = try report(players)
+            let a = try #require(r.advice.first { $0.player == id })
+            #expect(a.level == .high && a.action == .sell, "\(months)")
+            #expect(a.reasons.contains(reason(AdvisorText.sellBeforeContractEnds, 0)), "\(months)")
+            #expect(r.advisedToLeave.contains(id))
+        }
+    }
+
+    @Test func keptWithRenewAnywayHeIsNotAdvisedToSell() throws {
+        let id = PlannerFixture.id(.D_L, "second")
+        let players = try squad(changing: id) { $0.age = 27; $0.monthsLeft = 8 }
+        let a = try #require(try report(players, renewing: [id]).advice.first { $0.player == id })
+        #expect(a.action != .sell && !a.reasons.contains(reason(AdvisorText.sellBeforeContractEnds, 0)))
+    }
+
+    @Test func moreThanAYearLeftIsNotTheLastYear() throws {
+        let id = PlannerFixture.id(.D_L, "second")
+        let players = try squad(changing: id) { $0.age = 27; $0.monthsLeft = 13 }
+        let a = try advice(id, in: players)
+        #expect(a.action != .sell && !a.reasons.contains(reason(AdvisorText.sellBeforeContractEnds, 0)))
+    }
+
+    @Test func aPlayerWhoMeetsTheStandardIsNotAdvisedToSell() throws {
+        let id = PlannerFixture.id(.D_L, "first")
+        let players = try squad(changing: id) { $0.age = 27; $0.monthsLeft = 8 }
+        let a = try advice(id, in: players)
+        #expect(a.action != .sell && !a.reasons.contains(reason(AdvisorText.sellBeforeContractEnds, 0)))
     }
 
     @Test func aPlayerWithNoWorthKeepsThePointsForAnEndingContract() throws {
@@ -699,6 +745,8 @@ import Testing
         let a = try advice(target { $0.monthsLeft = 8 })
         #expect(a.worth == nil)
         #expect(reasons(a.reasons, "Contract") == [reason("Contract ends in 8 months", 15)])
+        // With no worth, the sale rule does not reach him.
+        #expect(!a.reasons.contains(reason(AdvisorText.sellBeforeContractEnds, 0)))
     }
 
     @Test func aYoungPlayerWorthDevelopingButUnderTheStandardKeepsThePoints() throws {
@@ -1407,8 +1455,11 @@ import Testing
     }
 
     @Test func twelveMonthsLeftKeepsHimAndThirteenLoansHim() throws {
+        // Kept with "Renew anyway": under the standard in his last year he would otherwise be sold before his contract
+        // runs out (16 December 2026), which is not what this test is about.
         for months in [1, 12, nil] {
-            let a = try advice(try prospect(age: 19, months: months))
+            let young = try prospect(age: 19, months: months)
+            let a = try #require(try report(try squad([young]), renewing: [young.id]).advice.first { $0.player == young.id })
             try #require(a.outlook?.level == .couldMakeSecond)
             #expect(a.action == .develop && a.keepReason == .shortContract, "\(String(describing: months))")
         }
@@ -1635,10 +1686,12 @@ import Testing
 
     @Test func aPlayerNotWorthDevelopingInAnElevenIsNotToldToRenewHisContract() throws {
         // In the second eleven with 10 months left, not getting matches: the contract line keeps its words and points.
+        // Both are kept with "Renew anyway", or the sale before the contract runs out would decide (16 December 2026).
         let rules = parameters.removalRules.value
         try #require(10 > rules.contractEndingSoonUpTo && 10 <= rules.contractEndingUpTo)
         let (players, id) = try weakSecond(age: 19, potential: 40, months: 10)
-        let a = try #require(try report(players, history: sixMatches(starting: id, starts: 0)).advice.first { $0.player == id })
+        let a = try #require(try report(players, history: sixMatches(starting: id, starts: 0), renewing: [id]).advice
+            .first { $0.player == id })
         try #require(a.outlook?.level == .markedlyLower && a.tier == .second(.D_L))
         #expect(reasons(a.reasons, "Contract") == [reason("Contract ends in 10 months", rules.contractEndingPoints)])
         #expect(!a.reasons.contains { $0.text.contains("renew it") })
@@ -1650,8 +1703,8 @@ import Testing
         // points too, and is kept to develop to have it renewed before a loan.
         let worth = try weakSecondPotential(reaching: parameters.markedlyLowerShare.value, age: 19)
         let (twinPlayers, twinID) = try weakSecond(age: 19, potential: worth, months: 10)
-        let twin = try #require(try report(twinPlayers, history: sixMatches(starting: twinID, starts: 0)).advice
-            .first { $0.player == twinID })
+        let twin = try #require(try report(twinPlayers, history: sixMatches(starting: twinID, starts: 0), renewing: [twinID])
+            .advice.first { $0.player == twinID })
         try #require(twin.outlook?.level == .couldMakeSecond && twin.tier == .second(.D_L))
         try #require(twin.worth?.meetsStandard == false)
         #expect(reasons(twin.reasons, "Contract") == [reason("Contract ends in 10 months", rules.contractEndingPoints)])
@@ -1664,8 +1717,9 @@ import Testing
         // with 12 months or fewer: the steps that keep a player worth developing to develop do not apply to him.
         let cases: [(ContractType, Int?)] = [(.youth, 24), (.youth, nil), (.fullTime, 12), (.fullTime, 1), (.fullTime, nil)]
         for (contract, months) in cases {
+            // Kept with "Renew anyway": the sale before the contract runs out is not what this test is about.
             let (players, id) = try weakSecond(age: 19, potential: 40, months: months, contract: contract)
-            let a = try #require(try report(players, history: sixMatches(starting: id, starts: 0)).advice
+            let a = try #require(try report(players, history: sixMatches(starting: id, starts: 0), renewing: [id]).advice
                 .first { $0.player == id })
             let label = "\(contract) \(String(describing: months))"
             try #require(a.outlook?.level == .markedlyLower && a.tier == .second(.D_L), "\(label)")
@@ -1675,8 +1729,8 @@ import Testing
             let twinAge = contract == .youth ? 16 : 19
             let worth = try weakSecondPotential(reaching: parameters.markedlyLowerShare.value, age: twinAge)
             let (twinPlayers, twinID) = try weakSecond(age: twinAge, potential: worth, months: months, contract: contract)
-            let twin = try #require(try report(twinPlayers, history: sixMatches(starting: twinID, starts: 0)).advice
-                .first { $0.player == twinID })
+            let twin = try #require(try report(twinPlayers, history: sixMatches(starting: twinID, starts: 0),
+                                               renewing: [twinID]).advice.first { $0.player == twinID })
             #expect(twin.action == .develop, "\(label)")
             #expect(twin.keepReason == (contract == .youth ? .youthContract : .shortContract), "\(label)")
         }
@@ -2235,7 +2289,7 @@ import Testing
     @Test func theReportOrdersByScoreAndAddsUpTheWagesAtStake() throws {
         // Alpha: 15 + 30 + 15 + 35 for £1,000 = 95, critical. Bravo: 15 + 30 + 20 for £700 = 65, high.
         // Charlie: 15 + 30 = 45, medium.
-        let players = try squad([
+        let players = try settled([
             target("Alpha") { $0.wagePerWeek = 1_000 },
             target("Bravo") { $0.wagePerWeek = 700; $0.monthsLeft = nil },
             target("Charlie") { $0.wagePerWeek = 300; $0.monthsLeft = nil },
@@ -2255,7 +2309,7 @@ import Testing
         // Alpha critical (terminate), Bravo high (sell), Charlie medium, Delta a young player markedly lower and high
         // (sell), Echo critical and out of contract (release), Foxtrot a young player who could make the second eleven
         // (keep); everyone else keep.
-        let players = try squad([
+        let players = try settled([
             target("Alpha") { $0.wagePerWeek = 1_000 },
             target("Bravo") { $0.wagePerWeek = 700; $0.monthsLeft = nil },
             target("Charlie") { $0.wagePerWeek = 300; $0.monthsLeft = nil },
@@ -2273,7 +2327,7 @@ import Testing
         #expect(r.advisedToLeave == Set(["Alpha", "Bravo", "Delta", "Echo"].map { target($0).id }))
         #expect(r.advice.filter { $0.level == .keep || $0.level == .medium }.allSatisfy { !r.advisedToLeave.contains($0.player) })
         // Nobody to move on: an empty set.
-        #expect(try report(try squad()).advisedToLeave.isEmpty)
+        #expect(try report(try settled()).advisedToLeave.isEmpty)
     }
 
     @Test func loansAreOrderedByScore() throws {
@@ -2372,7 +2426,7 @@ import Testing
     }
 
     @Test func theWagesAtStakeNeedNotBeWhole() throws {
-        let leaving = try report(try squad([target { $0.wagePerWeek = 807.5; $0.monthsLeft = nil }]))
+        let leaving = try report(try settled([target { $0.wagePerWeek = 807.5; $0.monthsLeft = nil }]))
         let level = try #require(leaving.advice.first { $0.player == target().id }).level
         #expect(level == .critical || level == .high)
         #expect(leaving.weeklyWagesAtStake == 807.5)

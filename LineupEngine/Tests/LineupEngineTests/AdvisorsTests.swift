@@ -62,9 +62,11 @@ import Testing
     func request(_ players: [Player], tactics: [Tactic]? = nil, history: [ConfirmedLineup] = [],
                  accepted: [Retraining] = [], rejected: Set<RetrainingChoice> = [],
                  trends: FitnessTrends = .none, growth: GrowthContext = .unknown) -> AdvisorsRequest {
+        // The fixture's contracts all have 12 months left: kept with "Renew anyway", so a second eleven under the
+        // standard is not sold before its contracts run out (16 December 2026), which these tests are not about.
         AdvisorsRequest(primary: tactic, tactics: tactics ?? [tactic], players: players, ownClub: ownClub,
                         history: StartHistory(history), asOf: asOf, training: .standard, accepted: accepted,
-                        rejected: rejected, trends: trends, growth: growth)
+                        rejected: rejected, trends: trends, growth: growth, renewing: Set(players.map(\.id)))
     }
 
     func report(_ request: AdvisorsRequest, money: MoneyStyle = .weeklyPounds,
@@ -83,7 +85,8 @@ import Testing
                                    training: r.training, trends: r.trends, parameters: parameters)
         let removal = try Removal.report(tactic: r.primary, players: r.players, ownClub: r.ownClub, money: money,
                                          history: r.history, asOf: r.asOf, retraining: r.accepted,
-                                         catalog: catalog, profile: profile, parameters: parameters)
+                                         catalog: catalog, profile: profile, parameters: parameters,
+                                         loans: r.loans, growth: r.growth, renewing: r.renewing)
         var tactics = [r.primary]
         for t in r.tactics where !tactics.contains(t) { tactics.append(t) }
         let training = try Training.report(tactics: tactics, players: r.players, ownClub: r.ownClub, accepted: r.accepted,
@@ -238,7 +241,8 @@ import Testing
         // With the other shape as primary, its own elevens and depth are reported.
         let swapped = try Advisors.report(
             AdvisorsRequest(primary: other, tactics: [tactic], players: players, ownClub: ownClub, history: StartHistory([]),
-                            asOf: asOf, training: .standard, accepted: [], rejected: []),
+                            asOf: asOf, training: .standard, accepted: [], rejected: [],
+                            renewing: Set(players.map(\.id))),
             money: .weeklyPounds, catalog: catalog, profile: profile, parameters: .fm27OnTheOldLines)
         #expect(swapped.depth == otherDepth)
         #expect(swapped.elevens.first.map(\.slot).contains(.ST_L))

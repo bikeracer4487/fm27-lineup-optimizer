@@ -68,6 +68,12 @@ import Testing
             for index in players.indices where players[index].id != young {
                 for (attribute, value) in players[index].attributes { players[index].attributes[attribute] = min(value + 4, 20) }
             }
+            // Out of his last year, so that under the raised standard he is not sold before his contract runs out (16
+            // December 2026) ahead of the step this test is about.
+            for index in players.indices where players[index].id == young {
+                players[index].monthsLeft = 24
+                players[index].contractEnds = players[index].contractEnds?.adding(months: 24)
+            }
             _ = model.squad.book.apply(ImportResult(grid: "test", players: players, warnings: [],
                                                     money: model.squad.book.money ?? .weeklyPounds), to: squad)
         }

@@ -186,7 +186,9 @@ import Testing
         }
         let oConnor = try #require(sheet.notRecommended.first { $0.name == ContractsSample.notRecommendedName })
         #expect(oConnor.standingLine == "First choice at central attacking midfield.")
+        // Under the standard in his last year, Player Removal sells him before his contract runs out (16 December 2026).
         #expect(oConnor.reasonLines == [
+            "Player Removal advises selling him.",
             "He is 34. This tool expects him to lose about 15 points of ability over the next two seasons, from 71 to about 56 (its own estimate: no test measures decline): that would rate 6.1% under the average of your first eleven, at central attacking midfield. Rates 3.6% above it today.",
         ])
         #expect(oConnor.replaceFirstText == "He is first choice at central attacking midfield: sign a replacement before he goes.")
@@ -232,12 +234,13 @@ import Testing
         // Last, by his worth.
         #expect(sheet.rows.last?.id == wanted.id)
 
-        // "Follow the advice" takes him back, with the same reasons.
+        // "Follow the advice" takes him back, with the same reasons and Player Removal's sale before his contract runs
+        // out first, which "Renew anyway" had stopped (16 December 2026).
         model.followAdvice(wanted.id)
         let back = try ContractsSample.sheet(model)
         #expect(!back.rows.contains { $0.id == wanted.id })
         let notRecommended = try #require(back.notRecommended.first { $0.id == wanted.id })
-        #expect(notRecommended.reasonLines == row.reasonLines)
+        #expect(notRecommended.reasonLines == ["Player Removal advises selling him."] + row.reasonLines)
         // Not recommended, he keeps the sentence that says to sign a replacement first.
         #expect(notRecommended.replaceFirstText
                 == "He counts as cover at right attacking midfield: sign a replacement before he goes.")
