@@ -568,15 +568,77 @@ import Testing
         #expect(try matchesHere(s, t2, history(starts: 2, of: 6, player: s)).isEnough)
     }
 
-    @Test func matchesOutsideTheWindowAreNotCounted() throws {
+    /// `count` lineups a week apart, the newest `daysAgo` days before `day`, `player` starting those `started` names
+    /// (0 the newest).
+    func weekly(_ count: Int, newest daysAgo: Int, player: Player, started: Set<Int>) -> [ConfirmedLineup] {
+        let other = PlayerID(key: "other")
+        return (0..<count).map { n in
+            ConfirmedLineup(fixture: FixtureID("w\(daysAgo)-\(n)"), date: day.adding(days: -daysAgo - 7 * n),
+                            starters: [.D_L: started.contains(n) ? player.id : other])
+        }
+    }
+
+    /// With six or more matches in the window, those before it are not counted.
+    @Test func matchesBeforeAFullWindowAreNotCounted() throws {
         let p = player("Backup", slots: [.D_L])
         let t = tiers(ratings: [(p, .D_L, 50)])
-        let old = (0..<6).map { n in
-            ConfirmedLineup(fixture: FixtureID("old\(n)"), date: day.adding(days: -61 - n), starters: [.D_L: p.id])
-        }
-        let result = try matchesHere(p, t, StartHistory(old))
-        #expect(result == MatchesHere(starts: 0, matches: 0, basis: .tooFewConfirmed))
+        // Six in the window, none started; six before it, all started.
+        let lineups = weekly(6, newest: 1, player: p, started: []) + weekly(6, newest: 61, player: p, started: Set(0..<6))
+        #expect(try matchesHere(p, t, StartHistory(lineups))
+                == MatchesHere(starts: 0, matches: 6, basis: .startedTooFew))
+    }
+
+    /// The close season: with fewer than six matches in the window, the last six confirmed are counted, however old.
+    @Test func aThinWindowCountsBackToTheLastSixMatches() throws {
+        let p = player("Backup", slots: [.D_L])
+        let t = tiers(ratings: [(p, .D_L, 50)])
+        // None in the window: the six from 61 to 96 days ago are counted, and he started all of them.
+        let old = weekly(6, newest: 61, player: p, started: Set(0..<6))
+        #expect(try matchesHere(p, t, StartHistory(old)) == MatchesHere(starts: 6, matches: 6, basis: .startedEnough))
+        // Five in the window, four started; the one before it, started, makes six: 5 of 6 (Thanawin Srisai on
+        // 1 July 2032). Older matches still are not counted, though he started none of them.
+        let season = weekly(5, newest: 10, player: p, started: [0, 1, 2, 3]) + weekly(1, newest: 75, player: p, started: [0])
+            + weekly(6, newest: 82, player: p, started: [])
+        #expect(try matchesHere(p, t, StartHistory(season))
+                == MatchesHere(starts: 5, matches: 6, basis: .startedEnough))
+        // Counted back, one of six is still too few.
+        let benched = weekly(5, newest: 10, player: p, started: [0]) + weekly(6, newest: 75, player: p, started: [])
+        #expect(try matchesHere(p, t, StartHistory(benched))
+                == MatchesHere(starts: 1, matches: 6, basis: .startedTooFew))
+    }
+
+    /// Fewer than six confirmed in all: none is counted, and his place decides, as before.
+    @Test func fewerThanSixInAllAreNotCountedEvenCountingBack() throws {
+        let p = player("Backup", slots: [.D_L])
+        let t = tiers(ratings: [(p, .D_L, 50)])
+        let five = weekly(3, newest: 1, player: p, started: [0, 1, 2]) + weekly(2, newest: 70, player: p, started: [0, 1])
+        let result = try matchesHere(p, t, StartHistory(five))
+        #expect(result == MatchesHere(starts: 5, matches: 5, basis: .tooFewConfirmed))
         #expect(!result.isCounted && !result.isEnough)
+    }
+
+    /// Matches after the day the advice is for are never counted, counting back or not.
+    @Test func countingBackLeavesOutLaterMatches() throws {
+        let p = player("Backup", slots: [.D_L])
+        let t = tiers(ratings: [(p, .D_L, 50)])
+        let later = (1...3).map { n in
+            ConfirmedLineup(fixture: FixtureID("later\(n)"), date: day.adding(days: n), starters: [.D_L: p.id])
+        }
+        let lineups = later + weekly(6, newest: 70, player: p, started: [])
+        #expect(try matchesHere(p, t, StartHistory(lineups))
+                == MatchesHere(starts: 0, matches: 6, basis: .startedTooFew))
+    }
+
+    /// Counting back, matches he could not play in are still left out: here he joined after the older ones.
+    @Test func countingBackStillLeavesOutMatchesHeCouldNotPlayIn() throws {
+        var p = player("Signing", slots: [.D_L])
+        let t = tiers(second: [.D_L: p], ratings: [(p, .D_L, 50)])
+        let lineups = weekly(3, newest: 1, player: p, started: [0]) + weekly(3, newest: 70, player: p, started: [])
+        let joined = day.adding(days: -20)
+        let firstOfMonth = try #require(Day(year: joined.year, month: joined.month, day: 1))
+        p.extras["JoinedClubDate"] = "\(joined.month)/\(firstOfMonth.days(to: joined) + 1)/\(joined.year)"
+        #expect(try matchesHere(p, t, StartHistory(lineups), readings: [])
+                == MatchesHere(starts: 1, matches: 3, missed: 3, basis: .solidSecondChoice))
     }
 
     @Test func withFewerThanSixConfirmedHisPlaceDecides() throws {
@@ -713,7 +775,11 @@ import Testing
         let h = history(starts: 1, of: 4, player: p)
         #expect(try !matchesHere(p, t, h, parameters: q).isEnough)
         #expect(try matchesHere(p, t, history(starts: 2, of: 4, player: p), parameters: q).isEnough)
+        // A window of 3 days holds 2 of the 4 matches, under the minimum of 3, so the last 3 are counted.
         q.matchesHereWindowDays = Parameter(3, .derived, source: "test")
+        #expect(try matchesHere(p, t, h, parameters: q).matches == 3)
+        // With a minimum of 2 the same window holds enough, and counts no further back.
+        q.matchesHereMinimumConfirmed = Parameter(2, .derived, source: "test")
         #expect(try matchesHere(p, t, h, parameters: q).matches == 2)
     }
 

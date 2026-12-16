@@ -49,6 +49,19 @@ public struct StartHistory: Sendable {
         return lineups.filter { $0.date >= first && $0.date <= day }
     }
 
+    /// The lineups dated in the `days` days ending on `day`, or, when they are fewer than `atLeast`, the last `atLeast`
+    /// dated on or before `day` (all of them when there are fewer), oldest first.
+    func lineups(inDays days: Int, endingOn day: Day, atLeast minimum: Int) -> [ConfirmedLineup] {
+        let window = lineups(inDays: days, endingOn: day)
+        guard window.count < minimum else { return window }
+        return Array(lineups.filter { $0.date <= day }.suffix(minimum))
+    }
+
+    /// Whether he started the lineup.
+    static func started(_ player: PlayerID, _ lineup: ConfirmedLineup) -> Bool {
+        slot(of: player, in: lineup) != nil
+    }
+
     /// The slots he started in before `day`, newest first, at most `limit`.
     public func recentSlots(of player: PlayerID, before day: Day, limit: Int) -> [SlotID] {
         var slots: [SlotID] = []

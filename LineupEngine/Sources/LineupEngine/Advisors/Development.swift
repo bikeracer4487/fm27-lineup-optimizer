@@ -251,9 +251,12 @@ public enum Development {
         return before.max { $0.day < $1.day }?.isInjured != true
     }
 
-    /// A first choice at any slot has enough, whatever he has started. Otherwise, with at least
-    /// `matchesHereMinimumConfirmed` matches confirmed in the last `matchesHereWindowDays` days up to and including
-    /// `asOf`, he has enough when he started `matchesHereShare` of them. Those he could not play in, injured or not yet at
+    /// A first choice at any slot has enough, whatever he has started. Otherwise his starts are counted over the matches
+    /// confirmed in the last `matchesHereWindowDays` days up to and including `asOf`, or, when that window holds fewer
+    /// than `matchesHereMinimumConfirmed` (the close season, or a gap in the confirmed matches), over the last
+    /// `matchesHereMinimumConfirmed` confirmed on or before `asOf`, however old (the owner's choice of 15 December 2026,
+    /// after a second choice who started 4 of the season's last 5 matches was offered a loan on 1 July). With at least
+    /// the minimum counted he has enough when he started `matchesHereShare` of them. Those he could not play in, injured or not yet at
     /// the club (`couldPlay`, from his `readings` and the day he joined), are left out, except that the share of every
     /// match is always enough. With fewer left than the minimum, they are not counted: a second choice
     /// at a slot he is solid at (`depthSolidFamiliarity` in both phases, Depth's line) has enough, and anyone else does
@@ -266,8 +269,8 @@ public enum Development {
                                    parameters: EngineParameters) throws -> MatchesHere {
         let window = parameters.matchesHereWindowDays.value
         let minimum = parameters.matchesHereMinimumConfirmed.value
-        let confirmed = history.lineups(inDays: window, endingOn: asOf)
-        let starts = history.starts(of: player.id, inDays: window, endingOn: asOf)
+        let confirmed = history.lineups(inDays: window, endingOn: asOf, atLeast: minimum)
+        let starts = confirmed.count { StartHistory.started(player.id, $0) }
         func startedEnough(of matches: Int) -> Bool {
             Double(starts) + roundingNoise >= parameters.matchesHereShare.value * Double(matches)
         }

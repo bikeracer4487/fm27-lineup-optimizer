@@ -23,7 +23,8 @@ public struct EarlierMatchesLine: Equatable, Sendable {
 extension AppModel {
     /// The first day of the window the two screens show: as many days ending today in the game, today included, as the
     /// engine counts confirmed matches over (`matchesHereWindowDays`). The count is the engine's; the days are not
-    /// quite, since the advice counts back from the last import and the screens from today in the game.
+    /// quite, since the advice counts back from the last import and the screens from today in the game, and when the
+    /// window holds fewer than six confirmed matches the advice counts back to the last six, which may be earlier.
     public var earlierMatchesBefore: Day {
         settings.currentDate.adding(days: -(planParameters.matchesHereWindowDays.value - 1))
     }
