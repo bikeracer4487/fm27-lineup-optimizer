@@ -657,3 +657,34 @@ The research is in `docs/Research/fm27-individual-training-focuses-and-roles.md`
 - **Now:** the app raises a player's established league only from 11 or more appearances at home in a season.
 - **Evidence (D1, section 7):** for 19 of its 67 entries the imports show a different level, mostly loanees with 11 or more appearances at a higher level on loan.
 - **Change:** if P44 is taken, the established league no longer sets the starts asked and only decides which leagues are offered; it could then be raised from a loan season as well, using the club-league sheet, or left to the owner to set.
+
+## From the owner's save: loans by league, with 2031/32 complete (15 December 2026)
+
+**Source:** `docs/Research/fm27-loans-by-league-in-the-save.md` (D2: 2,020 player-months from the app's kept imports, 26 January 2030 to 1 July 2032, 724 of them on loan; measured in the save). The owner finished 2031/32 and asked whether the larger record justifies changes to whom the Loans advice loans out and where. Nothing here is built or decided. P50 meets the trigger the owner set for P45 on 14 December 2026, and would take its place.
+
+**P50. Offer leagues by their reputation against his ability.**
+- **Now:** a player's comfortable tier comes from his ability in bands (90 → Tier 6, 110 → Tier 5, 130 → Tier 4, 140 → Tier 3; FM24 research, derived). The tab offers that tier, the tier below as the minimum, and the tier above as "a stretch, if a club there will start him". For many players the comfortable tier is 10 to 30 points below them: League Two and the National League for a player of 105, and nothing above the National League North and South for one of 85.
+- **Evidence (D2, section 2):** on loan, from August to April, at the same starts, age and room, each 10 points a league's reputation stood higher against his ability added 0.24 ability a month (se 0.07). Each player compared only with himself gives 0.33 (se 0.11), and the months since January 2032 alone give 0.19 (se 0.09). Starts held from 10 below him to 10 above: 3.2 to 4.0 a month, and 69% to 88% of months reached 3. Beyond that they fell: 2.5 a month and 46%. A loan that began 10 to 19 points below him grew 0.24 a month less (se 0.16) than one 0 to 9 below, and one that began 1 to 10 above grew 0.23 more (se 0.17). The owner's loans one tier above the app's comfortable tier started almost as often (3.35 against 3.67 a month) and grew the same (−0.03, se 0.18).
+- **Change:** the leagues offered would be set by each league's reputation less his ability. Offered first, a league from 10 below him to 10 above. As the minimum, one from 10 to 20 below. As the stretch, one from 11 to 20 above, if a club there will start him. A band abroad would be placed by its range, as now. The starts bar and the Loan fit tab stay as they are. With English leagues: a player of 85 is offered League Two (+4) and the National League (−6); one of 105, League One (+5) with League Two (−16) as the minimum; one of 125, League One (−15) as the minimum, with the Championship (+11) as the stretch.
+- **Open:** where the window's edges sit. The measured steps are every 5 points in D2's table of starts. For 18 and under, the league's effect points the same way but is not firm alone (0.18, se 0.12). Every loan measured was chosen by the owner or a bidding club, so a club above his level may have meant to start him. The app names a league before a club is found, and Loan fit checks the club. Only two loans began 20 or more below him, so the minimum's cost is inferred from the slope.
+
+**P51. Stop using the established level to refuse a league.**
+- **Now:** for a player likely to keep developing, no league below his established level is offered, and if no league at or above it would start him, he is told to stay (`StayReason.belowEstablished`).
+- **Evidence (D2, section 3):** once the league against his ability is allowed for, loans below the established level grew like loans at it (−0.28, se 0.32, and −0.31, se 0.14, against players with none). Seven of the eleven players below it were stalled or 24 and over. Liam Bromley, established in the Championship, grew +10 in ten months in League Two. The rule would have kept him at home.
+- **Change:** the established level would no longer remove leagues or give a reason to stay. With P50, a league far below his ability is already left out, because the window is measured against his ability now, not against where he once played. The level could still be shown on his row, or dropped.
+- **Open:** whether to keep recording it at all. Nothing else in the advice reads it.
+
+**P52. The stalled player's sentence: one of seven.**
+- **Now:** "His growth has stalled: in your save a new loan club restarted one of six such players."
+- **Evidence (D2, section 5):** Matthew Gillies went to York in January 2032 and did not grow, which makes one of seven. The one who restarted, Riley Owen, was between caps. None of the four at a cap restarted.
+- **Change:** say one of seven. It could also say "none of the four at a cap", if the app reads a cap there.
+
+**P53. The few-starts sentence for a running loan: to 17, not 18.**
+- **Now:** for a loan behind its starts at 18 or under (`fewStartsWorseToAge` 18): "In your save a player of 18 or under with fewer than 3 starts a month grew less on loan than at home."
+- **Evidence (D2, section 4):** at 17 it holds: a loan with 1 or 2 starts was 1.24 a month under the U18s (se 0.29). At 18 such a loan grew +0.65 a month against the U21s' +0.59.
+- **Change:** `fewStartsWorseToAge` 17, so the sentence says "17 or under".
+
+**Considered and not proposed:**
+- **Flagging a loanee who has outgrown his league.** All nine who grew past 20 above their league slowed afterwards, but always late in the season. Within each loan, allowing for the month, the drop is 0.5 a month (se 0.55). Reopen if another season gives it 2 standard errors.
+- **Changing the bar of 3 starts.** At 19 to 23 growth rose to 4 starts a month. At 18 and under, from August to April, it barely moved beyond the first start or two. Either way the bar does no harm to the young.
+- **Players over 23.** A regular-starting loan gave them about +0.3 a month, against nothing for one who did not start at home. The owner stopped considering them on 13 December 2026 because a loan does not raise value, and the growth is small.
