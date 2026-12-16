@@ -77,6 +77,9 @@ public struct ContractEntry: Equatable, Sendable {
     /// His Leadership is `captaincyLeadership` or more, so captaincy before the roll can raise its score; false for a
     /// player with no `tierRoll`.
     public let canGainFromCaptaincy: Bool
+    /// His growth over the next season when Player Removal finds him growing to sell (`RemovalAdvice.growingToSell`):
+    /// he is recommended though under the standard, to keep his sale value up; nil otherwise and out on loan.
+    public var growingToSell: Double? = nil
 }
 
 public struct ContractsReport: Equatable, Sendable {
@@ -202,10 +205,13 @@ public enum Contracts {
                 try resultsComparison(of: player, worth: $0, players: players, assignments: assignments, depth: depth,
                                       elevens: elevens, parameters: parameters)
             }
+            let growingToSell = advice?.growingToSell
+            if growingToSell != nil { evidence.append(parameters.loanOutRules.value.developingGrowthFrom.evidence) }
             let reasons = reasons(marked: marks[player.id] == .toSell,
                                   // Advised to go only by Player Removal's own advice on him.
                                   advisedTo: removal.advisedToLeave.contains(player.id) ? advice?.action : nil,
-                                  worth: worth, hasStandard: hasStandard, standing: standing, need: advice?.neededAt)
+                                  worth: worth, hasStandard: hasStandard, standing: standing, need: advice?.neededAt,
+                                  growingToSell: growingToSell != nil)
             var tierRoll: GrowthTrend?
             var canGainFromCaptaincy = false
             if player.age <= growthRules.stallUpToAge {
@@ -216,12 +222,13 @@ public enum Contracts {
                 canGainFromCaptaincy = leadership >= growthRules.captaincyLeadership
             }
             let ends = player.contractEnds
-            let entry = ContractEntry(
+            var entry = ContractEntry(
                 player: player.id, name: player.name, part: part, ends: ends,
                 approachableFrom: part == .lastYear ? ends?.adding(months: -rules.approachMonths) : nil,
                 standing: standing, action: action, tier: tier, slot: slot, presentWagePerWeek: player.wagePerWeek,
                 worth: worth, results: results, reasons: reasons, isWanted: !reasons.isEmpty && wanted.contains(player.id),
                 tierRoll: tierRoll, canGainFromCaptaincy: canGainFromCaptaincy)
+            entry.growingToSell = growingToSell
             kept.append((entry, player.monthsLeft, index))
         }
 
@@ -287,14 +294,16 @@ public enum Contracts {
     /// first or second choice by his standing, else Player Removal's need for him as cover or a stand-in (a player out
     /// on loan has none).
     static func reasons(marked: Bool, advisedTo action: RemovalAction?, worth: RenewalWorth?, hasStandard: Bool,
-                        standing: ContractStanding, need: RemovalNeed?) -> [ContractReason] {
+                        standing: ContractStanding, need: RemovalNeed?, growingToSell: Bool) -> [ContractReason] {
         var reasons: [ContractReason] = []
         if marked { reasons.append(.markedToSell) }
         if let action { reasons.append(.advisedToLeave(action)) }
         if !hasStandard {
             reasons.append(.noStandard)
         } else if let worth {
-            if !worth.meetsStandard { reasons.append(.underStandard(worth)) }
+            // A player growing to sell is renewed to keep his sale value up, whatever his worth to the team (the
+            // owner's choice of 15 December 2026).
+            if !worth.meetsStandard && !growingToSell { reasons.append(.underStandard(worth)) }
         } else {
             reasons.append(.noSlot)
         }

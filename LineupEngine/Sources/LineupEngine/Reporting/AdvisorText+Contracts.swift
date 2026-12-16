@@ -100,6 +100,16 @@ extension AdvisorText {
         }
     }
 
+    /// Why a player growing to sell is recommended for renewal though under the standard: "Still growing about 9.4 a
+    /// season: renew to keep his sale value up, since a contract with under 450 days left cuts his value." (FM27
+    /// measured, caiograco's code reading in docs/Research/fm27-loans-playing-time-development-value.md). Nil for any
+    /// other player.
+    public static func contractSaleValueLine(_ entry: ContractEntry) -> String? {
+        guard let growth = entry.growingToSell else { return nil }
+        return "Still growing about \(growthFigure(growth)) a season: renew to keep his sale value up, since a contract "
+            + "with under 450 days left cuts his value."
+    }
+
     /// What a new contract does to a young player's growth tier; empty for a player with no roll. Opens "A new contract
     /// rolls his growth tier again on the day it starts (carried over from FM24).", says what that holds for him by his
     /// trend (a chance of a higher ceiling when he has stalled, a risk when he is growing, neither claim when his readings
