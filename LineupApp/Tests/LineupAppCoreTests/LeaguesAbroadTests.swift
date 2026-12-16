@@ -73,6 +73,19 @@ import LineupEngine
         #expect(t.model.loanLeagues.league(named: "Sky Bet League Two")?.reputation == 89)
     }
 
+    /// Figures typed out of order mid-season: the advice uses the bundled table, but each field keeps what was typed,
+    /// so the figure the notice names is the one in sight (the final review of 15 December 2026).
+    @Test func aFigureTypedOutOfOrderStaysInItsField() throws {
+        let t = try ready()
+        t.model.setEnglishReputation("192", for: "Premier League")
+        t.model.setEnglishReputation("78", for: "Sky Bet League Two")
+        #expect(t.model.settings.englishLeagueReputations == ["Premier League": 192, "Sky Bet League Two": 78])
+        #expect(t.model.loanLeagues.league(named: "Sky Bet League Two")?.reputation == 89)
+        let rows = SettingsPresentation.englishReputationRows(t.model)
+        #expect(rows.map(\.text) == ["192", "136", "110", "78", "79", "63", "63", "49"])
+        #expect(rows[3].prompt == "89")
+    }
+
     @Test func whatIsNotAReputationIsRefusedAndTheEarlierFigureKept() throws {
         let t = try ready()
         t.model.setEnglishReputation("121", for: "Sky Bet League One")

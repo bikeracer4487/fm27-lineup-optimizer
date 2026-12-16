@@ -260,8 +260,14 @@ public enum LoanOut {
         let ownTier = LoanTiers.ownTier(ability: player.currentAbility, lines: lines)
         let (aimTier, fallbackTier) = LoanTiers.aimAndFallback(ownTier: ownTier, lines: lines, tierCount: spans.count)
         let bar = rules.startsAMonth.value
+        // An English league is in its own tier by name, whatever its figure (Enterprise North and South set apart stay
+        // together); a band in every tier its range reaches into.
+        let tierOfLeague = Dictionary(tiers.tierLeagues.enumerated().flatMap { index, names in names.map { ($0, index + 1) } },
+                                      uniquingKeysWith: { first, _ in first })
         func leagues(in tier: Int) -> [LoanLeague] {
-            let all = inputs.leagues.leagues.filter { LoanTiers.tiersOffered($0, spans: spans).contains(tier) }
+            let all = inputs.leagues.leagues.filter { league in
+                league.isBand ? LoanTiers.tiersOffered(league, spans: spans).contains(tier) : tierOfLeague[league.name] == tier
+            }
             let allowed = englandOnly ? all.filter { $0.nation == "England" } : all
             return allowed.filter { $0.nation == "England" } + allowed.filter { $0.nation != "England" }
         }

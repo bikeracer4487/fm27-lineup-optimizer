@@ -169,13 +169,14 @@ public struct EnglishReputationRow: Identifiable, Equatable, Sendable {
 @MainActor public enum SettingsPresentation {
     public static let englishReputationsLabel = "English leagues' reputations"
 
-    /// The eight English leagues in the table's order, each with the reputation in use.
+    /// The eight English leagues in the table's order, each with the figure typed for it, else the bundled one: what was
+    /// typed stays in sight even while the table in use has fallen back to the bundled figures (figures the loan tiers
+    /// cannot hold, half typed at a new season).
     public static func englishReputationRows(_ model: AppModel) -> [EnglishReputationRow] {
-        let bundled = Dictionary(model.bundledLoanLeagues.english.map { ($0.name, $0.reputation) },
-                                 uniquingKeysWith: { first, _ in first })
-        return model.loanLeagues.english.map {
-            EnglishReputationRow(league: $0.name, text: String($0.reputation),
-                                 prompt: bundled[$0.name].map(String.init) ?? "")
+        let typed = model.settings.englishLeagueReputations ?? [:]
+        return model.bundledLoanLeagues.english.map {
+            EnglishReputationRow(league: $0.name, text: String(typed[$0.name] ?? $0.reputation),
+                                 prompt: String($0.reputation))
         }
     }
 }

@@ -159,6 +159,18 @@ import Testing
                 "Abroad: No Rating (under 20)"])
     }
 
+    /// An English league is in its own tier by name, whatever its figure: North and South set far apart (72 and 50, mean
+    /// 61) both stay in Tier 6, though 72 falls in Tier 5's span and 50 in Tier 7's (the final review of 15 December 2026).
+    @Test func northAndSouthStayInTheirTierByName() throws {
+        let apart = try LoanLeagueCatalog.bundled().settingReputations(["Enterprise North": 72, "Enterprise South": 50],
+                                                                       tiers: rules.tiers.value)
+        let low = try advice(lad(age: 18, ability: 70), prospect: englandOnly, leagues: apart)
+        #expect(low.aim?.options.map(\.league.name) == ["Enterprise North", "Enterprise South"])
+        #expect(low.fallback?.options.map(\.league.name) == ["Below Enterprise North/South"])
+        let national = try advice(lad(age: 18, ability: 85), prospect: englandOnly, leagues: apart)
+        #expect(national.fallback?.options.map(\.league.name) == ["Enterprise National"])
+    }
+
     @Test func englandOnlyDropsBandsFromAimAndFallback() throws {
         let advice = try advice(lad(ability: 100), prospect: englandOnly)
         #expect(advice.englandOnly)
