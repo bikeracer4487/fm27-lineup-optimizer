@@ -199,8 +199,28 @@ public struct LoanCheck: Equatable, Sendable {
     public let recall: RecallTiming?
     /// Other loanees at the same club who play a position he does; set by the report, which knows every loanee.
     public var sharedWith: [SharedLoanPlace] = []
+    /// He would make an eleven here and get his games: recall him (`LoanOut.recalls`, 16 December 2026). Set by the
+    /// report from the recalls its caller worked out.
+    public var recallToSquad: LoanRecall? = nil
 
     public var neededByNow: Int { Int((needed * Double(seasonMonths)).rounded(.up)) }
+}
+
+/// The eleven a player out on loan would make, put back into the squad.
+public enum RecallEleven: String, Sendable { case first, second }
+
+/// A player out on loan to recall: he would make the first eleven at `slot`, or hold a real second-eleven place there
+/// whose player now (`incumbent`) gets his matches here; with when he can be recalled.
+public struct LoanRecall: Equatable, Sendable {
+    public let slot: SlotID
+    public let eleven: RecallEleven
+    /// The second-eleven player at the slot in the elevens without him; nil for a first-eleven place.
+    public let incumbent: String?
+    public let timing: RecallTiming
+
+    public init(slot: SlotID, eleven: RecallEleven, incumbent: String?, timing: RecallTiming) {
+        self.slot = slot; self.eleven = eleven; self.incumbent = incumbent; self.timing = timing
+    }
 }
 
 public struct NotConsidered: Equatable, Sendable {
@@ -339,6 +359,49 @@ public enum LoanOut {
                          leagueUnlisted: unlisted, leagueAssumed: league == nil,
                          starts: starts, needed: needed, began: began, beganAssumed: seen == nil, seasonMonths: months,
                          state: state, recall: state == .behind ? recallTiming(on: asOf, rules: rules.recall.value) : nil)
+    }
+
+    /// The players of the club's own out on loan to recall (16 December 2026, the owner: "Bring them back when they
+    /// would make the Second XI and get enough games"): each put back alone into the elevens for `tactic` (injured
+    /// players kept in, as the advisors read them), he is recalled with a first-eleven place, or with a second-eleven
+    /// place within `depthCoverShare` of the slot's first choice whose second-eleven player in the elevens without him
+    /// gets his matches here (`Development.matchesHere(...).isEnough`). An open second place recalls nobody. Throws what
+    /// `SquadTiers.compute` and `Development.matchesHere` throw.
+    public static func recalls(tactic: Tactic, players: [Player], ownClub: String?, history: StartHistory,
+                               readings: [PlayerID: [FitnessReading]] = [:], asOf: Day, catalog: RoleCatalog,
+                               profile: RatingProfile, parameters: EngineParameters) throws -> [PlayerID: LoanRecall] {
+        let loanees = players.sorted { $0.id.key < $1.id.key }.filter {
+            if case .loanedOut = LoanStatus.of($0, ownClub: ownClub) { return true }
+            return false
+        }
+        guard !loanees.isEmpty else { return [:] }
+        let assignments = try tactic.assignments(catalog: catalog)
+        let without = try SquadTiers.compute(tactic: tactic, players: players, ownClub: ownClub, catalog: catalog,
+                                             profile: profile, parameters: parameters, ignoringInjuries: true)
+        let byID = Dictionary(players.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let timing = recallTiming(on: asOf, rules: parameters.loanOutRules.value.recall.value)
+        var found: [PlayerID: LoanRecall] = [:]
+        for loanee in loanees {
+            var back = loanee
+            back.loanedTo = nil
+            let squad = players.map { $0.id == loanee.id ? back : $0 }
+            let with = try SquadTiers.compute(tactic: tactic, players: squad, ownClub: ownClub, catalog: catalog,
+                                              profile: profile, parameters: parameters, ignoringInjuries: true)
+            guard let (slot, tier) = with.slot(of: loanee.id) else { continue }
+            if tier == 1 {
+                found[loanee.id] = LoanRecall(slot: slot, eleven: .first, incumbent: nil, timing: timing)
+                continue
+            }
+            guard let first = with.first[slot], let mine = with.ratings[loanee.id]?[slot],
+                  let firstRating = with.ratings[first]?[slot],
+                  Depth.isWithinCoverShare(rating: mine, firstChoiceRating: firstRating, parameters: parameters),
+                  let holder = without.second[slot].flatMap({ byID[$0] }) else { continue }
+            let here = try Development.matchesHere(for: holder, assignments: assignments, tiers: without, history: history,
+                                                   readings: readings[holder.id] ?? [], asOf: asOf, parameters: parameters)
+            guard here.isEnough else { continue }
+            found[loanee.id] = LoanRecall(slot: slot, eleven: .second, incumbent: holder.name, timing: timing)
+        }
+        return found
     }
 
     /// The starts a month every loan asks of him, in every league

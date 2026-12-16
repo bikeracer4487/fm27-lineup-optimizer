@@ -176,8 +176,27 @@ extension AdvisorText {
 
     /// A running loan's lines: the check, what the save showed of too few starts when he is behind and young, another
     /// loanee sharing his place, then the league being assumed, the start assumed, and a listed league gone.
+    /// A loanee to recall (16 December 2026): which eleven and slot he would make, then when he can be recalled.
+    public static func loanRecallLines(_ recall: LoanRecall) -> [String] {
+        let position = PositionText.plain(recall.slot)
+        let lead: String
+        switch recall.eleven {
+        case .first: lead = "Recall him at the next chance: he would make your first eleven at \(position)."
+        case .second:
+            lead = "Recall him at the next chance: he would make your second eleven at \(position)"
+                + (recall.incumbent.map { ", where \($0) gets his matches now." } ?? ".")
+        }
+        let when: String
+        switch recall.timing {
+        case .openUntil(let day): when = "A recall window is open until \(fullDay(day)), if the loan allows it."
+        case .opensOn(let day): when = "The next recall window opens on \(fullDay(day)), if the loan allows it."
+        case .noWindowBeforeLoanEnds: when = "No recall window opens before his loan ends: he returns at the end of the season."
+        }
+        return [lead, when]
+    }
+
     public static func loanCheckLines(_ check: LoanCheck, rules: LoanOutRules) -> [String] {
-        var lines = [loanCheckLine(check)]
+        var lines = (check.recallToSquad.map(loanRecallLines) ?? []) + [loanCheckLine(check)]
         if check.state == .behind, check.age <= rules.save.value.fewStartsWorseToAge { lines.append(loanFewStarts(rules: rules)) }
         lines += check.sharedWith.map { loanSharedPlace($0, club: check.club) }
         if check.leagueAssumed { lines.append(loanLeagueAssumed) }

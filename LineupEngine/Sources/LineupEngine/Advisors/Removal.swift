@@ -204,7 +204,10 @@ public enum Removal {
         return try report(players: players, ownClub: ownClub, money: money, history: history, readings: readings, asOf: asOf,
                           retraining: retraining, assignments: try tactic.assignments(catalog: catalog),
                           elevens: elevens, depth: depth, parameters: parameters, loans: loans, growth: growth,
-                          renewing: renewing)
+                          renewing: renewing,
+                          recalls: try LoanOut.recalls(tactic: tactic, players: players, ownClub: ownClub,
+                                                       history: history, readings: readings, asOf: asOf, catalog: catalog,
+                                                       profile: profile, parameters: parameters))
     }
 
     /// The same, from `elevens` and `depth` already worked out for the tactic and these players (`Elevens.report`
@@ -214,7 +217,8 @@ public enum Removal {
     static func report(players: [Player], ownClub: String?, money: MoneyStyle, history: StartHistory,
                        readings: [PlayerID: [FitnessReading]] = [:], asOf: Day, retraining: [Retraining], assignments: [SlotAssignment], elevens: ElevensReport,
                        depth depthReport: DepthReport, parameters: EngineParameters, loans: LoanOutInputs = .none,
-                       growth: GrowthContext = .unknown, renewing: Set<PlayerID> = []) throws -> RemovalReport {
+                       growth: GrowthContext = .unknown, renewing: Set<PlayerID> = [],
+                       recalls: [PlayerID: LoanRecall] = [:]) throws -> RemovalReport {
         let tiers = elevens.tiers
         let depth = depthReport.slots
 
@@ -300,6 +304,7 @@ public enum Removal {
             outOnLoan: try loanedOut.map {
                 var check = LoanOut.check(for: $0, inputs: loans, asOf: asOf, rules: parameters.loanOutRules.value)
                 check.sharedWith = try LoanOut.sharedPlaces(for: $0, among: loanedOut, parameters: parameters)
+                check.recallToSquad = recalls[$0.id]
                 return check
             },
             notConsidered: notConsidered)

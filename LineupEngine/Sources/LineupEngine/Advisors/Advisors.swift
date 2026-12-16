@@ -96,7 +96,12 @@ public enum Advisors {
                                          readings: request.readings, asOf: request.asOf, retraining: request.accepted,
                                          assignments: try request.primary.assignments(catalog: catalog),
                                          elevens: primary.elevens, depth: primary.depth, parameters: parameters,
-                                         loans: request.loans, growth: request.growth, renewing: request.renewing)
+                                         loans: request.loans, growth: request.growth, renewing: request.renewing,
+                                         recalls: try LoanOut.recalls(tactic: request.primary, players: players,
+                                                                      ownClub: ownClub, history: request.history,
+                                                                      readings: request.readings, asOf: request.asOf,
+                                                                      catalog: catalog, profile: profile,
+                                                                      parameters: parameters))
 
         var tactics = [request.primary]
         for tactic in request.tactics where !tactics.contains(tactic) { tactics.append(tactic) }
