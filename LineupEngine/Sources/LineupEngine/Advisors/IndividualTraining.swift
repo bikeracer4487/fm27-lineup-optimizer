@@ -70,9 +70,27 @@ public struct IndividualTrainingAdvice: Equatable, Sendable {
     public let worthMost: [Attribute]
 
     /// The advice as it is set in the game's menus.
+    /// Where his place in an eleven is at a slot with a position under `depthSolidFamiliarity`: the position the role
+    /// advised trains, his rating there now and as a natural (16 December 2026). nil otherwise.
+    public var learning: ElevenSlotLearning? = nil
+
     public var setting: TrainingSetting {
         TrainingSetting(focus: focus.name, ipRolePosition: ipRolePosition,
                         ipRole: ipRole.name, oopRole: oopRole.name)
+    }
+}
+
+/// A position of the slot a player plays in an eleven that he is under solid at: the In Possession one while he is under
+/// solid there, then the Out of Possession one (the order the retraining screen uses).
+public struct ElevenSlotLearning: Equatable, Sendable {
+    public let position: Position
+    public let familiarity: Int
+    public let ratingNow: Double
+    public let ratingIfNatural: Double
+
+    public init(position: Position, familiarity: Int, ratingNow: Double, ratingIfNatural: Double) {
+        self.position = position; self.familiarity = familiarity
+        self.ratingNow = ratingNow; self.ratingIfNatural = ratingIfNatural
     }
 }
 
@@ -97,8 +115,9 @@ public enum IndividualTraining {
     /// `elevens` are the squad's elevens for `tactic`, and `accepted` the retrainings under way.
     ///
     /// A player is judged at one slot: the best-rated slot at the position of a retraining he has accepted, when the
-    /// tactic has that position, in possession before out of possession; else his place in the first eleven, then the second, when it is one of his own slots
-    /// (`Depth.isOwnSlot`); else his best-rated own slot; else the slot he rates best at among those he is an option at
+    /// tactic has that position, in possession before out of possession; else his place in the first eleven, then the
+    /// second, whether or not he has learnt it (16 December 2026: the role advised there trains the position he lacks,
+    /// `IndividualTrainingAdvice.learning`, set under that position's menu); else his best-rated own slot; else the slot he rates best at among those he is an option at
     /// (`Depth.isOption`). The earlier slot of the tactic wins a tie.
     ///
     /// What an attribute is worth to him is his rating at that slot with the attribute a point higher, less his rating
@@ -135,12 +154,22 @@ public enum IndividualTraining {
                 withoutSlot.append(player.name)
                 continue
             }
+            // At his place in an eleven, what he has still to learn there; the role advised trains it.
+            var toLearn: ElevenSlotLearning?
+            switch judged.basis {
+            case .firstEleven, .secondEleven:
+                toLearn = try elevenSlotLearning(player, at: judged.assignment, engine: engine, parameters: parameters)
+            case .retraining, .ownSlot, .noOwnSlot:
+                break
+            }
             // A position learned for the out-of-possession half of a slot is still set under the In Possession menu.
             let menu = judged.basis == .retraining ? learning[player.id] ?? judged.assignment.ipPosition
-                : judged.assignment.ipPosition
-            advice.append(try advise(player, at: judged.assignment, basis: judged.basis, ipRolePosition: menu,
-                                     movedOnFrom: movedOnFrom[player.id] ?? [], catalog: catalog, training: training,
-                                     engine: engine))
+                : toLearn?.position ?? judged.assignment.ipPosition
+            var one = try advise(player, at: judged.assignment, basis: judged.basis, ipRolePosition: menu,
+                                 movedOnFrom: movedOnFrom[player.id] ?? [], catalog: catalog, training: training,
+                                 engine: engine)
+            one.learning = toLearn
+            advice.append(one)
         }
         advice.sort { a, b in
             let left = (squadOrder[a.squad] ?? 0, slotOrder[a.slot] ?? 0), right = (squadOrder[b.squad] ?? 0, slotOrder[b.slot] ?? 0)
@@ -169,16 +198,38 @@ public enum IndividualTraining {
             ?? best(assignments.filter { $0.oopPosition == learning }) {
             return (target, .retraining)
         }
-        let own = try assignments.filter { try Depth.isOwnSlot(player, at: $0, parameters: parameters) }
+        // His place in an eleven, learnt or not (16 December 2026): the role advised there trains what he lacks. Not a
+        // place the game would not let him train for: goal for a goalkeeper only, and only goal for him.
+        let isGoalkeeper = RatingEngine.isGoalkeeper(player, parameters: parameters)
         for (places, basis) in [(elevens.first, TrainingSlotBasis.firstEleven), (elevens.second, .secondEleven)] {
             if let place = places.first(where: { $0.player == player.id }),
-               let assignment = own.first(where: { $0.slot == place.slot }) {
+               let assignment = assignments.first(where: { $0.slot == place.slot }),
+               (assignment.ipPosition == .goalkeeper || assignment.oopPosition == .goalkeeper) == isGoalkeeper {
                 return (assignment, basis)
             }
         }
+        let own = try assignments.filter { try Depth.isOwnSlot(player, at: $0, parameters: parameters) }
         if let assignment = try best(own) { return (assignment, .ownSlot) }
         let options = try assignments.filter { try Depth.isOption(player, at: $0, parameters: parameters) }
         return try best(options).map { ($0, .noOwnSlot) }
+    }
+
+    /// The position of `assignment` he is under `depthSolidFamiliarity` at, the In Possession one first, with his
+    /// rating there now and as a natural; nil when he is solid at both. Throws `RatingError.missingFamiliarity`.
+    static func elevenSlotLearning(_ player: Player, at assignment: SlotAssignment, engine: RatingEngine,
+                                   parameters: EngineParameters) throws -> ElevenSlotLearning? {
+        let solid = parameters.depthSolidFamiliarity.value
+        for position in [assignment.ipPosition, assignment.oopPosition] {
+            guard let value = player.familiarity[position] else {
+                throw RatingError.missingFamiliarity(player: player.name, position: position)
+            }
+            if value < solid {
+                return ElevenSlotLearning(position: position, familiarity: value,
+                                          ratingNow: try engine.rating(for: player, in: assignment).value,
+                                          ratingIfNatural: try engine.ratingIfNatural(for: player, in: assignment))
+            }
+        }
+        return nil
     }
 
     private static func advise(_ player: Player, at assignment: SlotAssignment, basis: TrainingSlotBasis,

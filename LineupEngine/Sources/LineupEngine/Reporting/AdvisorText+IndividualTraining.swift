@@ -32,7 +32,8 @@ extension AdvisorText {
     }
 
     /// Why he is judged at his slot, when it is not his place in an eleven or his best own slot, and under which
-    /// position his In Possession role is chosen when that is not the slot's own; nil otherwise.
+    /// position his In Possession role is chosen when that is not the slot's own; at his place in an eleven he has not
+    /// learnt, that the role trains it; nil otherwise.
     public static func judgedAt(_ advice: IndividualTrainingAdvice) -> String? {
         // The position, not the slot: training knows one centre-back, one central midfield and one striker, whichever
         // side of the tactic the slot is on.
@@ -44,7 +45,13 @@ extension AdvisorText {
             return "Judged at \(slot), which defends at \(learning), the position he is learning: "
                 + "choose his In Possession role under \(learning)."
         case .noOwnSlot: return "He is out of position at every slot of the tactic: judged at \(slot), where he rates best."
-        case .firstEleven, .secondEleven, .ownSlot: return nil
+        case .firstEleven, .secondEleven:
+            guard let learning = advice.learning else { return nil }
+            let eleven = advice.basis == .firstEleven ? "first eleven" : "second eleven"
+            return "He plays \(PositionText.plain(advice.slot)) in your \(eleven) but is \(learning.familiarity) at "
+                + "\(PositionText.plain(learning.position)): this role trains it. As a natural there he would rate "
+                + "\(Int(learning.ratingIfNatural.rounded())) (\(Int(learning.ratingNow.rounded())) now)."
+        case .ownSlot: return nil
         }
     }
 

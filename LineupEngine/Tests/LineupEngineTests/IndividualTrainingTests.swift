@@ -65,7 +65,9 @@ import Testing
         #expect(first.age == 25 && first.squad == .firstTeam)
     }
 
-    @Test func aPlaceInTheElevenThatIsNotHisOwnGivesWayToHisBestOwnSlot() throws {
+    /// He is judged where he plays in the eleven even when he has not learnt it (16 December 2026, the owner's report on
+    /// Christian Wright, first choice at defensive midfield at 1 there): the role advised then trains that position.
+    @Test func aPlayerInTheFirstElevenOutOfPositionIsJudgedThere() throws {
         // With no striker, the first eleven fields somebody up front who is rated 1 there.
         let players = try squad(without: [named(.ST_C, "first"), named(.ST_C, "second")])
         let elevens = try Elevens.report(tactic: tactic, players: players, ownClub: "Oxford City", catalog: catalog,
@@ -73,9 +75,56 @@ import Testing
         let place = try #require(elevens.first.first { $0.slot == .ST_C })
         #expect(place.isOutOfPosition)
         let his = try advice(try report(players), place.name)
-        #expect(his.slot != .ST_C)
-        #expect(his.basis == .ownSlot)
-        #expect(place.name.hasPrefix(his.slot.rawValue))   // the fixture names a player by his natural slot
+        let striker = try assignment(.ST_C)
+        #expect(his.slot == .ST_C && his.basis == .firstEleven && his.ipRolePosition == striker.ipPosition)
+        let learning = try #require(his.learning)
+        #expect(learning.position == striker.ipPosition && learning.familiarity == 1)
+        #expect(learning.ratingIfNatural > learning.ratingNow)
+        let engine = RatingEngine(profile: profile, parameters: .fm27, configuration: .fm27)
+        let player = try #require(players.first { $0.name == place.name })
+        #expect(abs(learning.ratingNow - (try engine.rating(for: player, in: striker).value)) < 1e-9)
+        #expect(abs(learning.ratingIfNatural - (try engine.ratingIfNatural(for: player, in: striker))) < 1e-9)
+    }
+
+    /// An outfield player who fills in at goalkeeper in the eleven is not judged there: the game trains goal for
+    /// goalkeepers only, and only goal for them (the retraining screen's rule).
+    @Test func anOutfieldPlayerInGoalIsJudgedAsBefore() throws {
+        let players = try squad(without: [named(.GK, "first"), named(.GK, "second")])
+        let elevens = try Elevens.report(tactic: tactic, players: players, ownClub: "Oxford City", catalog: catalog,
+                                         profile: profile, parameters: .fm27)
+        let keeper = try #require(elevens.first.first { $0.slot == .GK })
+        let his = try advice(try report(players), keeper.name)
+        #expect(his.slot != .GK && his.basis == .ownSlot && his.learning == nil)
+        #expect(his.focus.name != "GK Shot Stopping")
+    }
+
+    /// Natural in possession and under solid out of it: his In Possession roles are listed under the position he learns,
+    /// as for a retraining accepted at an out-of-possession position, since the game sets the trained position there.
+    @Test func onlyTheOutOfPossessionPositionToLearnListsRolesUnderIt() throws {
+        let left = try assignment(.AM_L)
+        #expect(left.ipPosition != left.oopPosition)
+        let players = try squad { p in
+            if p.name == self.named(.AM_L, "first") { p.familiarity[left.oopPosition] = 1 }
+        }
+        let his = try advice(try report(players), named(.AM_L, "first"))
+        #expect(his.slot == .AM_L && his.basis == .firstEleven)
+        #expect(his.learning?.position == left.oopPosition && his.learning?.familiarity == 1)
+        #expect(his.ipRolePosition == left.oopPosition)
+    }
+
+    @Test func aSolidElevenSlotHasNoLearningLine() throws {
+        let solid = EngineParameters.fm27.depthSolidFamiliarity.value
+        let left = try assignment(.AM_L)
+        let players = try squad { p in
+            if p.name == self.named(.AM_L, "first") { p.familiarity[left.oopPosition] = solid }
+        }
+        let his = try advice(try report(players), named(.AM_L, "first"))
+        #expect(his.basis == .firstEleven && his.learning == nil && his.ipRolePosition == left.ipPosition)
+        #expect(AdvisorText.judgedAt(his) == nil)
+        let under = try squad { p in
+            if p.name == self.named(.AM_L, "first") { p.familiarity[left.oopPosition] = solid - 1 }
+        }
+        #expect(try advice(try report(under), named(.AM_L, "first")).learning?.familiarity == solid - 1)
     }
 
     @Test func aPlayerWithNoPlaceInTheElevensIsJudgedAtHisBestOwnSlot() throws {

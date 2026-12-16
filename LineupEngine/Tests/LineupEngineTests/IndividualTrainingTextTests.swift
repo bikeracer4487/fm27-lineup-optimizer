@@ -6,7 +6,8 @@ import Testing
     func advice(slot: SlotID = .D_CL, basis: TrainingSlotBasis = .firstEleven, ipRole: String = "Wide Centre-Back",
                 oopRole: String = "Covering Centre-Back",
                 worthMost: [Attribute] = [.jumpingReach, .anticipation, .acceleration, .pace],
-                ipPosition: Position? = nil, ipRolePosition: Position? = nil, oopPosition: Position? = nil) -> IndividualTrainingAdvice {
+                ipPosition: Position? = nil, ipRolePosition: Position? = nil, oopPosition: Position? = nil,
+                learning: ElevenSlotLearning? = nil) -> IndividualTrainingAdvice {
         let ipPosition = ipPosition ?? slot.position
         return IndividualTrainingAdvice(
             player: PlayerID(key: "a"), name: "A Player", age: 22, squad: .firstTeam, slot: slot, basis: basis,
@@ -14,7 +15,20 @@ import Testing
             focus: TrainingOption(name: "Quickness", attributes: [.acceleration, .pace], worth: 1.5),
             ipRole: TrainingOption(name: ipRole, attributes: [.heading], worth: 2),
             oopRole: TrainingOption(name: oopRole, attributes: [.marking], worth: 1), oopRoleIsTheTactics: false,
-            worthMost: worthMost)
+            worthMost: worthMost, learning: learning)
+    }
+
+    /// Where he plays in an eleven at a position under solid, the line says the role trains it (16 December 2026).
+    @Test func anElevenPlaceHeHasNotLearntSaysTheRoleTrainsIt() {
+        let learning = ElevenSlotLearning(position: .defensiveMidfielder, familiarity: 1, ratingNow: 68.4, ratingIfNatural: 73.6)
+        #expect(AdvisorText.judgedAt(advice(slot: .DM_L, basis: .firstEleven, ipPosition: .defensiveMidfielder,
+                                            learning: learning))
+            == "He plays left defensive midfield in your first eleven but is 1 at defensive midfield: this role trains it. "
+                + "As a natural there he would rate 74 (68 now).")
+        #expect(AdvisorText.judgedAt(advice(slot: .DM_L, basis: .secondEleven, ipPosition: .defensiveMidfielder,
+                                            learning: learning))
+            == "He plays left defensive midfield in your second eleven but is 1 at defensive midfield: this role trains it. "
+                + "As a natural there he would rate 74 (68 now).")
     }
 
     /// The In Possession role is written with the position the game's menu lists it under (the owner's request of 14
