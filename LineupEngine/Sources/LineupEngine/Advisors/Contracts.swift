@@ -77,8 +77,9 @@ public struct ContractEntry: Equatable, Sendable {
     /// His Leadership is `captaincyLeadership` or more, so captaincy before the roll can raise its score; false for a
     /// player with no `tierRoll`.
     public let canGainFromCaptaincy: Bool
-    /// His growth over the next season when Player Removal finds him growing to sell (`RemovalAdvice.growingToSell`):
-    /// he is recommended though under the standard, to keep his sale value up; nil otherwise and out on loan.
+    /// His growth over the next season when he is growing to sell: Player Removal's finding (`RemovalAdvice.growingToSell`)
+    /// for a player here, `outOnLoanGrowingToSell` for one out on loan. He is recommended though under the standard or
+    /// with no slot, to keep his sale value up; nil otherwise.
     public var growingToSell: Double? = nil
 }
 
@@ -205,7 +206,8 @@ public enum Contracts {
                 try resultsComparison(of: player, worth: $0, players: players, assignments: assignments, depth: depth,
                                       elevens: elevens, parameters: parameters)
             }
-            let growingToSell = advice?.growingToSell
+            let growingToSell = club == nil ? advice?.growingToSell
+                : try outOnLoanGrowingToSell(player, worth: worth, parameters: parameters, growth: growth)
             if growingToSell != nil { evidence.append(parameters.loanOutRules.value.developingGrowthFrom.evidence) }
             let reasons = reasons(marked: marks[player.id] == .toSell,
                                   // Advised to go only by Player Removal's own advice on him.
@@ -287,6 +289,20 @@ public enum Contracts {
             figure: try ResultsWorth.figure(of: player, over: against, in: assignment, parameters: parameters),
             isGoalkeeperSlot: Scouting.isGoalkeeperSlot(assignment),
             againstIsNextBest: isFirstChoice)
+    }
+
+    /// The growth over the next season of a player out on loan who is growing to sell, else nil. He has no outlook, so
+    /// whether he would make the team is not read (the owner's follow-up of 15 December 2026, knowing it also covers a
+    /// prospect he may want back): he is growing to sell when he is `considerToAge` or younger, under the first eleven's
+    /// standard or with no slot, and growing `developingGrowthFrom` or more by his reach estimate, as his running loan's
+    /// check reads it. Throws what `Reach.estimate` throws.
+    static func outOnLoanGrowingToSell(_ player: Player, worth: RenewalWorth?, parameters: EngineParameters,
+                                       growth: GrowthContext) throws -> Double? {
+        let rules = parameters.loanOutRules.value
+        guard player.age <= rules.considerToAge.value else { return nil }
+        let next = try Reach.estimate(for: player, parameters: parameters, growth: growth).nextSeasonGrowth
+        return Removal.isGrowingToSell(worthDeveloping: worth?.meetsStandard ?? false, growth: next, rules: rules)
+            ? next : nil
     }
 
     /// Every reason that applies, in order: marked to sell; advised to go by Player Removal; under the standard, or no

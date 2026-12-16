@@ -60,6 +60,53 @@ extension ContractsTests {
         #expect(after.growingToSell == 9.47)
     }
 
+    // MARK: Out on loan (the owner's follow-up of 15 December 2026)
+
+    /// A player out on loan has no outlook, so whether he would make the team is not read: one of `considerToAge` (23)
+    /// or under, under the standard (or with no slot) and growing 5 or more over the next season by his reach estimate
+    /// is recommended, with the sale-value line.
+    @Test func aPlayerOutOnLoanGrowingToSellIsRecommended() throws {
+        let away = loanedOut(all: 11) { $0.age = 19; $0.potentialAbility = 140 }
+        let players = try squad([away])
+        try #require(try worth(away.id, in: players)?.meetsStandard == false)
+        let growth = try Reach.estimate(for: away, parameters: parameters, growth: .unknown).nextSeasonGrowth
+        try #require(growth >= 5)
+        let e = try #require(entry(away.id, in: try report(players)))
+        #expect(e.reasons.isEmpty)
+        #expect(e.growingToSell == growth)
+        #expect(AdvisorText.contractSaleValueLine(e)?.hasPrefix("Still growing about \(AdvisorText.growthFigure(growth))") == true)
+    }
+
+    @Test func aPlayerOutOnLoanGrowingUnderFiveIsNotRecommended() throws {
+        let away = loanedOut(all: 11) { $0.age = 19; $0.potentialAbility = 120 }
+        let players = try squad([away])
+        try #require(try Reach.estimate(for: away, parameters: parameters, growth: .unknown).nextSeasonGrowth < 5)
+        let e = try #require(notRecommended(away.id, in: try report(players)))
+        #expect(e.growingToSell == nil)
+        #expect(e.reasons.contains { if case .underStandard = $0 { true } else { false } })
+    }
+
+    @Test func aPlayerOutOnLoanOverTwentyThreeIsNotGrowingToSell() throws {
+        let away = loanedOut(all: 11) { $0.age = 24; $0.potentialAbility = 200 }
+        let players = try squad([away])
+        try #require(try Reach.estimate(for: away, parameters: parameters, growth: .unknown).nextSeasonGrowth >= 5)
+        let e = try #require(notRecommended(away.id, in: try report(players)))
+        #expect(e.growingToSell == nil)
+    }
+
+    @Test func aPlayerOutOnLoanAtTheStandardIsRecommendedWithoutTheLine() throws {
+        let away = loanedOut(all: 18) { $0.age = 19; $0.potentialAbility = 140 }
+        let e = try #require(entry(away.id, in: try report(try squad([away]))))
+        try #require(e.worth?.meetsStandard == true)
+        #expect(e.growingToSell == nil && AdvisorText.contractSaleValueLine(e) == nil)
+    }
+
+    @Test func aPlayerOutOnLoanMarkedToSellIsStillNotRecommended() throws {
+        let away = loanedOut(all: 11) { $0.age = 19; $0.potentialAbility = 140 }
+        let e = try #require(notRecommended(away.id, in: try report(try squad([away]), marks: [away.id: .toSell])))
+        #expect(e.reasons.first == .markedToSell)
+    }
+
     @Test func theSaleValueLine() throws {
         let second = id(.D_L, "second")
         let players = try squad(changing: second) { $0.monthsLeft = 10 }
