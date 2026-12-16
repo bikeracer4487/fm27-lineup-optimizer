@@ -10,6 +10,17 @@ import Testing
 
     let asOf = Day(year: 2026, month: 11, day: 14)!
 
+    /// The suite's parameters with nobody growing to sell (`Removal.isGrowingToSell`: a line no growth reaches), for the
+    /// tests of other rules whose young players would otherwise grow enough to be kept for a sale. What growing to sell
+    /// does is tested in `RemovalGrowingToSellTests.swift`.
+    var notGrowingToSell: EngineParameters {
+        var q = parameters
+        var rules = q.loanOutRules.value
+        rules.developingGrowthFrom = Parameter(1_000, .derived, source: "test: nobody grows to sell")
+        q.loanOutRules = Parameter(rules, q.loanOutRules.evidence, source: q.loanOutRules.source)
+        return q
+    }
+
     func report(_ players: [Player], ownClub: String? = "Oxford City", parameters: EngineParameters? = nil,
                 money: MoneyStyle = .weeklyPounds, history: [ConfirmedLineup] = [],
                 retraining: [Retraining] = []) throws -> RemovalReport {
@@ -827,7 +838,7 @@ import Testing
         let (players, young, _) = try behindAStrongSecond(age: 22, share: 0.97)
         let worth = try #require(try worths(players)[young.id])
         try #require(worth.meetsStandard)
-        let r = try report(players)
+        let r = try report(players, parameters: notGrowingToSell)
         let a = try #require(r.advice.first { $0.player == young.id })
         try #require(a.tier == .backup && a.outlook?.level == .couldBeCover)
         // His reach meets the standard: the contract's 15 go, and at 35 he is watched, not sold.
@@ -841,7 +852,7 @@ import Testing
         // The same player whose reach is under the standard keeps the 15, and is sold.
         let (under, lower, _) = try behindAStrongSecond(age: 22, share: 0.9)
         try #require(try worths(under)[lower.id]?.meetsStandard == false)
-        let u = try report(under)
+        let u = try report(under, parameters: notGrowingToSell)
         let b = try #require(u.advice.first { $0.player == lower.id })
         try #require(b.outlook?.level == .couldBeCover)
         #expect(reasons(b.reasons, "Contract") == [reason("Contract ends in 8 months", rules.contractEndingPoints)])
@@ -1040,7 +1051,7 @@ import Testing
             (80, reason("Not expected to reach the level of the squad at any position", 70), .markedlyLower),
         ]
         for (potential, line, level) in cases {
-            let a = try advice(youngster(potentialAbility: potential))
+            let a = try advice(youngster(potentialAbility: potential), parameters: notGrowingToSell)
             try #require(a.tier == .backup)
             #expect(a.outlook?.level == level, "\(potential)")
             #expect(a.outlook?.best?.slot == .D_L, "\(potential)")
@@ -1274,8 +1285,9 @@ import Testing
     }
 
     /// `player`'s advice in the planner's squad and him, with `history` confirmed.
-    func advice(_ player: Player, history: [ConfirmedLineup]) throws -> RemovalAdvice {
-        try #require(try report(try squad([player]), history: history).advice.first { $0.player == player.id })
+    func advice(_ player: Player, history: [ConfirmedLineup], parameters: EngineParameters? = nil) throws -> RemovalAdvice {
+        try #require(try report(try squad([player]), parameters: parameters, history: history).advice
+            .first { $0.player == player.id })
     }
 
     @Test func theLoansAdviceNotTheAgeDecidesAYoungProspectsLoan() throws {
@@ -1410,7 +1422,8 @@ import Testing
         let (his, first, _) = try ratings(of: probe.id, at: .D_L, in: try squad([probe]))
         let cover = potential(reaching: 0.8 * first, his: his)
         for age in [17, 19] {
-            let a = try advice(youngster(age: age, potentialAbility: cover) { $0.monthsLeft = 24 })
+            let a = try advice(youngster(age: age, potentialAbility: cover) { $0.monthsLeft = 24 },
+                               parameters: notGrowingToSell)
             try #require(a.outlook?.level == .couldBeCover && a.tier == .backup)
             #expect(a.level == .keep)
             #expect(a.action == .monitor && a.keepReason == nil, "\(age)")
@@ -1439,7 +1452,7 @@ import Testing
     /// only just makes the second eleven stops short of it at his ceiling, so he is a backup to watch, not one to loan
     /// for matches; one with room to spare is advised as before.
     @Test func aCeilingBelowWhatMakesTheSecondElevenTakesTheLoanAwayAndRoomToSpareKeepsIt() throws {
-        var real = parameters
+        var real = notGrowingToSell
         real.growthRules = EngineParameters.fm27.growthRules
         let just = try makingPotential()
         let near = try prospect(age: 19, months: 24)
@@ -1597,7 +1610,7 @@ import Testing
         let probe = youngster(potentialAbility: 80)
         let (his, first, _) = try ratings(of: probe.id, at: .D_L, in: try squad([probe]))
         let cover = youngster(age: 19, potentialAbility: potential(reaching: 0.8 * first, his: his)) { $0.monthsLeft = 24 }
-        let started = try advice(cover, history: sixMatches(starting: cover.id, starts: 2))
+        let started = try advice(cover, history: sixMatches(starting: cover.id, starts: 2), parameters: notGrowingToSell)
         try #require(started.tier == .backup && started.outlook?.level == .couldBeCover)
         try #require(started.matchesHere?.isEnough == true)
         #expect(started.action == .monitor && started.watchReason == .notWorthDeveloping)
@@ -1673,23 +1686,23 @@ import Testing
         // 64 points in 4 years with Professionalism 11: a false prospect, whose reach of about 74 is markedly lower (+70)
         // with 8 months left (+15), critical, with no buyer: terminated were he not a false prospect.
         let prospect = try advice(target(age: 20, attributes: [.professionalism: 11], currentAbility: 10,
-                                         potentialAbility: 74) { $0.monthsLeft = 8 })
+                                         potentialAbility: 74) { $0.monthsLeft = 8 }, parameters: notGrowingToSell)
         #expect(prospect.isFalseProspect)
         #expect(prospect.score == 85 && prospect.level == .critical && prospect.mutualCost != nil)
         #expect(prospect.action == .sell)
         // The same player with little room to grow is no false prospect, and is terminated.
         let plain = try advice(target(age: 20, attributes: [.professionalism: 11], currentAbility: 10,
-                                      potentialAbility: 40) { $0.monthsLeft = 8 })
+                                      potentialAbility: 40) { $0.monthsLeft = 8 }, parameters: notGrowingToSell)
         #expect(!plain.isFalseProspect)
         #expect(plain.score == 85 && plain.level == .critical)
         #expect(plain.action == .terminate)
         // On a youth contract the false prospect is sold too, and the plain player is released, not terminated.
         let youthProspect = try advice(target(age: 20, attributes: [.professionalism: 11], currentAbility: 10,
-                                              potentialAbility: 74) { $0.contractType = .youth; $0.monthsLeft = 8 })
+                                              potentialAbility: 74) { $0.contractType = .youth; $0.monthsLeft = 8 }, parameters: notGrowingToSell)
         #expect(youthProspect.isFalseProspect && youthProspect.level == .critical)
         #expect(youthProspect.action == .sell)
         let youthPlain = try advice(target(age: 20, attributes: [.professionalism: 11], currentAbility: 10,
-                                           potentialAbility: 40) { $0.contractType = .youth; $0.monthsLeft = 8 })
+                                           potentialAbility: 40) { $0.contractType = .youth; $0.monthsLeft = 8 }, parameters: notGrowingToSell)
         #expect(!youthPlain.isFalseProspect && youthPlain.level == .critical)
         #expect(youthPlain.action == .release)
     }
@@ -1923,7 +1936,7 @@ import Testing
         // about 97: markedly lower, +70.
         let a = try advice(target(age: 20, attributes: [.professionalism: 11], currentAbility: 10, potentialAbility: 74) {
             $0.monthsLeft = nil
-        })
+        }, parameters: notGrowingToSell)
         #expect(a.isFalseProspect)
         #expect(a.score == 70 && a.level == .high)
         #expect(a.action == .sell)

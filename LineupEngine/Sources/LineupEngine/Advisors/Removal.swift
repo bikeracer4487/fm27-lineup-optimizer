@@ -104,6 +104,9 @@ public struct RemovalAdvice: Equatable, Sendable {
     public let mutualCost: Int?
     /// The weakest evidence among the parameters behind this advice.
     public let basis: Evidence
+    /// His growth over the next season when he is growing to sell (`Removal.isGrowingToSell`), else nil: his reach is
+    /// not counted against him, and his advice is said as a sale's.
+    public var growingToSell: Double? = nil
 
     /// `neededAt` when he is advised to go (critical or high, to be released, terminated or sold), else nil: what the
     /// row shows, as a replacement to sign first.
@@ -394,9 +397,18 @@ public enum Removal {
         let place = tierLine(tier, first: rules.firstElevenPoints, second: rules.secondElevenPoints,
                              neither: rules.neitherElevenPoints)
         let inEither = place.inEither
+        // A young player who will not make the team but grows `developingGrowthFrom` or more a season is kept to grow
+        // for a sale: his reach is not counted against him (the owner's decision of 15 December 2026).
+        let growingToSell = outlook.flatMap { isGrowingToSell($0, rules: parameters.loanOutRules.value)
+            ? $0.estimate.nextSeasonGrowth : nil }
+        if growingToSell != nil { evidence.append(parameters.loanOutRules.value.developingGrowthFrom.evidence) }
         if let outlook, let level = outlook.level,
-           let line = AdvisorText.reachLine(outlook, names: { PositionText.plain($0.position) }) {
-            let reach = reachPoints(level, rules)
+           var line = AdvisorText.reachLine(outlook, names: { PositionText.plain($0.position) }) {
+            var reach = reachPoints(level, rules)
+            if let growingToSell {
+                reach = 0
+                line += AdvisorText.notCountedWhileGrowing(growingToSell)
+            }
             // Only a place in the elevens competes with his reach; on a tie, the place.
             if inEither && place.reason.points <= reach {
                 reasons.list.append(place.reason)
@@ -545,6 +557,7 @@ public enum Removal {
         case .medium, .keep:
             if let outlook, let matchesHere {
                 let young = youngAction(player, outlook: outlook, matchesHere: matchesHere, inEither: inEither,
+                                        growingToSell: growingToSell != nil,
                                         thinCover: neededAt != nil || isNextWhereThin,
                                         youthContractBarsLoan: loanBar != nil, loan: loan,
                                         parameters: parameters)
@@ -567,7 +580,7 @@ public enum Removal {
             evidence.append(parameters.depthThinBelow.evidence)
         }
 
-        return RemovalAdvice(player: player.id, name: player.name, level: level, action: action, score: score,
+        var advice = RemovalAdvice(player: player.id, name: player.name, level: level, action: action, score: score,
                              reasons: reasons.list, tier: tier, neededAt: neededAt, worth: worth, outlook: outlook,
                              matchesHere: matchesHere,
                              keepReason: keepReason, watchReason: watchReason,
@@ -575,23 +588,26 @@ public enum Removal {
                              isFalseProspect: isFalseProspect,
                              isMentor: isMentor, releaseCost: releaseCost, mutualCost: mutualCost,
                              basis: Evidence.weakest(evidence)!)
+        advice.growingToSell = growingToSell
+        return advice
     }
 
     /// The advice for a player with an outlook below the high level, the first rule that applies winning.
-    /// One not worth developing (`isWorthDeveloping` false: first choice nowhere and his reach no more than cover) is
-    /// never kept to develop or loaned for matches: in either eleven and getting his matches here he is kept to play;
-    /// otherwise he is watched, as needed for cover when he is, and as not worth developing when not. For anyone else:
+    /// One not worth developing (`isWorthDeveloping` false: first choice nowhere and his reach no more than cover) and
+    /// not growing to sell (`growingToSell`, `isGrowingToSell`) is never kept to develop or loaned for matches: in either eleven and getting his matches here he is kept to play;
+    /// otherwise he is watched, as needed for cover when he is, and as not worth developing when not. For anyone else,
+    /// a player growing to sell among them:
     /// one getting his matches here is kept to play; one needed for cover is watched; one whose youth contract bars a
     /// loan (`youthContractLoanBar`) is kept to develop; one whom the Loans advice (`loan`) does not loan out is kept to develop, staying being
     /// better; a contract with `loanForMatchesMonthsAbove` months or fewer left (or unknown) is renewed first, so he is
     /// kept to develop; otherwise he is loaned for matches. With the evidence of the parameters the rules read.
     private static func youngAction(_ player: Player, outlook: Outlook, matchesHere: MatchesHere, inEither: Bool,
-                                    thinCover: Bool, youthContractBarsLoan: Bool, loan: LoanOutAdvice?,
+                                    growingToSell: Bool, thinCover: Bool, youthContractBarsLoan: Bool, loan: LoanOutAdvice?,
                                     parameters: EngineParameters)
         -> (action: RemovalAction, keepReason: KeepReason?, watchReason: WatchReason?, evidence: [Evidence]) {
         let matchesEvidence = [parameters.matchesHereShare.evidence, parameters.matchesHereWindowDays.evidence,
                                parameters.matchesHereMinimumConfirmed.evidence, parameters.depthSolidFamiliarity.evidence]
-        if !isWorthDeveloping(outlook) {
+        if !isWorthDeveloping(outlook) && !growingToSell {
             // Whether he gets his matches is read only for a player in either eleven.
             let evidence = inEither ? matchesEvidence : []
             if inEither && matchesHere.isEnough { return (.play, nil, nil, evidence) }
@@ -693,6 +709,18 @@ public enum Removal {
         case .couldPassFirst?, .couldMakeSecond?, nil: true
         case .couldBeCover?, .markedlyLower?: false
         }
+    }
+
+    /// Whether a young player is growing to sell: not worth developing here, but growing `developingGrowthFrom` or
+    /// more over the next season by his outlook's estimate, compared as `LoanOut.judgement(growth:rules:)` compares
+    /// it. He is kept to grow for a sale (docs/superpowers/specs/2026-12-15-fm27-growing-to-sell-design.md).
+    static func isGrowingToSell(_ outlook: Outlook, rules: LoanOutRules) -> Bool {
+        isGrowingToSell(worthDeveloping: isWorthDeveloping(outlook), growth: outlook.estimate.nextSeasonGrowth,
+                        rules: rules)
+    }
+
+    static func isGrowingToSell(worthDeveloping: Bool, growth: Double, rules: LoanOutRules) -> Bool {
+        !worthDeveloping && growth + LoanOut.growthNoise >= rules.developingGrowthFrom.value
     }
 
     /// The attributes the rules read, each required.

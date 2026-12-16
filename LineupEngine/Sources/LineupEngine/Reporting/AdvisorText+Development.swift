@@ -308,6 +308,37 @@ extension AdvisorText {
         return reason + " See Loans for where and on what terms."
     }
 
+    /// Why a player growing to sell is kept to develop or loaned, for `why(_:for:)`: "He is growing about 9.4 a season
+    /// and will not make your team: keep him growing to sell. …". Nil for any other action, or to develop with no reason.
+    public static func whyGrowingToSell(_ action: RemovalAction, keepReason: KeepReason?, growth: Double) -> String? {
+        let opening = "He is growing about \(growthFigure(growth)) a season and will not make your team: "
+        let keep = "keep him growing to sell. "
+        switch action {
+        case .develop:
+            switch keepReason {
+            case .youthContract?: return opening + keep + "He is too young to be loaned out on a youth contract."
+            case .stayingBetter?: return opening + keep + "Staying is better for his growth: see Loans."
+            case .shortContract?: return opening + keep + "Renew his contract before a loan."
+            case nil: return nil
+            }
+        case .loanForMatches:
+            return opening + "a loan gives him the matches to grow before a sale. See Loans for where and on what terms."
+        case .release, .terminate, .sell, .monitor, .play, .keep: return nil
+        }
+    }
+
+    /// Added to the reach line of a player growing to sell, whose reach is not counted against him: ": not counted
+    /// against him while he grows about 9.4 a season, to sell later".
+    static func notCountedWhileGrowing(_ growth: Double) -> String {
+        ": not counted against him while he grows about \(growthFigure(growth)) a season, to sell later"
+    }
+
+    /// A growth over a season to one decimal, rounded down so a growth just under a line never reads as at it, with
+    /// `LoanOut.growthNoise` so one that is at it does: "9.4".
+    static func growthFigure(_ growth: Double) -> String {
+        String(format: "%.1f", (growth * 10 + LoanOut.growthNoise * 10).rounded(.down) / 10)
+    }
+
     private static let tooFewToCount = "Too few matches he could play in are confirmed to count his starts."
 
     /// His starts were not counted: too few matches confirmed, and no solid place to decide it for him.
