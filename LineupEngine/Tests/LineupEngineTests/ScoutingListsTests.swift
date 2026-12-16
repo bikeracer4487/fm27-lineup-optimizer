@@ -101,7 +101,9 @@ import Testing
         // Left back: both choices at 14, so at 13 he is under the second there, and aged 19 with a potential of 190 he
         // could pass the first. Attacking midfield: the first choice at 15 and the second at 12, so he makes the second
         // eleven there, with a first choice further off than the left back's.
-        let players = try base.squad(levels: [base.named(.D_L, "second"): 14, base.named(.AM_C, "first"): 15])
+        // Every other slot strong: his reach once retrained elsewhere could otherwise pass a first choice by more.
+        let players = try base.strongElsewhere(than: [.D_L, .AM_C],
+                                               levels: [base.named(.D_L, "second"): 14, base.named(.AM_C, "first"): 15])
         let c = try base.judged(base.pasted("young", .D_L, 13, also: [.AM_C: 20], age: 19, potential: 190), players: players)
         let left = try #require(c.slots.first { $0.slot == .D_L }), middle = try #require(c.slots.first { $0.slot == .AM_C })
         #expect(left.level == .wouldCountAsCover && middle.level == .wouldMakeSecond)
@@ -154,6 +156,19 @@ import Testing
         #expect(last.id == "none" && last.slots.isEmpty && last.ipPosition == nil && last.oopPosition == nil)
         #expect(last.candidates.map(\.candidate.player.name) == ["Nowhere"] && last.candidates.first?.slot == nil)
         #expect(!last.needsBetterPlayer && !last.needsMoreDepth)
+    }
+
+    /// A young player natural at no position of the tactic (familiarity 1 everywhere) could play no slot until
+    /// 16 December 2026; now his reach once retrained can pass a first choice, so he is a Future Starter there, and the
+    /// slot he is listed under says what he must learn.
+    @Test func aPlayerWhoMustLearnTheSlotCanBeAFutureStarter() throws {
+        var young = Player.fixture(name: "young", age: 19, all: 12, potentialAbility: 190, club: "Wrexham")
+        young.id = PlayerID(key: "young")
+        let c = try base.judged(young, players: PlannerFixture.squad())
+        #expect(c.isOn(.futureStarter) && !c.isOn(.firstEleven))
+        let slot = try #require(c.slot(on: .futureStarter))
+        #expect(!slot.isPlayable && slot.needsRetraining && slot.retraining != nil)
+        #expect(slot.later?.level == .couldPassFirst && abs((slot.later?.rating ?? 0) - slot.ratingIfNatural) < 1e-9)
     }
 
     @Test func everyCandidateIsOnAtLeastOneListAndCountedThere() throws {

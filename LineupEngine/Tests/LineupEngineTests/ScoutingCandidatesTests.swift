@@ -90,6 +90,89 @@ import Testing
         let under = try today(candidate(.D_L, level: 14, also: [.D_R: line - 1]), players: PlannerFixture.squad())
         #expect(try #require(under.first { $0.slot == .D_R }).needsRetraining)
     }
+    // MARK: The slots he would have to learn (16 December 2026)
+
+    /// A young natural left back, 1 everywhere else.
+    func youngLeftBack(also: [SlotID: Int] = [:]) -> Player {
+        candidate(.D_L, level: 12, also: also) { $0.age = 19; $0.potentialAbility = 190 }
+    }
+    func assignment(_ slot: SlotID) throws -> SlotAssignment {
+        try #require(try tactic.assignments(catalog: catalog).first { $0.slot == slot })
+    }
+    func judgedSlot(_ c: Player, _ slot: SlotID, paces: RetrainingPaces = .none) throws -> CandidateSlot {
+        let players = try PlannerFixture.squad()
+        let r = try Scouting.candidates(pasted: [c], held: players, ownClub: "Oxford City", tactic: tactic,
+                                        needs: needs(players), catalog: catalog, profile: profile,
+                                        parameters: .fm27WithoutCeiling, paces: paces)
+        return try #require(r.candidates.first?.slots.first { $0.slot == slot })
+    }
+
+    @Test func atASlotUnderSolidTheReachGrowsFromTheNaturalRating() throws {
+        let right = try judgedSlot(youngLeftBack(), .D_R)
+        let later = try #require(right.later)
+        #expect(right.needsRetraining && abs(later.rating - right.ratingIfNatural) < 1e-9 && later.rating > right.rating)
+        let left = try judgedSlot(youngLeftBack(), .D_L)
+        #expect(abs(try #require(left.later).rating - left.rating) < 1e-9 && left.retraining == nil)
+    }
+    @Test func atASlotHeIsSolidAtTheReachIsAsBefore() throws {
+        let line = EngineParameters.fm27WithoutCeiling.depthSolidFamiliarity.value
+        let right = try judgedSlot(youngLeftBack(also: [.D_R: line]), .D_R)
+        #expect(!right.needsRetraining && right.retraining == nil)
+        #expect(abs(try #require(right.later).rating - right.rating) < 1e-9)
+    }
+    @Test func theRetrainingNamesInPossessionFirstWithItsWeeks() throws {
+        let c = youngLeftBack()
+        let parameters = EngineParameters.fm27WithoutCeiling
+        func expected(_ position: Position) throws -> CandidateRetraining.Step {
+            let found = try Training.weeksToSolid(for: c, learning: position, from: 1, paces: .none, parameters: parameters)
+            return CandidateRetraining.Step(position: position, weeks: found?.weeks, basis: found?.basis)
+        }
+        // Left attacking midfield: AM (L) in possession, M (L) out of it; both at 1.
+        let left = try assignment(.AM_L)
+        #expect(left.ipPosition != left.oopPosition)
+        let both = try #require(try judgedSlot(c, .AM_L).retraining)
+        #expect(both.steps == [try expected(left.ipPosition), try expected(left.oopPosition)])
+        #expect(both.totalWeeks == both.steps.compactMap(\.weeks).reduce(0, +) && both.totalWeeks != nil)
+        // Natural in possession there: only the out-of-possession position to learn.
+        var natural = c
+        natural.familiarity[left.ipPosition] = 20
+        let one = try #require(try judgedSlot(natural, .AM_L).retraining)
+        #expect(one.steps.map(\.position) == [left.oopPosition])
+        // A slot of one position in both phases is learnt once.
+        let centre = try assignment(.D_CL)
+        #expect(centre.ipPosition == centre.oopPosition)
+        #expect(try #require(try judgedSlot(c, .D_CL).retraining).steps.map(\.position) == [centre.ipPosition])
+    }
+    @Test func aStepWithNoEstimateLeavesTheTotalUnknown() {
+        let r = CandidateRetraining(steps: [.init(position: .midfielderLeft, weeks: 6, basis: .estimate),
+                                            .init(position: .defenderLeft, weeks: nil, basis: nil)])
+        #expect(r.totalWeeks == nil)
+        #expect(CandidateRetraining(steps: [.init(position: .midfielderLeft, weeks: 6, basis: .estimate),
+                                            .init(position: .defenderLeft, weeks: 9, basis: .estimate)]).totalWeeks == 15)
+    }
+    /// A measured pace of nothing gives no weeks: he is still judged, and the total is unknown.
+    @Test func measuredPacesAreUsedWhenGiven() throws {
+        func paces(_ pace: Double) -> RetrainingPaces {
+            RetrainingPaces(bands: [BandPace(band: AgeBand(upToAge: 20), count: 6, pointsPerWeek: pace, estimatedPointsPerWeek: nil)])
+        }
+        let line = EngineParameters.fm27WithoutCeiling.depthSolidFamiliarity.value
+        let measured = try #require(try judgedSlot(youngLeftBack(), .D_CL, paces: paces(1)).retraining)
+        #expect(measured.steps.map(\.weeks) == [line - 1])
+        guard case .measured? = measured.steps.first?.basis else { Issue.record("not measured"); return }
+        let nothing = try judgedSlot(youngLeftBack(), .D_CL, paces: paces(0))
+        #expect(nothing.retraining?.totalWeeks == nil && nothing.later != nil)
+    }
+    /// The figure against the first choice comes only from slots he can play, so the league-points order reads them alone.
+    @Test func theLeaguePointsFigureComesOnlyFromPlayableSlots() throws {
+        let players = try PlannerFixture.squad()
+        let r = try report([candidate(.ST_C, level: 16), candidate(.D_L, level: 13) { $0.name = "B"; $0.id = PlayerID(key: "b") }],
+                           players: players)
+        for c in r.candidates {
+            let measured = c.slots.filter { $0.results != nil }
+            #expect(measured.allSatisfy { $0.isPlayable })
+            #expect(c.bestLeaguePoints.map(\.slot.isPlayable) != false)
+        }
+    }
     @Test func aGoalkeeperIsJudgedOnlyInGoal() throws {
         #expect(try today(candidate(.GK, level: 14), players: PlannerFixture.squad()).map(\.slot) == [.GK])
     }

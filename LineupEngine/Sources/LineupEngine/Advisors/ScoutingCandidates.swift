@@ -363,6 +363,28 @@ public struct CandidatesReport: Equatable, Sendable {
 }
 
 extension Scouting {
+    /// What a pasted player would learn to be solid at a slot: each of its positions under `depthSolidFamiliarity`,
+    /// in-possession first, a position shared by both phases once, with `Training.weeksToSolid` from his familiarity
+    /// there (the owner's measured pace for his age where `paces` has one). Throws what `weeksToSolid` throws.
+    static func retraining(of player: Player, at assignment: SlotAssignment, paces: RetrainingPaces,
+                           parameters: EngineParameters) throws -> CandidateRetraining {
+        let solid = parameters.depthSolidFamiliarity.value
+        var positions: [Position] = []
+        for position in [assignment.ipPosition, assignment.oopPosition] where !positions.contains(position) {
+            guard let value = player.familiarity[position] else {
+                throw RatingError.missingFamiliarity(player: player.name, position: position)
+            }
+            if value < solid { positions.append(position) }
+        }
+        return CandidateRetraining(steps: try positions.map { position in
+            let found = try Training.weeksToSolid(for: player, learning: position, from: player.familiarity[position]!,
+                                                  paces: paces, parameters: parameters)
+            return CandidateRetraining.Step(position: position, weeks: found?.weeks, basis: found?.basis)
+        })
+    }
+}
+
+extension Scouting {
     /// The pasted players judged, without those already held and those the owner has hidden (`hidden`: nobody by
     /// default, the state before players could be hidden), who are returned apart and not judged.
     /// A pasted player has no readings, so only `growth`'s training facilities reach his estimate. Throws what
@@ -370,7 +392,7 @@ extension Scouting {
     public static func candidates(pasted: [Player], held: [Player], hidden: [HiddenCandidate] = [], ownClub: String?,
                                   tactic: Tactic, needs: ScoutingNeeds, catalog: RoleCatalog, profile: RatingProfile,
                                   parameters: EngineParameters,
-                                  growth: GrowthContext = .unknown) throws -> CandidatesReport {
+                                  growth: GrowthContext = .unknown, paces: RetrainingPaces = .none) throws -> CandidatesReport {
         let goingIDs = Set(needs.going.map(\.player))
         let staying = held.filter { !goingIDs.contains($0.id) }
         let assignments = try tactic.assignments(catalog: catalog)
@@ -404,15 +426,23 @@ extension Scouting {
                     let rivals = try rivalsAt[slot.slot] ?? Development.rivals(
                         at: slot.slot, tiers: needs.elevens.tiers, squad: staying, ownClub: ownClub,
                         parameters: parameters, growth: growth)
-                    let later = Development.slotOutlook(for: player, estimate: reach, rating: slot.rating, at: slot.slot,
-                                                        rivals: rivals, parameters: parameters)
+                    // At a slot he must learn, his reach grows from his rating once retrained to natural there.
+                    let later = Development.slotOutlook(
+                        for: player, estimate: reach, rating: slot.needsRetraining ? slot.ratingIfNatural : slot.rating,
+                        at: slot.slot, rivals: rivals, parameters: parameters)
                     var weakLine: WeakLineReach?
                     if later.firstChoice == nil, let assignment = assignments.first(where: { $0.slot == slot.slot }) {
                         weakLine = averages.reachAgainstLine(isGoalkeeper: isGoalkeeperSlot(assignment),
                                                              reachRating: later.reachRating, reach: reach.reach,
                                                              parameters: parameters)
                     }
-                    return slot.with(later: later, against: weakLine)
+                    guard let assignment = assignments.first(where: { $0.slot == slot.slot }) else {
+                        preconditionFailure("\(slot.slot.rawValue) is a slot of the tactic; the candidate was judged there")
+                    }
+                    return slot.with(later: later, against: weakLine,
+                                     retraining: slot.needsRetraining
+                                         ? try retraining(of: player, at: assignment, paces: paces, parameters: parameters)
+                                         : nil)
                 }
             }
 

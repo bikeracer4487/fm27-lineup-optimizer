@@ -614,8 +614,9 @@ import Testing
             // score's share and the lab's cells (3 December 2026): until then AM_R, DM_R, D_CR and D_CR.
             "Kauan Bitencourt de Oliveira": [.others: .AM_L],
             // On Second XI at left back since every slot a candidate could train for is judged (16 December 2026): he
-            // has not learnt it, and his rating there today, the familiarity cost counted, still holds a real place.
-            "Brayden Daniel": [.secondEleven: .D_L],
+            // has not learnt it, and his rating there today, the familiarity cost counted, still holds a real place. His
+            // reach once retrained at right centre-back could pass the first choice there: a Future Starter too.
+            "Brayden Daniel": [.secondEleven: .D_L, .futureStarter: .D_CR],
             // At the left of the two defensive midfield slots again: he was at the right from Study 48's last run (13
             // December 2026) until Finishing's curve became a straight line from 8 to 20 (Study 50, 14 December 2026).
             "Tyrae Njogu": [.others: .DM_L],
