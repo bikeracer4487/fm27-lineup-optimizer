@@ -43,7 +43,8 @@ extension AppModel {
     /// what is wrong, when they cannot be used (a file changed by hand).
     static func loanLeagues(bundled: LoanLeagueCatalog, settings: AppSettings) -> (table: LoanLeagueCatalog, problem: String?) {
         do {
-            return (try bundled.settingReputations(settings.englishLeagueReputations ?? [:]), nil)
+            return (try bundled.settingReputations(settings.englishLeagueReputations ?? [:],
+                                                   tiers: LoanOutRules.fm27.tiers.value), nil)
         } catch {
             return (bundled, ErrorDescriptions.describe(error))
         }

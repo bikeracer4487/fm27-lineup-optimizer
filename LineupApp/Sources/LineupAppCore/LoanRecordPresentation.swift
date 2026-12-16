@@ -112,7 +112,7 @@ public enum LoanRecordPresentation {
                 difference: figure.difference.map(AdvisorText.loanRecordFigure) ?? noFigure, isCounted: true,
                 notes: notes)
         }
-        let names = LoansPresentation.leagueNames(leagues, parameters: parameters)
+        let names = LoansPresentation.leagueNames(leagues)
         let clubSeasons = report.clubSeasons.map { line in
             LoanRecordClubSeasonRow(
                 clubSeason: line.clubSeason, title: "\(line.clubSeason.season.label) \u{00B7} \(line.clubSeason.club)",

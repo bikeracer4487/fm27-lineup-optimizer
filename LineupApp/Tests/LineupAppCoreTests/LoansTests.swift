@@ -45,31 +45,28 @@ import LineupEngine
     /// A file saved before 14 December 2026 may hold a full-games figure: it still opens, and the figure is not kept.
     @Test func aFileSavedWithFullGamesStillOpensWithoutTheFigure() throws {
         let t = try listing()
-        let id = try someone(t.model)
-        t.model.setEstablishedLeague("Sky Bet League One", for: id)
+        let treml = try #require(t.model.players.first { $0.name == "Max Treml" }).id
         let url = t.directory.appendingPathComponent("loans.json")
         let text = try String(contentsOf: url, encoding: .utf8)
-        #expect(!text.contains("fullGames"))
-        let old = text.replacingOccurrences(of: "\"establishedLeague\"", with: "\"fullGames\" : 7.5,\n\"establishedLeague\"")
-        #expect(old.contains("fullGames"))
+        #expect(!text.contains("fullGames") && !text.contains("establishedLeague"))
+        #expect(text.contains("\"loanClub\""))
+        // As written before 15 December 2026: an established league and a full-games figure beside the loan club.
+        let old = text.replacingOccurrences(of: "\"loanClub\"",
+                                            with: "\"fullGames\" : 7.5,\n\"establishedLeague\" : \"Sky Bet League One\",\n\"loanClub\"")
+        #expect(old.contains("fullGames") && old.contains("establishedLeague"))
         try old.write(to: url, atomically: true, encoding: .utf8)
         let reopened = t.reopened()
-        #expect(reopened.loans.entries[id] == LoanOutEntry(establishedLeague: "Sky Bet League One"))
+        #expect(reopened.loans.entries[treml] == t.model.loans.entries[treml])
         #expect(!reopened.notices.contains { $0.text.contains("loans") })
     }
 
 
     @Test func theLeaguesSetAreKept() throws {
         let t = try listing()
-        let id = try someone(t.model)
         let treml = try #require(t.model.players.first { $0.name == "Max Treml" }).id
-        t.model.setEstablishedLeague("Sky Bet Championship", for: id)
         t.model.setLoanLeague("Sky Bet League Two", for: treml)
         let reopened = t.reopened()
-        #expect(reopened.loans.entries[id]?.establishedLeague == "Sky Bet Championship")
         #expect(reopened.loans.clubLeagues[wallingford] == "Sky Bet League Two")
-        t.model.setEstablishedLeague(nil, for: id)
-        #expect(t.model.loans.entries[id]?.establishedLeague == nil)
     }
 
     /// Wallingford in the season of the tests' day, 13 November 2026.
@@ -146,54 +143,33 @@ import LineupEngine
         #expect(reopened.notices.contains { $0.text.contains("loans.unreadable-1.json") })
     }
 
-    /// A loanee with 11 starts at a loan club whose league is set for the season is established there at the next
-    /// import; the league is the club's and the season's, kept apart from his entry, which gains no loan league.
-    @Test func anImportEstablishesALoaneeAtHisLoanClubsLeague() throws {
+    /// Starts at home or on loan no longer record a level (P51, 15 December 2026).
+    @Test func importNoLongerRecordsAnEstablishedLeague() throws {
         let t = try listing()
-        let treml = try #require(t.model.players.first { $0.name == "Max Treml" })
-        #expect(treml.loanedTo == "Wallingford")
+        t.model.setClubLeague("Sky Bet League Two", for: ClubSeason(club: "Wallingford", season: t.model.currentSeason))
         t.model.changePlayers(of: .u21) { players in
-            for index in players.indices where players[index].name == "Max Treml" {
-                players[index].extras["StatsContainer.OverallClub.Starts"] = "11"
-            }
+            for index in players.indices { players[index].extras["StatsContainer.OverallClub.Starts"] = "12" }
         }
         let held = t.model.squad.book.current[.u21] ?? []
-        // No league set for Wallingford: nothing to establish him at.
+        let before = t.model.loans.entries
         t.model.recordLoans(of: .u21, on: t.model.settings.currentDate, previous: held, squadWasHeld: true)
-        #expect(t.model.loans.entries[treml.id]?.establishedLeague == nil)
-        t.model.setClubLeague("Sky Bet League Two", for: ClubSeason(club: "Wallingford", season: t.model.currentSeason))
-        t.model.recordLoans(of: .u21, on: t.model.settings.currentDate, previous: held, squadWasHeld: true)
-        #expect(t.model.loans.entries[treml.id]?.establishedLeague == "Sky Bet League Two")
-        #expect(t.model.loans.entries[treml.id]?.loanLeague == nil)
-        #expect(t.reopened().loans.entries[treml.id]?.establishedLeague == "Sky Bet League Two")
-        // Another season's league for the club is not this season's.
-        let other = try listing()
-        other.model.changePlayers(of: .u21) { players in
-            for index in players.indices where players[index].name == "Max Treml" {
-                players[index].extras["StatsContainer.OverallClub.Starts"] = "11"
-            }
-        }
-        let earlier = Season(startYear: other.model.currentSeason.startYear - 1)
-        other.model.setClubLeague("Sky Bet League Two", for: ClubSeason(club: "Wallingford", season: earlier))
-        other.model.recordLoans(of: .u21, on: other.model.settings.currentDate,
-                                previous: other.model.squad.book.current[.u21] ?? [], squadWasHeld: true)
-        #expect(other.model.loans.entries[treml.id]?.establishedLeague == nil)
+        #expect(t.model.loans.entries == before)
+        let text = try String(contentsOf: t.directory.appendingPathComponent("loans.json"), encoding: .utf8)
+        #expect(!text.contains("establishedLeague"))
     }
 
-    @Test func theAdviceIsHandedTheEntries() throws {
-        let t = try listing()
-        let id = try #require(t.model.players.first { $0.name == "Ewan Clark" }).id
-        #expect(try loans(t.model).loanOut.first { $0.player == id }?.established == nil)
-        t.model.setEstablishedLeague("Enterprise National", for: id)
-        let report = try loans(t.model)
-        let advice = try #require((report.loanOut + report.betterStaying).first { $0.player == id })
-        #expect(advice.established?.name == "Enterprise National")
+    /// Settings' reputations typed out of order mid-season: the bundled table is used, with the engine's sentence.
+    @Test func loansFallBackWhenReputationsAreOutOfOrder() throws {
+        var settings = AppSettings(currentDate: TestModel.today)
+        settings.englishLeagueReputations = ["Sky Bet League Two": 78]
+        let bundled = try LoanLeagueCatalog.bundled()
+        let found = AppModel.loanLeagues(bundled: bundled, settings: settings)
+        #expect(found.table == bundled)
+        #expect(found.problem == "Sky Bet League Two's reputation, 78, must be above Enterprise National's, 79.")
     }
 
     @Test func noLeagueTabStillGivesLoans() throws {
         let t = try listing(leagueTab: nil)
-        let report = try loans(t.model)
-        #expect(report.clubLeague == nil)
-        #expect(!report.loanOut.isEmpty)
+        #expect(!(try loans(t.model)).loanOut.isEmpty)
     }
 }

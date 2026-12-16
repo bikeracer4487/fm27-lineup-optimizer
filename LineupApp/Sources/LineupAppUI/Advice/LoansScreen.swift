@@ -27,7 +27,6 @@ private struct LoansBody: View {
         ScrollView(.vertical) {
             // A plain stack, here and in each section: a lazy stack estimates its length (see `ScrollCheck`).
             VStack(alignment: .leading, spacing: Theme.Loans.partGap) {
-                MutedLines(lines: sheet.noteLines)
                 ForEach(sheet.sections, id: \.title) { section in
                     VStack(alignment: .leading, spacing: 0) {
                         BoardHeading(section.title, size: Theme.TypeSize.boardTitle)
@@ -46,7 +45,7 @@ private struct LoansBody: View {
     }
 }
 
-/// A row: its title, then its lines indented, then whichever of the two menus it has.
+/// A row: its title, then its lines indented, then a running loan's league menu.
 private struct LoansRowView: View {
     let row: LoansRow
     let model: AppModel
@@ -61,12 +60,6 @@ private struct LoansRowView: View {
                 InkLines(lines: row.lines)
                 if row.hasControls, let player = row.player {
                     HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.m) {
-                        if let menu = row.established {
-                            FieldLabel(text: LoansPresentation.establishedLabel, small: true)
-                            LeagueMenu(label: LoansPresentation.establishedLabel, menu: menu) {
-                                model.chooseEstablished($0, for: player)
-                            }
-                        }
                         if let menu = row.loanLeague {
                             FieldLabel(text: LoansPresentation.loanLeagueLabel, small: true)
                             LeagueMenu(label: LoansPresentation.loanLeagueLabel, menu: menu) {

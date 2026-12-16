@@ -1574,18 +1574,13 @@ public enum SampleData {
         // The notice saying what was accepted is not a problem with the sample; notices are not saved in any case.
         for notice in model.notices where notice.id == model.trainingNotice { model.dismiss(notice) }
 
-        // Loan entries, so the Loans tab shows every section: two established at League One
-        // (Brayden Daniel, still growing, is better staying; Ewan Clark, growing under 5 a season, is loaned for playing
-        // time, his level not counting), and the league of the loan running. The league tab is left as the sample
-        // has it, unset.
+        // The league of the loan running, so its row's menu shows one. The league tab is left as the sample has it, unset.
         func sampleID(_ name: String) throws -> PlayerID {
             guard let id = model.players.first(where: { $0.name == name })?.id else {
                 throw SampleDataError(description: "The sample has no player called \(name) for the loan entries.")
             }
             return id
         }
-        model.setEstablishedLeague("Sky Bet League One", for: try sampleID("Ewan Clark"))
-        model.setEstablishedLeague("Sky Bet League One", for: try sampleID("Brayden Daniel"))
         model.setLoanLeague("Sky Bet League Two", for: try sampleID("Max Treml"))
         // Kept imports from July, so the Loan record has months to show, and its loan clubs' leagues.
         try keepLoanRecordImports(in: model, directory: directory)

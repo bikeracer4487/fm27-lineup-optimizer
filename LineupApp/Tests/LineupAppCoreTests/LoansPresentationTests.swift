@@ -45,9 +45,18 @@ import LineupEngine
         // under his own heading (15 December 2026).
         let njogu = try #require(sheet.sections[0].rows.first { $0.title.hasPrefix("Tyrae Njogu") })
         #expect(njogu.lines.first?.hasPrefix("Loan him out to grow him for a sale: ") == true)
-        #expect(sheet.clubLeagueLine == nil)
-        #expect(sheet.establishedLine == AdvisorText.loanEstablishedRule(rules: EngineParameters.fm27.loanOutRules.value))
-        #expect(sheet.noteLines == [sheet.establishedLine])
+    }
+
+    /// The established level went on 15 December 2026 (P51): a row has no menu for it, and says where to aim.
+    @Test func rowsHaveNoEstablishedMenu() throws {
+        let t = try listing()
+        let rows = t.model.loansSheet(try report(t.model)).sections[0].rows
+        #expect(!rows.isEmpty)
+        for row in rows {
+            #expect(row.lines.contains { $0.hasPrefix("Aim: ") || $0.hasPrefix("Fallback: ") }, "\(row.title)")
+            #expect(!row.lines.contains { $0.contains("stablished") }, "\(row.title)")
+            #expect(!row.hasControls)
+        }
     }
 
     @Test func aLoanOutRowIsTheEnginesLines() throws {
@@ -61,28 +70,23 @@ import LineupEngine
                                                        monthsOrFewer: parameters.loanForMatchesMonthsAbove.value))
             #expect(row.title.hasPrefix("\(advice.name) · \(advice.age)"))
             #expect(row.title.hasSuffix("CA \(advice.ability)"))
-            #expect(row.hasControls)
-            #expect(row.established?.selected == "Youth only")
+            #expect(!row.hasControls)
             #expect(row.loanLeague == nil)
         }
     }
 
-    @Test func theLeagueMenusListEnglandFirst() throws {
+    /// The running loan's menu: England's leagues first, then the ten reputation bands for every league elsewhere,
+    /// by reputation, highest first.
+    @Test func runningLoanKeepsItsLeagueMenuEnglandFirstThenAbroadByReputation() throws {
         let t = try listing()
         let sheet = t.model.loansSheet(try report(t.model))
-        let menu = try #require(sheet.sections[0].rows.first?.established)
-        #expect(Array(menu.choices.prefix(6)) == ["Youth only", "Premier League", "Sky Bet Championship",
-                                                  "Sky Bet League One", "Sky Bet League Two",
-                                                  "Enterprise National"])
-        // The eight English leagues, then the ten reputation bands for every league elsewhere, highest first.
-        #expect(menu.choices.count == 19)
-        #expect(Array(menu.choices.dropFirst(9).prefix(2)) == ["Abroad: Superb (180 to 200)", "Abroad: Excellent (160 to 179)"])
-        #expect(menu.choices.last == "Abroad: No Rating (under 20)")
         let loan = try #require(sheet.sections[1].rows.first?.loanLeague)
         #expect(loan.selected == "Not set")
-        #expect(loan.choices.first == "Not set")
-        #expect(Array(loan.choices.dropFirst()) == Array(menu.choices.dropFirst()))
+        #expect(Array(loan.choices.prefix(6)) == ["Not set", "Premier League", "Sky Bet Championship",
+                                                  "Sky Bet League One", "Sky Bet League Two", "Enterprise National"])
         #expect(loan.choices.count == 19)
+        #expect(Array(loan.choices.dropFirst(9).prefix(2)) == ["Abroad: Superb (180 to 200)", "Abroad: Excellent (160 to 179)"])
+        #expect(loan.choices.last == "Abroad: No Rating (under 20)")
     }
 
     /// The U21 capture with Caleb Moir on loan at Wallingford too.
@@ -115,7 +119,7 @@ import LineupEngine
         let check = try #require(report.removal.loanOut.outOnLoan.first)
         #expect(row.title == "Max Treml · 18 · at Wallingford")
         #expect(row.lines == AdvisorText.loanCheckLines(check, rules: t.model.planParameters.loanOutRules.value))
-        #expect(row.established == nil)
+        #expect(row.hasControls)
     }
 
     @Test func notConsideredIsOneRowAReason() throws {
@@ -148,21 +152,8 @@ import LineupEngine
         #expect(order.firstIndex(of: .notWorthDeveloping)! < order.firstIndex(of: .advisedToLeave)!)
     }
 
-    @Test func withNoLeagueTabTheSheetSaysSo() throws {
-        let t = try listing(leagueTab: nil)
-        let sheet = t.model.loansSheet(try report(t.model))
-        #expect(sheet.clubLeagueLine == AdvisorText.loanClubLeagueNotFound(nil))
-        // The two lines the tab opens with are one block, the club's league first.
-        #expect(sheet.noteLines == [AdvisorText.loanClubLeagueNotFound(nil), sheet.establishedLine])
-    }
-
-    @Test func choosingFromAMenuSetsOrClears() throws {
+    @Test func choosingTheLoanLeagueSetsOrClears() throws {
         let t = try listing()
-        let id = try #require(t.model.players.first { $0.name == "Brayden Daniel" }).id
-        t.model.chooseEstablished("Sky Bet Championship", for: id)
-        #expect(t.model.loans.entries[id]?.establishedLeague == "Sky Bet Championship")
-        t.model.chooseEstablished("Youth only", for: id)
-        #expect(t.model.loans.entries[id]?.establishedLeague == nil)
         let treml = try #require(t.model.players.first { $0.name == "Max Treml" }).id
         let wallingford = ClubSeason(club: "Wallingford", season: Season(startYear: 2026))
         t.model.chooseLoanLeague("Sky Bet League Two", for: treml)

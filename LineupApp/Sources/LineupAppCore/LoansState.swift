@@ -47,7 +47,6 @@ public struct LoansState: Equatable, Codable, Sendable {
         for id in entries.keys.sorted(by: { $0.key < $1.key }) {
             guard var entry = entries[id] else { continue }
             let before = entry
-            entry.establishedLeague = entry.establishedLeague.map(LeagueNames.current)
             entry.loanLeague = entry.loanLeague.map(LeagueNames.current)
             if entry != before {
                 entries[id] = entry

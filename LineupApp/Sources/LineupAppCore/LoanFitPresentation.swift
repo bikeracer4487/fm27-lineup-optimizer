@@ -109,12 +109,11 @@ public struct LoanFitSheet: Equatable, Sendable {
     public static func shownClub(_ model: AppModel) -> String? { model.loanFitShownClub }
 
     public static func sheet(model: AppModel) -> LoanFitSheet {
-        let parameters = model.planParameters
         let club = model.loanFitShownClub
         let settings = club.map { model.loanFitSettings(for: $0) }
             ?? LoanFitClub(formation: model.loanFitFormations[0].name, positions: model.loanFitFormations[0].positions,
                            league: .followsLoansTab)
-        let leagueNames = LoansPresentation.leagueNames(model.loanLeagues, parameters: parameters)
+        let leagueNames = LoansPresentation.leagueNames(model.loanLeagues)
         let leagueValue = club.flatMap { model.loanFitLeagueValue(for: $0) }
         let league = leagueValue?.name
         let seasonFields: LoanFitSeasonFields? = leagueValue?.isBand == true

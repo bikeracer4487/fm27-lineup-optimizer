@@ -125,7 +125,7 @@ import LineupEngine
 
     @Test func eachClubSeasonHasALeagueMenu() throws {
         let sheet = try sheet()
-        let names = LoansPresentation.leagueNames(try LoanLeagueCatalog.bundled(), parameters: .fm27)
+        let names = LoansPresentation.leagueNames(try LoanLeagueCatalog.bundled())
         #expect(sheet.clubSeasons.map(\.title) == ["2030/31 \u{00B7} Barnet", "2031/32 \u{00B7} Dover"])
         #expect(sheet.clubSeasons.map(\.clubSeason) == [barnet, dover])
         #expect(sheet.clubSeasons.map(\.league) == [

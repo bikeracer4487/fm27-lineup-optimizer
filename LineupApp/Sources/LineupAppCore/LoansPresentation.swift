@@ -15,11 +15,11 @@ public struct LoansRow: Equatable, Identifiable, Sendable {
     public let title: String
     /// The engine's sentences, in order.
     public let lines: [String]
-    public let established: LoansMenu?
+    /// A running loan's club's league for the season, kept for the Loan record.
     public let loanLeague: LoansMenu?
 
-    /// Whether the row has a field or a menu to show under its lines.
-    public var hasControls: Bool { player != nil && (established != nil || loanLeague != nil) }
+    /// Whether the row has a menu to show under its lines.
+    public var hasControls: Bool { player != nil && loanLeague != nil }
 }
 
 public struct LoansSection: Equatable, Sendable {
@@ -30,47 +30,33 @@ public struct LoansSection: Equatable, Sendable {
     public let rows: [LoansRow]
 }
 
-/// The Loans tab: its sections (to loan out, out on loan, better staying, not considered; empty ones left out) and the
-/// line when the club's league is not known.
+/// The Loans tab: its sections (to loan out, out on loan, better staying, not considered; empty ones left out).
 public struct LoansSheet: Equatable, Sendable {
     public let sections: [LoansSection]
-    public let clubLeagueLine: String?
-    /// The engine's sentence on how a player comes to be established at a league.
-    public let establishedLine: String
-    /// The lines the tab opens with, as one block: the club's-league line when there is one, then the rule.
-    public var noteLines: [String] { [clubLeagueLine, establishedLine].compactMap { $0 } }
 }
 
 public enum LoansPresentation {
-    public static let youthOnly = "Youth only"
     public static let notConsideredHeading = "Not considered"
     public static let notSet = "Not set"
-    public static let establishedLabel = "Established at"
     public static let loanLeagueLabel = "Loan club's league"
 
-    /// The leagues in a menu: England's first in the table's order, then the rest by tier, then the table's order.
-    static func leagueNames(_ leagues: LoanLeagueCatalog, parameters: EngineParameters) -> [String] {
-        let tiers = parameters.loanOutRules.value.tiers.value
+    /// The leagues in a menu: England's first in the table's order, then the rest by reputation, highest first, then the
+    /// table's order (the order the tiers give them, without needing their spans).
+    static func leagueNames(_ leagues: LoanLeagueCatalog) -> [String] {
         let indexed = Array(leagues.leagues.enumerated())
         let england = indexed.filter { $0.element.nation == "England" }
         let rest = indexed.filter { $0.element.nation != "England" }.sorted {
-            let (a, b) = (LoanTiers.tier(ofLevel: $0.element.level, rules: tiers),
-                          LoanTiers.tier(ofLevel: $1.element.level, rules: tiers))
-            return a != b ? a < b : $0.offset < $1.offset
+            $0.element.reputation != $1.element.reputation ? $0.element.reputation > $1.element.reputation
+                : $0.offset < $1.offset
         }
         return (england + rest).map(\.element.name)
     }
 
     public static func sheet(_ report: LoanOutReport, players: [PlayerID: Player], entries: [PlayerID: LoanOutEntry],
                              leagues: LoanLeagueCatalog, parameters: EngineParameters) -> LoansSheet {
-        let names = leagueNames(leagues, parameters: parameters)
+        let names = leagueNames(leagues)
         let rules = parameters.loanOutRules.value
         let months = parameters.loanForMatchesMonthsAbove.value
-        func established(_ id: PlayerID) -> LoansMenu {
-            let name = entries[id]?.establishedLeague
-            return LoansMenu(selected: name.flatMap { names.contains($0) ? $0 : nil } ?? youthOnly,
-                             choices: [youthOnly] + names)
-        }
         func title(_ advice: LoanOutAdvice) -> String {
             ([advice.name, "\(advice.age)", advice.positionsText].filter { !$0.isEmpty }
                 + ["CA \(advice.ability)"]).joined(separator: " · ")
@@ -78,13 +64,13 @@ public enum LoansPresentation {
         func row(_ advice: LoanOutAdvice) -> LoansRow {
             LoansRow(id: advice.player.key, player: advice.player, title: title(advice),
                      lines: AdvisorText.loanLines(advice, rules: rules, monthsOrFewer: months),
-                     established: established(advice.player), loanLeague: nil)
+                     loanLeague: nil)
         }
         func checkRow(_ check: LoanCheck) -> LoansRow {
             let lines = AdvisorText.loanCheckLines(check, rules: rules)
             let chosen = entries[check.player]?.loanLeague.flatMap { names.contains($0) ? $0 : nil } ?? notSet
             return LoansRow(id: check.player.key, player: check.player,
-                            title: "\(check.name) · \(check.age) · at \(check.club)", lines: lines, established: nil,
+                            title: "\(check.name) · \(check.age) · at \(check.club)", lines: lines,
                             loanLeague: LoansMenu(selected: chosen, choices: [notSet] + names))
         }
 
@@ -100,16 +86,13 @@ public enum LoansPresentation {
             guard !members.isEmpty else { return nil }
             return LoansRow(id: group.rawValue, player: nil,
                             title: "\(NotConsideredGroup.label(for: members[0].reason)) (\(members.count))",
-                            lines: [members.map(\.name).joined(separator: ", ")], established: nil, loanLeague: nil)
+                            lines: [members.map(\.name).joined(separator: ", ")], loanLeague: nil)
         }
         if !groups.isEmpty {
             sections.append(LoansSection(title: "\(notConsideredHeading) (\(report.notConsidered.count))",
                                          heading: notConsideredHeading, rows: groups))
         }
-        return LoansSheet(sections: sections,
-                          clubLeagueLine: report.clubLeague == nil
-                              ? AdvisorText.loanClubLeagueNotFound(report.clubLeagueName) : nil,
-                          establishedLine: AdvisorText.loanEstablishedRule(rules: parameters.loanOutRules.value))
+        return LoansSheet(sections: sections)
     }
 }
 
@@ -155,11 +138,6 @@ extension AppModel {
         // The entries as the advice reads them: a running loan's menu shows his club's league for the current season.
         return LoansPresentation.sheet(report.removal.loanOut, players: players, entries: loanEntries,
                                        leagues: loanLeagues, parameters: planParameters)
-    }
-
-    /// A choice from a row's "Established at" menu: "Youth only" clears it.
-    public func chooseEstablished(_ choice: String, for player: PlayerID) {
-        setEstablishedLeague(choice == LoansPresentation.youthOnly ? nil : choice, for: player)
     }
 
     /// A choice from a running loan's league menu, which sets his club's league for the current season: "Not set"

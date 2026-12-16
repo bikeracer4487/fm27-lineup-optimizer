@@ -20,7 +20,7 @@ import LineupEngine
 
     @Test func theMenusListTheEnglishLeaguesThenTheBands() throws {
         let t = try ready()
-        let names = LoansPresentation.leagueNames(t.model.loanLeagues, parameters: t.model.planParameters)
+        let names = LoansPresentation.leagueNames(t.model.loanLeagues)
         #expect(names == english + bands)
         #expect(LoanFitPresentation.sheet(model: t.model).leagueMenu.choices == [LoansPresentation.notSet] + english + bands)
     }

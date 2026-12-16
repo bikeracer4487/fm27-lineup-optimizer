@@ -122,7 +122,7 @@ import LineupEngine
         var state = t.model.loans
         state.entries[treml] = LoanOutEntry(loanClub: "Wallingford", loanLeague: "Sky Bet League Two")
         state.entries[other] = LoanOutEntry(loanClub: "Barnet", loanLeague: "Sky Bet League One")
-        state.entries[unchanged] = LoanOutEntry(establishedLeague: "Sky Bet League One")
+        state.entries[unchanged] = LoanOutEntry(loanClub: "Bradford")
         try writeLoansFile(t, state, old: true)
 
         let reopened = t.reopened()
@@ -132,7 +132,7 @@ import LineupEngine
         #expect(reopened.loans.entries[treml]?.loanLeague == nil)
         #expect(reopened.loans.entries[treml]?.loanClub == "Wallingford")
         #expect(reopened.loans.entries[other] == LoanOutEntry(loanClub: "Barnet"))
-        #expect(reopened.loans.entries[unchanged] == LoanOutEntry(establishedLeague: "Sky Bet League One"))
+        #expect(reopened.loans.entries[unchanged] == LoanOutEntry(loanClub: "Bradford"))
         // Saved at once: the file itself no longer holds an entry's league.
         let onDisk = Store(directory: t.directory).load(.loans, as: LoansState.self, otherwise: LoansState())
         #expect(onDisk.value == reopened.loans)
@@ -189,7 +189,7 @@ import LineupEngine
         var state = t.model.loans
         state.clubLeagues[at("Barnet", 2029)] = "Liga Portugal 2"
         state.entries[treml] = LoanOutEntry(loanClub: "Wallingford", loanLeague: "Liga Portugal 2")
-        state.entries[other] = LoanOutEntry(establishedLeague: "Enterprise National League")
+        state.entries[other] = LoanOutEntry(loanLeague: "Enterprise National League")
         try writeLoansFile(t, state, old: false)
 
         let reopened = t.reopened()
@@ -198,12 +198,12 @@ import LineupEngine
         // The old loan league lands in the club leagues under its new name.
         #expect(reopened.loans.clubLeagues[at("Wallingford", 2026)] == "Abroad: Fairly Good (100 to 119)")
         #expect(reopened.loans.entries[treml]?.loanLeague == nil)
-        #expect(reopened.loans.entries[other]?.establishedLeague == "Enterprise National")
+        #expect(reopened.loans.entries[other]?.loanLeague == "Enterprise National")
         let onDisk = Store(directory: t.directory).load(.loans, as: LoansState.self, otherwise: LoansState())
         #expect(onDisk.value == reopened.loans)
     }
 
-    /// The owner's three choices abroad, as his file held them on 14 December 2026, and an established league.
+    /// The owner's three choices abroad, as his file held them on 14 December 2026, and an entry's league.
     @Test func aLeagueAbroadSavedByNameReadsAsItsBand() throws {
         let t = try listing()
         let established = PlayerID(key: "someone established")
@@ -211,13 +211,13 @@ import LineupEngine
         state.clubLeagues[at("Kelty Hearts", 2029)] = "William Hill League 1"
         state.clubLeagues[at("Vizela", 2030)] = "Second League (Portugal)"
         state.clubLeagues[at("Bristol City", 2031)] = "Super League (Türkiye)"
-        state.entries[established] = LoanOutEntry(establishedLeague: "Serie A")
+        state.entries[established] = LoanOutEntry(loanLeague: "Serie A")
         try writeLoansFile(t, state, old: false)
         let reopened = t.reopened()
         #expect(reopened.loans.clubLeagues[at("Kelty Hearts", 2029)] == "Abroad: Average (60 to 79)")
         #expect(reopened.loans.clubLeagues[at("Vizela", 2030)] == "Abroad: Fairly Good (100 to 119)")
         #expect(reopened.loans.clubLeagues[at("Bristol City", 2031)] == "Abroad: Impressive (140 to 159)")
-        #expect(reopened.loans.entries[established]?.establishedLeague == "Abroad: Superb (180 to 200)")
+        #expect(reopened.loans.entries[established]?.loanLeague == "Abroad: Superb (180 to 200)")
         // Every name now read is one the table holds, so the menus show it.
         for name in Array(reopened.loans.clubLeagues.values) + ["Abroad: Superb (180 to 200)"] {
             #expect(reopened.loanLeagues.league(named: name) != nil, "\(name)")
@@ -230,7 +230,7 @@ import LineupEngine
         let t = try listing()
         var state = t.model.loans
         state.clubLeagues[at("Barnet", 2029)] = "Abroad: Fairly Good (100 to 119)"
-        state.entries[PlayerID(key: "someone established")] = LoanOutEntry(establishedLeague: "Enterprise National")
+        state.entries[PlayerID(key: "someone established")] = LoanOutEntry(loanLeague: "Enterprise National")
         try writeLoansFile(t, state, old: false)
         let url = t.directory.appendingPathComponent("loans.json")
         let written = try Data(contentsOf: url)
@@ -245,11 +245,11 @@ import LineupEngine
     @Test func anUnknownNameStays() throws {
         var state = LoansState()
         state.clubLeagues[at("Barnet", 2029)] = "Some League Of Mine"
-        state.entries[PlayerID(key: "x")] = LoanOutEntry(establishedLeague: "Some League Of Mine")
+        state.entries[PlayerID(key: "x")] = LoanOutEntry(loanLeague: "Some League Of Mine")
         let changed = state.renameLeagues()
         #expect(!changed)
         #expect(state.clubLeagues[at("Barnet", 2029)] == "Some League Of Mine")
-        #expect(state.entries[PlayerID(key: "x")]?.establishedLeague == "Some League Of Mine")
+        #expect(state.entries[PlayerID(key: "x")]?.loanLeague == "Some League Of Mine")
     }
 
     @Test func anUnreadableLoansFileIsNotWrittenOverByTheMove() throws {
