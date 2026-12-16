@@ -224,10 +224,25 @@ import Testing
 
     // MARK: A slot he has not learnt (16 December 2026)
 
+    /// The first line says it, since a closed row shows only that one (the final review, 16 December 2026).
     @Test func anUnplayableSlotSaysOutOfPosition() {
+        let two = CandidateSlot(slot: .DM_L, rating: 70, ipFamiliarity: 1, oopFamiliarity: 7, isSolid: false,
+                                level: .wouldStart, firstChoice: rival(), secondChoice: nil,
+                                firstChoiceIsOutOfPosition: false, marginOverFirst: 0.031, stillWeakBy: nil, later: nil,
+                                laterAgainstWeakLine: nil, results: nil, isPlayable: false,
+                                ipPosition: .defensiveMidfielder, oopPosition: .defenderCentral)
+        #expect(AdvisorText.todayLines(two) == [
+            "Would start out of position: rates 3.1% above Evan Humphries, your first choice at left defensive midfield "
+                + "(1 at defensive midfield in possession, 7 at centre-back out)."])
+        let one = CandidateSlot(slot: .D_CL, rating: 70, ipFamiliarity: 2, oopFamiliarity: 2, isSolid: false,
+                                level: .belowCover, firstChoice: nil, secondChoice: nil,
+                                firstChoiceIsOutOfPosition: false, marginOverFirst: nil, stillWeakBy: nil, later: nil,
+                                laterAgainstWeakLine: nil, results: nil, isPlayable: false,
+                                ipPosition: .defenderCentral, oopPosition: .defenderCentral)
+        #expect(AdvisorText.todayLines(one).first
+                == "Below cover, out of position: nobody who stays can play at left centre-back (2 at centre-back).")
         let out = AdvisorText.todayLines(candidateSlot(solid: false, ip: 1, oop: 3, playable: false))
-        #expect(out.contains("Out of position there today: familiarity 1 in possession, 3 out."))
-        #expect(!out.contains { $0.hasPrefix("Not yet solid there") })
+        #expect(!out.contains { $0.hasPrefix("Not yet solid there") || $0.hasPrefix("Out of position there") })
         let unsolid = AdvisorText.todayLines(candidateSlot(solid: false, ip: 10, oop: 11))
         #expect(unsolid.contains("Not yet solid there: familiarity 10 in possession, 11 out."))
         #expect(!unsolid.contains { $0.hasPrefix("Out of position") })

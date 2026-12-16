@@ -88,18 +88,22 @@ public struct CandidateSlot: Equatable, Sendable {
     public let ratingIfNatural: Double
     /// What he would learn to be solid there, with the weeks; set only where `needsRetraining` and he is judged later.
     public let retraining: CandidateRetraining?
+    /// The slot's two positions in this tactic, for the words; nil in a slot built without them.
+    public let ipPosition: Position?
+    public let oopPosition: Position?
 
     init(slot: SlotID, rating: Double, ipFamiliarity: Int, oopFamiliarity: Int, isSolid: Bool, level: CandidateLevel,
          firstChoice: Rival?, secondChoice: Rival?, firstChoiceIsOutOfPosition: Bool, marginOverFirst: Double?,
          stillWeakBy: WeakGap?, later: SlotOutlook?, laterAgainstWeakLine: WeakLineReach?, results: ResultsComparison?,
          isPlayable: Bool = true, needsRetraining: Bool = false, ratingIfNatural: Double? = nil,
-         retraining: CandidateRetraining? = nil) {
+         retraining: CandidateRetraining? = nil, ipPosition: Position? = nil, oopPosition: Position? = nil) {
         self.slot = slot; self.rating = rating; self.ipFamiliarity = ipFamiliarity; self.oopFamiliarity = oopFamiliarity
         self.isSolid = isSolid; self.level = level; self.firstChoice = firstChoice; self.secondChoice = secondChoice
         self.firstChoiceIsOutOfPosition = firstChoiceIsOutOfPosition; self.marginOverFirst = marginOverFirst
         self.stillWeakBy = stillWeakBy; self.later = later; self.laterAgainstWeakLine = laterAgainstWeakLine
         self.results = results; self.isPlayable = isPlayable; self.needsRetraining = needsRetraining
         self.ratingIfNatural = ratingIfNatural ?? rating; self.retraining = retraining
+        self.ipPosition = ipPosition; self.oopPosition = oopPosition
     }
 
     /// His reach rating at the slot over what the first choice there is compared at, minus 1; nil without a reach or a
@@ -116,7 +120,7 @@ public struct CandidateSlot: Equatable, Sendable {
                       firstChoiceIsOutOfPosition: firstChoiceIsOutOfPosition, marginOverFirst: marginOverFirst,
                       stillWeakBy: stillWeakBy, later: later, laterAgainstWeakLine: weakLine, results: results,
                       isPlayable: isPlayable, needsRetraining: needsRetraining, ratingIfNatural: ratingIfNatural,
-                      retraining: retraining ?? self.retraining)
+                      retraining: retraining ?? self.retraining, ipPosition: ipPosition, oopPosition: oopPosition)
     }
 }
 
@@ -251,7 +255,8 @@ extension Scouting {
                 laterAgainstWeakLine: nil, results: results, isPlayable: isPlayable,
                 needsRetraining: ip < solidFrom || oop < solidFrom,
                 ratingIfNatural: ip >= RetrainingWorth.natural && oop >= RetrainingWorth.natural
-                    ? rating : try engine.ratingIfNatural(for: candidate, in: assignment)))
+                    ? rating : try engine.ratingIfNatural(for: candidate, in: assignment),
+                ipPosition: assignment.ipPosition, oopPosition: assignment.oopPosition))
         }
         return slots
     }
@@ -335,6 +340,10 @@ public struct Candidate: Equatable, Sendable, Identifiable {
     public let isAgeNamed: Bool
     public let cautions: [CandidateCaution]
     public let basis: Evidence
+    /// The level of the slot he would be listed under if only the slots he can play counted: what the league-points
+    /// order reads, since a slot he has not learnt carries no figure (the final review, 16 December 2026). nil for one
+    /// built by hand, which reads the slot he is listed under.
+    public var leaguePointsLevel: CandidateLevel? = nil
 
     /// His outlook with `slot`'s as the best, so `AdvisorText.reachWorking` and `standing` read for that slot as they
     /// do for a squad player; nil when he has no estimate.
@@ -463,9 +472,16 @@ extension Scouting {
                              parameters.markedlyLowerShare.evidence, parameters.markedlyLowerShareYoungest.evidence,
                              parameters.firstChoiceAgeNamedFrom.evidence]
             }
+            // The level he stands at among the slots he can play, for the league-points order.
+            let playable = slots.filter(\.isPlayable)
+            let playableListing = listings(of: playable, parameters: parameters)
+            let standing = CandidateList.allCases.lazy.compactMap { list in
+                playableListing[list].flatMap { id in playable.first { $0.slot == id } }
+            }.first?.level
             found.append(Candidate(
                 player: player, slots: slots, listedAt: listedAt, outlook: outlook, isAgeNamed: player.age >= parameters.firstChoiceAgeNamedFrom.value,
-                cautions: try cautions(for: player, parameters: parameters), basis: Evidence.weakest(evidence)!))
+                cautions: try cautions(for: player, parameters: parameters), basis: Evidence.weakest(evidence)!,
+                leaguePointsLevel: standing))
         }
         return CandidatesReport(candidates: found, leftOut: leftOut, hidden: hiddenPlayers,
                                 basis: Evidence.weakest(found.map(\.basis)),

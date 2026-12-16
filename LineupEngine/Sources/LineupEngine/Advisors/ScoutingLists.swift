@@ -266,12 +266,13 @@ extension Candidate {
 
     /// The league points a season he would add over the first choice, and the slot the figure is at: the greatest
     /// figure (a cost is a figure too; the earlier slot on a tie) among the slots where he stands as well today as at
-    /// the slot he is listed under on the first list he is on. The figure takes both players as at home at the slot, so
+    /// the slot he is listed under on the first list he is on, counting only the slots he can play
+    /// (`leaguePointsLevel`), since one he has not learnt carries no figure. The figure takes both players as at home at the slot, so
     /// at a slot where he would be below cover it says nothing of what he would add; a starter is placed by a figure
     /// at a slot he would start at. nil when none of those slots has a measured figure: a slot with no first choice
     /// has none, nor a position the FM27 test had no player at.
     public var bestLeaguePoints: (slot: CandidateSlot, points: Double)? {
-        guard let standing = firstListedSlot?.level else { return nil }
+        guard let standing = leaguePointsLevel ?? firstListedSlot?.level else { return nil }
         var best: (slot: CandidateSlot, points: Double)?
         for slot in slots where slot.level == standing {
             guard case .points(let points)? = slot.results?.figure else { continue }

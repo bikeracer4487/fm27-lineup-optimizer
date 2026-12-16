@@ -173,6 +173,19 @@ import Testing
             #expect(c.bestLeaguePoints.map(\.slot.isPlayable) != false)
         }
     }
+    /// Listed on First XI at a slot he has not learnt (no figure there), he keeps the figure of the slots he can play:
+    /// the league-points order reads the level he stands at among them (the final review, 16 December 2026).
+    @Test func listedAtASlotHeHasNotLearntHeKeepsHisFigure() throws {
+        let players = try squad(levels: [named(.AM_C, "first"): 3, named(.AM_C, "second"): 3])
+        let c = try #require(report([candidate(.D_L, level: 13)], players: players).candidates.first)
+        let listed = try #require(c.slot(on: .firstEleven))
+        #expect(!listed.isPlayable && listed.results == nil)
+        let best = try #require(c.bestLeaguePoints)
+        #expect(best.slot.slot == .D_L && best.slot.isPlayable)
+        // A candidate listed where he can play reads that level, as before.
+        let own = try #require(report([candidate(.D_L, level: 16)], players: PlannerFixture.squad()).candidates.first)
+        #expect(own.bestLeaguePoints?.slot.slot == own.slot(on: .firstEleven)?.slot)
+    }
     @Test func aGoalkeeperIsJudgedOnlyInGoal() throws {
         #expect(try today(candidate(.GK, level: 14), players: PlannerFixture.squad()).map(\.slot) == [.GK])
     }

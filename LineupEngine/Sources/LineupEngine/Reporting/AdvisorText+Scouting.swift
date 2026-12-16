@@ -249,6 +249,8 @@ extension AdvisorText {
     public static func todayLines(_ slot: CandidateSlot) -> [String] {
         let position = PositionText.plain(slot.slot)
         var lines: [String] = []
+        // At a slot he cannot play the first line says so, since a closed row shows only that one.
+        let level = name(slot.level) + (slot.isPlayable ? "" : slot.level == .wouldStart ? " out of position" : ", out of position")
         switch (slot.firstChoice, slot.marginOverFirst) {
         case (let first?, let margin?):
             let size = Display.onePercentDecimal(margin)
@@ -256,13 +258,11 @@ extension AdvisorText {
             let who = slot.firstChoiceIsOutOfPosition
                 ? "\(first.name), who fills in at \(position) out of position"
                 : "\(first.name), your first choice at \(position)"
-            lines.append("\(name(slot.level)): rates \(how) \(who).")
+            lines.append("\(level): rates \(how) \(who)\(outOfPosition(slot)).")
         case (nil, _), (_, nil):
-            lines.append("\(name(slot.level)): nobody who stays can play at \(position).")
+            lines.append("\(level): nobody who stays can play at \(position)\(outOfPosition(slot)).")
         }
-        if !slot.isPlayable {
-            lines.append("Out of position there today: familiarity \(slot.ipFamiliarity) in possession, \(slot.oopFamiliarity) out.")
-        } else if !slot.isSolid {
+        if slot.isPlayable && !slot.isSolid {
             lines.append("Not yet solid there: familiarity \(slot.ipFamiliarity) in possession, \(slot.oopFamiliarity) out.")
         }
         if let weak = slot.stillWeakBy {
@@ -308,6 +308,22 @@ extension AdvisorText {
         var lines = learning + [reachWorking(outlook.estimate)]
         if let weakLine = slot.laterAgainstWeakLine { lines.append(reachAgainst(weakLine, at: slot.slot) + ".") }
         return lines
+    }
+
+    /// At a slot he cannot play, his familiarity there in brackets: " (1 at defensive midfield in possession, 7 at
+    /// centre-back out)", or " (2 at centre-back)" for a slot of one position; by phase when the positions are not known.
+    /// Empty where he can play.
+    static func outOfPosition(_ slot: CandidateSlot) -> String {
+        guard !slot.isPlayable else { return "" }
+        switch (slot.ipPosition, slot.oopPosition) {
+        case (let ip?, let oop?) where ip == oop:
+            return " (\(slot.ipFamiliarity) at \(PositionText.plain(ip)))"
+        case (let ip?, let oop?):
+            return " (\(slot.ipFamiliarity) at \(PositionText.plain(ip)) in possession, \(slot.oopFamiliarity) at "
+                + "\(PositionText.plain(oop)) out)"
+        case (nil, _), (_, nil):
+            return " (familiarity \(slot.ipFamiliarity) in possession, \(slot.oopFamiliarity) out)"
+        }
     }
 
     /// What he would learn to be solid at a slot, with the weeks: "Once retrained there: right midfield, about 6 weeks to
