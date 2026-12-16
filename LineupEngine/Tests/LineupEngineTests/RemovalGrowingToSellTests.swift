@@ -127,9 +127,8 @@ extension RemovalTests {
         try #require(needed.growingToSell != nil && needed.outlook.map(Removal.isWorthDeveloping) == false)
         #expect(needed.action == .monitor && needed.watchReason == .neededForCover)
         #expect(AdvisorText.why(needed.action, for: needed) == "He is needed as cover here, so a loan would leave the squad short.")
-        // Markedly lower, not needed and not getting matches: his reach is not counted, and he is kept to develop when
-        // the Loans advice does not loan him out (it loans him out since it considers him:
-        // `LoanOutRemovalTests.aPlayerGrowingToSellIsLoanedOutAsAProspectIs`).
+        // Markedly lower, not needed and not getting matches: his reach is not counted, and the Loans advice, which
+        // considers him as it considers a prospect, loans him out.
         let (spare, spareID) = try weakSecond(age: 16, potential: under)
         let a = try #require(try report(spare, history: sixMatches(starting: spareID, starts: 0)).advice
             .first { $0.player == spareID })
@@ -138,9 +137,10 @@ extension RemovalTests {
         // In the second eleven his place's line wins the tie with a reach line at 0, so no reach line is shown.
         #expect(a.reasons.allSatisfy { !$0.text.hasPrefix("Not expected to reach") || $0.points == 0 })
         #expect(a.level == .keep)
-        #expect(a.action == .develop || a.action == .loanForMatches)
-        #expect(a.watchReason == nil)
-        #expect(AdvisorText.why(a.action, for: a).hasPrefix(
-            "He is growing about \(AdvisorText.growthFigure(growth)) a season and will not make your team: "))
+        #expect(a.action == .loanForMatches)
+        #expect(AdvisorText.name(for: a) == "Loan out to grow for a sale")
+        #expect(AdvisorText.why(a.action, for: a)
+                == "He is growing about \(AdvisorText.growthFigure(growth)) a season and will not make your team: "
+                + "a loan gives him the matches to grow before a sale. See Loans for where and on what terms.")
     }
 }

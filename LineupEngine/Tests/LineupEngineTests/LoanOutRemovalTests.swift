@@ -84,16 +84,48 @@ import Testing
     }
 
     /// A loan does not raise a player's value (the owner's decision of 13 December 2026), so one not worth developing
-    /// is offered none.
+    /// is offered none, unless he is growing to sell: then a loan grows him for a sale (the owner's decision of 15
+    /// December 2026).
     @Test func aPlayerNotWorthDevelopingIsNotLoanedOut() throws {
         // Attributes of 10 against the first choices' 14, with room to reach about 140: cover at best, so not worth
-        // developing.
+        // developing; with nobody growing to sell (a line no growth reaches), he is not considered.
         let lad = young("Lad", age: 19, all: 10, potential: 141)
-        let report = try report([lad])
-        #expect(try advice(lad.id, in: report).action != .loanForMatches)
+        var rules = parameters.loanOutRules.value
+        rules.developingGrowthFrom = Parameter(1_000, .derived, source: "test: nobody grows to sell")
+        var notGrowing = parameters
+        notGrowing.loanOutRules = Parameter(rules, parameters.loanOutRules.evidence, source: parameters.loanOutRules.source)
+        let report = try report([lad], parameters: notGrowing)
+        let a = try advice(lad.id, in: report)
+        try #require(a.outlook.map(Removal.isWorthDeveloping) == false && a.growingToSell == nil)
+        #expect(a.action != .loanForMatches)
         #expect(!report.loanOut.loanOut.map(\.player).contains(lad.id))
         #expect(!report.loanOut.betterStaying.map(\.player).contains(lad.id))
         #expect(report.loanOut.notConsidered.first { $0.player == lad.id }?.reason == .notWorthDeveloping)
+    }
+
+    @Test func aPlayerGrowingToSellIsLoanedOutAsAProspectIs() throws {
+        // The same on the shipped line: still cover at best, but growing well over 5 a season.
+        let lad = young("Lad", age: 19, all: 10, potential: 141)
+        let report = try report([lad])
+        let a = try advice(lad.id, in: report)
+        try #require(a.outlook.map(Removal.isWorthDeveloping) == false && a.growingToSell != nil)
+        #expect(a.action == .loanForMatches)
+        let loan = try #require(report.loanOut.loanOut.first { $0.player == lad.id })
+        #expect(loan.growingToSell)
+        #expect(!report.loanOut.notConsidered.contains { $0.player == lad.id })
+    }
+
+    /// Like Brendan Clark: 16, on a youth contract in the U18s, cover at best and growing to sell: his youth contract
+    /// keeps him from a loan until 17, and Player Removal keeps him to develop for a sale.
+    @Test func aSixteenYearOldGrowingToSellOnAYouthContractWaitsForSeventeen() throws {
+        var lad = young("Lad", age: 16, all: 10, ability: 60, potential: 90, squad: .u18)
+        lad.contractType = .youth; lad.monthsLeft = 23
+        let report = try report([lad])
+        let a = try advice(lad.id, in: report)
+        try #require(a.outlook?.level == .couldBeCover && a.growingToSell != nil)
+        #expect(a.action == .develop && a.keepReason == .youthContract)
+        #expect(AdvisorText.name(for: a) == "Keep and develop to sell")
+        #expect(report.loanOut.notConsidered.first { $0.player == lad.id }?.reason == .youthContract(loanFromAge: 17))
     }
 
     @Test func removalLoansExactlyWhomLoansLoansOut() throws {

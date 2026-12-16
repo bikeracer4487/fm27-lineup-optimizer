@@ -7,8 +7,24 @@ import Testing
     func league(_ name: String) throws -> LoanLeague { try #require(try LoanLeagueCatalog.bundled().league(named: name)) }
 
     @Test func theHeadingSaysWhere() {
-        #expect(AdvisorText.loanHeading(englandOnly: true) == "Loan him out to develop him: England only")
-        #expect(AdvisorText.loanHeading(englandOnly: false) == "Loan him out to develop him: abroad allowed")
+        #expect(AdvisorText.loanHeading(englandOnly: true, growingToSell: false) == "Loan him out to develop him: England only")
+        #expect(AdvisorText.loanHeading(englandOnly: false, growingToSell: false) == "Loan him out to develop him: abroad allowed")
+    }
+
+    @Test func theGrowingToSellHeading() throws {
+        #expect(AdvisorText.loanHeading(englandOnly: false, growingToSell: true)
+                == "Loan him out to grow him for a sale: abroad allowed")
+        #expect(AdvisorText.loanHeading(englandOnly: true, growingToSell: true)
+                == "Loan him out to grow him for a sale: England only")
+        let growing = LoanOutProspect(worthDeveloping: false, couldPassFirstAt: nil, nextSeasonGrowth: 10,
+                                      growingToSell: true)
+        let lines = AdvisorText.loanLines(try advice(prospect: growing), rules: .fm27, monthsOrFewer: 12)
+        #expect(lines.first == "Loan him out to grow him for a sale: abroad allowed")
+    }
+
+    @Test func theDevelopHeadingIsUnchanged() throws {
+        let lines = AdvisorText.loanLines(try advice(), rules: .fm27, monthsOrFewer: 12)
+        #expect(lines.first == "Loan him out to develop him: abroad allowed")
     }
 
     @Test func aTierNamesItsLeagues() throws {
@@ -284,9 +300,9 @@ import Testing
                            average: nil)
         }
         let stall = GrowthStall(capShare: 0.85, isAtCap: true, since: Day(year: 2030, month: 5, day: 1)!)
-        #expect(LoanOutProspect(outlook: outlook(stall: stall), nextSeasonGrowth: 0).isStalled)
-        #expect(!LoanOutProspect(outlook: outlook(stall: nil), nextSeasonGrowth: 0).isStalled)
-        #expect(!LoanOutProspect(outlook: nil, nextSeasonGrowth: 0).isStalled)
+        #expect(LoanOutProspect(outlook: outlook(stall: stall), nextSeasonGrowth: 0, rules: .fm27).isStalled)
+        #expect(!LoanOutProspect(outlook: outlook(stall: nil), nextSeasonGrowth: 0, rules: .fm27).isStalled)
+        #expect(!LoanOutProspect(outlook: nil, nextSeasonGrowth: 0, rules: .fm27).isStalled)
     }
 
     /// The Loans tab says how a player comes to be established, with the rule's own numbers.

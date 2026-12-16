@@ -54,23 +54,30 @@ public struct LoanOutProspect: Equatable, Sendable {
     public let nextSeasonGrowth: Double
     /// His growth has stalled, as his outlook's estimate reads it (`ReachEstimate.stall`).
     public let isStalled: Bool
+    /// Not worth developing here but growing enough to be grown for a sale (`Removal.isGrowingToSell`): considered as
+    /// a player worth developing is, under his own heading.
+    public let growingToSell: Bool
 
-    public init(worthDeveloping: Bool, couldPassFirstAt: SlotID?, nextSeasonGrowth: Double, isStalled: Bool = false) {
+    public init(worthDeveloping: Bool, couldPassFirstAt: SlotID?, nextSeasonGrowth: Double, isStalled: Bool = false,
+                growingToSell: Bool = false) {
         self.worthDeveloping = worthDeveloping
         self.couldPassFirstAt = couldPassFirstAt
         self.nextSeasonGrowth = nextSeasonGrowth
         self.isStalled = isStalled
+        self.growingToSell = growingToSell
     }
 
-    /// From his outlook (`Development.outlooks`), his stall with it; with none, not worth developing.
-    public init(outlook: Outlook?, nextSeasonGrowth: Double) {
+    /// From his outlook (`Development.outlooks`), his stall with it and whether he is growing to sell by `rules`; with
+    /// none, not worth developing.
+    public init(outlook: Outlook?, nextSeasonGrowth: Double, rules: LoanOutRules) {
         guard let outlook else {
             self.init(worthDeveloping: false, couldPassFirstAt: nil, nextSeasonGrowth: nextSeasonGrowth)
             return
         }
         self.init(worthDeveloping: Removal.isWorthDeveloping(outlook),
                   couldPassFirstAt: outlook.level == .couldPassFirst ? outlook.best?.slot : nil,
-                  nextSeasonGrowth: nextSeasonGrowth, isStalled: outlook.estimate.stall != nil)
+                  nextSeasonGrowth: nextSeasonGrowth, isStalled: outlook.estimate.stall != nil,
+                  growingToSell: Removal.isGrowingToSell(outlook, rules: rules))
     }
 }
 
@@ -144,6 +151,8 @@ public struct LoanOutAdvice: Equatable, Sendable {
     /// His growth has stalled (`LoanOutProspect.isStalled`): the advice says how rarely a loan restarted such a player.
     public let isStalled: Bool
     public let basis: Evidence
+    /// He is grown for a sale (`LoanOutProspect.growingToSell`), not to come back: the heading says so.
+    public var growingToSell = false
 }
 
 public enum NotConsideredReason: Equatable, Sendable {
@@ -151,9 +160,11 @@ public enum NotConsideredReason: Equatable, Sendable {
     case tooOld(consideredToAge: Int)
     /// His current ability has reached his potential: a loan cannot grow him, at any age.
     case atPotential
-    /// His prospect is not worth developing here (`LoanOutProspect.worthDeveloping` false): a loan is advised only to
-    /// develop a player the club wants back, since a loan does not raise a player's value (the owner's decision of 13
-    /// December 2026, docs/superpowers/specs/2026-12-13-fm27-no-loans-for-value-design.md). Checked last.
+    /// His prospect is not worth developing here (`LoanOutProspect.worthDeveloping` false) and he is not growing to sell
+    /// (`growingToSell` false): a loan is advised only to develop a player the club wants back, since a loan does not
+    /// raise a player's value (the owner's decision of 13 December 2026,
+    /// docs/superpowers/specs/2026-12-13-fm27-no-loans-for-value-design.md), or to grow one for a sale (15 December
+    /// 2026, docs/superpowers/specs/2026-12-15-fm27-growing-to-sell-design.md). Checked last.
     case notWorthDeveloping
     case firstChoice(SlotID), neededAsCover(SlotID)
     /// Second choice at a slot where cover is thin, though he does not count as cover there himself.
@@ -275,7 +286,7 @@ public enum LoanOut {
         if let nextWhereThin { return .notConsidered(.nextWhereThin(nextWhereThin)) }
         if gettingMatches { return .notConsidered(.gettingMatches) }
         if player.currentAbility >= player.potentialAbility { return .notConsidered(.atPotential) }
-        if !prospect.worthDeveloping { return .notConsidered(.notWorthDeveloping) }
+        if !prospect.worthDeveloping && !prospect.growingToSell { return .notConsidered(.notWorthDeveloping) }
         let entry = inputs.entries[player.id] ?? LoanOutEntry()
         var established: LoanLeague?
         var establishedUnlisted: String?
@@ -341,7 +352,7 @@ public enum LoanOut {
             }
         }
 
-        let advice = LoanOutAdvice(
+        var advice = LoanOutAdvice(
             player: player.id, name: player.name, age: player.age, ability: player.currentAbility,
             positionsText: player.positionsText, loanHimOut: loanHimOut,
             optimal: optimal, minimum: minimum, stretchTier: comfortable > 1 ? comfortable - 1 : nil,
@@ -350,6 +361,7 @@ public enum LoanOut {
             renewFirst: loanHimOut && (player.monthsLeft.map { $0 <= renewAtMonthsOrFewer } ?? true),
             stayReason: stayReason, judgement: judgement, isStalled: prospect.isStalled,
             basis: Evidence.weakest(rules.all.map(\.evidence))!)
+        advice.growingToSell = prospect.growingToSell
         return .advice(advice)
     }
 

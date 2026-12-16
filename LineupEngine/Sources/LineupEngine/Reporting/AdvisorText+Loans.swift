@@ -3,9 +3,11 @@ import Foundation
 /// The Loans tab's words (docs/superpowers/specs/2026-12-04-fm27-loans-tab-design.md, section 7).
 extension AdvisorText {
     /// "Loan him out to develop him: England only".
-    /// A loan is advised for one purpose, to develop a player the club wants back.
-    public static func loanHeading(englandOnly: Bool) -> String {
-        "Loan him out to develop him: " + (englandOnly ? "England only" : "abroad allowed")
+    /// A loan is advised to develop a player the club wants back, or to grow one for a sale (`growingToSell`): "Loan
+    /// him out to grow him for a sale: abroad allowed".
+    public static func loanHeading(englandOnly: Bool, growingToSell: Bool) -> String {
+        (growingToSell ? "Loan him out to grow him for a sale: " : "Loan him out to develop him: ")
+            + (englandOnly ? "England only" : "abroad allowed")
     }
 
     /// "Tier 6 · Sky Bet League Two, Enterprise National"; Tier 7 named by description.
@@ -246,7 +248,7 @@ extension AdvisorText {
         }
         var lines: [String] = []
         if advice.loanHimOut {
-            lines += [loanHeading(englandOnly: advice.englandOnly), judgement]
+            lines += [loanHeading(englandOnly: advice.englandOnly, growingToSell: advice.growingToSell), judgement]
             if let optimal = advice.optimal, !optimal.options.isEmpty {
                 lines += ["Optimal tier: " + loanTierLine(optimal), loanStatusLine] + starts(optimal)
             }

@@ -319,6 +319,23 @@ import Testing
                                                            nextSeasonGrowth: 2)) == .notConsidered(.notWorthDeveloping))
     }
 
+    /// A player not worth developing who grows 5 or more a season is grown to sell, and a loan can grow him
+    /// (docs/superpowers/specs/2026-12-15-fm27-growing-to-sell-design.md).
+    @Test func aPlayerGrowingToSellIsConsidered() throws {
+        let growing = LoanOutProspect(worthDeveloping: false, couldPassFirstAt: nil, nextSeasonGrowth: 10,
+                                      growingToSell: true)
+        let found = try advice(lad(), prospect: growing)
+        #expect(found.growingToSell)
+        #expect(found.judgement == .developing(growth: 10))
+        #expect(!found.englandOnly)
+        // A player worth developing is not growing to sell.
+        #expect(try !advice(lad()).growingToSell)
+    }
+
+    @Test func notGrowingEnoughIsStillNotConsidered() throws {
+        #expect(try place(lad(), prospect: notWorth) == .notConsidered(.notWorthDeveloping))
+    }
+
     @Test func everyEarlierReasonComesBeforeNotWorthDeveloping() throws {
         #expect(try place(lad(age: 24), prospect: notWorth) == .notConsidered(.tooOld(consideredToAge: 23)))
         #expect(try place(youth(age: 16), prospect: notWorth) == .notConsidered(.youthContract(loanFromAge: 17)))

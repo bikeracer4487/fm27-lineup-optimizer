@@ -267,7 +267,8 @@ public enum Removal {
             let nextSeasonGrowth = try LoanOut.nextSeasonGrowth(for: player, outlook: outlook, parameters: parameters,
                                                                 growth: growth)
             let placement = LoanOut.placement(
-                for: player, prospect: LoanOutProspect(outlook: outlook, nextSeasonGrowth: nextSeasonGrowth), gettingMatches: matchesHere?.isEnough ?? false,
+                for: player, prospect: LoanOutProspect(outlook: outlook, nextSeasonGrowth: nextSeasonGrowth,
+                                                rules: parameters.loanOutRules.value), gettingMatches: matchesHere?.isEnough ?? false,
                 firstChoiceAt: firstChoiceAt, neededAt: squad.need(of: player.id, tier: tier)?.slot,
                 nextWhereThin: squad.nextWhereThin(player.id, tier: tier),
                 inputs: loans, asOf: asOf,
