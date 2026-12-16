@@ -463,7 +463,7 @@ public enum AdvisorText {
     /// Training's passage on tactical training, in four sentences: the first two FM27 (read from the game's code and
     /// simulated), the third second-hand from one small test, the last that this app cannot read the values.
     public static let tacticalTrainingLines = [
-        "Keep Chance Creation and Pressing Intensity at 51 or more for every regular starter, then Out-of-Possession Shape. The other five tactical areas matter little (FM27, read from the game's code and simulated).",
+        "Keep In-Possession Shape and Pressing Trap at 51 or more for every regular starter, then Line of Engagement. The other five tactical areas matter little (FM27, read from the game's code and simulated).",
         "Letting either fall to 20 cost about 0.07 points a game in tests; raising them to 80 added at most 0.02.",
         "Second-hand, from one small test: at least 8 tactical sessions a month for seniors and none for under-18s, run training yourself, and rest the day after a match.",
         "This app cannot read these values: check them in the game.",
