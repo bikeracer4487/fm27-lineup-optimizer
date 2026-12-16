@@ -26,8 +26,8 @@ import Testing
     @Test func theMarksHaveTheirNamesAndTheNoteSaysItIsUntested() {
         #expect(AdvisorText.name(SaleMark.toSell) == "To sell")
         #expect(AdvisorText.name(SaleMark.toLoanOut) == "To loan out")
-        #expect(AdvisorText.marksNote == "A marked player gets a little more playing time in low-importance and "
-                + "sharpness fixtures. Whether playing a player brings offers has not been tested.")
+        #expect(AdvisorText.marksNote == "A player marked to loan out gets a little more playing time in low-importance and "
+                + "sharpness fixtures; one marked to sell gets none. Whether playing a player brings offers has not been tested.")
     }
 
     @Test func theBanSentencesNameThePlayersAndSayWhatFMRTEDoesNotShow() {
