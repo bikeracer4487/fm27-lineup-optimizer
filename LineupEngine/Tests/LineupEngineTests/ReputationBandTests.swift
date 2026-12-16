@@ -187,8 +187,6 @@ import Testing
         #expect(AdvisorText.loanFitGamesNeeded == "Type the league's games in a season to see his starts a month.")
         #expect(AdvisorText.loanFitAsked(LoanAsked(needed: 3), league: ReputationBand.good.league)
             == "The Loans tab asks about 3 a month of him in a league abroad of Good reputation.")
-        #expect(AdvisorText.loanStayReason(.belowEstablished, established: ReputationBand.good.league, rules: rules)
-            == "Every league where he would start is below a league abroad of Good reputation, where he is established.")
     }
 
     @Test func whatIsTypedWrongIsRefusedInWords() {

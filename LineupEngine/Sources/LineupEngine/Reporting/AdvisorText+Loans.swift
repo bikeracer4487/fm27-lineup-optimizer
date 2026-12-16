@@ -58,22 +58,6 @@ extension AdvisorText {
         starts == starts.rounded() ? String(Int(starts)) : oneDecimal(starts)
     }
 
-    /// Whether he is taken as still developing or judged on playing time, with his growth over the next season (one
-    /// decimal, rounded down, so a growth just under the threshold never reads as at it) against the threshold (no
-    /// decimal when whole). Both are asked the same starts; the difference is whether his established level counts.
-    public static func loanJudgementLine(_ judgement: LoanJudgement, threshold: Double) -> String {
-        let growth = growthFigure(judgement.growth)
-        let line = threshold == threshold.rounded() ? String(Int(threshold)) : oneDecimal(threshold)
-        return switch judgement {
-        case .developing:
-            "Likely to keep developing: his growth over the next season is estimated at \(growth), \(line) or more, so "
-                + "the level he is established at counts."
-        case .playingTime:
-            "Judged on playing time: his growth over the next season is estimated at \(growth), under \(line), so "
-                + "the level he is established at does not count."
-        }
-    }
-
     public static func loanStretchLine(tier: Int) -> String {
         "A stretch: Tier \(tier), if a club there will start him."
     }
@@ -93,19 +77,14 @@ extension AdvisorText {
         "His contract has \(months) months or fewer left: renew it before a loan."
     }
 
-    public static func loanStayReason(_ reason: StayReason, established: LoanLeague?, rules: LoanOutRules) -> String {
+    public static func loanStayReason(_ reason: StayReason, rules: LoanOutRules) -> String {
         switch reason {
         case .inTheU18s(let age):
             // The save's figures are for players of 17 or under in the U18s, where it has loans at 17 only.
             "At \(age) he is in the U18s, where in your save a player of \(rules.save.value.stayInTheU18sToAge) grew as fast "
                 + "as on a loan with regular starts, and faster than on one without: loan him only for a certain starting place."
-        case .belowEstablished:
-            "Every league where he would start is below \(established.map(inSentence) ?? "the level he is established at"), "
-                + "where he is established."
         case .tooFewStarts:
-            // With an established level, only leagues at or above it were looked at: one below it may give the starts.
-            "No league \(established.map { "at or above \(inSentence($0)) " } ?? "")where he would start gives a regular starter "
-                + "about \(bar(rules.startsAMonth.value)) starts a month."
+            "No league where he would start gives a regular starter about \(bar(rules.startsAMonth.value)) starts a month."
         case .noLeagueListed:
             "No league in the list is in the tiers where he would start."
         }
@@ -155,18 +134,9 @@ extension AdvisorText {
         }
     }
 
-    /// How a player comes to be established at a league, with the rule's numbers: the Loans tab's line.
-    public static func loanEstablishedRule(rules: LoanOutRules) -> String {
-        let rule = rules.established.value
-        return "A player is established at a league once an import shows \(rule.starts) start\(rule.starts == 1 ? "" : "s") "
-            + "or \(Display.money(rule.minutes, symbol: "")) minutes for his club there in one season. Substitute "
-            + "appearances count only by their minutes. The level is raised, never lowered: change it in his "
-            + "Established at menu."
-    }
-
     public static let loanLeagueAssumed =
-        "His loan club's league is not set: set it so that a season there can count towards the level he is "
-            + "established at."
+        "His loan club's league is not set: his starts are measured against the bar, and the league is kept for the "
+            + "Loan record."
 
     /// What the owner's save showed of a loan behind its starts, for a player of `fewStartsWorseToAge` or under: "In your
     /// save a player of 18 or under with fewer than 3 starts a month grew less on loan than at home."
@@ -184,19 +154,13 @@ extension AdvisorText {
     public static let loanStalled =
         "His growth has stalled: in your save a new loan club restarted one of six such players."
 
-    public static func loanBelowEstablished(club: String) -> String {
-        "\(club)'s league is below the level he is established at."
-    }
-
-    /// A running loan's lines: the check, what the save showed of too few starts when he is behind and young, another loanee sharing his place, how it is judged, then the league being assumed or below his level, the start
-    /// assumed, and a listed league gone.
+    /// A running loan's lines: the check, what the save showed of too few starts when he is behind and young, another
+    /// loanee sharing his place, then the league being assumed, the start assumed, and a listed league gone.
     public static func loanCheckLines(_ check: LoanCheck, rules: LoanOutRules) -> [String] {
         var lines = [loanCheckLine(check)]
         if check.state == .behind, check.age <= rules.save.value.fewStartsWorseToAge { lines.append(loanFewStarts(rules: rules)) }
         lines += check.sharedWith.map { loanSharedPlace($0, club: check.club) }
-        lines.append(loanJudgementLine(check.judgement, threshold: rules.developingGrowthFrom.value))
         if check.leagueAssumed { lines.append(loanLeagueAssumed) }
-        if check.belowEstablished { lines.append(loanBelowEstablished(club: check.club)) }
         if check.beganAssumed { lines.append(loanBeganAssumed) }
         if let unlisted = check.leagueUnlisted { lines.append(loanLeagueUnlisted(unlisted)) }
         return lines
@@ -217,20 +181,10 @@ extension AdvisorText {
         "\(name) is no longer in the list of leagues, so it is not used."
     }
 
-    public static func loanClubLeagueNotFound(_ name: String?) -> String {
-        guard let name else {
-            return "Your club's league is not set in Settings, so a player's established level is not set from his "
-                + "games here."
-        }
-        return "Your club's league, \(name), is not in the list of leagues, so a player's established level is not set "
-            + "from his games here."
-    }
-
-    /// A row's lines, in order, for the Loans tab and the command line: to loan out, the heading, how it is judged, the
-    /// optimal tier with its status and starts, the minimum when it is another tier, the stretch, then England and
-    /// home-grown, a listed league gone, and renewing first; better staying, how it is judged and the reason.
+    /// A row's lines, in order, for the Loans tab and the command line: to loan out, the heading, the optimal tier with
+    /// its status and starts, the minimum when it is another tier, the stretch, then England and home-grown, and renewing
+    /// first; better staying, the reason.
     public static func loanLines(_ advice: LoanOutAdvice, rules: LoanOutRules, monthsOrFewer: Int) -> [String] {
-        let judgement = loanJudgementLine(advice.judgement, threshold: rules.developingGrowthFrom.value)
         /// A tier's starts: a regular starter's in its first league with a season, then what to look for abroad when
         /// it holds a band.
         func starts(_ tier: TierOption) -> [String] {
@@ -248,7 +202,7 @@ extension AdvisorText {
         }
         var lines: [String] = []
         if advice.loanHimOut {
-            lines += [loanHeading(englandOnly: advice.englandOnly, growingToSell: advice.growingToSell), judgement]
+            lines.append(loanHeading(englandOnly: advice.englandOnly, growingToSell: advice.growingToSell))
             if let optimal = advice.optimal, !optimal.options.isEmpty {
                 lines += ["Optimal tier: " + loanTierLine(optimal), loanStatusLine] + starts(optimal)
             }
@@ -266,13 +220,9 @@ extension AdvisorText {
                 lines.append(loanHomeGrownWarning)
                 if advice.homeGrown == .unknown { lines.append(loanJoinDateUnknown) }
             }
-        } else {
-            lines.append(judgement)
-            if let reason = advice.stayReason {
-                lines.append(loanStayReason(reason, established: advice.established, rules: rules))
-            }
+        } else if let reason = advice.stayReason {
+            lines.append(loanStayReason(reason, rules: rules))
         }
-        if let unlisted = advice.establishedUnlisted { lines.append(loanLeagueUnlisted(unlisted)) }
         if advice.renewFirst { lines.append(loanRenewFirst(monthsOrFewer: monthsOrFewer)) }
         return lines
     }

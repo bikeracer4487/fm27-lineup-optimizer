@@ -488,17 +488,12 @@ import Testing
         let player = Player.fixture(name: "Lad", age: 19, club: ownClub, loanedTo: "Crawley")
         let rules = LoanOutRules.fm27
         let asOf = Day(year: 2030, month: 12, day: 1)!
-        for established in [nil, "Sky Bet League One"] as [String?] {
-            let entry = LoanOutEntry(establishedLeague: established, loanClub: "Crawley",
-                                     loanSeen: Day(year: 2030, month: 9, day: 1)!, loanLeague: league.name)
-            let inputs = LoanOutInputs(entries: [player.id: entry], leagues: catalog, clubLeague: nil)
-            for growth in [8.0, 2.0] {
-                let check = LoanOut.check(for: player, inputs: inputs, asOf: asOf, rules: rules, nextSeasonGrowth: growth)
-                // One bar in every league, whatever his established level or his growth.
-                let asked = LoanOut.startsAsked(rules: rules)
-                #expect(asked == check.needed)
-                #expect(asked == 3)
-            }
-        }
+        let entry = LoanOutEntry(loanClub: "Crawley", loanSeen: Day(year: 2030, month: 9, day: 1)!, loanLeague: league.name)
+        let check = LoanOut.check(for: player, inputs: LoanOutInputs(entries: [player.id: entry], leagues: catalog),
+                                  asOf: asOf, rules: rules)
+        // One bar in every league.
+        let asked = LoanOut.startsAsked(rules: rules)
+        #expect(asked == check.needed)
+        #expect(asked == 3)
     }
 }

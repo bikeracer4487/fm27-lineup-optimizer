@@ -1,20 +1,17 @@
 import Foundation
 
-/// What the owner has entered, or the app has recorded, for one player of his own.
-/// A file saved before 14 December 2026 may also hold `fullGames`, which the advice no longer reads: it is passed over
-/// when read and not written back.
+/// What the app has recorded, and the owner set, for one player of his own out on loan.
+/// A file saved before 14 December 2026 may also hold `fullGames`, and one before 15 December 2026 `establishedLeague`,
+/// which the advice no longer reads (the established level went with P51): both are passed over when read and not
+/// written back.
 public struct LoanOutEntry: Equatable, Codable, Sendable {
-    /// The league he is established at (11 or more appearances in a season, at home or on loan); nil: youth football only.
-    public var establishedLeague: String?
     /// The club the app first saw him on loan at, and the day.
     public var loanClub: String?
     public var loanSeen: Day?
     /// The league of his loan club, as the owner set it.
     public var loanLeague: String?
 
-    public init(establishedLeague: String? = nil, loanClub: String? = nil, loanSeen: Day? = nil,
-                loanLeague: String? = nil) {
-        self.establishedLeague = establishedLeague
+    public init(loanClub: String? = nil, loanSeen: Day? = nil, loanLeague: String? = nil) {
         self.loanClub = loanClub
         self.loanSeen = loanSeen
         self.loanLeague = loanLeague
@@ -25,18 +22,15 @@ public struct LoanOutEntry: Equatable, Codable, Sendable {
 public struct LoanOutInputs: Sendable {
     public var entries: [PlayerID: LoanOutEntry]
     public var leagues: LoanLeagueCatalog
-    /// The club's own league as Settings names it (FMRTE's league tab); nil when not set.
-    public var clubLeague: String?
 
-    public init(entries: [PlayerID: LoanOutEntry], leagues: LoanLeagueCatalog, clubLeague: String?) {
+    public init(entries: [PlayerID: LoanOutEntry], leagues: LoanLeagueCatalog) {
         self.entries = entries
         self.leagues = leagues
-        self.clubLeague = clubLeague
     }
 
-    /// No entries, the bundled leagues (none if they cannot be read), no club league.
+    /// No entries, the bundled leagues (none if they cannot be read).
     public static var none: LoanOutInputs {
-        LoanOutInputs(entries: [:], leagues: (try? LoanLeagueCatalog.bundled()) ?? .empty, clubLeague: nil)
+        LoanOutInputs(entries: [:], leagues: (try? LoanLeagueCatalog.bundled()) ?? .empty)
     }
 }
 
@@ -50,49 +44,31 @@ public struct LoanOutProspect: Equatable, Sendable {
     public let worthDeveloping: Bool
     /// The slot where his reach could pass the first choice; nil when it could not anywhere.
     public let couldPassFirstAt: SlotID?
-    /// His growth over the next season (`ReachEstimate.nextSeasonGrowth`): whether he is taken as still developing, so that his established level counts.
-    public let nextSeasonGrowth: Double
     /// His growth has stalled, as his outlook's estimate reads it (`ReachEstimate.stall`).
     public let isStalled: Bool
     /// Not worth developing here but growing enough to be grown for a sale (`Removal.isGrowingToSell`): considered as
     /// a player worth developing is, under his own heading.
     public let growingToSell: Bool
 
-    public init(worthDeveloping: Bool, couldPassFirstAt: SlotID?, nextSeasonGrowth: Double, isStalled: Bool = false,
+    public init(worthDeveloping: Bool, couldPassFirstAt: SlotID?, isStalled: Bool = false,
                 growingToSell: Bool = false) {
         self.worthDeveloping = worthDeveloping
         self.couldPassFirstAt = couldPassFirstAt
-        self.nextSeasonGrowth = nextSeasonGrowth
         self.isStalled = isStalled
         self.growingToSell = growingToSell
     }
 
     /// From his outlook (`Development.outlooks`), his stall with it and whether he is growing to sell by `rules`; with
     /// none, not worth developing.
-    public init(outlook: Outlook?, nextSeasonGrowth: Double, rules: LoanOutRules) {
+    public init(outlook: Outlook?, rules: LoanOutRules) {
         guard let outlook else {
-            self.init(worthDeveloping: false, couldPassFirstAt: nil, nextSeasonGrowth: nextSeasonGrowth)
+            self.init(worthDeveloping: false, couldPassFirstAt: nil)
             return
         }
         self.init(worthDeveloping: Removal.isWorthDeveloping(outlook),
                   couldPassFirstAt: outlook.level == .couldPassFirst ? outlook.best?.slot : nil,
-                  nextSeasonGrowth: nextSeasonGrowth, isStalled: outlook.estimate.stall != nil,
+                  isStalled: outlook.estimate.stall != nil,
                   growingToSell: Removal.isGrowingToSell(outlook, rules: rules))
-    }
-}
-
-/// How a loan is judged: as a developing player's while he is likely to keep developing (his growth over the next
-/// season reaches `LoanOutRules.developingGrowthFrom`), so no league below his established level is offered; on playing
-/// time otherwise, when that level does not count (docs/superpowers/specs/2026-12-08-fm27-loans-judged-by-growth-design.md).
-/// Both are asked the same starts a month since 14 December 2026.
-public enum LoanJudgement: Equatable, Sendable {
-    case developing(growth: Double)
-    case playingTime(growth: Double)
-
-    public var growth: Double {
-        switch self {
-        case .developing(let growth), .playingTime(let growth): growth
-        }
     }
 }
 
@@ -121,8 +97,6 @@ public enum StayReason: Equatable, Sendable {
     /// In the U18 squad at `age`, `LoanSaveRules.stayInTheU18sToAge` or under: the owner's save had him growing as fast
     /// there as on a loan with regular starts.
     case inTheU18s(age: Int)
-    /// Every league where he would start is below his established level.
-    case belowEstablished
     /// No league where he would start gives a regular starter the bar.
     case tooFewStarts
     /// No listed league is in the tiers where he would start.
@@ -142,12 +116,8 @@ public struct LoanOutAdvice: Equatable, Sendable {
     public let englandOnly: Bool
     public let projectedFirstAt: SlotID?
     public let homeGrown: HomeGrownReading
-    public let established: LoanLeague?
-    /// An entry naming a league the table no longer holds.
-    public let establishedUnlisted: String?
     public let renewFirst: Bool
     public let stayReason: StayReason?
-    public let judgement: LoanJudgement
     /// His growth has stalled (`LoanOutProspect.isStalled`): the advice says how rarely a loan restarted such a player.
     public let isStalled: Bool
     public let basis: Evidence
@@ -213,15 +183,11 @@ public struct LoanCheck: Equatable, Sendable {
     public let club: String
     public let league: LoanLeague?
     public let leagueUnlisted: String?
-    /// No league set (or one no longer listed): the bar is the same, and a season there cannot establish him.
+    /// No league set (or one no longer listed): the bar is the same.
     public let leagueAssumed: Bool
-    /// The loan club's league is below the level he is established at, for a player still developing. Never on
-    /// playing time.
-    public let belowEstablished: Bool
     public let starts: Int?
     /// Starts a month: the bar, `LoanOutRules.startsAMonth`.
     public let needed: Double
-    public let judgement: LoanJudgement
     public let began: Day
     /// The loan was running at the first import that showed it: counted from the season's start.
     public let beganAssumed: Bool
@@ -248,23 +214,16 @@ public struct LoanOutReport: Equatable, Sendable {
     public let betterStaying: [LoanOutAdvice]
     public let outOnLoan: [LoanCheck]
     public let notConsidered: [NotConsidered]
-    /// The club's own league, when Settings names one the table holds.
-    public let clubLeague: LoanLeague?
-    /// As Settings gives it, for the line when the table does not hold it.
-    public let clubLeagueName: String?
 
     public init(loanOut: [LoanOutAdvice], betterStaying: [LoanOutAdvice], outOnLoan: [LoanCheck],
-                notConsidered: [NotConsidered], clubLeague: LoanLeague?, clubLeagueName: String?) {
+                notConsidered: [NotConsidered]) {
         self.loanOut = loanOut
         self.betterStaying = betterStaying
         self.outOnLoan = outOnLoan
         self.notConsidered = notConsidered
-        self.clubLeague = clubLeague
-        self.clubLeagueName = clubLeagueName
     }
 
-    public static let empty = LoanOutReport(loanOut: [], betterStaying: [], outOnLoan: [], notConsidered: [],
-                                            clubLeague: nil, clubLeagueName: nil)
+    public static let empty = LoanOutReport(loanOut: [], betterStaying: [], outOnLoan: [], notConsidered: [])
 }
 
 /// Which young players to loan out, to which tier of league, and how the loans running are going
@@ -287,19 +246,11 @@ public enum LoanOut {
         if gettingMatches { return .notConsidered(.gettingMatches) }
         if player.currentAbility >= player.potentialAbility { return .notConsidered(.atPotential) }
         if !prospect.worthDeveloping && !prospect.growingToSell { return .notConsidered(.notWorthDeveloping) }
-        let entry = inputs.entries[player.id] ?? LoanOutEntry()
-        var established: LoanLeague?
-        var establishedUnlisted: String?
-        if let name = entry.establishedLeague {
-            established = inputs.leagues.league(named: name)
-            if established == nil { establishedUnlisted = name }
-        }
         let homeGrown = homeGrown(joined: player.extras["JoinedClubDate"], age: player.age, asOf: asOf,
                                   rule: rules.homeGrown.value)
         let projected = prospect.couldPassFirstAt
         let englandOnly = projected != nil && homeGrown != .yes
 
-        let judgement = judgement(growth: prospect.nextSeasonGrowth, rules: rules)
         let tiers = rules.tiers.value
         let comfortable = LoanTiers.comfortableTier(ability: player.currentAbility, rules: tiers)
         let last = tiers.tierMinimumLevel.count
@@ -311,13 +262,8 @@ public enum LoanOut {
             let allowed = englandOnly ? all.filter { $0.nation == "England" } : all
             return allowed.filter { $0.nation == "England" } + allowed.filter { $0.nation != "England" }
         }
-        /// Below his established level, for a player still developing; that level does not count on playing time.
-        func isBelowEstablished(_ league: LoanLeague) -> Bool {
-            guard case .developing = judgement, let level = established?.level else { return false }
-            return league.level < level
-        }
         func option(_ tier: Int) -> TierOption? {
-            let passing = leagues(in: tier).filter { !isBelowEstablished($0) }.compactMap { league -> LeagueOption? in
+            let passing = leagues(in: tier).compactMap { league -> LeagueOption? in
                 // A band is offered with no starts figure: its leagues' games are not known, and the lines say what to
                 // look for.
                 guard let expected = LoanTiers.expectedStarts(league: league, rules: rules) else {
@@ -339,14 +285,10 @@ public enum LoanOut {
 
         var stayReason: StayReason?
         if !loanHimOut {
-            let candidateLeagues = candidates.flatMap(leagues(in:))
-            let atHisLevel = candidateLeagues.filter { !isBelowEstablished($0) }
             if inTheU18s {
                 stayReason = .inTheU18s(age: player.age)
-            } else if candidateLeagues.isEmpty {
+            } else if candidates.flatMap(leagues(in:)).isEmpty {
                 stayReason = .noLeagueListed
-            } else if atHisLevel.isEmpty {
-                stayReason = .belowEstablished
             } else {
                 stayReason = .tooFewStarts
             }
@@ -357,43 +299,22 @@ public enum LoanOut {
             positionsText: player.positionsText, loanHimOut: loanHimOut,
             optimal: optimal, minimum: minimum, stretchTier: comfortable > 1 ? comfortable - 1 : nil,
             englandOnly: englandOnly, projectedFirstAt: englandOnly ? projected : nil, homeGrown: homeGrown,
-            established: established, establishedUnlisted: establishedUnlisted,
             renewFirst: loanHimOut && (player.monthsLeft.map { $0 <= renewAtMonthsOrFewer } ?? true),
-            stayReason: stayReason, judgement: judgement, isStalled: prospect.isStalled,
+            stayReason: stayReason, isStalled: prospect.isStalled,
             basis: Evidence.weakest(rules.all.map(\.evidence))!)
         advice.growingToSell = prospect.growingToSell
         return .advice(advice)
     }
 
-    /// His growth over the next season as the loan advice reads it, for `judgement(growth:rules:)`: his outlook's
-    /// estimate when he has one, else his reach estimate when he is `considerToAge` or younger, else 0 (a player too
-    /// old to be considered is turned away before his growth is read). Player Removal and the Loan fit tab both use
-    /// it, so their judgements never differ for a player the advice considers. A loan already running is judged from
-    /// his reach estimate at any age (`Removal.report`), so past `considerToAge` the Loan fit tab judges him on
-    /// playing time where the running check may take him as still developing; both ask the same starts. Throws what `Reach.estimate` throws.
-    public static func nextSeasonGrowth(for player: Player, outlook: Outlook?, parameters: EngineParameters,
-                                        growth: GrowthContext) throws -> Double {
-        if let outlook { return outlook.estimate.nextSeasonGrowth }
-        guard player.age <= parameters.loanOutRules.value.considerToAge.value else { return 0 }
-        return try Reach.estimate(for: player, parameters: parameters, growth: growth).nextSeasonGrowth
-    }
-
     /// Rounding noise in a regular starter's starts a month (a share times games over months).
     static let startsNoise = 1e-9
 
-    /// Rounding noise in a growth figure (the ceiling is a product of fractions): the judgement and its line both allow
-    /// it, so a growth that reads "5.0" is never judged under 5.
+    /// Rounding noise in a growth figure (the ceiling is a product of fractions): growing to sell allows it, so a growth
+    /// that reads "5.0" is never taken as under 5.
     static let growthNoise = 1e-9
 
-    /// Still developing when his growth over the next season reaches `developingGrowthFrom`, on playing time under it.
-    public static func judgement(growth: Double, rules: LoanOutRules) -> LoanJudgement {
-        growth + growthNoise >= rules.developingGrowthFrom.value
-            ? .developing(growth: growth) : .playingTime(growth: growth)
-    }
-
-    /// How a loan running is going, judged as `judgement(growth:rules:)` says for his growth over the next season.
-    public static func check(for player: Player, inputs: LoanOutInputs, asOf: Day, rules: LoanOutRules,
-                             nextSeasonGrowth: Double) -> LoanCheck {
+    /// How a loan running is going: his starts this season against the bar.
+    public static func check(for player: Player, inputs: LoanOutInputs, asOf: Day, rules: LoanOutRules) -> LoanCheck {
         let club = player.loanedTo ?? ""
         let entry = inputs.entries[player.id] ?? LoanOutEntry()
         var league: LoanLeague?
@@ -402,14 +323,8 @@ public enum LoanOut {
             league = inputs.leagues.league(named: name)
             if league == nil { unlisted = name }
         }
-        let established = entry.establishedLeague.flatMap { inputs.leagues.league(named: $0) }?.level
-        let judgement = judgement(growth: nextSeasonGrowth, rules: rules)
         // The same bar in every league, so a loan whose league is not set is measured as any other.
         let needed = startsAsked(rules: rules)
-        let belowEstablished: Bool = switch judgement {
-        case .developing: league.flatMap { league in established.map { league.level < $0 } } ?? false
-        case .playingTime: false
-        }
         let seasonStart = seasonStart(of: asOf)
         let seen = entry.loanClub == club ? entry.loanSeen : nil
         let began = max(seen ?? seasonStart, seasonStart)
@@ -422,12 +337,12 @@ public enum LoanOut {
             : starts == nil ? .noStats
             : starts! >= byNow ? .onCourse : .behind
         return LoanCheck(player: player.id, name: player.name, age: player.age, club: club, league: league,
-                         leagueUnlisted: unlisted, leagueAssumed: league == nil, belowEstablished: belowEstablished,
-                         starts: starts, needed: needed, judgement: judgement, began: began, beganAssumed: seen == nil, seasonMonths: months,
+                         leagueUnlisted: unlisted, leagueAssumed: league == nil,
+                         starts: starts, needed: needed, began: began, beganAssumed: seen == nil, seasonMonths: months,
                          state: state, recall: state == .behind ? recallTiming(on: asOf, rules: rules.recall.value) : nil)
     }
 
-    /// The starts a month every loan asks of him, in every league and whatever his established level
+    /// The starts a month every loan asks of him, in every league
     /// (`LoanOutRules.startsAMonth`). `check`, the advice's leagues and the Loan fit tab all use it, so they never differ.
     public static func startsAsked(rules: LoanOutRules) -> Double { rules.startsAMonth.value }
 
@@ -481,30 +396,12 @@ public enum LoanOut {
     /// before it) and whether this squad had been imported before: a player out on loan at a club his entry does not
     /// name is at that club from now (its league cleared), seen today when the loan is new, and with no day (counted from
     /// the season's start) when it was already running: shown so in `previous`, or in a squad imported for the first
-    /// time; one no longer on loan has his loan cleared; a player of the
-    /// club's own here, or one out on loan at a club whose league the owner has set for the season (`loanLeagues`, by
-    /// player, as the app's club leagues give it), with the `established` rule's starts or its minutes this season there
-    /// (FMRTE's `StatsContainer.OverallClub.Starts` and `.Minutes`, cup games included; a figure that is blank or not
-    /// imported counts as none, and its count of appearances, which a minute from the bench adds to, is not read) is
-    /// established at the club's league when that is above his entry's level, and never lowered. Nothing is set from appearances when the club's league is not in
-    /// `leagues`. Entries of players in no squad are kept; an entry left empty is dropped.
+    /// time; one no longer on loan has his loan cleared. No level is recorded since 15 December 2026 (P51). Entries of
+    /// players in no squad are kept; an entry left empty is dropped.
     public static func updatedEntries(_ entries: [PlayerID: LoanOutEntry], players: [Player], previous: [Player],
-                                      squadWasHeld: Bool, ownClub: String?, clubLeague: String?,
-                                      loanLeagues: [PlayerID: String],
-                                      leagues: LoanLeagueCatalog, today: Day,
-                                      parameters: EngineParameters) -> [PlayerID: LoanOutEntry] {
+                                      squadWasHeld: Bool, ownClub: String?, today: Day) -> [PlayerID: LoanOutEntry] {
         var updated = entries
         let before = Dictionary(previous.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let club = clubLeague.flatMap { leagues.league(named: $0) }
-        let needed = parameters.loanOutRules.value.established.value
-        /// Raises his established league to `league` when he has the starts or the minutes there and it is above his own.
-        func establish(_ entry: inout LoanOutEntry, at league: LoanLeague?, _ player: Player) {
-            let starts = LoanRecord.statistic(player.extras["StatsContainer.OverallClub.Starts"]) ?? 0
-            let minutes = LoanRecord.statistic(player.extras["StatsContainer.OverallClub.Minutes"]) ?? 0
-            guard let league, starts >= needed.starts || minutes >= needed.minutes else { return }
-            let current = entry.establishedLeague.flatMap { leagues.league(named: $0) }?.level ?? 0
-            if league.level > current { entry.establishedLeague = league.name }
-        }
         for player in players {
             var entry = updated[player.id] ?? LoanOutEntry()
             switch LoanStatus.of(player, ownClub: ownClub) {
@@ -515,15 +412,10 @@ public enum LoanOut {
                     entry.loanSeen = running ? nil : today
                     entry.loanLeague = nil
                 }
-                // His starts and minutes are his loan club's (FMRTE's counts start again at each club: the owner's imports
-                // show a player's 11 appearances at home blank on the first day of his loan and 1 after his first game
-                // there), so they establish him at its league for the season, when the owner has set it (`loanLeagues`).
-                establish(&entry, at: loanLeagues[player.id].flatMap { leagues.league(named: $0) }, player)
             case .own:
                 entry.loanClub = nil
                 entry.loanSeen = nil
                 entry.loanLeague = nil
-                establish(&entry, at: club, player)
             case .loanedIn:
                 continue
             }

@@ -369,7 +369,6 @@ enum Report {
 
     private static func loans(_ report: LoanOutReport, parameters: EngineParameters) -> [String] {
         var out = ["", "=== Loans ==="]
-        if report.clubLeague == nil { out.append("  " + AdvisorText.loanClubLeagueNotFound(report.clubLeagueName)) }
         let rules = parameters.loanOutRules.value, months = parameters.loanForMatchesMonthsAbove.value
         for (heading, advice) in [("Loan him out", report.loanOut), ("Better staying", report.betterStaying)] {
             out.append("\(heading) (\(advice.count))")

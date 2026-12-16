@@ -11,10 +11,10 @@ import Testing
     let asOf = Day(year: 2026, month: 11, day: 14)!
 
     func report(_ players: [Player], entries: [PlayerID: LoanOutEntry] = [:],
-                clubLeague: String? = "Sky Bet League One", history: StartHistory = StartHistory([]),
+                history: StartHistory = StartHistory([]),
                 readings: [PlayerID: [FitnessReading]] = [:], squad: [Player]? = nil,
                 parameters: EngineParameters? = nil, growth: GrowthContext = .unknown) throws -> RemovalReport {
-        let loans = LoanOutInputs(entries: entries, leagues: try LoanLeagueCatalog.bundled(), clubLeague: clubLeague)
+        let loans = LoanOutInputs(entries: entries, leagues: try LoanLeagueCatalog.bundled())
         return try Removal.report(tactic: tactic, players: try squad ?? PlannerFixture.squad() + players, ownClub: "Oxford City",
                                   money: .weeklyPounds, history: history, readings: readings, asOf: asOf, retraining: [],
                                   catalog: catalog, profile: profile, parameters: parameters ?? self.parameters, loans: loans,
@@ -44,8 +44,8 @@ import Testing
     }
 
     @Test func oneWhomLoansKeepsIsKeptToDevelop() throws {
-        let lad = young("Lad", age: 19)
-        let report = try report([lad], entries: [lad.id: LoanOutEntry(establishedLeague: "Sky Bet League One")])
+        let lad = young("Lad", age: 17, squad: .u18)
+        let report = try report([lad])
         let advice = try advice(lad.id, in: report)
         #expect(advice.action == .develop)
         #expect(advice.keepReason == .stayingBetter)
@@ -141,70 +141,19 @@ import Testing
         #expect(!report.loanOut.loanOut.isEmpty)
     }
 
-    @Test func withNoClubLeagueTheReportIsStillMade() throws {
-        let lads = [young("A", age: 17), young("B", age: 20)]
-        let known = try report(lads)
-        for league in [nil, "Vanarama North"] {
-            let unknown = try report(lads, clubLeague: league)
-            #expect(unknown.loanOut.clubLeague == nil)
-            #expect(unknown.loanOut.clubLeagueName == league)
-            #expect(unknown.loanOut.loanOut.map(\.player) == known.loanOut.loanOut.map(\.player))
-            #expect(unknown.advice.map(\.action) == known.advice.map(\.action))
-        }
-        #expect(known.loanOut.clubLeague?.name == "Sky Bet League One")
-    }
-
     @Test func playersOutOnLoanAreChecked() throws {
         let away = young("Away", age: 19, loanedTo: "Barnet")
         let report = try report([away])
         #expect(report.loanOut.outOnLoan.map(\.player) == [away.id])
         #expect(!report.advice.contains { $0.player == away.id })
-        let estimate = try Reach.estimate(for: away, parameters: parameters)
-        #expect(report.loanOut.outOnLoan.first?.judgement == .developing(growth: estimate.nextSeasonGrowth))
     }
 
-    @Test func aLoaneeWithLittleRoomIsCheckedOnPlayingTime() throws {
-        let away = young("Away", age: 19, ability: 100, potential: 102, loanedTo: "Barnet")
-        let report = try report([away])
-        let estimate = try Reach.estimate(for: away, parameters: parameters)
-        #expect(estimate.nextSeasonGrowth > 0 && estimate.nextSeasonGrowth < 2)
-        #expect(report.loanOut.outOnLoan.first?.judgement == .playingTime(growth: estimate.nextSeasonGrowth))
-    }
-
-    /// On the shipped shares (this suite's own set closes his room in a season): at 19 and Professionalism 20 a season
-    /// takes 0.46 of his room, so 10 of room is 4.6, under the line of 5, and 12 is 5.52, over it.
-    @Test func onTheShippedSharesHisRoomDecidesHowHisLoanIsJudged() throws {
-        let little = young("Little", age: 19, professionalism: 20, ability: 100, potential: 110, loanedTo: "Barnet")
-        let more = young("More", age: 19, professionalism: 20, ability: 100, potential: 112, loanedTo: "Woking")
-        let report = try report([little, more], parameters: .fm27WithoutCeiling)
-        func judgement(_ player: Player) -> LoanJudgement? { report.loanOut.outOnLoan.first { $0.player == player.id }?.judgement }
-        guard case .playingTime(let small)? = judgement(little) else {
-            Issue.record("expected playing time, got \(String(describing: judgement(little)))"); return
-        }
-        #expect(abs(small - 4.6) < 1e-9)
-        guard case .developing(let large)? = judgement(more) else {
-            Issue.record("expected a developing player's judgement, got \(String(describing: judgement(more)))"); return
-        }
-        #expect(abs(large - 5.52) < 1e-9)
-    }
-
-    // MARK: Judged by growth (the owner's rule of 8 December 2026)
-
-    @Test func aYoungPlayerStillGrowingKeepsTheEstablishedLevelRule() throws {
-        let player = young("Growing", age: 19, ability: 100, potential: 170)
-        let report = try report([player], entries: [player.id: LoanOutEntry(establishedLeague: "Sky Bet League One")])
-        let stays = try #require(report.loanOut.betterStaying.first { $0.player == player.id })
-        guard case .developing = stays.judgement else { Issue.record("judged on playing time"); return }
-        #expect(stays.stayReason == .belowEstablished)
-    }
-
-    @Test func aStalledYoungPlayerIsLoanedForPlayingTime() throws {
+    @Test func aStalledYoungPlayerIsStillLoanedOut() throws {
         let player = young("Stalled", age: 19, ability: 100, potential: 170)
         let stall = GrowthStall(capShare: 0.6, isAtCap: true, since: Day(year: 2026, month: 5, day: 1)!)
-        let report = try report([player], entries: [player.id: LoanOutEntry(establishedLeague: "Sky Bet League One")],
+        let report = try report([player],
                                 growth: GrowthContext(trainingFacilities: nil, trends: [player.id: .stalled(stall)]))
         let loan = try #require(report.loanOut.loanOut.first { $0.player == player.id })
-        #expect(loan.judgement == .playingTime(growth: 0))
         // Player Removal hands the stall through from his outlook's estimate, and the advice says what a loan did for
         // such players in the owner's save.
         #expect(loan.isStalled)

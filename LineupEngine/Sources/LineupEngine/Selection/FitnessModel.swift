@@ -385,12 +385,6 @@ public enum FitnessModel {
         if !(bar > 0 && bar.isFinite) {
             found.append("loanOutRules startsAMonth is \(bar), not a finite number above 0")
         }
-        if loans.established.value.starts < 1 {
-            found.append("loanOutRules established starts is \(loans.established.value.starts), not 1 or more")
-        }
-        if loans.established.value.minutes < 1 {
-            found.append("loanOutRules established minutes is \(loans.established.value.minutes), not 1 or more")
-        }
         let save = loans.save.value
         if save.firstTeamStartsFromAge > save.firstTeamStartsToAge {
             found.append("loanOutRules save firstTeamStartsFromAge is \(save.firstTeamStartsFromAge), above "

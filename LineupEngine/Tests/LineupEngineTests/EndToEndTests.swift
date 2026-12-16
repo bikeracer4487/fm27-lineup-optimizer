@@ -833,7 +833,7 @@ import Testing
     @Test func theCapturedSquadsLoansAgreeWithPlayerRemoval() throws {
         let book = try realBook()
         let tactic = try JSONDecoder().decode(Tactic.self, from: Fixtures.data("tactics/sample-4231.json"))
-        let loans = LoanOutInputs(entries: [:], leagues: try LoanLeagueCatalog.bundled(), clubLeague: "Sky Bet League One")
+        let loans = LoanOutInputs(entries: [:], leagues: try LoanLeagueCatalog.bundled())
         let removal = try Removal.report(
             tactic: tactic, players: book.allPlayers, ownClub: book.ownClub(override: ownClubName),
             money: book.moneyStyle, history: StartHistory([]), asOf: Day(year: 2026, month: 11, day: 13)!, retraining: [],
@@ -847,7 +847,6 @@ import Testing
         #expect(report.loanOut.isEmpty && report.betterStaying.isEmpty)
         #expect(report.notConsidered.first { $0.name == "Tyrae Njogu" }?.reason == .neededAsCover(.DM_L))
         #expect(report.notConsidered.first { $0.name == "Ewan Clark" }?.reason == .nextWhereThin(.DM_R))
-        #expect(report.clubLeague?.name == "Sky Bet League One")
         for advice in removal.advice where advice.action == .loanForMatches {
             #expect(report.loanOut.contains { $0.player == advice.player }, "\(advice.name)")
         }

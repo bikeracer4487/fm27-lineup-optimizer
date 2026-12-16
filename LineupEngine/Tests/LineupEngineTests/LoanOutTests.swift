@@ -17,23 +17,11 @@ import Testing
         return player
     }
 
-    @Test func nextSeasonGrowthIsHisReachEstimatesWhenConsideredAndNothingPastTheAge() throws {
-        let parameters = EngineParameters.fm27
-        let age = parameters.loanOutRules.value.considerToAge.value
-        let young = lad(age: age)
-        #expect(try LoanOut.nextSeasonGrowth(for: young, outlook: nil, parameters: parameters, growth: .unknown)
-                == Reach.estimate(for: young, parameters: parameters).nextSeasonGrowth)
-        // Too old to be considered: none is worked out, even for a player with no attributes to read.
-        let old = Player.fixture(name: "Old", squad: .firstTeam, age: age + 1)
-        #expect(try LoanOut.nextSeasonGrowth(for: old, outlook: nil, parameters: parameters, growth: .unknown) == 0)
-    }
-
     func inputs(_ entries: [PlayerID: LoanOutEntry] = [:], leagues: LoanLeagueCatalog? = nil) throws -> LoanOutInputs {
-        LoanOutInputs(entries: entries, leagues: try leagues ?? LoanLeagueCatalog.bundled(),
-                      clubLeague: "Sky Bet League One")
+        LoanOutInputs(entries: entries, leagues: try leagues ?? LoanLeagueCatalog.bundled())
     }
 
-    let developing = LoanOutProspect(worthDeveloping: true, couldPassFirstAt: nil, nextSeasonGrowth: 10)
+    let developing = LoanOutProspect(worthDeveloping: true, couldPassFirstAt: nil)
 
     func place(_ player: Player, prospect: LoanOutProspect? = nil, gettingMatches: Bool = false,
                firstChoiceAt: SlotID? = nil, neededAt: SlotID? = nil, nextWhereThin: SlotID? = nil,
@@ -179,24 +167,11 @@ import Testing
         #expect(lines.contains { $0.hasPrefix("Minimum tier: Tier 5 · Sky Bet League One, Abroad: Fairly Good (100 to 119)") })
         // One who must stay in England has no band, and Tier 4 no English league: his minimum tier is his only one, as
         // it was.
-        let pass = LoanOutProspect(worthDeveloping: true, couldPassFirstAt: .D_L, nextSeasonGrowth: 10)
+        let pass = LoanOutProspect(worthDeveloping: true, couldPassFirstAt: .D_L)
         let home = try self.advice(lad(age: 20, ability: 135, potential: 180), prospect: pass)
         #expect(home.englandOnly)
         #expect(home.optimal == nil)
         #expect(home.minimum?.tier == 5 && home.minimum?.options.map(\.league.name) == ["Sky Bet League One"])
-    }
-
-    /// A band at his established level's step is not below it: Fairly Good is placed at 110, League One's own figure.
-    @Test func aBandInTheStepOfHisEstablishedLeagueIsNotBelowIt() throws {
-        let player = lad(age: 20, ability: 115)   // comfortable tier 5
-        let advice = try advice(player, entries: [player.id: LoanOutEntry(establishedLeague: "Sky Bet League One")])
-        #expect(advice.optimal?.options.map(\.league.name)
-            == ["Sky Bet League One", "Abroad: Fairly Good (100 to 119)"])
-        // Established at the band, League One is at his level and the Decent band is below it.
-        let abroad = try self.advice(player, entries: [player.id: LoanOutEntry(establishedLeague: "Abroad: Fairly Good (100 to 119)")])
-        #expect(abroad.established?.isBand == true)
-        #expect(abroad.optimal?.options.map(\.league.name)
-            == ["Sky Bet League One", "Abroad: Fairly Good (100 to 119)"])
     }
 
     @Test func theBarIsTheParameters() throws {
@@ -233,40 +208,13 @@ import Testing
         }
     }
 
-    /// For a player established at a level, the reason says which leagues it speaks of: one below his level may give
-    /// the starts and still not be offered.
-    @Test func tooFewStartsAtHisLevelWhenALowerLeagueWouldGiveThem() throws {
-        // Established at level 12; Tier 4's leagues at his level give under 3, League One below it gives 3.7.
+    /// With no league in his tiers giving a regular starter the bar, he stays, and the reason names no level.
+    @Test func tooFewStartsWhenNoLeagueInHisTiersGivesTheBar() throws {
         let high = LoanLeague(name: "High League", nation: "England", reputation: 120, gamesPerSeason: 34,
                               monthsPerSeason: 10, evidence: .derived, source: "test")
-        let one = try #require(try LoanLeagueCatalog.bundled().league(named: "Sky Bet League One"))
-        let player = lad(age: 20, ability: 135)
-        let advice = try advice(player, entries: [player.id: LoanOutEntry(establishedLeague: "High League")],
-                                leagues: try LoanLeagueCatalog(leagues: [high, one]))
+        let advice = try advice(lad(age: 20, ability: 135), leagues: try LoanLeagueCatalog(leagues: [high]))
         #expect(!advice.loanHimOut)
         #expect(advice.stayReason == .tooFewStarts)
-        #expect(AdvisorText.loanStayReason(.tooFewStarts, established: advice.established, rules: rules)
-            == "No league at or above High League where he would start gives a regular starter about 3 starts a month.")
-    }
-
-    @Test func aDevelopingPlayerIsNeverOfferedALeagueBelowHisEstablishedLevel() throws {
-        let player = lad()
-        let advice = try advice(player, entries: [player.id: LoanOutEntry(establishedLeague: "Sky Bet League One")])
-        #expect(!advice.loanHimOut)
-        #expect(advice.stayReason == .belowEstablished)
-        #expect(advice.established?.name == "Sky Bet League One")
-    }
-
-    /// The save showed no halving at a player's own level: he is asked what a player with no level is.
-    @Test func atHisEstablishedLevelHeIsAskedTheSameBar() throws {
-        let player = lad(age: 20, ability: 115)
-        let established = try advice(player, entries: [player.id: LoanOutEntry(establishedLeague: "Sky Bet League One")])
-        let youthOnly = try advice(player)
-        #expect(established.loanHimOut && youthOnly.loanHimOut)
-        #expect(established.optimal?.tier == 5)
-        #expect(established.optimal?.options.first?.league.name == "Sky Bet League One")
-        #expect(established.optimal?.options.first?.startsNeeded == 3)
-        #expect(established.optimal?.options.first == youthOnly.optimal?.options.first)
     }
 
     /// League One, level 11 at its measured 110, is still offered to a player of CA 110 to 129, whose comfortable tier
@@ -307,26 +255,22 @@ import Testing
         #expect(try !advice(lad(monthsLeft: 13)).renewFirst)
     }
 
-    let notWorth = LoanOutProspect(worthDeveloping: false, couldPassFirstAt: nil, nextSeasonGrowth: 10)
+    let notWorth = LoanOutProspect(worthDeveloping: false, couldPassFirstAt: nil)
 
     /// A loan is advised only to develop a player the club wants back (the owner's decision of 13 December 2026: a
     /// loan does not raise a player's value).
     @Test func aPlayerNotWorthDevelopingIsNotConsidered() throws {
         #expect(try place(lad(), prospect: notWorth) == .notConsidered(.notWorthDeveloping))
         guard case .advice = try place(lad()) else { Issue.record("worth developing, not considered"); return }
-        // On playing time too: under 5 growth changes how a loan is judged, not whether he is considered.
-        #expect(try place(lad(), prospect: LoanOutProspect(worthDeveloping: false, couldPassFirstAt: nil,
-                                                           nextSeasonGrowth: 2)) == .notConsidered(.notWorthDeveloping))
     }
 
     /// A player not worth developing who grows 5 or more a season is grown to sell, and a loan can grow him
     /// (docs/superpowers/specs/2026-12-15-fm27-growing-to-sell-design.md).
     @Test func aPlayerGrowingToSellIsConsidered() throws {
-        let growing = LoanOutProspect(worthDeveloping: false, couldPassFirstAt: nil, nextSeasonGrowth: 10,
+        let growing = LoanOutProspect(worthDeveloping: false, couldPassFirstAt: nil,
                                       growingToSell: true)
         let found = try advice(lad(), prospect: growing)
         #expect(found.growingToSell)
-        #expect(found.judgement == .developing(growth: 10))
         #expect(!found.englandOnly)
         // A player worth developing is not growing to sell.
         #expect(try !advice(lad()).growingToSell)
@@ -346,33 +290,14 @@ import Testing
         #expect(try place(lad(potential: 104), prospect: notWorth) == .notConsidered(.atPotential))
     }
 
-    // MARK: Still developing or judged on playing time
+    // MARK: The tiers offered
 
-    func growing(_ growth: Double, couldPassFirstAt: SlotID? = nil) -> LoanOutProspect {
-        LoanOutProspect(worthDeveloping: true, couldPassFirstAt: couldPassFirstAt, nextSeasonGrowth: growth)
+    func growing(couldPassFirstAt: SlotID? = nil) -> LoanOutProspect {
+        LoanOutProspect(worthDeveloping: true, couldPassFirstAt: couldPassFirstAt)
     }
 
-    @Test func fiveOrMoreIsTakenAsStillDeveloping() throws {
-        let player = lad()
-        let entries = [player.id: LoanOutEntry(establishedLeague: "Sky Bet League One")]
-        let advice = try advice(player, prospect: growing(5.0), entries: entries)
-        #expect(advice.judgement == .developing(growth: 5.0))
-        #expect(!advice.loanHimOut)
-        #expect(advice.stayReason == .belowEstablished)
-    }
-
-    /// The judgement and its line agree at the threshold: a growth of 5 with rounding noise below it is taken as still
-    /// developing, as its line reads "5.0, 5 or more" (the final review of 9 December 2026).
-    @Test func roundingNoiseUnderFiveIsJudgedAsFive() {
-        #expect(LoanOut.judgement(growth: 5 - 1e-12, rules: rules) == .developing(growth: 5 - 1e-12))
-        #expect(LoanOut.judgement(growth: 4.99, rules: rules) == .playingTime(growth: 4.99))
-    }
-
-    @Test func underFiveIsJudgedOnPlayingTime() throws {
-        let player = lad()   // CA 104: comfortable tier 6, minimum 7
-        let entries = [player.id: LoanOutEntry(establishedLeague: "Sky Bet League One")]
-        let advice = try advice(player, prospect: growing(4.9), entries: entries)
-        #expect(advice.judgement == .playingTime(growth: 4.9))
+    @Test func aPlayerOf104IsOfferedTierSix() throws {
+        let advice = try advice(lad())   // CA 104: comfortable tier 6, minimum 7
         #expect(advice.loanHimOut)
         #expect(advice.stayReason == nil)
         #expect(advice.optimal?.tier == 6)
@@ -382,24 +307,14 @@ import Testing
         #expect(advice.minimum?.tier == 7)
     }
 
-    @Test func playingTimeIgnoresTheEstablishedLevel() throws {
-        let player = lad()
-        let none = try advice(player, prospect: growing(2))
-        let leagueOne = try advice(player, prospect: growing(2),
-                                   entries: [player.id: LoanOutEntry(establishedLeague: "Sky Bet League One")])
-        #expect(none.optimal == leagueOne.optimal)
-        #expect(none.minimum == leagueOne.minimum)
-        #expect(leagueOne.loanHimOut)
-    }
-
     @Test func playingTimeKeepsEnglandOnly() throws {
-        let advice = try advice(lad(), prospect: growing(2, couldPassFirstAt: .D_L))
+        let advice = try advice(lad(), prospect: growing(couldPassFirstAt: .D_L))
         #expect(advice.englandOnly)
         #expect(advice.optimal?.options.allSatisfy { $0.league.nation == "England" } == true)
     }
 
     @Test func noListedLeagueInHisTiersStays() throws {
-        let advice = try advice(lad(ability: 150, potential: 180), prospect: growing(2), leagues: .empty)
+        let advice = try advice(lad(ability: 150, potential: 180), prospect: growing(), leagues: .empty)
         #expect(!advice.loanHimOut)
         #expect(advice.stayReason == .noLeagueListed)
     }
@@ -408,7 +323,7 @@ import Testing
 
     @Test func aFutureFirstElevenPlayerNotHomeGrownIsEnglandOnly() throws {
         let advice = try advice(lad(joined: "12/1/2028"),
-                                prospect: LoanOutProspect(worthDeveloping: true, couldPassFirstAt: .D_L, nextSeasonGrowth: 10))
+                                prospect: LoanOutProspect(worthDeveloping: true, couldPassFirstAt: .D_L))
         #expect(advice.englandOnly)
         #expect(advice.projectedFirstAt == .D_L)
         #expect(advice.homeGrown == .no(yearsBefore21: 2))
@@ -418,7 +333,7 @@ import Testing
 
     @Test func aHomeGrownFutureFirstElevenPlayerMayGoAbroad() throws {
         let advice = try advice(lad(joined: "12/1/2026"),
-                                prospect: LoanOutProspect(worthDeveloping: true, couldPassFirstAt: .D_L, nextSeasonGrowth: 10))
+                                prospect: LoanOutProspect(worthDeveloping: true, couldPassFirstAt: .D_L))
         #expect(advice.homeGrown == .yes)
         #expect(!advice.englandOnly)
     }
@@ -428,7 +343,7 @@ import Testing
     }
 
     @Test func noJoinDateReadsUnknownAndKeepsEnglandOnly() throws {
-        let future = LoanOutProspect(worthDeveloping: true, couldPassFirstAt: .D_L, nextSeasonGrowth: 10)
+        let future = LoanOutProspect(worthDeveloping: true, couldPassFirstAt: .D_L)
         let missing = try advice(lad(), prospect: future)
         #expect(missing.homeGrown == .unknown)
         #expect(missing.englandOnly)
@@ -443,56 +358,31 @@ import Testing
         #expect(LoanOut.homeGrown(joined: nil, age: 18, asOf: asOf, rule: rule) == .unknown)
     }
 
-    @Test func anUnlistedEstablishedLeagueReadsAsNotSet() throws {
-        let player = lad()
-        let advice = try advice(player, entries: [player.id: LoanOutEntry(establishedLeague: "Vanarama North")])
-        #expect(advice.established == nil)
-        #expect(advice.establishedUnlisted == "Vanarama North")
-        #expect(advice.loanHimOut)
-    }
-
     // MARK: Loans running
 
-    func check(_ player: Player, entry: LoanOutEntry? = nil, growth: Double = 10) throws -> LoanCheck {
-        LoanOut.check(for: player, inputs: try inputs(entry.map { [player.id: $0] } ?? [:]), asOf: asOf, rules: rules,
-                      nextSeasonGrowth: growth)
+    func check(_ player: Player, entry: LoanOutEntry? = nil) throws -> LoanCheck {
+        LoanOut.check(for: player, inputs: try inputs(entry.map { [player.id: $0] } ?? [:]), asOf: asOf, rules: rules)
     }
 
-    @Test func aRunningLoanNotLikelyToDevelopIsAskedTheBar() throws {
+    @Test func aRunningLoanIsAskedTheBar() throws {
         // 3 a month; 1 September to 1 December is 3 months: 9 by now.
-        let entry = LoanOutEntry(establishedLeague: "Sky Bet League One", loanClub: "Barnet",
-                                 loanSeen: Day(year: 2030, month: 9, day: 1), loanLeague: "Sky Bet League Two")
-        let behind = try check(lad(loanedTo: "Barnet", starts: "8"), entry: entry, growth: 2)
-        #expect(behind.judgement == .playingTime(growth: 2))
+        let entry = LoanOutEntry(loanClub: "Barnet", loanSeen: Day(year: 2030, month: 9, day: 1),
+                                 loanLeague: "Sky Bet League Two")
+        let behind = try check(lad(loanedTo: "Barnet", starts: "8"), entry: entry)
         #expect(behind.needed == 3)
         #expect(behind.neededByNow == 9)
         #expect(behind.state == .behind)
-        #expect(!behind.belowEstablished)
-        #expect(try check(lad(loanedTo: "Barnet", starts: "9"), entry: entry, growth: 2).state == .onCourse)
-    }
-
-    /// A loan below his established level is said to be, for a player still developing, and is asked the same bar.
-    @Test func aRunningLoanBelowHisLevelIsSaidToBeAndAskedTheSameBar() throws {
-        let entry = LoanOutEntry(establishedLeague: "Sky Bet League One", loanClub: "Barnet",
-                                 loanSeen: Day(year: 2030, month: 9, day: 1), loanLeague: "Sky Bet League Two")
-        let check = try check(lad(loanedTo: "Barnet", starts: "9"), entry: entry, growth: 5)
-        #expect(check.judgement == .developing(growth: 5))
-        #expect(check.belowEstablished)
-        #expect(check.needed == 3)
-        #expect(check.state == .onCourse)
-        #expect(try self.check(lad(loanedTo: "Barnet", starts: "8"), entry: entry, growth: 5).state == .behind)
+        #expect(try check(lad(loanedTo: "Barnet", starts: "9"), entry: entry).state == .onCourse)
     }
 
     @Test func aLoanWithNoLeagueSetIsAskedTheSameBar() throws {
         let entry = LoanOutEntry(loanClub: "Barnet", loanSeen: Day(year: 2030, month: 9, day: 1))
-        for growth in [2.0, 10] {
-            let check = try check(lad(loanedTo: "Barnet", starts: "9"), entry: entry, growth: growth)
-            #expect(check.leagueAssumed, "\(growth)")
-            #expect(check.needed == 3 && check.neededByNow == 9, "\(growth)")
-            #expect(check.seasonMonths == 3, "\(growth)")
-            #expect(check.state == .onCourse, "\(growth)")
-            #expect(try self.check(lad(loanedTo: "Barnet", starts: "8"), entry: entry, growth: growth).state == .behind, "\(growth)")
-        }
+        let check = try check(lad(loanedTo: "Barnet", starts: "9"), entry: entry)
+        #expect(check.leagueAssumed)
+        #expect(check.needed == 3 && check.neededByNow == 9)
+        #expect(check.seasonMonths == 3)
+        #expect(check.state == .onCourse)
+        #expect(try self.check(lad(loanedTo: "Barnet", starts: "8"), entry: entry).state == .behind)
     }
 
     @Test func aLoanJustBegunIsTooSoon() throws {

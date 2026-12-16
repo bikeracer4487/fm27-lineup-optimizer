@@ -260,15 +260,8 @@ public enum Removal {
             let tier = tiers.tier(of: player.id)
             var firstChoiceAt: SlotID?
             if case .first(let slot)? = tier { firstChoiceAt = slot }
-            // Whether he is taken as still developing or judged on playing time reads his reach estimate: his outlook's. One of
-            // an age the advice considers with no outlook (his current ability is not known) has it worked out here,
-            // though he is turned away as not worth developing whatever it is; a player too old to be considered is
-            // turned away before his growth is read, so none is worked out for him.
-            let nextSeasonGrowth = try LoanOut.nextSeasonGrowth(for: player, outlook: outlook, parameters: parameters,
-                                                                growth: growth)
             let placement = LoanOut.placement(
-                for: player, prospect: LoanOutProspect(outlook: outlook, nextSeasonGrowth: nextSeasonGrowth,
-                                                rules: parameters.loanOutRules.value), gettingMatches: matchesHere?.isEnough ?? false,
+                for: player, prospect: LoanOutProspect(outlook: outlook, rules: parameters.loanOutRules.value), gettingMatches: matchesHere?.isEnough ?? false,
                 firstChoiceAt: firstChoiceAt, neededAt: squad.need(of: player.id, tier: tier)?.slot,
                 nextWhereThin: squad.nextWhereThin(player.id, tier: tier),
                 inputs: loans, asOf: asOf,
@@ -300,14 +293,11 @@ public enum Removal {
         let loanReport = LoanOutReport(
             loanOut: loanOut.sorted(by: byAge), betterStaying: betterStaying.sorted(by: byAge),
             outOnLoan: try loanedOut.map {
-                var check = LoanOut.check(for: $0, inputs: loans, asOf: asOf, rules: parameters.loanOutRules.value,
-                                          nextSeasonGrowth: try Reach.estimate(for: $0, parameters: parameters, growth: growth)
-                                              .nextSeasonGrowth)
+                var check = LoanOut.check(for: $0, inputs: loans, asOf: asOf, rules: parameters.loanOutRules.value)
                 check.sharedWith = try LoanOut.sharedPlaces(for: $0, among: loanedOut, parameters: parameters)
                 return check
             },
-            notConsidered: notConsidered,
-            clubLeague: loans.clubLeague.flatMap { loans.leagues.league(named: $0) }, clubLeagueName: loans.clubLeague)
+            notConsidered: notConsidered)
         let loans = loanedIn.map { review(of: $0, traits: traits[$0.id]!, squad: squad, parameters: parameters) }
 
         return RemovalReport(
@@ -713,8 +703,7 @@ public enum Removal {
     }
 
     /// Whether a young player is growing to sell: not worth developing here, but growing `developingGrowthFrom` or
-    /// more over the next season by his outlook's estimate, compared as `LoanOut.judgement(growth:rules:)` compares
-    /// it. He is kept to grow for a sale (docs/superpowers/specs/2026-12-15-fm27-growing-to-sell-design.md).
+    /// more over the next season by his outlook's estimate, allowing `LoanOut.growthNoise`. He is kept to grow for a sale (docs/superpowers/specs/2026-12-15-fm27-growing-to-sell-design.md).
     static func isGrowingToSell(_ outlook: Outlook, rules: LoanOutRules) -> Bool {
         isGrowingToSell(worthDeveloping: isWorthDeveloping(outlook), growth: outlook.estimate.nextSeasonGrowth,
                         rules: rules)

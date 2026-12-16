@@ -71,7 +71,7 @@ extension RemovalTests {
         for action in [RemovalAction.sell, .release, .terminate, .monitor, .play, .keep] {
             #expect(AdvisorText.whyGrowingToSell(action, keepReason: nil, growth: 9.47) == nil)
         }
-        // Rounded down, as the Loans tab's judgement line rounds it.
+        // Rounded down, so a growth just under the line never reads as at it.
         #expect(AdvisorText.growthFigure(4.99) == "4.9" && AdvisorText.growthFigure(5.0 - 1e-12) == "5.0")
     }
 

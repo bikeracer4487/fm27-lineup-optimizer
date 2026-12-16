@@ -61,8 +61,8 @@ import Testing
 
     @Test func theLineFollowsTheCheckLine() {
         let check = LoanCheck(player: PlayerID(key: "a"), name: "A", age: 19, club: "Crawley", league: nil, leagueUnlisted: nil,
-                              leagueAssumed: false, belowEstablished: false, starts: 12, needed: 4,
-                              judgement: .developing(growth: 10), began: Day(year: 2030, month: 9, day: 1)!,
+                              leagueAssumed: false, starts: 12, needed: 4,
+                              began: Day(year: 2030, month: 9, day: 1)!,
                               beganAssumed: false, seasonMonths: 3, state: .onCourse, recall: nil,
                               sharedWith: [SharedLoanPlace(name: "Martin Howes", positions: [.striker])])
         let lines = AdvisorText.loanCheckLines(check, rules: .fm27)
