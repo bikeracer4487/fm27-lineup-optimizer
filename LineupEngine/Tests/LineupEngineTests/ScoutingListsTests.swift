@@ -23,6 +23,32 @@ import Testing
                              stillWeakBy: nil, later: nil, laterAgainstWeakLine: nil, results: nil)
     }
 
+    /// The open row shows every slot he can play, and any other where he makes an eleven today or later; not the rest.
+    @Test func otherSlotsShownKeepsPlayableAndElevenSlotsOnly() {
+        func outlook(_ id: SlotID, _ level: ReachLevel) -> SlotOutlook {
+            SlotOutlook(slot: id, rating: 50, reachRating: 75, isFirstChoice: false, firstChoice: nil, secondChoice: nil,
+                        band: nil, pointsNeeded: nil, level: level)
+        }
+        func unplayable(_ id: SlotID, _ level: CandidateLevel, later: ReachLevel? = nil) -> CandidateSlot {
+            let s = slot(id, rating: 60, level: level, first: 100, second: 90)
+            return CandidateSlot(slot: id, rating: 60, ipFamiliarity: 1, oopFamiliarity: 1, isSolid: false, level: level,
+                                 firstChoice: s.firstChoice, secondChoice: s.secondChoice, firstChoiceIsOutOfPosition: false,
+                                 marginOverFirst: s.marginOverFirst, stillWeakBy: nil, later: later.map { outlook(id, $0) },
+                                 laterAgainstWeakLine: nil, results: nil, isPlayable: false, needsRetraining: true)
+        }
+        let slots = [slot(.D_L, rating: 90, level: .wouldMakeSecond, first: 100, second: 85),
+                     slot(.D_R, rating: 85, level: .wouldCountAsCover, first: 100, second: 90),
+                     unplayable(.D_CL, .belowCover, later: .couldBeCover),
+                     unplayable(.D_CR, .belowCover, later: .couldPassFirst),
+                     unplayable(.DM_L, .wouldMakeSecond),
+                     unplayable(.DM_R, .belowCover, later: .couldMakeSecond),
+                     unplayable(.AM_C, .belowCover)]
+        let c = Candidate(player: Player.fixture(name: "p", club: "Wrexham"), slots: slots, listedAt: [.secondEleven: .D_L],
+                          outlook: nil, isAgeNamed: false, cautions: [], basis: .derived)
+        #expect(c.otherSlotsShown(besides: .D_L).map(\.slot) == [.D_R, .D_CR, .DM_L, .DM_R])
+        #expect(c.otherSlotsShown(besides: nil).map(\.slot) == [.D_L, .D_R, .D_CR, .DM_L, .DM_R])
+    }
+
     // MARK: Which lists, and under which slot
 
     @Test func aPlayerWhoWouldStartIsOnFirstElevenOnly() throws {

@@ -63,6 +63,24 @@ extension Candidate {
         }
     }
 
+    /// The slots his opened row shows besides `listed`, in the tactic's order (16 December 2026): every slot he can play,
+    /// and any other where he would start or make the second eleven today, or whose reach could pass the first choice
+    /// or make the second eleven. An outfield player is judged at every outfield slot, so the rest are left out.
+    public func otherSlotsShown(besides listed: SlotID?) -> [CandidateSlot] {
+        slots.filter { slot in
+            guard slot.slot != listed else { return false }
+            if slot.isPlayable { return true }
+            switch slot.level {
+            case .wouldStart, .wouldMakeSecond: return true
+            case .wouldCountAsCover, .belowCover: break
+            }
+            switch slot.later?.level {
+            case .couldPassFirst?, .couldMakeSecond?: return true
+            case .couldBeCover?, .markedlyLower?, nil: return false
+            }
+        }
+    }
+
     /// The slot he is listed under on `list`; nil when he is not on it, or can play no slot.
     public func slot(on list: CandidateList) -> CandidateSlot? {
         listedAt[list].flatMap { id in slots.first { $0.slot == id } }

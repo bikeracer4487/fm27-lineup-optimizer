@@ -260,7 +260,9 @@ extension AdvisorText {
         case (nil, _), (_, nil):
             lines.append("\(name(slot.level)): nobody who stays can play at \(position).")
         }
-        if !slot.isSolid {
+        if !slot.isPlayable {
+            lines.append("Out of position there today: familiarity \(slot.ipFamiliarity) in possession, \(slot.oopFamiliarity) out.")
+        } else if !slot.isSolid {
             lines.append("Not yet solid there: familiarity \(slot.ipFamiliarity) in possession, \(slot.oopFamiliarity) out.")
         }
         if let weak = slot.stillWeakBy {
@@ -292,8 +294,9 @@ extension AdvisorText {
             return ["Judged as he is today." + (candidate.isAgeNamed ? " He is \(candidate.player.age): decline is not measured." : "")]
         }
         let names: (SlotID) -> String = { PositionText.plain($0) }
+        let learning = slot.retraining.map { [retrainingLine($0)] } ?? []
         if let later = slot.later, let reach = reachAt(later) {
-            var lines = [reach + ".", reachWorking(outlook.estimate)]
+            var lines = learning + [reach + ".", reachWorking(outlook.estimate)]
             if let standing = standing(outlook, names: names) { lines.append(standing) }
             switch slot.level {
             case .wouldCountAsCover, .belowCover:
@@ -302,14 +305,40 @@ extension AdvisorText {
             }
             return lines
         }
-        var lines = [reachWorking(outlook.estimate)]
+        var lines = learning + [reachWorking(outlook.estimate)]
         if let weakLine = slot.laterAgainstWeakLine { lines.append(reachAgainst(weakLine, at: slot.slot) + ".") }
         return lines
+    }
+
+    /// What he would learn to be solid at a slot, with the weeks: "Once retrained there: right midfield, about 6 weeks to
+    /// be solid, then right back, about 14; about 20 weeks in all, at his age and Versatility." A step with no estimate
+    /// ends the sentence "with no estimate of the weeks", and the total is not given. Whose pace the weeks are is said
+    /// as the retraining screen says it: the owner's measured pace for his age, or his age and Versatility.
+    public static func retrainingLine(_ retraining: CandidateRetraining) -> String {
+        func weeks(_ count: Int) -> String { "\(count) \(count == 1 ? "week" : "weeks")" }
+        var parts: [String] = []
+        for (index, step) in retraining.steps.enumerated() {
+            let lead = (index == 0 ? "" : "then ") + PositionText.plain(step.position)
+            guard let count = step.weeks else {
+                parts.append(lead + ", with no estimate of the weeks")
+                return "Once retrained there: " + parts.joined(separator: ", ") + "."
+            }
+            parts.append(lead + (index == 0 ? ", about \(weeks(count)) to be solid" : ", about \(count)"))
+        }
+        var line = "Once retrained there: " + parts.joined(separator: ", ")
+        if retraining.steps.count > 1, let total = retraining.totalWeeks { line += "; about \(weeks(total)) in all" }
+        let pace: String
+        switch retraining.steps.first?.basis {
+        case .measured(let count, let band, let after)?: pace = measuredPace(count: count, band: band, after: after)
+        case .ownPace?, .estimate?, nil: pace = "at his age and Versatility"
+        }
+        return line + ", " + pace + "."
     }
 
     /// For a slot he is not listed under: his lines for today there, then, with a reach, one line for later.
     public static func otherSlotLines(_ slot: CandidateSlot) -> [String] {
         var lines = todayLines(slot)  // ends with the league-points line when there is one
+        if let retraining = slot.retraining { lines.append(retrainingLine(retraining)) }
         if let later = slot.later, let reach = reachAt(later) {
             lines.append("Later: " + lowerFirst(reach) + ".")
         } else if let weakLine = slot.laterAgainstWeakLine {

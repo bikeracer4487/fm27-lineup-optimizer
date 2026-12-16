@@ -213,11 +213,62 @@ import Testing
     func candidateSlot(_ slot: SlotID = .D_L, level: CandidateLevel = .wouldStart, margin: Double? = 0.06,
                        first: Rival? = nil, solid: Bool = true, ip: Int = 15, oop: Int = 15, stillWeakBy: WeakGap? = nil,
                        later: SlotOutlook? = nil, outOfPosition: Bool = false,
-                       weakLine: WeakLineReach? = nil, results: ResultsComparison? = nil) -> CandidateSlot {
+                       weakLine: WeakLineReach? = nil, results: ResultsComparison? = nil, playable: Bool = true,
+                       retraining: CandidateRetraining? = nil) -> CandidateSlot {
         CandidateSlot(slot: slot, rating: 70, ipFamiliarity: ip, oopFamiliarity: oop, isSolid: solid, level: level,
                       firstChoice: margin == nil ? nil : (first ?? rival()), secondChoice: nil,
                       firstChoiceIsOutOfPosition: outOfPosition, marginOverFirst: margin, stillWeakBy: stillWeakBy,
-                      later: later, laterAgainstWeakLine: weakLine, results: results)
+                      later: later, laterAgainstWeakLine: weakLine, results: results, isPlayable: playable,
+                      needsRetraining: retraining != nil, retraining: retraining)
+    }
+
+    // MARK: A slot he has not learnt (16 December 2026)
+
+    @Test func anUnplayableSlotSaysOutOfPosition() {
+        let out = AdvisorText.todayLines(candidateSlot(solid: false, ip: 1, oop: 3, playable: false))
+        #expect(out.contains("Out of position there today: familiarity 1 in possession, 3 out."))
+        #expect(!out.contains { $0.hasPrefix("Not yet solid there") })
+        let unsolid = AdvisorText.todayLines(candidateSlot(solid: false, ip: 10, oop: 11))
+        #expect(unsolid.contains("Not yet solid there: familiarity 10 in possession, 11 out."))
+        #expect(!unsolid.contains { $0.hasPrefix("Out of position") })
+    }
+
+    @Test func theRetrainingLineInEachShape() {
+        typealias Step = CandidateRetraining.Step
+        #expect(AdvisorText.retrainingLine(.init(steps: [Step(position: .midfielderRight, weeks: 6, basis: .estimate),
+                                                         Step(position: .defenderRight, weeks: 14, basis: .estimate)]))
+            == "Once retrained there: right midfield, about 6 weeks to be solid, then right back, about 14; about 20 weeks in all, at his age and Versatility.")
+        #expect(AdvisorText.retrainingLine(.init(steps: [Step(position: .defenderRight, weeks: 14, basis: .estimate)]))
+            == "Once retrained there: right back, about 14 weeks to be solid, at his age and Versatility.")
+        #expect(AdvisorText.retrainingLine(.init(steps: [Step(position: .defenderRight, weeks: 1, basis: .ownPace)]))
+            == "Once retrained there: right back, about 1 week to be solid, at his age and Versatility.")
+        #expect(AdvisorText.retrainingLine(.init(steps: [Step(position: .midfielderRight, weeks: 6, basis: .estimate),
+                                                         Step(position: .defenderRight, weeks: nil, basis: nil)]))
+            == "Once retrained there: right midfield, about 6 weeks to be solid, then right back, with no estimate of the weeks.")
+        #expect(AdvisorText.retrainingLine(.init(steps: [Step(position: .defenderRight, weeks: nil, basis: nil)]))
+            == "Once retrained there: right back, with no estimate of the weeks.")
+        let band = AgeBand(upToAge: 20)
+        #expect(AdvisorText.retrainingLine(.init(steps: [Step(position: .defenderRight, weeks: 9,
+                                                              basis: .measured(count: 6, band: band, after: nil))]))
+            == "Once retrained there: right back, about 9 weeks to be solid, "
+                + AdvisorText.measuredPace(count: 6, band: band, after: nil) + ".")
+    }
+
+    @Test func theLaterLinesAtASlotToLearnStartWithTheRetraining() {
+        let retraining = CandidateRetraining(steps: [.init(position: .defenderLeft, weeks: 14, basis: .estimate)])
+        let later = slotOutlook(level: .couldPassFirst, first: rival())
+        let slot = candidateSlot(level: .belowCover, solid: false, ip: 1, oop: 1, later: later, playable: false,
+                                 retraining: retraining)
+        let lines = laterLines(candidate(slot, young: true))
+        #expect(lines.first == AdvisorText.retrainingLine(retraining))
+        let other = AdvisorText.otherSlotLines(slot)
+        let at = other.firstIndex(of: AdvisorText.retrainingLine(retraining))
+        let laterAt = other.firstIndex { $0.hasPrefix("Later: ") }
+        #expect(at != nil && laterAt != nil && at! + 1 == laterAt!)
+        // Without a retraining, as before.
+        let plain = candidateSlot(level: .belowCover, later: later)
+        #expect(laterLines(candidate(plain, young: true)).first != AdvisorText.retrainingLine(retraining))
+        #expect(!AdvisorText.otherSlotLines(plain).contains { $0.hasPrefix("Once retrained") })
     }
 
     func estimate() -> ReachEstimate {
