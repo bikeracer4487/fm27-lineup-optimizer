@@ -1,6 +1,6 @@
 # Loans placed by the game's own league for a player: design
 
-15 December 2026. The owner chose proposals P50 and P51 of `docs/notes/proposed-changes-from-research.md`, from the review of his loans with 2031/32 complete (`docs/Research/fm27-loans-by-league-in-the-save.md`, called D2 here).
+15 December 2026, approved the same day. The owner chose proposals P50 and P51, and on approving it P52 and P53, of `docs/notes/proposed-changes-from-research.md`, from the review of his loans with 2031/32 complete (`docs/Research/fm27-loans-by-league-in-the-save.md`, called D2 here).
 
 ## Why
 
@@ -178,7 +178,14 @@ From the app:
 - Reading the game's description for each player. FMRTE has no column for it, and the table stands in for it.
 - Leagues abroad on the game's lines. They are placed by reputation against the English leagues, as above.
 - A stretch two leagues up.
-- Changing P52 (the stalled sentence) or P53 (the few-starts sentence) unless the owner adds them.
+## Two sentence fixes (P52, P53; added by the owner on approving this design)
+
+- **P52:** the stalled player's sentence says one of seven:
+
+  > "His growth has stalled: in your save a new loan club restarted one of seven such players."
+
+  The seventh was Matthew Gillies at York (D2, section 7). The source comment and the notes follow.
+- **P53:** `LoanSaveRules.fewStartsWorseToAge` becomes 17, so a running loan behind its starts carries "In your save a player of 17 or under with fewer than 3 starts a month grew less on loan than at home." only at 17 or under. At 18, a loan with 1 or 2 starts grew as the U21s did (D2, section 6). The parameter's source cites D2.
 
 ## Left to the builder
 
