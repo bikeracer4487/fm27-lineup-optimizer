@@ -269,6 +269,15 @@ import Testing
                 + AdvisorText.measuredPace(count: 6, band: band, after: nil) + ".")
     }
 
+    /// A measured pace of nothing says why there is no estimate, as the retraining screen does (the final review).
+    @Test func aMeasuredPaceOfNothingSaysWhy() {
+        let band = AgeBand(upToAge: 20)
+        let line = AdvisorText.retrainingLine(.init(steps: [
+            .init(position: .defenderRight, weeks: nil, basis: .measured(count: 6, band: band, after: nil))]))
+        #expect(line == "Once retrained there: right back, with no estimate of the weeks: half or more of your 6 "
+                    + "retrainings of players of 20 or under gained nothing.")
+    }
+
     @Test func theLaterLinesAtASlotToLearnStartWithTheRetraining() {
         let retraining = CandidateRetraining(steps: [.init(position: .defenderLeft, weeks: 14, basis: .estimate)])
         let later = slotOutlook(level: .couldPassFirst, first: rival())

@@ -336,7 +336,15 @@ extension AdvisorText {
         for (index, step) in retraining.steps.enumerated() {
             let lead = (index == 0 ? "" : "then ") + PositionText.plain(step.position)
             guard let count = step.weeks else {
-                parts.append(lead + ", with no estimate of the weeks")
+                // A measured pace of nothing says why, as the retraining screen does.
+                var why = ""
+                switch step.basis {
+                case .measured(let retrainings, let band, let after)?:
+                    why = ": half or more of your \(retrainings) retrainings of players of \(name(band, after: after)) gained nothing"
+                case .ownPace?, .estimate?, nil:
+                    break
+                }
+                parts.append(lead + ", with no estimate of the weeks" + why)
                 return "Once retrained there: " + parts.joined(separator: ", ") + "."
             }
             parts.append(lead + (index == 0 ? ", about \(weeks(count)) to be solid" : ", about \(count)"))

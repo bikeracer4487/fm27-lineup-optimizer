@@ -198,7 +198,9 @@ import Testing
     }
 
     @Test func everyCandidateIsOnAtLeastOneListAndCountedThere() throws {
-        let players = try base.squadWithAWeakLeftBack().filter { $0.name != PlannerFixture.name(.D_R, "second") }
+        // Every slot no candidate is pasted for strong, so each is listed at his own slot (16 December 2026).
+        let keep: Set<SlotID> = [.D_L, .D_R, .AM_C, .AM_R, .ST_C]
+        let players = try base.strongElsewhere(than: keep, without: [PlannerFixture.name(.D_R, "second")])
         let pasted = [base.pasted("start", .D_L, 15), base.pasted("second", .AM_C, 13),
                       base.pasted("both", .AM_R, 13, age: 19, potential: 190), base.pasted("cover", .ST_C, 11),
                       Player.fixture(name: "Nowhere", club: "Wrexham")]
@@ -211,13 +213,14 @@ import Testing
             seen.formUnion(ids)
         }
         #expect(seen == Set(r.candidates.map(\.id)) && seen.count == 5)
-        // "both" may be on two lists; everyone else on one (the counts by list moved on 16 December 2026, when every
-        // slot a candidate could train for began to be judged).
+        // "both" is on two lists; everyone else on one.
         let counted: Int = CandidateList.allCases.map { r.count(on: $0) }.reduce(0, +)
         let onLists: Int = r.candidates.map { (c: Candidate) -> Int in CandidateList.allCases.filter { c.isOn($0) }.count }
             .reduce(0, +)
         #expect(counted == onLists)
         #expect(r.candidates.allSatisfy { c in CandidateList.allCases.contains(where: c.isOn) })
+        #expect(r.count(on: .firstEleven) == 1 && r.count(on: .secondEleven) == 2 && r.count(on: .futureStarter) == 1
+                    && r.count(on: .others) == 2)
     }
 
     // MARK: Position groups
