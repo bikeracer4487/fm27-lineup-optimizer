@@ -405,6 +405,30 @@ public enum Scouting {
         return found
     }
 
+    /// Every slot of the tactic the game would let a pasted player train for, in its order: the goalkeeper's slot for a
+    /// goalkeeper only, and only it (`RatingEngine.isGoalkeeper`, the rule the retraining screen uses), with his
+    /// familiarity there and his rating today, the familiarity cost included. Unlike `playableSlots`, which judges the
+    /// owner's own players out on loan, it asks no familiarity (16 December 2026). Throws `RatingError.missingFamiliarity`.
+    static func trainableSlots(for player: Player, assignments: [SlotAssignment], engine: RatingEngine,
+                               parameters: EngineParameters) throws
+        -> [(assignment: SlotAssignment, ip: Int, oop: Int, rating: Double)] {
+        let isGoalkeeper = RatingEngine.isGoalkeeper(player, parameters: parameters)
+        var found: [(assignment: SlotAssignment, ip: Int, oop: Int, rating: Double)] = []
+        for assignment in assignments {
+            let inGoal = assignment.ipPosition == .goalkeeper || assignment.oopPosition == .goalkeeper
+            guard inGoal == isGoalkeeper else { continue }
+            func familiarity(_ position: Position) throws -> Int {
+                guard let value = player.familiarity[position] else {
+                    throw RatingError.missingFamiliarity(player: player.name, position: position)
+                }
+                return value
+            }
+            let ip = try familiarity(assignment.ipPosition), oop = try familiarity(assignment.oopPosition)
+            found.append((assignment, ip, oop, try engine.rating(for: player, in: assignment).value))
+        }
+        return found
+    }
+
     // MARK: One place for each rule
 
     /// The goalkeeper's slot, whose ratings are on their own scale, so it is measured by ability: its in-possession

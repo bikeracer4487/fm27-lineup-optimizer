@@ -198,8 +198,7 @@ public enum RetrainingOptions {
                 let ip = try familiarity(player, assignment.ipPosition), oop = try familiarity(player, assignment.oopPosition)
                 let now = try engine.rating(for: player, in: assignment).value
                 let learns: Position? = ip < natural ? assignment.ipPosition : (oop < natural ? assignment.oopPosition : nil)
-                let ifNatural = learns == nil ? now
-                    : try engine.rating(for: asNatural(player, at: [assignment.ipPosition, assignment.oopPosition]), in: assignment).value
+                let ifNatural = learns == nil ? now : try engine.ratingIfNatural(for: player, in: assignment)
                 let position = learning[player.id]
                 cells.append(RetrainingCell(
                     ratingNow: now, ratingIfNatural: ifNatural, familiarity: min(ip, oop), learns: learns,
@@ -296,5 +295,15 @@ public enum RetrainingOptions {
         var seen = Set<PlayerID>()
         let best = suggestions.filter { seen.insert($0.choice.player).inserted }
         return RetrainingOptionsReport(tactic: tactic.name, columns: columns, rows: rows, top: Array(best.prefix(listed)))
+    }
+}
+
+extension RatingEngine {
+    /// His rating at the slot with both of its positions at a natural's familiarity (`RetrainingWorth.natural`),
+    /// everything else as it is: the retraining screen's "as a natural" and Scouting's rating once retrained.
+    public func ratingIfNatural(for player: Player, in assignment: SlotAssignment) throws -> Double {
+        var copy = player
+        for position in [assignment.ipPosition, assignment.oopPosition] { copy.familiarity[position] = RetrainingWorth.natural }
+        return try rating(for: copy, in: assignment).value
     }
 }

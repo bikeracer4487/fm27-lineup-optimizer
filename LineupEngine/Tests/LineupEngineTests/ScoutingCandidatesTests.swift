@@ -70,13 +70,66 @@ import Testing
         let players = try PlannerFixture.squad().filter { $0.name != PlannerFixture.name(.D_L, "second") }
         #expect(try #require(today(candidate(.D_L, level: 9), players: players).first).level == .wouldMakeSecond)
     }
-    @Test func aSlotHeCannotPlayIsNotJudged() throws {
-        let c = candidate(.D_L, level: 14, also: [.D_R: 9])
-        #expect(try today(c, players: PlannerFixture.squad()).map(\.slot) == [.D_L])
-        let both = candidate(.D_L, level: 14, also: [.D_R: 10])
-        let slots = try today(both, players: PlannerFixture.squad())
-        #expect(slots.map(\.slot) == [.D_L, .D_R])
-        #expect(slots[0].isSolid && !slots[1].isSolid && slots[1].ipFamiliarity == 10)
+    /// Every outfield slot is judged (16 December 2026); only those at `outOfPositionBelow` (10) in both phases are
+    /// playable, and only those at `depthSolidFamiliarity` in both need no retraining.
+    @Test func everyOutfieldSlotIsJudgedAndOnlyThePlayableAreMarkedSo() throws {
+        let c = candidate(.D_L, level: 14, also: [.D_R: 10, .D_CL: 9])
+        let slots = try today(c, players: PlannerFixture.squad())
+        let outfield = try tactic.assignments(catalog: catalog).filter { $0.ipPosition != .goalkeeper }.map(\.slot)
+        #expect(slots.map(\.slot) == outfield)
+        #expect(slots.filter(\.isPlayable).map(\.slot) == [.D_L, .D_R])
+        let right = try #require(slots.first { $0.slot == .D_R })
+        #expect(right.needsRetraining && !right.isSolid && right.ipFamiliarity == 10)
+        let left = try #require(slots.first { $0.slot == .D_L })
+        #expect(!left.needsRetraining && left.isSolid)
+        #expect(try #require(slots.first { $0.slot == .D_CL }).needsRetraining)
+        // At the solid line (15 on the lines these tests use) he needs none; one under it, he does.
+        let line = EngineParameters.fm27WithoutCeiling.depthSolidFamiliarity.value
+        let atLine = try today(candidate(.D_L, level: 14, also: [.D_R: line]), players: PlannerFixture.squad())
+        #expect(try #require(atLine.first { $0.slot == .D_R }).needsRetraining == false)
+        let under = try today(candidate(.D_L, level: 14, also: [.D_R: line - 1]), players: PlannerFixture.squad())
+        #expect(try #require(under.first { $0.slot == .D_R }).needsRetraining)
+    }
+    @Test func aGoalkeeperIsJudgedOnlyInGoal() throws {
+        #expect(try today(candidate(.GK, level: 14), players: PlannerFixture.squad()).map(\.slot) == [.GK])
+    }
+    /// At a slot he cannot play he is never cover; at one he can, the cover share alone decides, as before.
+    @Test func atASlotHeCannotPlayHeIsNeverCover() throws {
+        let first = Rival(player: PlayerID(key: "f"), name: "F", age: 27, rating: 100, compared: 100, ability: 100,
+                          comparedAbility: 100, isAgeNamed: false)
+        let second = Rival(player: PlayerID(key: "s"), name: "S", age: 27, rating: 95, compared: 95, ability: 100,
+                           comparedAbility: 100, isAgeNamed: false)
+        func level(_ playable: Bool) -> CandidateLevel {
+            Scouting.level(rating: 85, first: first, second: second, secondPlaceIsOpen: false, isPlayable: playable,
+                           parameters: .fm27)
+        }
+        #expect(level(true) == .wouldCountAsCover)
+        #expect(level(false) == .belowCover)
+        #expect(Scouting.level(rating: 96, first: first, second: second, secondPlaceIsOpen: false, isPlayable: false,
+                               parameters: .fm27) == .wouldMakeSecond)
+    }
+    @Test func theFigureIsGivenOnlyWherePlayable() throws {
+        let slots = try today(candidate(.D_L, level: 16), players: PlannerFixture.squad())
+        let left = try #require(slots.first { $0.slot == .D_L })
+        #expect(left.results != nil)
+        let right = try #require(slots.first { $0.slot == .D_R })
+        #expect(!right.isPlayable && right.firstChoice != nil && right.results == nil)
+    }
+    /// His rating as a natural at a slot is his rating with both of its positions at 20; where he is natural, his rating.
+    @Test func ratingIfNaturalIsHisRatingWithBothPositionsAtTwenty() throws {
+        let c = candidate(.D_L, level: 14)
+        let slots = try today(c, players: PlannerFixture.squad())
+        let assignment = try #require(try tactic.assignments(catalog: catalog).first { $0.slot == .D_R })
+        var natural = c
+        natural.familiarity[assignment.ipPosition] = 20
+        natural.familiarity[assignment.oopPosition] = 20
+        let engine = RatingEngine(profile: profile, parameters: .fm27WithoutCeiling, configuration: .fm27)
+        let right = try #require(slots.first { $0.slot == .D_R })
+        #expect(abs(right.ratingIfNatural - (try engine.rating(for: natural, in: assignment).value)) < 1e-9)
+        #expect(right.ratingIfNatural > right.rating)
+        let left = try #require(slots.first { $0.slot == .D_L })
+        #expect(abs(left.ratingIfNatural - left.rating) < 1e-9)
+        #expect(abs((try engine.ratingIfNatural(for: c, in: assignment)) - right.ratingIfNatural) < 1e-9)
     }
     @Test func atASlotWithNoFirstChoiceAnyoneWouldStart() throws {
         let players = try firstElevenWithout(.D_L)
@@ -96,7 +149,7 @@ import Testing
     }
     @Test func aCandidateOnLoanAtAThirdClubIsJudged() throws {
         let c = candidate(.D_L, level: 14) { $0.loanedTo = "Barnet" }
-        #expect(try today(c, players: PlannerFixture.squad()).count == 1)
+        #expect(try today(c, players: PlannerFixture.squad()).filter(\.isPlayable).count == 1)
     }
     @Test func aMissingFamiliarityIsAnErrorNamingThePlayer() throws {
         var c = candidate(.D_L, level: 14)
@@ -230,6 +283,15 @@ import Testing
         }
     }
     func named(_ slot: SlotID, _ tier: String) -> String { PlannerFixture.name(slot, tier) }
+    /// `squad`, with both players of every slot outside `keep` at 20 in every attribute: a candidate is judged at every
+    /// slot he could train for (16 December 2026), and this keeps one strong at his own slots from starting at another.
+    func strongElsewhere(than keep: Set<SlotID>, levels: [String: Int] = [:], without: Set<String> = []) throws -> [Player] {
+        var all = levels
+        for slot in SlotID.allCases where !keep.contains(slot) {
+            for tier in ["first", "second"] where all[named(slot, tier)] == nil { all[named(slot, tier)] = 20 }
+        }
+        return try squad(levels: all, without: without)
+    }
     func pasted(_ name: String, _ slot: SlotID, _ level: Int, also: [SlotID: Int] = [:], age: Int = 25,
                 potential: Int = 120) -> Player {
         candidate(slot, level: level, also: also) {
@@ -266,12 +328,12 @@ import Testing
         let players = try squad(levels: [named(.D_L, "first"): 20, named(.D_R, "second"): 13],
                                 without: [named(.D_L, "second")])
         let c = try judged(pasted("p", .D_L, 12, also: [.D_R: 20]), players: players)
-        #expect(c.slots.map(\.level) == [.wouldMakeSecond, .wouldCountAsCover])
+        #expect(c.slots.filter(\.isPlayable).map(\.level) == [.wouldMakeSecond, .wouldCountAsCover])
         #expect(c.listedAt == [.others: .D_R])
         // With the right back's second choice at 12, as the fixture has it, he makes the second eleven there in earnest.
         let real = try judged(pasted("p", .D_L, 12, also: [.D_R: 20]),
                               players: squad(levels: [named(.D_L, "first"): 20], without: [named(.D_L, "second")]))
-        #expect(real.slots.map(\.level) == [.wouldMakeSecond, .wouldMakeSecond] && real.listedAt == [.secondEleven: .D_R])
+        #expect(real.slots.filter(\.isPlayable).map(\.level) == [.wouldMakeSecond, .wouldMakeSecond] && real.listedAt == [.secondEleven: .D_R])
     }
 
     // The one-sided tests.
@@ -415,7 +477,7 @@ import Testing
             let a = with.groups(for: list), b = without.groups(for: list)
             #expect(a.map { "\($0.id)\($0.candidates.map(\.id.key))" } == b.map { "\($0.id)\($0.candidates.map(\.id.key))" })
         }
-        #expect(with.candidates.map { $0.slots.map(\.level) } == without.candidates.map { $0.slots.map(\.level) })
+        #expect(with.candidates.map { $0.slots.filter(\.isPlayable).map(\.level) } == without.candidates.map { $0.slots.filter(\.isPlayable).map(\.level) })
         #expect(with.candidates.map(\.listedAt) == without.candidates.map(\.listedAt))
     }
 }

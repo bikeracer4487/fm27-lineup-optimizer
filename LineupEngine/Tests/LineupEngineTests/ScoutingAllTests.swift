@@ -166,11 +166,11 @@ import Testing
         #expect(try base.judged(base.pasted("second", .AM_C, 13), players: players).makesAnEleven)
         // Cover, and too old for a reach.
         let cover = try base.judged(base.pasted("cover", .AM_C, 11), players: players)
-        #expect(cover.slots.map(\.level) == [.wouldCountAsCover] && !cover.makesAnEleven)
+        #expect(cover.slots.filter(\.isPlayable).map(\.level) == [.wouldCountAsCover] && !cover.makesAnEleven)
         // A second-eleven place held only because it is open, under the cover share of the first choice.
         let thin = try base.squad(levels: [base.named(.D_L, "first"): 20], without: [base.named(.D_L, "second")])
         let open = try base.judged(base.pasted("open", .D_L, 12), players: thin)
-        #expect(open.slots.map(\.level) == [.wouldMakeSecond] && !open.makesAnEleven)
+        #expect(open.slots.filter(\.isPlayable).map(\.level) == [.wouldMakeSecond] && !open.makesAnEleven)
         #expect(!(try base.judged(Player.fixture(name: "Nowhere", club: "Wrexham"), players: players)).makesAnEleven)
     }
 
@@ -181,7 +181,7 @@ import Testing
         var found: [ReachLevel: Candidate] = [:]
         for potential in stride(from: 101, through: 199, by: 2) {
             let c = try base.judged(base.pasted("grower", .AM_C, 11, age: 19, potential: potential), players: players)
-            #expect(c.slots.map(\.level) == [.wouldCountAsCover])
+            #expect(c.slots.filter(\.isPlayable).map(\.level) == [.wouldCountAsCover])
             if let level = c.slots.first?.later?.level, found[level] == nil { found[level] = c }
         }
         let second = try #require(found[.couldMakeSecond], "no potential leaves his reach at the second eleven: \(found.keys)")

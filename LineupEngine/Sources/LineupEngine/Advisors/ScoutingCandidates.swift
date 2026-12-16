@@ -77,6 +77,30 @@ public struct CandidateSlot: Equatable, Sendable {
     /// What he would add over the first choice in league points a season, today; nil when the slot has no first choice.
     /// It changes no level and no list; the list of everyone can be ordered by it (`CandidatesReport.everyone`).
     public let results: ResultsComparison?
+    /// His familiarity is at least `outOfPositionBelow` at both positions: a slot he can play today. A pasted player is
+    /// judged at every slot he could train for (16 December 2026); one he cannot play is never cover and carries no
+    /// league-points figure.
+    public let isPlayable: Bool
+    /// His familiarity is under `depthSolidFamiliarity` at either position: his reach there is grown from
+    /// `ratingIfNatural`, and `retraining` says what he would learn.
+    public let needsRetraining: Bool
+    /// His rating with both of the slot's positions at a natural's familiarity (`RatingEngine.ratingIfNatural`).
+    public let ratingIfNatural: Double
+    /// What he would learn to be solid there, with the weeks; set only where `needsRetraining` and he is judged later.
+    public let retraining: CandidateRetraining?
+
+    init(slot: SlotID, rating: Double, ipFamiliarity: Int, oopFamiliarity: Int, isSolid: Bool, level: CandidateLevel,
+         firstChoice: Rival?, secondChoice: Rival?, firstChoiceIsOutOfPosition: Bool, marginOverFirst: Double?,
+         stillWeakBy: WeakGap?, later: SlotOutlook?, laterAgainstWeakLine: WeakLineReach?, results: ResultsComparison?,
+         isPlayable: Bool = true, needsRetraining: Bool = false, ratingIfNatural: Double? = nil,
+         retraining: CandidateRetraining? = nil) {
+        self.slot = slot; self.rating = rating; self.ipFamiliarity = ipFamiliarity; self.oopFamiliarity = oopFamiliarity
+        self.isSolid = isSolid; self.level = level; self.firstChoice = firstChoice; self.secondChoice = secondChoice
+        self.firstChoiceIsOutOfPosition = firstChoiceIsOutOfPosition; self.marginOverFirst = marginOverFirst
+        self.stillWeakBy = stillWeakBy; self.later = later; self.laterAgainstWeakLine = laterAgainstWeakLine
+        self.results = results; self.isPlayable = isPlayable; self.needsRetraining = needsRetraining
+        self.ratingIfNatural = ratingIfNatural ?? rating; self.retraining = retraining
+    }
 
     /// His reach rating at the slot over what the first choice there is compared at, minus 1; nil without a reach or a
     /// first choice.
@@ -86,11 +110,41 @@ public struct CandidateSlot: Equatable, Sendable {
     }
 
     /// The same slot with his reach.
-    func with(later: SlotOutlook, against weakLine: WeakLineReach?) -> CandidateSlot {
+    func with(later: SlotOutlook, against weakLine: WeakLineReach?, retraining: CandidateRetraining? = nil) -> CandidateSlot {
         CandidateSlot(slot: slot, rating: rating, ipFamiliarity: ipFamiliarity, oopFamiliarity: oopFamiliarity,
                       isSolid: isSolid, level: level, firstChoice: firstChoice, secondChoice: secondChoice,
                       firstChoiceIsOutOfPosition: firstChoiceIsOutOfPosition, marginOverFirst: marginOverFirst,
-                      stillWeakBy: stillWeakBy, later: later, laterAgainstWeakLine: weakLine, results: results)
+                      stillWeakBy: stillWeakBy, later: later, laterAgainstWeakLine: weakLine, results: results,
+                      isPlayable: isPlayable, needsRetraining: needsRetraining, ratingIfNatural: ratingIfNatural,
+                      retraining: retraining ?? self.retraining)
+    }
+}
+
+/// What a pasted player would learn to be solid at a slot: each position under `depthSolidFamiliarity`, in-possession
+/// first (the game's order, as `RetrainingCell.learns`), with the weeks `Training.weeksToSolid` gives.
+public struct CandidateRetraining: Equatable, Sendable {
+    public struct Step: Equatable, Sendable {
+        public let position: Position
+        /// nil when there is no estimate: an inversion, or a measured pace of nothing.
+        public let weeks: Int?
+        public let basis: WeeksBasis?
+
+        public init(position: Position, weeks: Int?, basis: WeeksBasis?) {
+            self.position = position; self.weeks = weeks; self.basis = basis
+        }
+    }
+    public let steps: [Step]
+
+    public init(steps: [Step]) { self.steps = steps }
+
+    /// The weeks of every step, summed in order; nil when any step has none.
+    public var totalWeeks: Int? {
+        var total = 0
+        for step in steps {
+            guard let weeks = step.weeks else { return nil }
+            total += weeks
+        }
+        return total
     }
 }
 
@@ -147,20 +201,23 @@ extension Scouting {
     /// Throws `RatingError` for a missing familiarity or attribute.
     static func slotsToday(for candidate: Player, tactic: Tactic, needs: ScoutingNeeds, squad: [Player],
                            ownClub: String?, catalog: RoleCatalog, profile: RatingProfile,
-                           parameters: EngineParameters, growth: GrowthContext = .unknown) throws -> [CandidateSlot] {
+                           parameters: EngineParameters, growth: GrowthContext = .unknown,
+                           rivalsAt: [SlotID: Development.Rivals] = [:]) throws -> [CandidateSlot] {
         let engine = RatingEngine(profile: profile, parameters: parameters, configuration: .fm27)
         let solidFrom = parameters.depthSolidFamiliarity.value
         let averages = WeakLineAverages(needs)
         var slots: [CandidateSlot] = []
-        for playable in try playableSlots(for: candidate, assignments: try tactic.assignments(catalog: catalog),
-                                          engine: engine, parameters: parameters) {
-            let (assignment, ip, oop, rating) = playable
+        let playableFrom = parameters.outOfPositionBelow.value
+        for trainable in try trainableSlots(for: candidate, assignments: try tactic.assignments(catalog: catalog),
+                                            engine: engine, parameters: parameters) {
+            let (assignment, ip, oop, rating) = trainable
             let slot = assignment.slot
-            let rivals = try Development.rivals(at: slot, tiers: needs.elevens.tiers, squad: squad, ownClub: ownClub,
-                                                parameters: parameters, growth: growth)
+            let isPlayable = ip >= playableFrom && oop >= playableFrom
+            let rivals = try rivalsAt[slot] ?? Development.rivals(at: slot, tiers: needs.elevens.tiers, squad: squad,
+                                                                  ownClub: ownClub, parameters: parameters, growth: growth)
             let level = Self.level(rating: rating, first: rivals.first, second: rivals.second,
                                    secondPlaceIsOpen: secondPlaceIsOpen(at: slot, in: needs.elevens),
-                                   parameters: parameters)
+                                   isPlayable: isPlayable, parameters: parameters)
 
             var stillWeakBy: WeakGap?
             if let need = needs.betterPlayers.first(where: { $0.slot == slot }), level == .wouldStart {
@@ -176,7 +233,7 @@ extension Scouting {
             }
             let isSolid = ip >= solidFrom && oop >= solidFrom
             var results: ResultsComparison?
-            if let first = rivals.first {
+            if isPlayable, let first = rivals.first {
                 guard let firstPlayer = squad.first(where: { $0.id == first.player }) else {
                     preconditionFailure("The first choice at \(slot.rawValue), \(first.name), is not in the staying squad; "
                                         + "the elevens were built from it")
@@ -191,7 +248,10 @@ extension Scouting {
                 firstChoice: rivals.first, secondChoice: rivals.second,
                 firstChoiceIsOutOfPosition: needs.elevens.first.first { $0.slot == slot }?.isOutOfPosition == true,
                 marginOverFirst: rivals.first.map { rating / $0.rating - 1 }, stillWeakBy: stillWeakBy, later: nil,
-                laterAgainstWeakLine: nil, results: results))
+                laterAgainstWeakLine: nil, results: results, isPlayable: isPlayable,
+                needsRetraining: ip < solidFrom || oop < solidFrom,
+                ratingIfNatural: ip >= RetrainingWorth.natural && oop >= RetrainingWorth.natural
+                    ? rating : try engine.ratingIfNatural(for: candidate, in: assignment)))
         }
         return slots
     }
@@ -200,6 +260,15 @@ extension Scouting {
     /// over the first choice's rating, or with no first choice; else he would make the second eleven when the second
     /// place is open or he rates at or over the second choice; else he would count as cover within `depthCoverShare`
     /// of the first choice; else he is below cover.
+    /// `level`, for a pasted player at a slot: where he cannot play (`CandidateSlot.isPlayable` false) he is never cover.
+    /// `level` itself is unchanged, since Contracts reads it for players out on loan.
+    static func level(rating: Double, first: Rival?, second: Rival?, secondPlaceIsOpen: Bool, isPlayable: Bool,
+                      parameters: EngineParameters) -> CandidateLevel {
+        let found = level(rating: rating, first: first, second: second, secondPlaceIsOpen: secondPlaceIsOpen,
+                          parameters: parameters)
+        return !isPlayable && found == .wouldCountAsCover ? .belowCover : found
+    }
+
     static func level(rating: Double, first: Rival?, second: Rival?, secondPlaceIsOpen: Bool,
                       parameters: EngineParameters) -> CandidateLevel {
         guard let first else { return .wouldStart }
@@ -308,6 +377,13 @@ extension Scouting {
         let averages = WeakLineAverages(needs)
         let betterSlots = needs.betterPlayers.map(\.slot)
         let depthSlots = needs.moreDepth.map(\.depth.slot)
+        // Every candidate is judged at every slot he could train for, so each slot's rivals are worked out once.
+        var rivalsAt: [SlotID: Development.Rivals] = [:]
+        for assignment in assignments {
+            rivalsAt[assignment.slot] = try Development.rivals(at: assignment.slot, tiers: needs.elevens.tiers,
+                                                               squad: staying, ownClub: ownClub, parameters: parameters,
+                                                               growth: growth)
+        }
 
         var found: [Candidate] = []
         var leftOut: [String] = []
@@ -316,7 +392,8 @@ extension Scouting {
             if isHeld(player, among: held, ownClub: ownClub) { leftOut.append(player.name); continue }
             if isHidden(player, among: hidden) { hiddenPlayers.append(player); continue }
             var slots = try slotsToday(for: player, tactic: tactic, needs: needs, squad: staying, ownClub: ownClub,
-                                       catalog: catalog, profile: profile, parameters: parameters, growth: growth)
+                                       catalog: catalog, profile: profile, parameters: parameters, growth: growth,
+                                       rivalsAt: rivalsAt)
             var estimate: ReachEstimate?
             if player.age <= parameters.developingUpToAge.value, player.currentAbility > 0 {
                 let reach = try Reach.estimate(
@@ -324,8 +401,9 @@ extension Scouting {
                     growth: GrowthContext(trainingFacilities: growth.trainingFacilities, trends: [:]))
                 estimate = reach
                 slots = try slots.map { slot in
-                    let rivals = try Development.rivals(at: slot.slot, tiers: needs.elevens.tiers, squad: staying,
-                                                        ownClub: ownClub, parameters: parameters, growth: growth)
+                    let rivals = try rivalsAt[slot.slot] ?? Development.rivals(
+                        at: slot.slot, tiers: needs.elevens.tiers, squad: staying, ownClub: ownClub,
+                        parameters: parameters, growth: growth)
                     let later = Development.slotOutlook(for: player, estimate: reach, rating: slot.rating, at: slot.slot,
                                                         rivals: rivals, parameters: parameters)
                     var weakLine: WeakLineReach?
