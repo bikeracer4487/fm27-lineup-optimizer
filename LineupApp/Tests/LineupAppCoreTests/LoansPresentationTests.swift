@@ -40,7 +40,11 @@ import LineupEngine
     @Test func theSectionsAreInOrderAndEmptyOnesLeftOut() throws {
         let t = try listing()
         let sheet = t.model.loansSheet(try report(t.model))
-        #expect(sheet.sections.map(\.title) == ["Loan him out (1)", "Out on loan (1)", "Not considered (22)"])
+        #expect(sheet.sections.map(\.title) == ["Loan him out (2)", "Out on loan (1)", "Not considered (21)"])
+        // Tyrae Njogu, 19, with a reach no better than cover, grows 5 or more a season: grown to sell, and loaned out
+        // under his own heading (15 December 2026).
+        let njogu = try #require(sheet.sections[0].rows.first { $0.title.hasPrefix("Tyrae Njogu") })
+        #expect(njogu.lines.first?.hasPrefix("Loan him out to grow him for a sale: ") == true)
         #expect(sheet.clubLeagueLine == nil)
         #expect(sheet.establishedLine == AdvisorText.loanEstablishedRule(rules: EngineParameters.fm27.loanOutRules.value))
         #expect(sheet.noteLines == [sheet.establishedLine])
@@ -117,11 +121,12 @@ import LineupEngine
     @Test func notConsideredIsOneRowAReason() throws {
         let t = try listing()
         let rows = t.model.loansSheet(try report(t.model)).sections[2].rows
+        // Nobody in the sample is not worth developing and growing under 5, so that group is left out: Tyrae Njogu,
+        // there from 13 to 15 December 2026, is grown to sell and loaned out.
         #expect(rows.map(\.title) == ["24 or over (12)", "First choice at a slot (3)", "Needed as cover (1)",
                                       "Next in line where cover is thin (1)", "Getting his matches here (2)",
-                                      "Not worth developing here (1)", "Player Removal advises moving him on (2)"])
-        // 19, with a reach no better than cover: offered a loan "to raise his value" until 13 December 2026.
-        #expect(rows[5].lines == ["Tyrae Njogu"])
+                                      "Player Removal advises moving him on (2)"])
+        #expect(rows[5].lines == ["Aydin Ulas, Scott Pollock"])
         #expect(rows.first?.lines.first?.hasPrefix("Alfie Potter, Canice Carroll") == true)
         // Second choice at left back, where only the first choice is cover.
         #expect(rows[3].lines == ["Brayden Daniel"])

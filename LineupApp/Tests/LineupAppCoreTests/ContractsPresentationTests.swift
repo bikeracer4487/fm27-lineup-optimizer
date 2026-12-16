@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import LineupEngine
+@testable import LineupEngine
 @testable import LineupAppCore
 
 /// The samples and what the tests read from them.
@@ -117,6 +117,30 @@ import LineupEngine
         }
         #expect(withLine > 0)
         #expect(!sheet.rows.isEmpty && !sheet.notRecommended.isEmpty && !sheet.dismissed.isEmpty)
+    }
+
+    /// A listed player growing to sell carries the engine's line on keeping his sale value up; nobody else does.
+    @Test func aGrowingToSellRowHasTheSaleValueLine() throws {
+        let model = try ContractsSample.filled()
+        let report = try ContractsSample.report(model)
+        let advice = try ContractsSample.advice(model)
+        try #require(!report.listed.isEmpty)
+        // The sample's own sheet: no player there is growing to sell, so no row has the line.
+        let sheet = try ContractsSample.sheet(model)
+        #expect((sheet.rows + sheet.notRecommended + sheet.dismissed).allSatisfy { $0.saleValueText == nil })
+        // The first listed player growing to sell, in the report the sheet is made from.
+        var listed = report.listed
+        listed[0].growingToSell = 9.47
+        let growing = ContractsReport(listed: listed, notRecommended: report.notRecommended,
+                                      dismissed: report.dismissed, basis: report.basis)
+        let players = model.squad.book.allPlayers
+        let made = try ContractsPresentation.sheet(
+            growing, players: Dictionary(players.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }),
+            wages: WageRange.tierWages(tiers: advice.elevens.tiers, players: players, ownClub: model.ownClub),
+            state: model.contracts, money: model.squad.book.moneyStyle, parameters: model.planParameters)
+        #expect(made.rows[0].saleValueText == AdvisorText.contractSaleValueLine(listed[0]))
+        #expect(made.rows[0].saleValueText?.hasPrefix("Still growing about 9.4 a season") == true)
+        #expect(made.rows.dropFirst().allSatisfy { $0.saleValueText == nil })
     }
 
     @Test func everyRowInAllThreeListsCarriesTheEnginesTierRollLines() throws {

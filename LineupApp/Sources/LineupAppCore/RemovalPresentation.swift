@@ -179,7 +179,7 @@ public struct RemovalRow: Identifiable, Equatable, Sendable {
         name = advice.name
         level = advice.level
         stamp = RemovalPresentation.stamp(advice.level)
-        actionText = AdvisorText.name(advice.action)
+        actionText = AdvisorText.name(for: advice)
         squadText = squad?.displayName
         ageText = age.map(String.init)
         scoreText = AdvisorText.score(advice.score)
@@ -227,7 +227,7 @@ public struct YoungRow: Identifiable, Equatable, Sendable {
         let position = (home ?? outlook.best?.slot).map(RemovalPresentation.positionName)
         id = advice.player
         titleText = ([advice.name, String(age)] + [position].compactMap { $0 }).joined(separator: " · ")
-        actionText = AdvisorText.name(advice.action)
+        actionText = AdvisorText.name(for: advice)
         stamp = StatusStamp(text: actionText, tone: RemovalPresentation.youngStampTone(advice))
         lines = AdvisorText.youngLines(advice, names: RemovalPresentation.positionName)
         let head = ([advice.name, "Age \(age)"] + [position].compactMap { $0 } + [actionText]).joined(separator: ", ")

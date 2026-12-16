@@ -182,6 +182,9 @@ private struct ContractRowView: View {
                 if let worth = row.worthLine {
                     InkLines(lines: [worth])
                 }
+                if let saleValue = row.saleValueText {
+                    InkLines(lines: [saleValue])
+                }
                 if let results = row.resultsLine {
                     InkLines(lines: [results])
                 }

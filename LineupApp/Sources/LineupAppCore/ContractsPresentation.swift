@@ -39,6 +39,9 @@ public struct ContractRow: Equatable, Identifiable, Sendable {
     /// The engine's lines on what a new contract does to a young player's growth tier (`AdvisorText.tierRollLines`),
     /// in all three lists; empty for a player of 25 or over.
     public let tierRollLines: [String]
+    /// The engine's sentence on renewing a player growing to sell to keep his sale value up
+    /// (`AdvisorText.contractSaleValueLine`), for a player in the list; nil for anyone else.
+    public let saleValueText: String?
     /// The engine's sentence for each reason the tool does not recommend renewing him, in its order, the one that says
     /// to sign a replacement first left out; empty for a player it recommends and for one not being renewed.
     public let reasonLines: [String]
@@ -209,6 +212,7 @@ public enum ContractsPresentation {
                 timingIsCaution: timingIsCaution, worthLine: worthLine(entry),
                 resultsLine: entry.results.map(AdvisorText.resultsLine),
                 tierRollLines: AdvisorText.tierRollLines(entry),
+                saleValueText: AdvisorText.contractSaleValueLine(entry),
                 // Renewed at his choice, he is not going: no replacement to sign first.
                 reasonLines: reasons.lines, replaceFirstText: entry.isWanted ? nil : reasons.replaceFirst,
                 wantedLine: entry.isWanted ? AdvisorText.listedAtYourChoice : nil,
@@ -223,7 +227,7 @@ public enum ContractsPresentation {
             return ContractRow(id: entry.player, name: entry.name, detailsText: details(entry),
                                standingLine: AdvisorText.standingLine(entry), timingLine: nil, timingIsCaution: false,
                                worthLine: nil, resultsLine: entry.results.map(AdvisorText.resultsLine),
-                               tierRollLines: AdvisorText.tierRollLines(entry),
+                               tierRollLines: AdvisorText.tierRollLines(entry), saleValueText: nil,
                                reasonLines: reasons.lines, replaceFirstText: reasons.replaceFirst,
                                wantedLine: nil, guideLines: [], figureLabel: figureLabel, figureText: "",
                                figureEnteredText: nil, cautionVerdictLine: nil, verdictLines: [])

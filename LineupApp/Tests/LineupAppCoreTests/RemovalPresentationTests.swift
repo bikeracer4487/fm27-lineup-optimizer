@@ -574,6 +574,26 @@ import Testing
         #expect(sheet.youngEmptyText == RemovalPresentation.youngEmptyText)
     }
 
+    /// A player growing to sell reads "Keep and develop to sell" or "Loan out to grow for a sale", the engine's words,
+    /// in his row and his young players' card; others read the action's plain name.
+    @Test func aPlayerGrowingToSellReadsKeepAndDevelopToSell() throws {
+        var develop = young("g", name: "Brendan", age: 16, action: .develop, keepReason: .youthContract,
+                            onYouthContract: true, loanFromAge: 17)
+        develop.growingToSell = 9.47
+        var loan = young("l", name: "Lee", age: 19, action: .loanForMatches)
+        loan.growingToSell = 6.2
+        let plain = young("p", name: "Pat", age: 19, action: .loanForMatches)
+        let sheet = RemovalPresentation.sheet(report([develop, loan, plain]), squads: [:], ages: [:])
+        let expected = ["g": "Keep and develop to sell", "l": "Loan out to grow for a sale", "p": "Loan for matches"]
+        for (key, text) in expected {
+            #expect(try #require(sheet.rows.first { $0.id.key == key }).actionText == text, "\(key)")
+            #expect(try #require(sheet.young.first { $0.id.key == key }).actionText == text, "\(key)")
+        }
+        let card = try #require(sheet.young.first { $0.id.key == "g" })
+        #expect(card.lines.last == AdvisorText.why(.develop, for: develop))
+        #expect(card.lines.last?.hasPrefix("He is growing about 9.4 a season") == true)
+    }
+
     @Test func theYoungPartsWordsReadTheEnginesAge() {
         let age = EngineParameters.fm27.developingUpToAge.value
         #expect(RemovalPresentation.youngHeading == "Young players")
