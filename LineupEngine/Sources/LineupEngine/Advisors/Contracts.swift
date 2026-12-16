@@ -304,7 +304,8 @@ public enum Contracts {
             // A player growing to sell is renewed to keep his sale value up, whatever his worth to the team (the
             // owner's choice of 15 December 2026).
             if !worth.meetsStandard && !growingToSell { reasons.append(.underStandard(worth)) }
-        } else {
+        } else if !growingToSell {
+            // Growing to sell, he is renewed for his sale value though he can play no slot of the tactic.
             reasons.append(.noSlot)
         }
         guard !reasons.isEmpty else { return [] }

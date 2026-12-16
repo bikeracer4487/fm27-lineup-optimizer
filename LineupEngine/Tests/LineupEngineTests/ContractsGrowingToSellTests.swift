@@ -49,6 +49,17 @@ extension ContractsTests {
         #expect(AdvisorText.contractSaleValueLine(found) == nil)
     }
 
+    /// One who can play no slot of the tactic has no worth: growing to sell, he is recommended all the same.
+    @Test func aPlayerGrowingToSellWithNoSlotIsRecommended() throws {
+        let lad = player("No Slot", age: 19, familiarity: 1)
+        let players = try squad([lad])
+        let before = try #require(notRecommended(lad.id, in: try report(players)))
+        #expect(before.reasons.contains(.noSlot))
+        let after = try #require(entry(lad.id, in: try report(players, removal: try removal(players, growing: lad.id))))
+        #expect(after.reasons.isEmpty)
+        #expect(after.growingToSell == 9.47)
+    }
+
     @Test func theSaleValueLine() throws {
         let second = id(.D_L, "second")
         let players = try squad(changing: second) { $0.monthsLeft = 10 }
