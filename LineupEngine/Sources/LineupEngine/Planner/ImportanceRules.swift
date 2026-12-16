@@ -83,7 +83,9 @@ public enum ImportanceRules {
     public static func successors(players: [Player], context: RuleContext, parameters: EngineParameters) -> Set<PlayerID> {
         guard let factor = successorFactor(context, parameters) else { return [] }
         let ranked: [(id: PlayerID, closeness: Double)] = players.compactMap { player in
-            guard !context.advisedToLeave.contains(player.id) else { return nil }
+            guard !context.advisedToLeave.contains(player.id), !isGrowingToSell(player, context, parameters) else {
+                return nil
+            }
             let floor = developmentFloor(player, context, parameters)
             let playable = Set(context.outlooks[player.id]?.slots.map(\.slot) ?? [])
             let slots = successorSlots(player, context, parameters).filter { found in
@@ -236,9 +238,16 @@ public enum ImportanceRules {
     /// `successorFactorLow` in a low or sharpness fixture, `successorFactorMedium` in a medium one and nothing in a high
     /// one, scaled by the Development setting as the floor is. None once he has had his matches for the month, nor in a
     /// fixture whose cap (`RuleContext.successorsFavoured`) leaves him out, nor when he is advised to leave.
+    /// A player growing to sell (`Removal.isGrowingToSell`) is nobody's successor: the minutes stay with the players
+    /// developed for the team (docs/superpowers/specs/2026-12-15-fm27-growing-to-sell-design.md).
+    private static func isGrowingToSell(_ player: Player, _ context: RuleContext, _ parameters: EngineParameters) -> Bool {
+        context.outlooks[player.id].map { Removal.isGrowingToSell($0, rules: parameters.loanOutRules.value) } ?? false
+    }
+
     private static func successorFavour(_ player: Player, _ context: RuleContext,
                                         _ parameters: EngineParameters) -> [SlotID: Adjustment] {
         guard let factor = successorFactor(context, parameters), !context.advisedToLeave.contains(player.id),
+              !isGrowingToSell(player, context, parameters),
               context.successorsFavoured?.contains(player.id) ?? true,
               !hasHadHisMatches(player, context, parameters) else { return [:] }
         var found: [SlotID: Adjustment] = [:]

@@ -473,6 +473,29 @@ import Testing
         #expect(none.bySlot[.D_L] == [floor(1.07)])
     }
 
+    /// A player growing to sell (cover at best, growing 5 or more a season) gets no successor's minutes: they stay with
+    /// the players developed for the team (docs/superpowers/specs/2026-12-15-fm27-growing-to-sell-design.md). The
+    /// development floor never favours him, since he is not worth developing.
+    @Test func aPlayerGrowingToSellIsNoSuccessor() {
+        // Growing 30 a season (100 to 130 in the estimate's next season): growing to sell.
+        let growing = young(19)
+        let found = outlooks(growing, .couldBeCover, slots: [at(.D_L, .onCourse)] + playable(.ST_C))
+        #expect(Removal.isGrowingToSell(found[growing.id]!, rules: parameters.loanOutRules.value))
+        let r = run(growing, .low, outlooks: found)
+        #expect(r.bySlot.values.allSatisfy { $0.isEmpty })
+        #expect(ImportanceRules.successors(players: [growing], context: context(.low, outlooks: found),
+                                           parameters: parameters).isEmpty)
+        // Growing 4: not growing to sell, and favoured as a successor as before; still no floor.
+        let slow = young(19, potential: 104)
+        let slowFound = outlooks(slow, .couldBeCover, slots: [at(.D_L, .onCourse)] + playable(.ST_C))
+        #expect(!Removal.isGrowingToSell(slowFound[slow.id]!, rules: parameters.loanOutRules.value))
+        let s = run(slow, .low, outlooks: slowFound)
+        #expect(s.bySlot[.D_L] == [successor(1.15, "On course to pass Smith at left back: favoured for matches there (×1.15)")])
+        #expect(s.bySlot[.ST_C] == [])
+        #expect(ImportanceRules.successors(players: [slow], context: context(.low, outlooks: slowFound),
+                                           parameters: parameters) == [slow.id])
+    }
+
     @Test func atMediumHeGetsFivePercentAndTheFloorGivesNothing() {
         let p = young(21)
         let r = run(p, .medium, outlooks: outlooks(p, .couldPassFirst, slots: [at(.D_L, .onCourse)]))
