@@ -99,8 +99,6 @@ public enum StayReason: Equatable, Sendable {
     case inTheU18s(age: Int)
     /// No league where he would start gives a regular starter the bar.
     case tooFewStarts
-    /// No listed league is in the tiers where he would start.
-    case noLeagueListed
 }
 
 public struct LoanOutAdvice: Equatable, Sendable {
@@ -110,9 +108,12 @@ public struct LoanOutAdvice: Equatable, Sendable {
     public let ability: Int
     public let positionsText: String
     public let loanHimOut: Bool
-    public let optimal: TierOption?
-    public let minimum: TierOption?
-    public let stretchTier: Int?
+    /// The tier of the league the game names for his current ability (`LoanOutRules.gameLeagues`).
+    public let ownTier: Int
+    /// The tier a loan is aimed at: the league above his own from the National League up (`LoanTiers.aimAndFallback`).
+    public let aim: TierOption?
+    /// His own tier, or the one below at the top and at the lowest league the game names; nil when it is the aim's.
+    public let fallback: TierOption?
     public let englandOnly: Bool
     public let projectedFirstAt: SlotID?
     public let homeGrown: HomeGrownReading
@@ -229,11 +230,13 @@ public struct LoanOutReport: Equatable, Sendable {
 /// Which young players to loan out, to which tier of league, and how the loans running are going
 /// (docs/superpowers/specs/2026-12-04-fm27-loans-tab-design.md, section 6).
 public enum LoanOut {
-    /// Where a player of the club's own, here and not on loan, stands. It reads none of his attributes (the youth floor
-    /// that read his Professionalism went with the match-points arithmetic), so it cannot fail.
+    /// Where a player of the club's own, here and not on loan, stands. It reads none of his attributes. Advice is placed
+    /// by the league the game names for his current ability (`LoanOutRules.gameLeagues`): aimed a league above it, with
+    /// his own as the fallback (docs/superpowers/specs/2026-12-15-fm27-loans-by-the-games-lines-design.md). Throws
+    /// what `LoanTiers.spans(in:rules:)` throws when the table lacks a tier's league or its reputations are out of order.
     public static func placement(for player: Player, prospect: LoanOutProspect, gettingMatches: Bool,
                                  firstChoiceAt: SlotID?, neededAt: SlotID?, nextWhereThin: SlotID? = nil, inputs: LoanOutInputs, asOf: Day, rules: LoanOutRules,
-                                 renewAtMonthsOrFewer: Int) -> LoanOutPlacement {
+                                 renewAtMonthsOrFewer: Int) throws -> LoanOutPlacement {
         if player.age > rules.considerToAge.value {
             return .notConsidered(.tooOld(consideredToAge: rules.considerToAge.value))
         }
@@ -252,13 +255,13 @@ public enum LoanOut {
         let englandOnly = projected != nil && homeGrown != .yes
 
         let tiers = rules.tiers.value
-        let comfortable = LoanTiers.comfortableTier(ability: player.currentAbility, rules: tiers)
-        let last = tiers.tierMinimumLevel.count
-        let candidates = [comfortable, min(last, comfortable + 1)]
+        let spans = try LoanTiers.spans(in: inputs.leagues, rules: tiers)
+        let lines = rules.gameLeagues.value
+        let ownTier = LoanTiers.ownTier(ability: player.currentAbility, lines: lines)
+        let (aimTier, fallbackTier) = LoanTiers.aimAndFallback(ownTier: ownTier, lines: lines, tierCount: spans.count)
         let bar = rules.startsAMonth.value
         func leagues(in tier: Int) -> [LoanLeague] {
-            let all = tier == last ? [tiers.belowNationalLeague]
-                : inputs.leagues.leagues.filter { LoanTiers.tiersOffered($0, rules: tiers).contains(tier) }
+            let all = inputs.leagues.leagues.filter { LoanTiers.tiersOffered($0, spans: spans).contains(tier) }
             let allowed = englandOnly ? all.filter { $0.nation == "England" } : all
             return allowed.filter { $0.nation == "England" } + allowed.filter { $0.nation != "England" }
         }
@@ -278,26 +281,16 @@ public enum LoanOut {
         // The owner's save: at 17 the U18s grew a player as fast as a loan with regular starts, and faster than one
         // without, so he is better staying there whatever the leagues offer.
         let inTheU18s = player.squad == .u18 && player.age <= rules.save.value.stayInTheU18sToAge
-        let optimal = inTheU18s ? nil : option(candidates[0])
-        var minimum = inTheU18s ? nil : (candidates[1] == candidates[0] ? optimal : option(candidates[1]))
-        if minimum == nil && optimal != nil { minimum = optimal }
-        let loanHimOut = optimal != nil || minimum != nil
-
-        var stayReason: StayReason?
-        if !loanHimOut {
-            if inTheU18s {
-                stayReason = .inTheU18s(age: player.age)
-            } else if candidates.flatMap(leagues(in:)).isEmpty {
-                stayReason = .noLeagueListed
-            } else {
-                stayReason = .tooFewStarts
-            }
-        }
+        let aim = inTheU18s ? nil : option(aimTier)
+        let fallback = inTheU18s || fallbackTier == aimTier ? nil : option(fallbackTier)
+        let loanHimOut = aim != nil || fallback != nil
+        // Every tier holds its English league, so with no option left he stays for want of starts.
+        let stayReason: StayReason? = loanHimOut ? nil : inTheU18s ? .inTheU18s(age: player.age) : .tooFewStarts
 
         var advice = LoanOutAdvice(
             player: player.id, name: player.name, age: player.age, ability: player.currentAbility,
             positionsText: player.positionsText, loanHimOut: loanHimOut,
-            optimal: optimal, minimum: minimum, stretchTier: comfortable > 1 ? comfortable - 1 : nil,
+            ownTier: ownTier, aim: aim, fallback: fallback,
             englandOnly: englandOnly, projectedFirstAt: englandOnly ? projected : nil, homeGrown: homeGrown,
             renewFirst: loanHimOut && (player.monthsLeft.map { $0 <= renewAtMonthsOrFewer } ?? true),
             stayReason: stayReason, isStalled: prospect.isStalled,

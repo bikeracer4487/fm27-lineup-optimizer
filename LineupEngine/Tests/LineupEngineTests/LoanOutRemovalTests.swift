@@ -158,7 +158,7 @@ import Testing
         // such players in the owner's save.
         #expect(loan.isStalled)
         #expect(AdvisorText.loanLines(loan, rules: parameters.loanOutRules.value, monthsOrFewer: 12)
-            .contains("His growth has stalled: in your save a new loan club restarted one of six such players."))
+            .contains("His growth has stalled: in your save a new loan club restarted one of seven such players."))
         let growing = try self.report([young("Growing", age: 19)])
         #expect(growing.loanOut.loanOut.allSatisfy { !$0.isStalled })
     }

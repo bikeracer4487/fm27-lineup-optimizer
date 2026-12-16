@@ -1,6 +1,6 @@
 import Foundation
 
-/// The ages behind the sentences the owner's save gave the Loans advice (14 December 2026).
+/// The ages and the figure behind the sentences the owner's save gave the Loans advice (14 and 15 December 2026).
 public struct LoanSaveRules: Equatable, Sendable {
     /// Up to this age a player in the U18 squad is better staying: he grew as fast there as on a loan with regular
     /// starts, and faster than on one without.
@@ -10,39 +10,43 @@ public struct LoanSaveRules: Equatable, Sendable {
     /// The ages at which one or two first-team starts a month at home matched a loan with regular starts.
     public var firstTeamStartsFromAge: Int
     public var firstTeamStartsToAge: Int
+    /// Ability a month by which a loan a league above the game's league for him beat one at it, for a player the game
+    /// places in the National League or above: the Loans advice's line on why it aims a league up.
+    public var leagueAboveGainPerMonth: Double
 
-    public init(stayInTheU18sToAge: Int, fewStartsWorseToAge: Int, firstTeamStartsFromAge: Int, firstTeamStartsToAge: Int) {
+    public init(stayInTheU18sToAge: Int, fewStartsWorseToAge: Int, firstTeamStartsFromAge: Int, firstTeamStartsToAge: Int,
+                leagueAboveGainPerMonth: Double) {
         self.stayInTheU18sToAge = stayInTheU18sToAge
         self.fewStartsWorseToAge = fewStartsWorseToAge
         self.firstTeamStartsFromAge = firstTeamStartsFromAge
         self.firstTeamStartsToAge = firstTeamStartsToAge
+        self.leagueAboveGainPerMonth = leagueAboveGainPerMonth
     }
 }
 
-/// The least current ability at which a player is a comfortable starter in a tier.
-public struct AbilityTier: Equatable, Sendable {
+/// Where the game first names a league for a player's current ability: the coach report's line under Current Ability
+/// ("Good Sky Bet League Two player"). A player of `minimumAbility` or more, and under the line above, is the game's
+/// player of the league of `tier`, which the game calls `gameName`.
+public struct GameLeagueLine: Equatable, Sendable {
     public var minimumAbility: Int
     public var tier: Int
+    public var gameName: String
 
-    public init(minimumAbility: Int, tier: Int) {
+    public init(minimumAbility: Int, tier: Int, gameName: String) {
         self.minimumAbility = minimumAbility
         self.tier = tier
+        self.gameName = gameName
     }
 }
 
-/// The tiers of league for a loan: bands of level, and where a player of a given ability starts.
+/// The tiers of league for a loan: one for each English league, strongest first, each by the names of its leagues
+/// (Enterprise North and South share one). A tier's span of reputation, which places a band abroad, is drawn from its
+/// leagues' reputations (`LoanTiers.spans(in:rules:)`).
 public struct LoanTierRules: Equatable, Sendable {
-    /// Tier 1 to 7: the least level in each.
-    public var tierMinimumLevel: [Int]
-    /// Highest ability first, ending at 0.
-    public var comfortableTierFromAbility: [AbilityTier]
-    /// Tier 7, where no league is placed: its level, games and months.
-    public var belowNationalLeague: LoanLeague
+    public var tierLeagues: [[String]]
 
-    public init(tierMinimumLevel: [Int], comfortableTierFromAbility: [AbilityTier], belowNationalLeague: LoanLeague) {
-        self.tierMinimumLevel = tierMinimumLevel
-        self.comfortableTierFromAbility = comfortableTierFromAbility
-        self.belowNationalLeague = belowNationalLeague
+    public init(tierLeagues: [[String]]) {
+        self.tierLeagues = tierLeagues
     }
 }
 
@@ -167,6 +171,8 @@ public struct LoanOutRules: Sendable {
     /// The ages of the sentences the owner's save gave.
     public var save: Parameter<LoanSaveRules>
     public var tiers: Parameter<LoanTierRules>
+    /// The game's own league for a player's current ability, highest first, ending at 0.
+    public var gameLeagues: Parameter<[GameLeagueLine]>
     /// The share of a league's matches a regular starter starts.
     public var regularStarterShare: Parameter<Double>
     /// The months of the club's own season.
@@ -187,7 +193,7 @@ public struct LoanOutRules: Sendable {
     public var fit: Parameter<LoanFitRules>
 
     public init(startsAMonth: Parameter<Double>, save: Parameter<LoanSaveRules>,
-                tiers: Parameter<LoanTierRules>,
+                tiers: Parameter<LoanTierRules>, gameLeagues: Parameter<[GameLeagueLine]>,
                 regularStarterShare: Parameter<Double>, seasonMonths: Parameter<Int>, homeGrown: Parameter<HomeGrownRule>,
                 considerToAge: Parameter<Int>, youthContractLoanFromAge: Parameter<Int>,
                 developingGrowthFrom: Parameter<Double>, record: Parameter<LoanRecordRules>,
@@ -195,6 +201,7 @@ public struct LoanOutRules: Sendable {
         self.startsAMonth = startsAMonth
         self.save = save
         self.tiers = tiers
+        self.gameLeagues = gameLeagues
         self.regularStarterShare = regularStarterShare
         self.seasonMonths = seasonMonths
         self.homeGrown = homeGrown
@@ -211,6 +218,7 @@ public struct LoanOutRules: Sendable {
         [("startsAMonth", startsAMonth.evidence, startsAMonth.source),
          ("save", save.evidence, save.source),
          ("tiers", tiers.evidence, tiers.source),
+         ("gameLeagues", gameLeagues.evidence, gameLeagues.source),
          ("regularStarterShare", regularStarterShare.evidence, regularStarterShare.source),
          ("seasonMonths", seasonMonths.evidence, seasonMonths.source),
          ("homeGrown", homeGrown.evidence, homeGrown.source),
@@ -226,6 +234,7 @@ public struct LoanOutRules: Sendable {
     private static let design = "docs/superpowers/specs/2026-12-04-fm27-loans-tab-design.md"
 
     private static let save = "docs/Research/fm27-development-in-the-save.md"
+    private static let byLeague = "docs/Research/fm27-loans-by-league-in-the-save.md"
 
     public static let fm27 = LoanOutRules(
         startsAMonth: Parameter(
@@ -236,34 +245,37 @@ public struct LoanOutRules: Sendable {
                 + "his established level (the owner's choice of 14 December 2026, "
                 + "docs/superpowers/specs/2026-12-14-fm27-loans-on-starts-design.md)"),
         save: Parameter(
-            LoanSaveRules(stayInTheU18sToAge: 17, fewStartsWorseToAge: 18, firstTeamStartsFromAge: 19,
-                          firstTeamStartsToAge: 23),
+            LoanSaveRules(stayInTheU18sToAge: 17, fewStartsWorseToAge: 17, firstTeamStartsFromAge: 19,
+                          firstTeamStartsToAge: 23, leagueAboveGainPerMonth: 0.3),
             .fm27Measured,
             source: "the owner's save, \(save) section 5: at 17 the U18s grew +2.1 ability a month (28 months of 11 "
-                + "players), a loan with 3 or more starts +1.9 and one with fewer +1.0 to +1.2; at 18 and under a loan with "
-                + "1 or 2 starts a month was 0.4 a month under the U18s; at 19 to 23 one or two first-team starts a month "
-                + "at home gave +0.8 and a loan with 3 or more starts +0.7 to +1.0"),
+                + "players), a loan with 3 or more starts +1.9 and one with fewer +1.0 to +1.2; at 19 to 23 one or two "
+                + "first-team starts a month at home gave +0.8 and a loan with 3 or more starts +0.7 to +1.0. With "
+                + "2031/32 complete (\(byLeague)): section 6, at 17 a loan with 1 or 2 starts was 1.24 a month under the "
+                + "U18s (se 0.29) but at 18 it grew as the U21s did (+0.65 against +0.59), so the few-starts sentence "
+                + "runs to 17 (P53, 15 December 2026); section 3, from 84 a loan a league above the game's league for "
+                + "him grew +0.32 a month more than one at it (se 0.15, 24 loans against 17)"),
         tiers: Parameter(
-            LoanTierRules(
-                tierMinimumLevel: [17, 15, 13, 12, 9, 7, 0],
-                comfortableTierFromAbility: [AbilityTier(minimumAbility: 150, tier: 2),
-                                             AbilityTier(minimumAbility: 140, tier: 3),
-                                             AbilityTier(minimumAbility: 130, tier: 4),
-                                             AbilityTier(minimumAbility: 110, tier: 5),
-                                             AbilityTier(minimumAbility: 90, tier: 6),
-                                             AbilityTier(minimumAbility: 0, tier: 7)],
-                belowNationalLeague: LoanLeague(
-                    name: "below the National League", nation: "England", reputation: 60, gamesPerSeason: 46,
-                    monthsPerSeason: 10, evidence: .derived,
-                    source: "the Loans design 6.3: no league is placed in Tier 7")),
+            LoanTierRules(tierLeagues: [["Premier League"], ["Sky Bet Championship"], ["Sky Bet League One"],
+                                        ["Sky Bet League Two"], ["Enterprise National"],
+                                        ["Enterprise North", "Enterprise South"], ["Below Enterprise North/South"]]),
             .derived,
-            source: "\(research) Part 2 and its CA to tier table; CA 120 to 129 at Tier 5 and 150 or more at Tier 2 are "
-                + "this project's reading of the table's split cells; Tier 4 from level 12, "
-                + "not 11, is the owner's choice of 9 December 2026 (option B, "
-                + "docs/superpowers/specs/2026-12-09-fm27-leagues-as-the-game-names-them-design.md): with the "
-                + "reputations measured in his save every English league keeps its tier, League One (110, level 11) "
-                + "in Tier 5, since whether a loanee starts depends on the players' ability there, which a few points "
-                + "of reputation do not change"),
+            source: "one tier for each English league in the table, so that the league above a player's own is the tier "
+                + "above (docs/superpowers/specs/2026-12-15-fm27-loans-by-the-games-lines-design.md, approach B, the "
+                + "owner's choice of 15 December 2026); spans halfway between neighbouring leagues' reputations are that "
+                + "design's call, so each league stays alone in its tier whatever reputations are set"),
+        gameLeagues: Parameter(
+            [GameLeagueLine(minimumAbility: 128, tier: 1, gameName: "Premier League"),
+             GameLeagueLine(minimumAbility: 116, tier: 2, gameName: "Sky Bet Championship"),
+             GameLeagueLine(minimumAbility: 105, tier: 3, gameName: "Sky Bet League One"),
+             GameLeagueLine(minimumAbility: 95, tier: 4, gameName: "Sky Bet League Two"),
+             GameLeagueLine(minimumAbility: 84, tier: 5, gameName: "Enterprise National"),
+             GameLeagueLine(minimumAbility: 0, tier: 6, gameName: "Enterprise North/South")],
+            .fm27Observation,
+            source: "the coach report's line under Current Ability, read by the owner for 59 players at the end of "
+                + "2031/32 against the import of 1 July 2032 (\(byLeague), section 2); each line where the game first "
+                + "names the league, blurred by 2 or 3 points; no player was named by a league below North/South, down "
+                + "to ability 61"),
         regularStarterShare: Parameter(
             0.8, .derived,
             source: "\(design) 6.5: Sports Interactive's 'the majority of matches in the starting eleven', set at 0.8 "

@@ -10,14 +10,39 @@ extension AdvisorText {
             + (englandOnly ? "England only" : "abroad allowed")
     }
 
-    /// "Tier 6 · Sky Bet League Two, Enterprise National"; Tier 7 named by description.
-    public static func loanTierLine(_ option: TierOption) -> String {
-        let names = option.options.map(\.league.name)
-        let below = LoanOutRules.fm27.tiers.value.belowNationalLeague.name
-        if names == [below] {
-            return "Tier \(option.tier) · below Enterprise National (Enterprise North or South, or the like abroad)"
-        }
-        return "Tier \(option.tier) · " + names.joined(separator: ", ")
+    /// "Aim: Sky Bet League One, or a league abroad of Good or Fairly Good reputation.": the tier a loan is aimed at.
+    public static func loanAimLine(_ option: TierOption) -> String { "Aim: " + tierLeagues(option) + "." }
+
+    /// "Fallback: Sky Bet League Two, or a league abroad of Decent reputation.".
+    public static func loanFallbackLine(_ option: TierOption) -> String { "Fallback: " + tierLeagues(option) + "." }
+
+    /// A tier's English leagues by name, then its bands by their words: "Enterprise North, Enterprise South, or a league
+    /// abroad of Average, Below Average or Poor reputation".
+    static func tierLeagues(_ option: TierOption) -> String {
+        let english = option.options.filter { $0.league.band == nil }.map(\.league.name)
+        let words = option.options.compactMap { $0.league.band?.word }
+        guard !words.isEmpty else { return english.joined(separator: ", ") }
+        let bands = words.count == 1 ? words[0] : words.dropLast().joined(separator: ", ") + " or " + words[words.count - 1]
+        let abroad = "a league abroad of \(bands) reputation"
+        return english.isEmpty ? abroad : english.joined(separator: ", ") + ", or " + abroad
+    }
+
+    /// Which league the game would name for him, with his ability's bounds, and (from the National League up to the
+    /// Championship, where the loan is aimed a league above) what a league above was worth in the owner's save.
+    public static func loanGameLeagueLine(ownTier: Int, rules: LoanOutRules) -> String {
+        let lines = rules.gameLeagues.value
+        guard let index = lines.firstIndex(where: { $0.tier == ownTier }) else { return "" }
+        let line = lines[index]
+        let name = line.gameName
+        let article = "AEIOU".contains(name.prefix(1)) ? "an" : "a"
+        let bounds = index == 0 ? "ability \(line.minimumAbility) or more"
+            : index == lines.count - 1 ? "ability under \(lines[index - 1].minimumAbility)"
+            : "ability \(line.minimumAbility) to \(lines[index - 1].minimumAbility - 1)"
+        let said = "The game would call him \(article) \(name) player (\(bounds))."
+        guard index > 0, index < lines.count - 1 else { return said }
+        let from = lines[lines.count - 2].minimumAbility
+        return said + " In your save a loan a league above the game's league grew a player of \(from) or more about "
+            + oneDecimal(rules.save.value.leagueAboveGainPerMonth) + " ability a month more than one at it."
     }
 
     public static let loanStatusLine = "Regular Starter or better, with a recall clause"
@@ -58,10 +83,6 @@ extension AdvisorText {
         starts == starts.rounded() ? String(Int(starts)) : oneDecimal(starts)
     }
 
-    public static func loanStretchLine(tier: Int) -> String {
-        "A stretch: Tier \(tier), if a club there will start him."
-    }
-
     public static func loanEnglandLine(slot: SlotID) -> String {
         "Projected to pass your first choice at \(PositionText.plain(slot)), and not yet home-grown at your club: "
             + "England only."
@@ -85,8 +106,6 @@ extension AdvisorText {
                 + "as on a loan with regular starts, and faster than on one without: loan him only for a certain starting place."
         case .tooFewStarts:
             "No league where he would start gives a regular starter about \(bar(rules.startsAMonth.value)) starts a month."
-        case .noLeagueListed:
-            "No league in the list is in the tiers where he would start."
         }
     }
 
@@ -150,9 +169,10 @@ extension AdvisorText {
         "In your save one or two first-team starts a month here grew a player of his age as much as a loan with regular "
             + "starts."
 
-    /// Said on a stalled player's loan-out advice: six stalled players went to a new loan club in the owner's save.
+    /// Said on a stalled player's loan-out advice: seven stalled players went to a new loan club in the owner's save,
+    /// and one grew again (docs/Research/fm27-loans-by-league-in-the-save.md, section 7; P52).
     public static let loanStalled =
-        "His growth has stalled: in your save a new loan club restarted one of six such players."
+        "His growth has stalled: in your save a new loan club restarted one of seven such players."
 
     /// A running loan's lines: the check, what the save showed of too few starts when he is behind and young, another
     /// loanee sharing his place, then the league being assumed, the start assumed, and a listed league gone.
@@ -181,9 +201,9 @@ extension AdvisorText {
         "\(name) is no longer in the list of leagues, so it is not used."
     }
 
-    /// A row's lines, in order, for the Loans tab and the command line: to loan out, the heading, the optimal tier with
-    /// its status and starts, the minimum when it is another tier, the stretch, then England and home-grown, and renewing
-    /// first; better staying, the reason.
+    /// A row's lines, in order, for the Loans tab and the command line: to loan out, the heading, the league the game
+    /// names for him, the aim with its status and starts, the fallback with its starts (and the status when there is no
+    /// aim), then the save's sentences, England and home-grown, and renewing first; better staying, the reason.
     public static func loanLines(_ advice: LoanOutAdvice, rules: LoanOutRules, monthsOrFewer: Int) -> [String] {
         /// A tier's starts: a regular starter's in its first league with a season, then what to look for abroad when
         /// it holds a band.
@@ -202,16 +222,16 @@ extension AdvisorText {
         }
         var lines: [String] = []
         if advice.loanHimOut {
-            lines.append(loanHeading(englandOnly: advice.englandOnly, growingToSell: advice.growingToSell))
-            if let optimal = advice.optimal, !optimal.options.isEmpty {
-                lines += ["Optimal tier: " + loanTierLine(optimal), loanStatusLine] + starts(optimal)
+            lines += [loanHeading(englandOnly: advice.englandOnly, growingToSell: advice.growingToSell),
+                      loanGameLeagueLine(ownTier: advice.ownTier, rules: rules)]
+            if let aim = advice.aim, !aim.options.isEmpty {
+                lines += [loanAimLine(aim), loanStatusLine] + starts(aim)
             }
-            if let minimum = advice.minimum, minimum.tier != advice.optimal?.tier, !minimum.options.isEmpty {
-                lines.append("Minimum tier: " + loanTierLine(minimum))
-                if advice.optimal == nil { lines.append(loanStatusLine) }
-                lines += starts(minimum)
+            if let fallback = advice.fallback, fallback.tier != advice.aim?.tier, !fallback.options.isEmpty {
+                lines.append(loanFallbackLine(fallback))
+                if advice.aim == nil { lines.append(loanStatusLine) }
+                lines += starts(fallback)
             }
-            if let stretch = advice.stretchTier { lines.append(loanStretchLine(tier: stretch)) }
             let save = rules.save.value
             if (save.firstTeamStartsFromAge...save.firstTeamStartsToAge).contains(advice.age) { lines.append(loanFirstTeamStarts) }
             if advice.isStalled { lines.append(loanStalled) }

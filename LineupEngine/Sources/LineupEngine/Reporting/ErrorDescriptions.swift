@@ -36,6 +36,11 @@ public enum ErrorDescriptions {
         }
     }
 
+    /// A tier's reputation: whole when it is whole, else to one decimal (the mean of Enterprise North and South).
+    static func reputationFigure(_ value: Double) -> String {
+        value == value.rounded() ? String(Int(value)) : String(format: "%.1f", value)
+    }
+
     public static func describe(_ error: LoanLeagueError) -> String {
         switch error {
         case .unreadable(let reason): "The table of leagues for loans cannot be read: \(reason)"
@@ -46,6 +51,10 @@ public enum ErrorDescriptions {
         case .duplicateName(let league): "The table of leagues lists \(league) twice."
         case .reputationNotSettable(let league):
             "\(league)'s reputation cannot be set: it is not one of the English leagues in the list."
+        case .tierLeagueMissing(let league):
+            "The table of leagues has no \(league), which the loan tiers need."
+        case .reputationNotAbove(let league, let value, let next, let nextValue):
+            "\(league)'s reputation, \(reputationFigure(value)), must be above \(next)'s, \(reputationFigure(nextValue))."
         }
     }
 

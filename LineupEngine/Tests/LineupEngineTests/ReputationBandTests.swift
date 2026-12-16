@@ -54,35 +54,10 @@ import Testing
         #expect(table.league(named: "Abroad: Good (120 to 139)")?.level == 13)
     }
 
-    /// A band is placed by its middle: one tier at most from where the league's own figure would put it.
-    @Test func aBandIsInTheTierOfItsMiddle() {
-        let tiers = rules.tiers.value
-        let expected: [ReputationBand: Int] = [.superb: 1, .excellent: 1, .impressive: 2, .good: 3, .fairlyGood: 5, .decent: 5,
-                                               .average: 6, .belowAverage: 7, .poor: 7, .noRating: 7]
-        for band in ReputationBand.allCases {
-            #expect(LoanTiers.tier(ofLevel: band.league.level, rules: tiers) == expected[band], "\(band)")
-        }
-    }
-
-    /// A suggestion names a band under every tier its reputations reach into, since a league of the band could be in
-    /// either (the owner's choice of 14 December 2026, when no band's middle fell in Tier 4): Good, 120 to 139, is in
-    /// Tier 3 (130 to 149) and Tier 4 (120 to 129).
-    @Test func aBandIsOfferedInEveryTierItsRangeReachesInto() throws {
-        let tiers = rules.tiers.value
-        #expect(LoanTiers.reputations(ofTier: 1, rules: tiers) == 170...200)
-        #expect(LoanTiers.reputations(ofTier: 2, rules: tiers) == 150...169)
-        #expect(LoanTiers.reputations(ofTier: 4, rules: tiers) == 120...129)
-        #expect(LoanTiers.reputations(ofTier: 7, rules: tiers) == 0...69)
-        let expected: [ReputationBand: [Int]] = [.superb: [1], .excellent: [1, 2], .impressive: [2, 3], .good: [3, 4],
-                                                 .fairlyGood: [5], .decent: [5, 6], .average: [6, 7], .belowAverage: [7],
-                                                 .poor: [7], .noRating: [7]]
-        for band in ReputationBand.allCases {
-            #expect(LoanTiers.tiersOffered(band.league, rules: tiers) == expected[band], "\(band)")
-        }
-        // An English league is offered in the one tier of its own figure.
+    /// Since 15 December 2026 a band is offered under every tier whose span its range reaches into, the spans drawn from
+    /// the English leagues' reputations (`LoanTiersTests.bandsLandBesideTheirEnglishLeague`).
+    @Test func aBandKnowsItsBandAndAnEnglishLeagueHasNone() throws {
         let table = try LoanLeagueCatalog.bundled()
-        #expect(LoanTiers.tiersOffered(try #require(table.league(named: "Sky Bet League One")), rules: tiers) == [5])
-        #expect(LoanTiers.tiersOffered(try #require(table.league(named: "Sky Bet Championship")), rules: tiers) == [3])
         #expect(ReputationBand.good.league.band == .good)
         #expect(try #require(table.league(named: "Sky Bet League One")).band == nil)
     }
@@ -103,34 +78,34 @@ import Testing
 
     // MARK: The English reputations
 
-    @Test func anEnglishReputationCanBeSetAndMovesItsTier() throws {
+    @Test func anEnglishReputationCanBeSetAndMovesTheSpans() throws {
         let table = try LoanLeagueCatalog.bundled()
         let tiers = rules.tiers.value
-        #expect(LoanTiers.tier(ofLevel: try #require(table.league(named: "Sky Bet League One")).level, rules: tiers) == 5)
-        let set = try table.settingReputations(["Sky Bet League One": 121, "Premier League": 200])
+        #expect(try LoanTiers.spans(in: table, rules: tiers)[2] == 100...122)
+        let set = try table.settingReputations(["Sky Bet League One": 121, "Premier League": 200], tiers: tiers)
         let one = try #require(set.league(named: "Sky Bet League One"))
         #expect(one.reputation == 121 && one.gamesPerSeason == 46)
-        #expect(LoanTiers.tier(ofLevel: one.level, rules: tiers) == 4)
+        #expect(try LoanTiers.spans(in: set, rules: tiers)[2] == 105...128)
         #expect(set.league(named: "Premier League")?.reputation == 200)
         // The others, the bands and the order are as they were.
         #expect(set.leagues.map(\.name) == table.leagues.map(\.name))
         #expect(set.league(named: "Sky Bet League Two") == table.league(named: "Sky Bet League Two"))
-        #expect(try table.settingReputations([:]) == table)
+        #expect(try table.settingReputations([:], tiers: tiers) == table)
     }
 
     @Test func aReputationThatCannotBeSetIsRefused() throws {
         let table = try LoanLeagueCatalog.bundled()
         #expect(throws: LoanLeagueError.reputationOutOfRange(league: "Sky Bet League One", value: 201)) {
-            try table.settingReputations(["Sky Bet League One": 201])
+            try table.settingReputations(["Sky Bet League One": 201], tiers: rules.tiers.value)
         }
         #expect(throws: LoanLeagueError.reputationOutOfRange(league: "Sky Bet League One", value: -1)) {
-            try table.settingReputations(["Sky Bet League One": -1])
+            try table.settingReputations(["Sky Bet League One": -1], tiers: rules.tiers.value)
         }
         #expect(throws: LoanLeagueError.reputationNotSettable(league: "Abroad: Good (120 to 139)")) {
-            try table.settingReputations(["Abroad: Good (120 to 139)": 125])
+            try table.settingReputations(["Abroad: Good (120 to 139)": 125], tiers: rules.tiers.value)
         }
         #expect(throws: LoanLeagueError.reputationNotSettable(league: "Serie A")) {
-            try table.settingReputations(["Serie A": 181])
+            try table.settingReputations(["Serie A": 181], tiers: rules.tiers.value)
         }
         let text = ErrorDescriptions.describe(LoanLeagueError.reputationNotSettable(league: "Serie A") as Error)
         #expect(text == "Serie A's reputation cannot be set: it is not one of the English leagues in the list.")

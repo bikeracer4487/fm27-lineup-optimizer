@@ -36,30 +36,37 @@ import Testing
         #expect(abroad == abroad.sorted(by: >) && abroad.count == 10)
     }
 
-    /// The Tier 4/5 line one level up (the owner's choice of 9 December 2026, option B) keeps every English league in
-    /// the tier it had.
-    @Test func everyEnglishLeagueKeepsItsTier() throws {
-        let table = try LoanLeagueCatalog.bundled()
-        let rules = LoanOutRules.fm27.tiers.value
-        func tier(_ name: String) throws -> Int {
-            LoanTiers.tier(ofLevel: try #require(table.league(named: name)).level, rules: rules)
-        }
-        #expect(try tier("Sky Bet Championship") == 3)
-        #expect(try tier("Sky Bet League One") == 5)
-        #expect(try tier("Sky Bet League Two") == 6)
-        #expect(try tier("Enterprise National") == 6)
-        #expect(try tier("Enterprise North") == 7)
-        #expect(try tier("Enterprise South") == 7)
-        #expect(try tier("Below Enterprise North/South") == 7)
+    /// The tiers belong to the English leagues by name, in the table's order (15 December 2026).
+    @Test func theTiersNameTheTablesEnglishLeagues() throws {
+        let names = LoanOutRules.fm27.tiers.value.tierLeagues.flatMap { $0 }
+        #expect(names == (try LoanLeagueCatalog.bundled()).english.map(\.name))
     }
 
-    @Test func theNorthAndSouthAreInTierSeven() throws {
-        let table = try LoanLeagueCatalog.bundled()
-        let north = try #require(table.league(named: "Enterprise North"))
-        // 63 → level 6, Tier 7; Below Enterprise North/South 49 → level 4.
-        #expect(north.level == 6 && LoanTiers.tier(ofLevel: north.level, rules: LoanOutRules.fm27.tiers.value) == 7)
-        #expect(table.league(named: "Below Enterprise North/South")?.level == 4)
-        #expect(LoanTiers.tier(ofLevel: 5, rules: LoanOutRules.fm27.tiers.value) == 7)
+    @Test func settingReputationsRefusesAnOrderTheTiersCannotHold() throws {
+        let tiers = LoanOutRules.fm27.tiers.value
+        #expect(throws: LoanLeagueError.reputationNotAbove(league: "Sky Bet League Two", value: 78, next: "Enterprise National",
+                                                           nextValue: 79)) {
+            try LoanLeagueCatalog.bundled().settingReputations(["Sky Bet League Two": 78], tiers: tiers)
+        }
+        #expect(throws: LoanLeagueError.reputationNotAbove(league: "Sky Bet League Two", value: 79, next: "Enterprise National",
+                                                           nextValue: 79)) {
+            try LoanLeagueCatalog.bundled().settingReputations(["Sky Bet League Two": 79], tiers: tiers)
+        }
+        #expect(ErrorDescriptions.describe(LoanLeagueError.reputationNotAbove(
+            league: "Sky Bet League Two", value: 78, next: "Enterprise National", nextValue: 79))
+            == "Sky Bet League Two's reputation, 78, must be above Enterprise National's, 79.")
+        #expect(ErrorDescriptions.describe(LoanLeagueError.reputationNotAbove(
+            league: "Enterprise National", value: 59, next: "Enterprise North and Enterprise South", nextValue: 60.5))
+            == "Enterprise National's reputation, 59, must be above Enterprise North and Enterprise South's, 60.5.")
+        #expect(ErrorDescriptions.describe(LoanLeagueError.tierLeagueMissing("Enterprise National"))
+            == "The table of leagues has no Enterprise National, which the loan tiers need.")
+    }
+
+    @Test func settingReputationsInOrderIsKept() throws {
+        let set = try LoanLeagueCatalog.bundled().settingReputations(["Sky Bet League Two": 92, "Enterprise National": 80],
+                                                                     tiers: LoanOutRules.fm27.tiers.value)
+        #expect(set.league(named: "Sky Bet League Two")?.reputation == 92)
+        #expect(set.league(named: "Enterprise National")?.reputation == 80)
     }
 
     @Test func levelIsReputationOverTenRoundedDown() throws {
@@ -107,7 +114,8 @@ import Testing
     @Test func theErrorsHaveSentences() {
         let errors: [LoanLeagueError] = [.unreadable("bad"), .reputationOutOfRange(league: "Liga X", value: 250),
                                          .badFormat(league: "Liga X"), .duplicateName("Liga X"),
-                                         .reputationNotSettable(league: "Liga X")]
+                                         .reputationNotSettable(league: "Liga X"), .tierLeagueMissing("Liga X"),
+                                         .reputationNotAbove(league: "Liga X", value: 1, next: "Liga Y", nextValue: 2)]
         for error in errors {
             let text = ErrorDescriptions.describe(error as Error)
             #expect(!text.hasPrefix("Unexpected error"))

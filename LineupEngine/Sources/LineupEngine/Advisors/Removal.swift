@@ -260,7 +260,7 @@ public enum Removal {
             let tier = tiers.tier(of: player.id)
             var firstChoiceAt: SlotID?
             if case .first(let slot)? = tier { firstChoiceAt = slot }
-            let placement = LoanOut.placement(
+            let placement = try LoanOut.placement(
                 for: player, prospect: LoanOutProspect(outlook: outlook, rules: parameters.loanOutRules.value), gettingMatches: matchesHere?.isEnough ?? false,
                 firstChoiceAt: firstChoiceAt, neededAt: squad.need(of: player.id, tier: tier)?.slot,
                 nextWhereThin: squad.nextWhereThin(player.id, tier: tier),

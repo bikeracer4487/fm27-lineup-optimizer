@@ -399,8 +399,11 @@ public enum FitnessModel {
             found.append("loanOutRules' season months is \(months), not 1 to 12")
         }
         let tiers = loans.tiers.value
-        if tiers.tierMinimumLevel.count != 7 || tiers.comfortableTierFromAbility.last?.minimumAbility != 0 {
-            found.append("loanOutRules' tiers do not hold seven tiers ending at ability 0")
+        let gameLines = loans.gameLeagues.value
+        if tiers.tierLeagues.count != 7 || tiers.tierLeagues.contains(where: \.isEmpty) || gameLines.last?.minimumAbility != 0
+            || !gameLines.allSatisfy({ (1..<tiers.tierLeagues.count).contains($0.tier) })
+            || !zip(gameLines, gameLines.dropFirst()).allSatisfy({ $0.minimumAbility > $1.minimumAbility }) {
+            found.append("loanOutRules' tiers do not hold seven tiers, or the game's lines do not end at ability 0 within them")
         }
         let loanMonths = parameters.loanForMatchesMonthsAbove.value
         if loanMonths < 0 {

@@ -27,7 +27,7 @@ import Testing
                firstChoiceAt: SlotID? = nil, neededAt: SlotID? = nil, nextWhereThin: SlotID? = nil,
                entries: [PlayerID: LoanOutEntry] = [:], leagues: LoanLeagueCatalog? = nil,
                rules: LoanOutRules? = nil) throws -> LoanOutPlacement {
-        LoanOut.placement(for: player, prospect: prospect ?? developing, gettingMatches: gettingMatches,
+        try LoanOut.placement(for: player, prospect: prospect ?? developing, gettingMatches: gettingMatches,
                               firstChoiceAt: firstChoiceAt, neededAt: neededAt, nextWhereThin: nextWhereThin, inputs: try inputs(entries, leagues: leagues), asOf: asOf, rules: rules ?? self.rules,
                               renewAtMonthsOrFewer: 12)
     }
@@ -103,94 +103,91 @@ import Testing
                    evidence: .derived, source: "test")
     }
 
-    /// The rules with the league below the National League given `games` a season.
-    func rules(belowNationalGames games: Int) -> LoanOutRules {
-        var tiers = rules.tiers.value
-        tiers.belowNationalLeague = league("below the National League", games: games, reputation: 60)
-        var changed = rules
-        changed.tiers = Parameter(tiers, .derived, source: "test")
-        return changed
+    /// The bundled table with one English league given `games` a season over `months`.
+    func catalog(_ name: String, games: Int, months: Int = 10) throws -> LoanLeagueCatalog {
+        try LoanLeagueCatalog(leagues: try LoanLeagueCatalog.bundled().leagues.map {
+            $0.name == name ? LoanLeague(name: $0.name, nation: $0.nation, reputation: $0.reputation, gamesPerSeason: games,
+                                         monthsPerSeason: months, evidence: $0.evidence, source: $0.source) : $0
+        })
     }
 
-    @Test func everyOfferedLeagueAsksTheBar() throws {
-        let advice = try advice(lad())   // CA 104: comfortable tier 6, minimum 7
-        #expect(advice.loanHimOut)
-        #expect(advice.optimal?.tier == 6)
-        // England's first, then the file's order; League Two: 0.8 × 46 ÷ 10 = 3.68 starts a month for a regular starter.
-        #expect(advice.optimal?.options.prefix(2).map(\.league.name) == ["Sky Bet League Two", "Enterprise National"])
-        #expect(advice.optimal?.options.allSatisfy { $0.startsNeeded == 3 && ($0.expectedStarts ?? 3) >= 3 } == true)
-        #expect(abs((advice.optimal?.options.first?.expectedStarts ?? 0) - 3.68) < 0.001)
-        // Then the band of the tier, with no starts figure: a league abroad's games are not known.
-        #expect(advice.optimal?.options.map(\.league.name)
-            == ["Sky Bet League Two", "Enterprise National", "Abroad: Decent (80 to 99)", "Abroad: Average (60 to 79)"])
-        #expect(advice.optimal?.options.last?.expectedStarts == nil)
+    let englandOnly = LoanOutProspect(worthDeveloping: true, couldPassFirstAt: .D_L)
+
+    /// The game calls a player of 95 to 104 a League Two player: he aims at League One, a league above, with League Two
+    /// as the fallback (D2, 15 December 2026).
+    @Test func aPlayerOf100AimsAtLeagueOne() throws {
+        let advice = try advice(lad(ability: 100))
+        #expect(advice.loanHimOut && advice.ownTier == 4)
+        #expect(advice.aim?.tier == 3)
+        #expect(advice.aim?.options.map(\.league.name)
+            == ["Sky Bet League One", "Abroad: Good (120 to 139)", "Abroad: Fairly Good (100 to 119)"])
+        // League One: 0.8 × 46 ÷ 10 = 3.68 starts a month for a regular starter; a band has no starts figure.
+        #expect(advice.aim?.options.allSatisfy { $0.startsNeeded == 3 } == true)
+        #expect(abs((advice.aim?.options.first?.expectedStarts ?? 0) - 3.68) < 0.001)
+        #expect(advice.aim?.options.last?.expectedStarts == nil)
+        #expect(advice.fallback?.tier == 4)
+        #expect(advice.fallback?.options.map(\.league.name) == ["Sky Bet League Two", "Abroad: Decent (80 to 99)"])
+        #expect(!advice.englandOnly)
         let lines = AdvisorText.loanLines(advice, rules: rules, monthsOrFewer: 12)
-        #expect(lines.contains("Optimal tier: Tier 6 · Sky Bet League Two, Enterprise National, Abroad: Decent (80 to 99), "
-            + "Abroad: Average (60 to 79)"))
         #expect(lines.contains("He needs about 3 starts a month; a regular starter there gets about 3.7."))
         #expect(lines.contains("Abroad, a regular starter gets that in a league of 38 games or more over 10 months."))
-        #expect(advice.minimum?.tier == 7)
-        #expect(advice.minimum?.options.first?.startsNeeded == 3)
-        #expect(advice.stretchTier == 5)
-        #expect(!advice.englandOnly)
+        // On the lines: 105 is a League One player, aiming at the Championship; 104 a League Two player.
+        #expect(try self.advice(lad(ability: 105)).aim?.options.first?.league.name == "Sky Bet Championship")
+        #expect(try self.advice(lad(ability: 104)).aim?.options.first?.league.name == "Sky Bet League One")
     }
 
-    /// A band passes with no starts figure; with no English league in the tier it is the only option.
-    @Test func aTierWithOnlyABandIsOfferedWithTheAbroadLine() throws {
-        let player = lad(age: 20, ability: 152, potential: 180)   // comfortable tier 2: no English league, two bands
-        let advice = try advice(player)
-        #expect(advice.optimal?.tier == 2)
-        #expect(advice.optimal?.options.map(\.league.name)
-            == ["Abroad: Excellent (160 to 179)", "Abroad: Impressive (140 to 159)"])
-        let lines = AdvisorText.loanLines(advice, rules: rules, monthsOrFewer: 12)
-        #expect(lines.contains("Optimal tier: Tier 2 · Abroad: Excellent (160 to 179), Abroad: Impressive (140 to 159)"))
-        #expect(lines.contains(
-            "He needs about 3 starts a month; abroad, a regular starter gets that in a league of 38 games or more over 10 months."))
-        // The minimum tier, Tier 3, has the Championship: its own figure follows its own line.
-        #expect(advice.minimum?.options.map(\.league.name)
-            == ["Sky Bet Championship", "Abroad: Impressive (140 to 159)", "Abroad: Good (120 to 139)"])
-        let minimum = try #require(lines.firstIndex { $0.hasPrefix("Minimum tier: Tier 3") })
-        #expect(Array(lines[(minimum + 1)...(minimum + 2)]) == [
-            "He needs about 3 starts a month; a regular starter there gets about 3.7.",
-            "Abroad, a regular starter gets that in a league of 38 games or more over 10 months."])
+    /// The game calls a player of 128 or more a Premier League player: there is no league above, so he aims at another
+    /// Premier League club, with the Championship as the fallback (the design's call).
+    @Test func aPlayerOf130AimsAtThePremierLeague() throws {
+        let advice = try advice(lad(age: 20, ability: 130, potential: 180))
+        #expect(advice.ownTier == 1)
+        #expect(advice.aim?.tier == 1)
+        #expect(advice.aim?.options.map(\.league.name)
+            == ["Premier League", "Abroad: Superb (180 to 200)", "Abroad: Excellent (160 to 179)"])
+        #expect(advice.fallback?.tier == 2)
+        #expect(advice.fallback?.options.first?.league.name == "Sky Bet Championship")
     }
 
-    /// Tier 4, reputation 120 to 129, holds no English league and no band's middle: the Good band reaches into it, so a
-    /// player of ability 130 to 139 has an optimal tier (it had none until 14 December 2026).
-    @Test func aPlayerOfTierFourIsOfferedTheGoodBand() throws {
-        let advice = try advice(lad(age: 20, ability: 135, potential: 180))
-        #expect(advice.optimal?.tier == 4)
-        #expect(advice.optimal?.options.map(\.league.name) == ["Abroad: Good (120 to 139)"])
-        #expect(advice.minimum?.tier == 5)
-        let lines = AdvisorText.loanLines(advice, rules: rules, monthsOrFewer: 12)
-        #expect(lines.contains("Optimal tier: Tier 4 · Abroad: Good (120 to 139)"))
-        #expect(lines.contains { $0.hasPrefix("Minimum tier: Tier 5 · Sky Bet League One, Abroad: Fairly Good (100 to 119)") })
-        // One who must stay in England has no band, and Tier 4 no English league: his minimum tier is his only one, as
-        // it was.
-        let pass = LoanOutProspect(worthDeveloping: true, couldPassFirstAt: .D_L)
-        let home = try self.advice(lad(age: 20, ability: 135, potential: 180), prospect: pass)
-        #expect(home.englandOnly)
-        #expect(home.optimal == nil)
-        #expect(home.minimum?.tier == 5 && home.minimum?.options.map(\.league.name) == ["Sky Bet League One"])
+    /// Under 84 the game calls every player a North/South player: he aims there, with the leagues below as the fallback.
+    @Test func aPlayerOf70AimsAtNorthAndSouth() throws {
+        let advice = try advice(lad(age: 18, ability: 70))
+        #expect(advice.ownTier == 6)
+        #expect(advice.aim?.options.map(\.league.name)
+            == ["Enterprise North", "Enterprise South", "Abroad: Average (60 to 79)", "Abroad: Below Average (40 to 59)"])
+        #expect(advice.fallback?.options.map(\.league.name)
+            == ["Below Enterprise North/South", "Abroad: Below Average (40 to 59)", "Abroad: Poor (20 to 39)",
+                "Abroad: No Rating (under 20)"])
+    }
+
+    @Test func englandOnlyDropsBandsFromAimAndFallback() throws {
+        let advice = try advice(lad(ability: 100), prospect: englandOnly)
+        #expect(advice.englandOnly)
+        #expect(advice.aim?.options.map(\.league.name) == ["Sky Bet League One"])
+        #expect(advice.fallback?.options.map(\.league.name) == ["Sky Bet League Two"])
+        let top = try self.advice(lad(age: 20, ability: 130, potential: 180), prospect: englandOnly)
+        #expect(top.aim?.options.map(\.league.name) == ["Premier League"])
     }
 
     @Test func theBarIsTheParameters() throws {
         var higher = rules
         higher.startsAMonth = Parameter(3.5, .derived, source: "test")
-        #expect(try advice(lad(), rules: higher).optimal?.options.first?.startsNeeded == 3.5)
+        #expect(try advice(lad(), rules: higher).aim?.options.first?.startsNeeded == 3.5)
     }
 
+    /// 0.8 × 30 ÷ 10 = 2.4 starts a month, under the bar: League One with 30 games is not offered to a player of 95, who
+    /// must stay in England, and he falls back to League Two.
     @Test func aLeagueWhereARegularStarterGetsFewerThanTheBarIsNotOffered() throws {
-        // 0.8 × 30 ÷ 10 = 2.4 starts a month, under the bar; 0.8 × 38 ÷ 10 = 3.04, over it.
-        let thin = try advice(lad(age: 18, ability: 95), leagues: try LoanLeagueCatalog(leagues: [league("Thin League", games: 30)]),
-                              rules: rules(belowNationalGames: 30))
-        #expect(!thin.loanHimOut)
-        #expect(thin.stayReason == .tooFewStarts)
-        let enough = try advice(lad(age: 18, ability: 95), leagues: try LoanLeagueCatalog(leagues: [league("Full League", games: 38)]),
-                                rules: rules(belowNationalGames: 30))
-        #expect(enough.loanHimOut)
-        #expect(enough.optimal?.options.map(\.league.name) == ["Full League"])
-        #expect(enough.stayReason == nil)
+        let thin = try advice(lad(age: 18, ability: 95), prospect: englandOnly,
+                              leagues: try catalog("Sky Bet League One", games: 30))
+        #expect(thin.loanHimOut)
+        #expect(thin.aim == nil)
+        #expect(thin.fallback?.options.map(\.league.name) == ["Sky Bet League Two"])
+        let lines = AdvisorText.loanLines(thin, rules: rules, monthsOrFewer: 12)
+        #expect(lines.contains("Fallback: Sky Bet League Two."))
+        #expect(lines.contains(AdvisorText.loanStatusLine))
+        let full = try advice(lad(age: 18, ability: 95), prospect: englandOnly,
+                              leagues: try catalog("Sky Bet League One", games: 38))
+        #expect(full.aim?.options.map(\.league.name) == ["Sky Bet League One"])
     }
 
     /// Sweden's top division: 0.8 × 30 ÷ 8 is a regular starter's 3 starts a month exactly, whatever the arithmetic's
@@ -200,31 +197,28 @@ import Testing
         let inSweden = try #require(LoanTiers.expectedStarts(league: sweden, rules: rules))
         #expect(abs(inSweden - 3) < 1e-9)
         for (games, months) in [(30, 8), (15, 4), (45, 12)] {
-            let exact = LoanLeague(name: "Exact", nation: "England", reputation: 80, gamesPerSeason: games,
-                                   monthsPerSeason: months, evidence: .derived, source: "test")
-            let advice = try advice(lad(age: 18, ability: 95), leagues: try LoanLeagueCatalog(leagues: [exact]),
-                                    rules: rules(belowNationalGames: 30))
-            #expect(advice.optimal?.options.map(\.league.name) == ["Exact"], "\(games) in \(months)")
+            let advice = try advice(lad(age: 18, ability: 95), prospect: englandOnly,
+                                    leagues: try catalog("Sky Bet League One", games: games, months: months))
+            #expect(advice.aim?.options.map(\.league.name) == ["Sky Bet League One"], "\(games) in \(months)")
         }
     }
 
     /// With no league in his tiers giving a regular starter the bar, he stays, and the reason names no level.
     @Test func tooFewStartsWhenNoLeagueInHisTiersGivesTheBar() throws {
-        let high = LoanLeague(name: "High League", nation: "England", reputation: 120, gamesPerSeason: 34,
-                              monthsPerSeason: 10, evidence: .derived, source: "test")
-        let advice = try advice(lad(age: 20, ability: 135), leagues: try LoanLeagueCatalog(leagues: [high]))
+        let thin = try catalog("Sky Bet League One", games: 30)
+        let thinner = try LoanLeagueCatalog(leagues: thin.leagues.map {
+            $0.name == "Sky Bet League Two" ? LoanLeague(name: $0.name, nation: $0.nation, reputation: $0.reputation,
+                                                         gamesPerSeason: 30, monthsPerSeason: 10, evidence: $0.evidence,
+                                                         source: $0.source) : $0
+        })
+        let advice = try advice(lad(age: 20, ability: 100), prospect: englandOnly, leagues: thinner)
         #expect(!advice.loanHimOut)
         #expect(advice.stayReason == .tooFewStarts)
     }
 
-    /// League One, level 11 at its measured 110, is still offered to a player of CA 110 to 129, whose comfortable tier
-    /// is 5: the Tier 4/5 line moved up to level 12 with it.
-    @Test func leagueOneIsStillOfferedAtCA110To129() throws {
-        for ability in [110, 129] {
-            let advice = try advice(lad(age: 20, ability: ability))
-            #expect(advice.optimal?.tier == 5, "\(ability)")
-            #expect(advice.optimal?.options.first?.league.name == "Sky Bet League One", "\(ability)")
-        }
+    /// The tiers need every English league: a table without one is an error naming it, not a shorter ladder.
+    @Test func aTableMissingATierLeagueIsAnError() throws {
+        #expect(throws: LoanLeagueError.tierLeagueMissing("Premier League")) { try self.place(lad(), leagues: .empty) }
     }
 
     // MARK: Better staying in the U18s
@@ -235,7 +229,7 @@ import Testing
             let advice = try advice(lad(age: age, ability: 70, squad: .u18))
             #expect(!advice.loanHimOut, "\(age)")
             #expect(advice.stayReason == .inTheU18s(age: age), "\(age)")
-            #expect(advice.optimal == nil && advice.minimum == nil, "\(age)")
+            #expect(advice.aim == nil && advice.fallback == nil, "\(age)")
         }
         // At 18 there, and at 17 in the U21s or the first team, he is offered a loan as anyone is.
         #expect(try advice(lad(age: 18, ability: 70, squad: .u18)).loanHimOut)
@@ -296,27 +290,10 @@ import Testing
         LoanOutProspect(worthDeveloping: true, couldPassFirstAt: couldPassFirstAt)
     }
 
-    @Test func aPlayerOf104IsOfferedTierSix() throws {
-        let advice = try advice(lad())   // CA 104: comfortable tier 6, minimum 7
-        #expect(advice.loanHimOut)
-        #expect(advice.stayReason == nil)
-        #expect(advice.optimal?.tier == 6)
-        #expect(advice.optimal?.options.prefix(2).map(\.league.name) == ["Sky Bet League Two", "Enterprise National"])
-        #expect(advice.optimal?.options.first?.startsNeeded == 3)
-        #expect(abs((advice.optimal?.options.first?.expectedStarts ?? 0) - 3.68) < 0.001)
-        #expect(advice.minimum?.tier == 7)
-    }
-
     @Test func playingTimeKeepsEnglandOnly() throws {
         let advice = try advice(lad(), prospect: growing(couldPassFirstAt: .D_L))
         #expect(advice.englandOnly)
-        #expect(advice.optimal?.options.allSatisfy { $0.league.nation == "England" } == true)
-    }
-
-    @Test func noListedLeagueInHisTiersStays() throws {
-        let advice = try advice(lad(ability: 150, potential: 180), prospect: growing(), leagues: .empty)
-        #expect(!advice.loanHimOut)
-        #expect(advice.stayReason == .noLeagueListed)
+        #expect(advice.aim?.options.allSatisfy { $0.league.nation == "England" } == true)
     }
 
     // MARK: England or abroad
@@ -327,7 +304,7 @@ import Testing
         #expect(advice.englandOnly)
         #expect(advice.projectedFirstAt == .D_L)
         #expect(advice.homeGrown == .no(yearsBefore21: 2))
-        let leagues = (advice.optimal?.options ?? []) + (advice.minimum?.options ?? [])
+        let leagues = (advice.aim?.options ?? []) + (advice.fallback?.options ?? [])
         #expect(leagues.allSatisfy { $0.league.nation == "England" })
     }
 

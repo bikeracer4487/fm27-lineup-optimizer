@@ -4,30 +4,53 @@ import Foundation
 /// match-points arithmetic that stood here went on 14 December 2026: the owner's save showed growth following starts,
 /// whatever a player's established level (docs/superpowers/specs/2026-12-14-fm27-loans-on-starts-design.md).
 public enum LoanTiers {
-    /// The tier a competition of `level` is in: the first whose least level it reaches.
-    public static func tier(ofLevel level: Int, rules: LoanTierRules) -> Int {
-        (rules.tierMinimumLevel.firstIndex { level >= $0 } ?? rules.tierMinimumLevel.count - 1) + 1
+    /// Each tier's span of reputation, Tier 1 first: a tier's reputation is the mean of its leagues', and the line
+    /// between two tiers is halfway between theirs, rounded up, a half point going to the tier above. Tier 1 runs to 200
+    /// and the last down to 0. Throws `LoanLeagueError.tierLeagueMissing` for a tier's league the table lacks, and
+    /// `.reputationNotAbove` when a tier's reputation is not above the next tier's.
+    public static func spans(in catalog: LoanLeagueCatalog, rules: LoanTierRules) throws -> [ClosedRange<Int>] {
+        var reputations: [Double] = []
+        for names in rules.tierLeagues {
+            var sum = 0
+            for name in names {
+                guard let league = catalog.league(named: name) else { throw LoanLeagueError.tierLeagueMissing(name) }
+                sum += league.reputation
+            }
+            reputations.append(Double(sum) / Double(names.count))
+        }
+        for k in reputations.indices.dropLast() where reputations[k] <= reputations[k + 1] {
+            throw LoanLeagueError.reputationNotAbove(
+                league: rules.tierLeagues[k].joined(separator: " and "), value: reputations[k],
+                next: rules.tierLeagues[k + 1].joined(separator: " and "), nextValue: reputations[k + 1])
+        }
+        // The least reputation of each tier but the last.
+        let lowest = reputations.indices.dropLast().map { Int(((reputations[$0] + reputations[$0 + 1]) / 2).rounded(.up)) }
+        return reputations.indices.map { k in
+            let low = k == reputations.count - 1 ? 0 : lowest[k]
+            let high = k == 0 ? 200 : lowest[k - 1] - 1
+            return low...high
+        }
     }
 
-    /// The reputations a tier holds: from ten times its least level to the point under the tier above, and Tier 1 to
-    /// the scale's end.
-    public static func reputations(ofTier tier: Int, rules: LoanTierRules) -> ClosedRange<Int> {
-        let least = rules.tierMinimumLevel[tier - 1] * 10
-        return least...(tier == 1 ? 200 : rules.tierMinimumLevel[tier - 2] * 10 - 1)
+    /// The tiers a suggestion names a league under, strongest first: every tier whose span its reputations reach into,
+    /// the one of its own figure for a league, the band's range for a band.
+    public static func tiersOffered(_ league: LoanLeague, spans: [ClosedRange<Int>]) -> [Int] {
+        let range = league.band?.range ?? league.reputation...league.reputation
+        return spans.indices.filter { spans[$0].overlaps(range) }.map { $0 + 1 }
     }
 
-    /// The tiers a suggestion names a league under, strongest first: the one of its own figure, and for a reputation
-    /// band every tier its reputations reach into, since a league of the band could be in any of them (the owner's
-    /// choice of 14 December 2026: placed by its middle alone, no band fell in Tier 4).
-    public static func tiersOffered(_ league: LoanLeague, rules: LoanTierRules) -> [Int] {
-        guard let band = league.band else { return [tier(ofLevel: league.level, rules: rules)] }
-        return (1...rules.tierMinimumLevel.count).filter { reputations(ofTier: $0, rules: rules).overlaps(band.range) }
+    /// The tier of the league the game names for a player of this current ability: the first line he reaches.
+    public static func ownTier(ability: Int, lines: [GameLeagueLine]) -> Int {
+        (lines.first { ability >= $0.minimumAbility } ?? lines[lines.count - 1]).tier
     }
 
-    /// The strongest tier where a player of this current ability is likely a regular starter.
-    public static func comfortableTier(ability: Int, rules: LoanTierRules) -> Int {
-        rules.comfortableTierFromAbility.first { ability >= $0.minimumAbility }?.tier
-            ?? rules.tierMinimumLevel.count
+    /// Where a loan is aimed, and the fallback, from the tier of his own league (the owner's choice of 15 December
+    /// 2026): the league above his own and his own; at the top, his own and the one below; at the lowest league the
+    /// game names, his own and the tier below it.
+    public static func aimAndFallback(ownTier: Int, lines: [GameLeagueLine], tierCount: Int) -> (aim: Int, fallback: Int) {
+        if ownTier == 1 { return (1, min(2, tierCount)) }
+        if ownTier == lines[lines.count - 1].tier { return (ownTier, min(ownTier + 1, tierCount)) }
+        return (ownTier - 1, ownTier)
     }
 
     /// The starts a month a regular starter gets in `league`; nil for a band, whose games are not known.

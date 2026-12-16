@@ -39,6 +39,10 @@ public enum LoanLeagueError: Error, Equatable, Sendable {
     case duplicateName(String)
     /// A reputation given for a name that is not one of the table's English leagues.
     case reputationNotSettable(league: String)
+    /// A league the loan tiers name is not in the table (`LoanTierRules.tierLeagues`).
+    case tierLeagueMissing(String)
+    /// A tier's reputation (the mean of its leagues') is not above the next tier's, so the tiers' spans cannot be drawn.
+    case reputationNotAbove(league: String, value: Double, next: String, nextValue: Double)
 }
 
 /// One of the game's ten words for a competition's reputation, each 20 points wide: how a league outside England is
@@ -124,15 +128,18 @@ extension LoanLeagueCatalog {
     public var english: [LoanLeague] { leagues.filter { !$0.isBand } }
 
     /// The table with each named English league at the reputation given (the owner brings them up to date each season,
-    /// in Settings); the others, the bands and the order as they are. A name that is not one of the English leagues, or
-    /// a reputation off the scale, is refused.
-    public func settingReputations(_ byName: [String: Int]) throws -> LoanLeagueCatalog {
+    /// in Settings); the others, the bands and the order as they are. A name that is not one of the English leagues, a
+    /// reputation off the scale, or figures the loan tiers cannot be drawn from (`LoanTiers.spans(in:rules:)`: each
+    /// English league's above the next's) are refused.
+    public func settingReputations(_ byName: [String: Int], tiers: LoanTierRules) throws -> LoanLeagueCatalog {
         for name in byName.keys.sorted() where !english.contains(where: { $0.name == name }) {
             throw LoanLeagueError.reputationNotSettable(league: name)
         }
-        return try LoanLeagueCatalog(leagues: leagues.map { league in
+        let set = try LoanLeagueCatalog(leagues: leagues.map { league in
             byName[league.name].map { league.with(reputation: $0) } ?? league
         })
+        _ = try LoanTiers.spans(in: set, rules: tiers)
+        return set
     }
 }
 
