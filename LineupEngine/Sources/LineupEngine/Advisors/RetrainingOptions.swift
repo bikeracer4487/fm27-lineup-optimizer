@@ -230,6 +230,18 @@ public enum RetrainingOptions {
             }
         }
 
+        // What each player still lacks at his place in an eleven (16 December 2026): a suggestion of another position
+        // says to learn that first. Not a place the game would not let him train for.
+        var elevenLearning: [PlayerID: (learning: ElevenSlotLearning, eleven: TrainingSlotBasis)] = [:]
+        for (places, eleven) in [(elevens.first, TrainingSlotBasis.firstEleven), (elevens.second, .secondEleven)] {
+            for place in places where elevenLearning[place.player] == nil {
+                guard let player = byID[place.player], let assignment = assignments.first(where: { $0.slot == place.slot }),
+                      mayTrain(player, at: assignment),
+                      let learning = try IndividualTraining.elevenSlotLearning(player, at: assignment, engine: engine,
+                                                                              parameters: parameters) else { continue }
+                elevenLearning[place.player] = (learning, eleven)
+            }
+        }
         var suggestions: [RetrainingSuggestion] = []
         for player in trainable where learning[player.id] == nil && !leaving.contains(player.id) {
             guard let candidate = worth.place(of: player.id) else { continue }
@@ -264,6 +276,11 @@ public enum RetrainingOptions {
                 // (`AdvisorText.retrainingTimingsCaution`), not among each suggestion's cautions.
                 var cautions: [String] = []
                 if rated < parameters.outOfPositionBelow.value { cautions.append(AdvisorText.mayNeverBeNatural) }
+                if let place = elevenLearning[player.id], place.learning.position != position {
+                    cautions.append(AdvisorText.learnElevenSlotFirst(position: place.learning.position,
+                                                                     familiarity: place.learning.familiarity,
+                                                                     eleven: place.eleven))
+                }
                 if let versatility = player.attributes[.versatility],
                    versatility < parameters.learnabilityRules.value.lowVersatilityBelow {
                     cautions.append(AdvisorText.lowVersatilityCaution)

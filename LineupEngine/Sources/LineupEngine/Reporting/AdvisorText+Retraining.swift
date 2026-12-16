@@ -9,6 +9,19 @@ extension AdvisorText {
         "A position he is already natural at cannot be chosen, a goalkeeper learns only in goal, and nobody else learns there.",
     ]
 
+    /// A suggestion's caution while he is under solid at a position of his place in an eleven (16 December 2026, the
+    /// owner: he would not start a retraining while a player is low where he already plays): "He is 1 at defensive
+    /// midfield, where he plays in your first eleven: learn that first."
+    public static func learnElevenSlotFirst(position: Position, familiarity: Int, eleven: TrainingSlotBasis) -> String {
+        let which: String
+        switch eleven {
+        case .firstEleven: which = "first eleven"
+        case .secondEleven: which = "second eleven"
+        case .retraining, .ownSlot, .noOwnSlot: which = "elevens"
+        }
+        return "He is \(familiarity) at \(PositionText.plain(position)), where he plays in your \(which): learn that first."
+    }
+
     /// A suggested retraining's reasons: what each eleven would gain with him natural at the position, and the estimate
     /// of how long he would take, when there is one.
     public static func retrainingReasons(_ suggestion: RetrainingSuggestion) -> [String] {

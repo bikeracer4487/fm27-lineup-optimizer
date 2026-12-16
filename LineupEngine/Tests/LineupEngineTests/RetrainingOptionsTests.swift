@@ -301,6 +301,52 @@ import Testing
         #expect(!halfway.cautions.contains("He may never become natural there"))
     }
 
+    // MARK: The position of his place in an eleven first (16 December 2026)
+
+    /// The outsider's place in the first eleven, and its positions he is under solid at, in possession first.
+    private func outsidersPlace(_ players: [Player]) throws -> (assignment: SlotAssignment, under: [Position]) {
+        let elevens = try Elevens.report(tactic: tactic, players: players, ownClub: "Oxford City", catalog: catalog,
+                                         profile: profile, parameters: .fm27)
+        let place = try #require(elevens.first.first { $0.name == "Outsider" })
+        let assignment = try #require(try tactic.assignments(catalog: catalog).first { $0.slot == place.slot })
+        let outsider = try #require(players.first { $0.name == "Outsider" })
+        let solid = EngineParameters.fm27.depthSolidFamiliarity.value
+        var under: [Position] = []
+        for p in [assignment.ipPosition, assignment.oopPosition] where !under.contains(p) && outsider.familiarity[p]! < solid {
+            under.append(p)
+        }
+        return (assignment, under)
+    }
+
+    @Test func aSuggestionForAPlayerUnderSolidAtHisElevenSlotIsCautioned() throws {
+        let players = try PlannerFixture.squad() + [outsider()]
+        let (assignment, under) = try outsidersPlace(players)
+        let first = try #require(under.first)
+        let him = try #require(players.last)
+        // Turned down at his slot's positions, so another is suggested.
+        let rejected = Set([assignment.ipPosition, assignment.oopPosition].map { RetrainingChoice(player: him.id, position: $0) })
+        let other = try #require(try report(players, rejected: rejected).top.first { $0.choice.player == him.id })
+        #expect(other.cautions.contains(AdvisorText.learnElevenSlotFirst(position: first, familiarity: 1, eleven: .firstEleven)))
+    }
+
+    @Test func aSuggestionForThatVeryPositionIsNotCautioned() throws {
+        let players = try PlannerFixture.squad() + [outsider()]
+        let (_, under) = try outsidersPlace(players)
+        let first = try #require(under.first)
+        let him = try #require(players.last)
+        let same = try #require(try report(players, rejected: try allBut(first, for: him)).top.first { $0.choice.player == him.id })
+        #expect(same.choice.position == first)
+        #expect(!same.cautions.contains { $0.hasSuffix("learn that first.") })
+    }
+
+    @Test func aPlayerSolidAtHisElevenSlotIsNotCautioned() throws {
+        var players = try PlannerFixture.squad() + [outsider()]
+        for position in Position.allCases where position != .goalkeeper { players[players.count - 1].familiarity[position] = 12 }
+        players[players.count - 1].familiarity[.midfielderCentral] = 20
+        let suggested = try #require(try report(players).top.first { $0.name == "Outsider" })
+        #expect(!suggested.cautions.contains { $0.hasSuffix("learn that first.") })
+    }
+
     @Test func aPlayerAdvisedToLeaveIsInTheTableAndNotInTheList() throws {
         let players = try PlannerFixture.squad() + [outsider()]
         let id = try #require(players.last?.id)

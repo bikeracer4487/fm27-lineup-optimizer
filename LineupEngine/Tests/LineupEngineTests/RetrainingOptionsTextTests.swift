@@ -9,6 +9,13 @@ import Testing
                              firstElevenGain: first, secondElevenGain: second, weeks: weeks, cautions: [])
     }
 
+    @Test func theElevenSlotFirstCaution() {
+        #expect(AdvisorText.learnElevenSlotFirst(position: .defensiveMidfielder, familiarity: 1, eleven: .firstEleven)
+                == "He is 1 at defensive midfield, where he plays in your first eleven: learn that first.")
+        #expect(AdvisorText.learnElevenSlotFirst(position: .defenderCentral, familiarity: 9, eleven: .secondEleven)
+                == "He is 9 at centre-back, where he plays in your second eleven: learn that first.")
+    }
+
     @Test func theBenefitIsSaidForEachEleven() {
         #expect(AdvisorText.retrainingReasons(suggestion(first: 1.24, second: 0.83)) == [
             "As a natural at left back he would lift the first eleven's ratings by 1.2 in all and the second eleven's by 0.8",
