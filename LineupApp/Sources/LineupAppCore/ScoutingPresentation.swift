@@ -452,7 +452,7 @@ public enum ScoutingPresentation {
             todayLines: todayLines ?? [AdvisorText.playsNoSlot],
             laterLines: AdvisorText.laterLines(candidate, at: listed.slot),
             cautions: candidate.cautions.map(AdvisorText.caution),
-            otherSlots: candidate.slots.filter { $0.slot != listed.slot?.slot }.map {
+            otherSlots: candidate.otherSlotsShown(besides: listed.slot?.slot).map {
                 ScoutingOtherSlot(slot: $0.slot, lines: AdvisorText.otherSlotLines($0))
             },
             wageLines: wage.lines, wageCaution: wage.caution, figureText: figure)

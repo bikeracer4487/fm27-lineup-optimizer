@@ -76,14 +76,17 @@ import LineupEngine
     @Test func aTabWithNobodyWhileOthersHavePlayersSaysWhoIsMissingFromIt() throws {
         let t = try withTheSample()
         let report = try ScoutingSetup.report(t.model)
+        #expect(report.candidates.count > 1)
+        // Every slot a candidate could train for is judged since 16 December 2026, and the sample now fills every tab:
+        // all but one are hidden, which leaves at least one tab with nobody (Others takes only who is on no other).
+        for candidate in report.candidates.dropFirst() { hide(candidate.id, in: t) }
         let sheets = try sheets(t)
-        #expect(!report.candidates.isEmpty)
         var empty = 0
         for sheet in sheets.all where sheet.groups.isEmpty {
             #expect(sheet.emptyLine == AdvisorText.nobody(on: sheet.list), "\(sheet.list)")
             empty += 1
         }
-        #expect(empty > 0, "the sample pastes nobody onto one of the tabs")
+        #expect(empty > 0, "one candidate is on no more than three tabs")
         for sheet in sheets.all where !sheet.groups.isEmpty { #expect(sheet.emptyLine == nil) }
     }
 

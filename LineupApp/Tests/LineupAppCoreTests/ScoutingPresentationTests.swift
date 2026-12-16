@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import LineupEngine
+@testable import LineupEngine
 @testable import LineupAppCore
 
 /// What the Scouting screen's tabs show, from the engine's values for the captured first team and the U21s pasted
@@ -20,6 +20,18 @@ import LineupEngine
         return try Scouting.candidates(pasted: players, held: model.squad.book.allPlayers, ownClub: model.ownClub,
                                        tactic: tactic, needs: needs, catalog: model.catalog, profile: model.profile,
                                        parameters: optionLineAtTen ? model.planParameters.withTheOptionLineAtTen : model.planParameters)
+    }
+
+    /// `report` with the candidate `id` judged at no slot. Every outfield player is judged at every outfield slot since
+    /// 16 December 2026, so only a tactic with no slot for him leaves him there; built by hand for the screen's sake.
+    private func withNoSlot(_ report: CandidatesReport, _ id: PlayerID) -> CandidatesReport {
+        CandidatesReport(
+            candidates: report.candidates.map { c in
+                c.id != id ? c : Candidate(player: c.player, slots: [], listedAt: [:], outlook: nil, isAgeNamed: c.isAgeNamed,
+                                           cautions: c.cautions, basis: c.basis)
+            },
+            leftOut: report.leftOut, hidden: report.hidden, basis: report.basis, betterPlayerSlots: report.betterPlayerSlots,
+            moreDepthSlots: report.moreDepthSlots, tacticSlots: report.tacticSlots)
     }
 
     /// One row for each candidate: his row on the first tab he is on.
@@ -83,7 +95,12 @@ import LineupEngine
         let report = try ScoutingSetup.report(t.model)
         let money = try #require(t.model.scoutingPaste).money
         let sheets = ScoutingSheets(report, pasted: 6, money: money)
-        let candidate = try #require(report.candidates.first { !$0.listedAt.isEmpty && $0.slots.count >= 2 })
+        // One whose row leaves out a slot he can neither play nor make an eleven at.
+        let candidate = try #require(report.candidates.first { c in
+            guard let listed = CandidateList.allCases.lazy.compactMap({ c.slot(on: $0) }).first else { return false }
+            let shown = c.otherSlotsShown(besides: listed.slot)
+            return !shown.isEmpty && shown.count < c.slots.count - 1
+        })
         let order = try #require(t.model.primaryTactic).tactic.assignments(catalog: t.model.catalog).map(\.slot)
         var seen = 0
         for list in CandidateList.allCases where candidate.isOn(list) {
@@ -97,10 +114,11 @@ import LineupEngine
             #expect(row.todayLines == AdvisorText.todayLines(listed, on: list))
             #expect(row.laterLines == AdvisorText.laterLines(candidate, at: listed))
             #expect(row.cautions == candidate.cautions.map(AdvisorText.caution))
-            let others = candidate.slots.filter { $0.slot != listed.slot }
-            // Each other slot's lines together, as the engine gives them.
+            // The engine's choice of his other slots (16 December 2026: every slot he could train for is judged, and
+            // the row shows those he can play and any other where he makes an eleven), each with its lines together.
+            let others = candidate.otherSlotsShown(besides: listed.slot)
             #expect(row.otherSlots == others.map { ScoutingOtherSlot(slot: $0.slot, lines: AdvisorText.otherSlotLines($0)) })
-            #expect(row.otherSlots.count == candidate.slots.count - 1)
+            #expect(row.otherSlots.count < candidate.slots.count)
             #expect(row.otherSlots.allSatisfy { !$0.lines.isEmpty })
             // The tactic's order.
             let indices = others.map { order.firstIndex(of: $0.slot) ?? -1 }
@@ -256,9 +274,12 @@ import LineupEngine
         player.familiarity[assignment.oopPosition] = 20
         player.attributes = player.attributes.mapValues { _ in 20 }
         let report = try judged([player], in: t.model, optionLineAtTen: true)
-        #expect(report.candidates.map(\.listedAt) == [[.firstEleven: assignment.slot]])
+        // Every slot he could train for is judged (16 December 2026), so at 20 in every attribute he may be listed at
+        // another slot than the one made his: the group he is in is the one to read.
         let sheet = ScoutingSheets(report, pasted: 1, money: .weeklyPounds).on(.firstEleven)
         let group = try #require(report.groups(for: .firstEleven).first)
+        let listed = try #require(report.candidates.first?.listedAt[.firstEleven])
+        #expect(group.slots.contains(listed))
         #expect(!group.needsBetterPlayer && !group.needsMoreDepth)
         #expect(sheet.groups.map(\.heading) == [AdvisorText.heading(group)])
         #expect(sheet.groups.first?.heading.contains("·") == false)
@@ -277,9 +298,8 @@ import LineupEngine
 
     @Test func aPlayerWhoPlaysNoSlotSaysSo() throws {
         let t = try ScoutingSetup.ready()
-        var players = try pasted().players
-        for position in players[0].familiarity.keys { players[0].familiarity[position] = 1 }
-        let report = try judged(players, in: t.model, optionLineAtTen: true)
+        let players = try pasted().players
+        let report = withNoSlot(try judged(players, in: t.model, optionLineAtTen: true), players[0].id)
         let sheet = ScoutingSheets(report, pasted: players.count, money: .weeklyPounds)
         let row = try #require(rows(sheet).first { $0.id == players[0].id })
         #expect(row.todayLines == [AdvisorText.playsNoSlot])
@@ -345,10 +365,9 @@ import LineupEngine
 
     @Test func aPlayerWhoPlaysNoSlotIsInTheLastGroupOfOthers() throws {
         let t = try ScoutingSetup.ready()
-        var players = try pasted().players
+        let players = try pasted().players
         // He can play no slot, so he is on Others, in the group for those with no position.
-        for position in players[0].familiarity.keys { players[0].familiarity[position] = 1 }
-        let report = try judged(players, in: t.model, optionLineAtTen: true)
+        let report = withNoSlot(try judged(players, in: t.model, optionLineAtTen: true), players[0].id)
         let sheets = ScoutingSheets(report, pasted: players.count, money: .weeklyPounds)
         let last = try #require(sheets.on(.others).groups.last)
         #expect(last.rows.map(\.id) == [players[0].id])
@@ -395,9 +414,8 @@ import LineupEngine
 
     @Test func aRowOpensOnlyWhenThereIsMoreToShow() throws {
         let t = try ScoutingSetup.ready()
-        var players = try pasted().players
-        for position in players[0].familiarity.keys { players[0].familiarity[position] = 1 }
-        let report = try judged(players, in: t.model, optionLineAtTen: true)
+        let players = try pasted().players
+        let report = withNoSlot(try judged(players, in: t.model, optionLineAtTen: true), players[0].id)
         let sheet = ScoutingSheets(report, pasted: players.count, money: .weeklyPounds)
         // He plays no slot: one line today and a caution, which a closed row on Others shows, so there is nothing
         // to open.

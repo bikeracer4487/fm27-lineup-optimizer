@@ -406,6 +406,8 @@ public struct AppEnvironment: Sendable {
         state.accepted.sort { TrainingState.order(TrainingState.choice($0), TrainingState.choice($1)) }
         state.forgetUnusedNames()
         guard state != training else { return }
+        // Scouting counts a candidate's weeks of retraining at these paces.
+        if state.paces != training.paces { adviceCache?.candidates = [:] }
         training = state
         save(.training)
         if replanning { replan() }

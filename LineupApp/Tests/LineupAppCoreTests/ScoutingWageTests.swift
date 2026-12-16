@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import LineupEngine
+@testable import LineupEngine
 @testable import LineupAppCore
 
 /// The wage line on each pasted player: the range for his tier, for the tactic shown, read from what the whole squad's
@@ -277,14 +277,19 @@ import LineupEngine
         let t = try pasted()
         typeLimits(t)
         let paste = try #require(t.model.scoutingPaste)
-        var players = paste.players
-        for position in players[0].familiarity.keys { players[0].familiarity[position] = 1 }
-        t.model.hold(ScoutingPaste(players: players, money: paste.money))
-        // On the shipped line he would be an option at every outfield slot: he is judged with the line at 10.
-        let report = try Scouting.candidates(
+        let players = paste.players
+        let full = try Scouting.candidates(
             pasted: players, held: t.model.squad.book.allPlayers, ownClub: t.model.ownClub,
             tactic: try #require(t.model.primaryTactic).tactic, needs: try ScoutingSetup.needs(t.model), catalog: t.model.catalog,
-            profile: t.model.profile, parameters: t.model.planParameters.withTheOptionLineAtTen)
+            profile: t.model.profile, parameters: t.model.planParameters)
+        // Every outfield player is judged at every outfield slot since 16 December 2026: one with no slot is built by hand.
+        let report = CandidatesReport(
+            candidates: full.candidates.map { c in
+                c.id != players[0].id ? c : Candidate(player: c.player, slots: [], listedAt: [:], outlook: nil,
+                                                      isAgeNamed: c.isAgeNamed, cautions: c.cautions, basis: c.basis)
+            },
+            leftOut: full.leftOut, hidden: full.hidden, basis: full.basis, betterPlayerSlots: full.betterPlayerSlots,
+            moreDepthSlots: full.moreDepthSlots, tacticSlots: full.tacticSlots)
         let judged = try #require(ScoutingSheets(model: t.model, report))
         let row = try #require(rows(judged).first { $0.id == players[0].id })
         #expect(row.todayLines == [AdvisorText.playsNoSlot])

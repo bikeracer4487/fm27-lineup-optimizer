@@ -31,13 +31,15 @@ extension AppModel {
     /// they are not ready or failed, then nothing pasted while no players are held. Judged when first read after a
     /// paste, a "Clear" or a replan (an import, a tactic change, a mark, a change of today's date), and kept until the
     /// next; so a player since signed and imported is left out the next time they are read. A hide or a show-again
-    /// empties what is kept, too, and so does a Contracts action that changes who is not being renewed.
+    /// empties what is kept, too, and so does a Contracts action that changes who is not being renewed, and a new
+    /// reading of the owner's retraining paces, which a candidate's weeks of retraining are counted at.
     public func candidates(for chosen: UUID?) -> CandidatesState {
         // Both read first, before anything kept is returned, so whatever shows this is told of a new paste and of a
         // player hidden or shown again. The kept judgement is not observed, and `scoutingAction` fills it again before
         // a screen next reads it, so a screen that read only the kept one would never hear of the next hide.
         let paste = scoutingPaste
         let hidden = scouting.hidden
+        let paces = training.paces   // a new reading of the retraining record changes a candidate's weeks
         let needs: ScoutingNeeds
         switch scoutingNeeds(for: chosen) {
         case .notReady(let state): return .notReady(state)
@@ -49,7 +51,7 @@ extension AppModel {
             return .failed([Self.noPrimaryTactic])   // as for the needs: never seen
         }
         if let cached = adviceCache?.candidates[id] { return cached }
-        let judged = workedOutCandidates(paste, hidden: hidden, tactic: stored.tactic, needs: needs)
+        let judged = workedOutCandidates(paste, hidden: hidden, tactic: stored.tactic, needs: needs, paces: paces)
         adviceCache?.candidates[id] = judged
         return judged
     }
@@ -238,13 +240,13 @@ extension AppModel {
     }
 
     private func workedOutCandidates(_ paste: ScoutingPaste, hidden: [HiddenCandidate], tactic: Tactic,
-                                     needs: ScoutingNeeds) -> CandidatesState {
+                                     needs: ScoutingNeeds, paces: RetrainingPaces) -> CandidatesState {
         timesCandidatesJudged += 1
         do {
             return .ready(try Scouting.candidates(pasted: paste.players, held: squad.book.allPlayers,
                                                   hidden: hidden, ownClub: ownClub, tactic: tactic,
                                                   needs: needs, catalog: catalog, profile: profile,
-                                                  parameters: planParameters, growth: growthContext))
+                                                  parameters: planParameters, growth: growthContext, paces: paces))
         } catch {
             return .failed([ErrorDescriptions.describe(error)])
         }

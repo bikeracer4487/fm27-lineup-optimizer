@@ -230,6 +230,25 @@ import LineupEngine
         #expect(t.model.timesCandidatesJudged == judged + 1)
     }
 
+    /// A new reading of the owner's retraining paces changes a candidate's weeks: the candidates are judged again.
+    @Test func aNewReadingOfTheRetrainingPacesJudgesTheCandidatesAgain() throws {
+        let t = try ScoutingSetup.ready()
+        try ScoutingSetup.paste(t)
+        _ = try ScoutingSetup.report(t.model)
+        let judged = t.model.timesCandidatesJudged
+        let paces = RetrainingPaces(bands: [20, 24, 29, nil].map {
+            BandPace(band: AgeBand(upToAge: $0), count: 6, pointsPerWeek: 1, estimatedPointsPerWeek: nil)
+        })
+        t.model.changeTraining(replanning: false) { $0.paces = paces }
+        let report = try ScoutingSetup.report(t.model)
+        #expect(t.model.timesCandidatesJudged == judged + 1)
+        let steps = report.candidates.flatMap(\.slots).compactMap(\.retraining).flatMap(\.steps)
+        #expect(!steps.isEmpty)
+        for step in steps {
+            guard case .measured? = step.basis else { Issue.record("\(step.position) not at the measured pace"); continue }
+        }
+    }
+
     @Test func movingTheDateWorksTheNeedsOutAgain() throws {
         let model = try contractsSample()
         // His contract a year longer than pasted: not in his last year today, so not on Contracts and staying.
