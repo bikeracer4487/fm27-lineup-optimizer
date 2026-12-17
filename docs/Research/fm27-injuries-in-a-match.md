@@ -122,3 +122,42 @@ Designed in `docs/superpowers/specs/2026-12-03-fm27-injury-floor-role-share-and-
 - **A player with Injury Proneness 15 or more has a floor of 0.75** (`injuryProneFloor`), derived from the figures above.
 - **The rule that rests a player above jadedness 400 stays,** and so do Rest's limits. Their stated reasons now say that injury is not among them.
 - **No injury cost is charged in the rating.** Between 70% and 95% it is +0.001 to +0.005 injuries a match, and how long a player is out is not known.
+
+## By position, on 27.2 (Analysis A2, 17 December 2026)
+
+The Lab's Analysis A2 counted injured starters by the in-possession position of the slot they started in, over 2.9
+million starters in replays it already held (2.0 million on 27.2.0, which Study 52 found plays identically to 27.2.1).
+No new replays were run, and nothing was checked against the game. These are the Lab's figures from its findings file
+`docs/app-findings/2026-12-17-injuries-by-position.md`.
+
+At 95 to 100% condition, full sharpness, no jadedness and the squad's own Injury Proneness, the average starter is
+hurt 7.1 times in 1,000 matches (SE 0.1). Study 39's design gives 11.0 at the same condition because it draws
+sharpness, jadedness and Injury Proneness at random.
+
+| Position | Injured in 1,000 a match (SE) | Times the average starter |
+|---|---|---|
+| Striker | 13.3 (0.2) | 1.87 |
+| Wide attacking midfielder | 13.1 (0.2) | 1.85 |
+| Attacking midfielder centre | 11.8 (0.5) | 1.65 |
+| Central midfielder | 8.8 (0.2) | 1.23 |
+| Wide midfielder (one tactic) | 7.9 (0.7) | 1.11 |
+| Full back | 3.6 (0.1) | 0.51 |
+| Goalkeeper | 3.4 (0.1) | 0.48 |
+| Defensive midfielder | 3.0 (0.2) | 0.42 |
+| Centre back | 0.68 (0.05) | 0.10 |
+
+- **The ratios hold from 75% to 100% condition** (chi-squared 14.6 on 10, p 0.15). Below 75% they change: tired
+  strikers are taken off sooner, and full backs stay on.
+- **27.2 against 27.1.1, on the same configurations:** a striker is hurt 1.33 times as often, and a goalkeeper about
+  9 times as often (4.5 against 0.5 in 1,000, SE of the ratio 2.9).
+- **Over 46 matches started at full condition,** a striker is hurt 0.61 times and a centre back 0.03 times.
+- **Not measured:** wing backs (no saved match has one), wide midfielders beyond one tactic, and how long an injury
+  lasts. One club, managed by the assistant.
+
+**What the app does with it (17 December 2026, the owner's choice).** Rest's sentence for a player below his
+condition floor gives his risk in a match when his position is hurt at least 1.5 times as often as the average
+starter. His position is the one he is rated highest at, from 10 up. The figure is
+`fitInjuryRate × positionInjuryRisk × injuryByCondition`, with Injury Proneness left out because the injury-prone
+floor already speaks for it. Who is rested does not change. One floor still serves every position: since the ratios
+are the same at every condition the app allows, a floor by position would not even out the relative risk, and
+evening out the absolute risk would rest a fit striker.
