@@ -1122,4 +1122,26 @@ import Testing
         #expect(values.jadednessPerMatch.value == 80 && values.assumedMinutes.value == 96)
         #expect(values.sharpnessDecayHigh.value == SharpnessDecayStep(from: 0.90, perDay: 0.003))
     }
+
+    /// FM27 Match Lab, Analysis A2 (17 December 2026): injured starters by position on 27.2, for Rest's sentence.
+    @Test func injuryRiskByPositionIsStudyA2s() {
+        let p = EngineParameters.fm27
+        let r = p.positionInjuryRisk.value
+        #expect(r[.striker] == 1.9 && r[.attackingMidLeft] == 1.85 && r[.attackingMidRight] == 1.85)
+        #expect(r[.attackingMidCentral] == 1.65 && r[.midfielderCentral] == 1.2)
+        #expect(r[.midfielderLeft] == 1.1 && r[.midfielderRight] == 1.1 && r[.defensiveMidfielder] == 0.4)
+        #expect(r[.defenderLeft] == 0.5 && r[.defenderRight] == 0.5 && r[.defenderCentral] == 0.1 && r[.goalkeeper] == 0.5)
+        #expect(r[.wingBackLeft] == 0.5 && r[.wingBackRight] == 0.5)
+        #expect(Set(r.keys) == Set(Position.allCases))
+        #expect(p.positionInjuryRisk.evidence == .fm27Measured)
+        #expect(p.positionInjuryRisk.source.contains("Analysis A2") && p.positionInjuryRisk.source.contains("wing backs")
+                && p.positionInjuryRisk.source.contains("untested"))
+        #expect(p.fitInjuryRate.value == 0.0071 && p.fitInjuryRate.evidence == .fm27Measured)
+        #expect(p.injuryByCondition.value == [CurvePoint(x: 0.62, factor: 5.7), CurvePoint(x: 0.67, factor: 2.74),
+                                              CurvePoint(x: 0.72, factor: 1.37), CurvePoint(x: 0.77, factor: 1.12),
+                                              CurvePoint(x: 0.87, factor: 0.96), CurvePoint(x: 0.975, factor: 1.0)])
+        #expect(p.injuryByCondition.evidence == .fm27Measured && p.injuryByCondition.source.contains("Study 49"))
+        #expect(p.injuryRiskNoteFrom.value == 1.5 && p.injuryRiskNoteFrom.evidence == .derived)
+        #expect(p.injuryRiskNoteFrom.source.contains("17 December 2026"))
+    }
 }

@@ -158,6 +158,10 @@ public enum FitnessModel {
         for position in Position.allCases where load[position] == nil {
             found.append("positionConditionLoad has no entry for \(position.rawValue)")
         }
+        let injuryRisk = parameters.positionInjuryRisk.value
+        for position in Position.allCases where injuryRisk[position] == nil {
+            found.append("positionInjuryRisk has no entry for \(position.rawValue)")
+        }
         let decayHigh = parameters.sharpnessDecayHigh.value
         if !(decayHigh.from > 0 && decayHigh.from <= 1 && decayHigh.perDay.isFinite && decayHigh.perDay >= 0) {
             found.append("sharpnessDecayHigh must start between 0 and 1 and lose 0 or more a day")

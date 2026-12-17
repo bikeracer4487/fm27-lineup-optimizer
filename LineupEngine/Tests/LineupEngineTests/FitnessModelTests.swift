@@ -422,4 +422,12 @@ extension EngineParameters {
         #expect(FitnessModel.problems(in: q) == ["jadednessCeiling (-500.0) is not above jadednessFloor (-500.0)"])
         #expect(FitnessModel.problems(in: .fm27).isEmpty)
     }
+
+    @Test func aPositionMissingFromTheInjuryRiskIsAProblem() {
+        var parameters = EngineParameters.fm27
+        var risk = parameters.positionInjuryRisk.value
+        risk[.striker] = nil
+        parameters.positionInjuryRisk = Parameter(risk, .fm27Measured, source: "test")
+        #expect(FitnessModel.problems(in: parameters) == ["positionInjuryRisk has no entry for ST (C)"])
+    }
 }

@@ -646,6 +646,15 @@ public struct EngineParameters: Sendable {
     public var staminaCostPerPoint: Parameter<Double>
     /// Multiplies the match condition cost by position; every position is listed.
     public var positionConditionLoad: Parameter<[Position: Double]>
+    /// How often a starter at each position is hurt in a match, over the average starter at the same condition; every
+    /// position is listed. The position is the slot's in-possession position.
+    public var positionInjuryRisk: Parameter<[Position: Double]>
+    /// The chance that a fit, sharp, unjaded starter is hurt in a match (95 to 100% condition).
+    public var fitInjuryRate: Parameter<Double>
+    /// What multiplies `fitInjuryRate` at a condition at kick-off (fraction of 1, straight lines between points).
+    public var injuryByCondition: Parameter<[CurvePoint]>
+    /// A position hurt at least this many times as often as the average starter gets Rest's sentence on the risk.
+    public var injuryRiskNoteFrom: Parameter<Double>
     /// Condition regained on a day without a match at average Natural Fitness, by current condition; the same whatever
     /// the day's training.
     public var conditionRecoveryPerDay: Parameter<[CurvePoint]>
@@ -1062,6 +1071,42 @@ public struct EngineParameters: Sendable {
                     + "points a whole match against the 4.9 this gives (5 rows, one man), too few to change it "
                     + "(docs/Research/fm27-training-and-recovery-in-the-save.md)"
                     + "; FM27 Match Lab, Study 49 replayed it on FM27 27.2 (14 December 2026) and it holds (centre back 0.94 to 0.95, striker 0.90 to 0.91, each of the others within 0.5 points of 27.1.1)"),
+            positionInjuryRisk: Parameter(
+                Dictionary(uniqueKeysWithValues: Position.allCases.map { position in
+                    switch position {
+                    case .striker: (position, 1.9)
+                    case .attackingMidLeft, .attackingMidRight: (position, 1.85)
+                    case .attackingMidCentral: (position, 1.65)
+                    case .midfielderCentral: (position, 1.2)
+                    case .midfielderLeft, .midfielderRight: (position, 1.1)
+                    case .defensiveMidfielder: (position, 0.4)
+                    case .defenderLeft, .defenderRight, .wingBackLeft, .wingBackRight, .goalkeeper: (position, 0.5)
+                    case .defenderCentral: (position, 0.1)
+                    }
+                }),
+                .fm27Measured,
+                source: "FM27 Match Lab, Analysis A2 (17 December 2026; docs/app-findings/2026-12-17-injuries-by-position.md in the Lab): "
+                    + "injured starters in 1,000 a match at 95 to 100% condition on 27.2 over the team's 7.1, 2.0 million starters: "
+                    + "striker 1.87, wide attacking midfielder 1.85, attacking midfielder centre 1.65, central midfielder 1.23, "
+                    + "wide midfielder 1.11 (one tactic), full back 0.51, goalkeeper 0.48, defensive midfielder 0.42, centre back "
+                    + "0.10; the ratios hold from 75 to 100% condition; wing backs untested (no saved match has one), taken as "
+                    + "full backs; not checked against the game"),
+            fitInjuryRate: Parameter(
+                0.0071, .fm27Measured,
+                source: "FM27 Match Lab, Analysis A2: 7.1 injured in 1,000 a match for a starter at 95 to 100% condition, full "
+                    + "sharpness, no jadedness and the squad's own Injury Proneness, on 27.2 (SE 0.1)"),
+            injuryByCondition: Parameter(
+                [CurvePoint(x: 0.62, factor: 5.7), CurvePoint(x: 0.67, factor: 2.74), CurvePoint(x: 0.72, factor: 1.37),
+                 CurvePoint(x: 0.77, factor: 1.12), CurvePoint(x: 0.87, factor: 0.96), CurvePoint(x: 0.975, factor: 1.0)],
+                .fm27Measured,
+                source: "FM27 Match Lab, Study 49 on 27.2, injured starters by condition at kick-off over the rate at 95 to 100%: "
+                    + "85 to 89% 0.96, 75 to 79% 1.12, 70 to 74% 1.37, 65 to 69% 2.74, 60 to 64% 5.7, at each band's middle, "
+                    + "straight lines between; nothing measured below 60% "
+                    + "(docs/app-findings/2026-12-17-injuries-by-position.md in the Lab)"),
+            injuryRiskNoteFrom: Parameter(
+                1.5, .derived,
+                source: "the owner's call of 17 December 2026: Rest gives the risk for a position hurt at least 1.5 times as "
+                    + "often as the average starter (striker and attacking midfielders)"),
             conditionRecoveryPerDay: Parameter(
                 [CurvePoint(x: 0.70, factor: 0.0992), CurvePoint(x: 0.80, factor: 0.06504),
                  CurvePoint(x: 0.90, factor: 0.022), CurvePoint(x: 1.00, factor: 0)],
