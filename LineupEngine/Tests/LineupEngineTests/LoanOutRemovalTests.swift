@@ -100,7 +100,8 @@ import Testing
         #expect(a.action != .loanForMatches)
         #expect(!report.loanOut.loanOut.map(\.player).contains(lad.id))
         #expect(!report.loanOut.betterStaying.map(\.player).contains(lad.id))
-        #expect(report.loanOut.notConsidered.first { $0.player == lad.id }?.reason == .notWorthDeveloping)
+        // In neither eleven and needed nowhere, he is sold (16 December 2026), so the Loans advice names that.
+        #expect(report.loanOut.notConsidered.first { $0.player == lad.id }?.reason == .advisedToLeave)
     }
 
     @Test func aPlayerGrowingToSellIsLoanedOutAsAProspectIs() throws {

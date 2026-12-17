@@ -1105,7 +1105,9 @@ import Testing
             #expect(a.outlook?.best?.slot == .D_L, "\(potential)")
             // Months left unknown, every rated attribute 10, the median wage: nothing else applies, and neither the
             // elevens line, the weakest's nor the ability line is added.
-            #expect(a.reasons == [line], "\(potential)")
+            // Cover at best in neither eleven and needed nowhere, he is sold at no points (16 December 2026).
+            let sold = level == .couldBeCover ? [reason(AdvisorText.sellNotWorthDeveloping, 0)] : []
+            #expect(a.reasons == [line] + sold, "\(potential)")
             #expect(a.score == line.points, "\(potential)")
         }
         // The same player at 24 has no outlook and takes all three lines.
@@ -1467,19 +1469,21 @@ import Testing
         #expect(thirteen.action == .loanForMatches && thirteen.keepReason == nil)
     }
 
-    @Test func aPlayerNotWorthDevelopingIsWatched() throws {
-        // Could become cover at left back, no more: +15, the keep level, and watched, at 17 as at 19.
+    /// Could become cover at left back, no more, in neither eleven, not needed as cover and not growing to sell: sold,
+    /// at 17 as at 19 (the owner's choice of 16 December 2026, on Martin Howes and Rob House: "why am I keeping him?").
+    @Test func aPlayerNotWorthDevelopingInNeitherElevenIsSold() throws {
         let probe = youngster(potentialAbility: 80)
         let (his, first, _) = try ratings(of: probe.id, at: .D_L, in: try squad([probe]))
         let cover = potential(reaching: 0.8 * first, his: his)
         for age in [17, 19] {
-            let a = try advice(youngster(age: age, potentialAbility: cover) { $0.monthsLeft = 24 },
-                               parameters: notGrowingToSell)
-            try #require(a.outlook?.level == .couldBeCover && a.tier == .backup)
-            #expect(a.level == .keep)
-            #expect(a.action == .monitor && a.keepReason == nil, "\(age)")
-            #expect(a.watchReason == .notWorthDeveloping, "\(age)")
-            #expect(AdvisorText.why(a.action, for: a) == "This tool expects him to become cover at best: watch how he does.")
+            let young = youngster(age: age, potentialAbility: cover) { $0.monthsLeft = 24 }
+            let r = try report(try squad([young]), parameters: notGrowingToSell)
+            let a = try #require(r.advice.first { $0.player == young.id })
+            try #require(a.outlook?.level == .couldBeCover && a.tier == .backup && a.neededAt == nil)
+            #expect(a.level == .high && a.action == .sell, "\(age)")
+            #expect(a.watchReason == nil && a.keepReason == nil, "\(age)")
+            #expect(a.reasons.contains(reason(AdvisorText.sellNotWorthDeveloping, 0)), "\(age)")
+            #expect(r.advisedToLeave.contains(young.id))
         }
         // Worth developing, the same player is loaned for matches.
         #expect(try advice(try prospect(age: 19, months: 24)).action == .loanForMatches)
@@ -1512,10 +1516,11 @@ import Testing
         let free = try advice(near)
         try #require(free.outlook?.level == .couldMakeSecond)
         #expect(free.action == .loanForMatches)
-        // With it his ceiling is about 87% of his potential: cover at best, watched.
+        // With it his ceiling is about 87% of his potential: cover at best, and in neither eleven and needed nowhere,
+        // sold (16 December 2026).
         let capped = try advice(near, parameters: real)
         #expect(capped.outlook?.level == .couldBeCover)
-        #expect(capped.action == .monitor && capped.watchReason == .notWorthDeveloping)
+        #expect(capped.action == .sell && capped.reasons.contains(reason(AdvisorText.sellNotWorthDeveloping, 0)))
         // With room to spare his ceiling still makes the second eleven, and the advice is unchanged.
         let roomy = youngster("Roomy", age: 19, potentialAbility: just * 2) { $0.monthsLeft = 24 }
         let kept = try advice(roomy, parameters: real)
@@ -1657,14 +1662,15 @@ import Testing
                         == sentence + " He keeps the place until the squad has someone better there.", "\(age)")
             }
         }
-        // Getting his matches but in neither eleven: watched, not kept to play.
+        // Getting his matches but in neither eleven: not kept to play, and with nothing else keeping him, sold
+        // (16 December 2026).
         let probe = youngster(potentialAbility: 80)
         let (his, first, _) = try ratings(of: probe.id, at: .D_L, in: try squad([probe]))
         let cover = youngster(age: 19, potentialAbility: potential(reaching: 0.8 * first, his: his)) { $0.monthsLeft = 24 }
         let started = try advice(cover, history: sixMatches(starting: cover.id, starts: 2), parameters: notGrowingToSell)
         try #require(started.tier == .backup && started.outlook?.level == .couldBeCover)
         try #require(started.matchesHere?.isEnough == true)
-        #expect(started.action == .monitor && started.watchReason == .notWorthDeveloping)
+        #expect(started.action == .sell && started.reasons.contains(reason(AdvisorText.sellNotWorthDeveloping, 0)))
     }
 
     @Test func aPlayerNotWorthDevelopingWhoIsNeededForCoverIsWatchedForThat() throws {

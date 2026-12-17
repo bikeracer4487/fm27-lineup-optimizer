@@ -5,6 +5,11 @@ import Foundation
 extension AdvisorText {
     /// Player Removal's line for a player in his last year under the first eleven's standard, sold before his contract
     /// runs out (16 December 2026).
+    /// Player Removal's line for a young player not worth developing, in neither eleven and needed nowhere: sold
+    /// (16 December 2026).
+    public static let sellNotWorthDeveloping =
+        "Not worth developing here, in neither eleven and not needed as cover: sell him"
+
     public static let sellBeforeContractEnds =
         "Under the standard of your first eleven with his contract ending: sell him before he leaves for nothing"
 

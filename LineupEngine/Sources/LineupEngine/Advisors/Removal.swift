@@ -571,6 +571,16 @@ public enum Removal {
             }
         }
 
+        // Watched as not worth developing (cover at best), in neither eleven, needed nowhere as cover, not growing to sell
+        // and under the first eleven's standard: nothing keeps him here, so he is sold (the owner's choice of 16 December
+        // 2026: "why am I keeping him?"). One who meets the standard is watched and renewed, as in the owner's case of
+        // 27 November 2026.
+        if watchReason == .notWorthDeveloping, !inEither, neededAt == nil, !isNextWhereThin, growingToSell == nil,
+           !meetsStandard {
+            reasons.add(0, AdvisorText.sellNotWorthDeveloping)
+            (level, action, watchReason) = (.high, .sell, nil)
+        }
+
         // In his last year, under the standard (a worth he does not meet), not growing to sell and not kept with "Renew
         // anyway": sold before he leaves for nothing, at the high level when his points would keep him (the owner's
         // request of 16 December 2026). Advice already at high or critical stands.
