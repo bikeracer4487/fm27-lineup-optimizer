@@ -875,6 +875,10 @@ public struct EngineParameters: Sendable {
         func carried(_ value: Double) -> Parameter<Double> { Parameter(value, .carriedOverFM26, source: pythonSource) }
         let matchSelectorSource = "ui/api/api_match_selector.py (branch customizable-tactics)"
         let readySelectorSource = "fm_match_ready_selector.py (branch customizable-tactics)"
+        let phaseWeightsA1 = "; FM27 Match Lab, Analysis A1 (17 December 2026): the app's rating at 36 pairs of weights against "
+            + "99,871 replays of Studies 38, 40 and 49 fits best at 0.57 and 0.32 (SE 0.21 and 0.20) on a flat surface; 0.5 "
+            + "and 0.7 are inside the 95% bound and the eleven's rating at either pair correlates 0.999, so the owner kept "
+            + "them (docs/app-findings/2026-12-17-phase-weights.md in the Lab)"
         let retrainingSource = "\(readySelectorSource); docs/Research/position-retraining.md"
         let retrainingLinesSource = "docs/superpowers/specs/2026-12-02-fm27-retraining-by-choice-design.md section 5: the owner "
             + "chooses who learns a position and asked that Match Selection follow it; the lines carried over from FM26 (10, "
@@ -981,8 +985,8 @@ public struct EngineParameters: Sendable {
                     + "0.0375 to 0.075 a rating point played the same and smaller ones lost. Ratings 11, 13 and 2 to 4 were not "
                     + "measured, and no saved match has a wing back; "
                     + "docs/superpowers/specs/2026-12-13-fm27-familiarity-cost-study-48-design.md"),
-            defensivePhaseWeightIP: carried(0.5),
-            otherPhaseWeightIP: carried(0.7),
+            defensivePhaseWeightIP: Parameter(0.5, .carriedOverFM26, source: pythonSource + phaseWeightsA1),
+            otherPhaseWeightIP: Parameter(0.7, .carriedOverFM26, source: pythonSource + phaseWeightsA1),
             outOfPositionBelow: Parameter(10, .derived, source: "the Competent step of the familiarity table: below it a player is out of position"),
             conditionCost: Parameter(
                 [CostPoint(x: 1.00, points: 0), CostPoint(x: 0.90, points: 1.1), CostPoint(x: 0.85, points: 1.7),
@@ -1025,7 +1029,10 @@ public struct EngineParameters: Sendable {
                     + "replays, 19,735 injuries; not checked against the game): the risk is nearly flat to 75% and doubles about "
                     + "every 5 points below 70%, and the rating already charges a tired player's worse play; the owner's "
                     + "decision of 3 December 2026 (it was 0.85, the old app's rule); docs/Research/fm27-injuries-in-a-match.md"
-                    + ". FM27 Match Lab, Study 49, on 27.2 (14 December 2026): injuries in a match are about a fifth more frequent with the same shape, 11.0 at 95 to 100%, 10.5 at 85 to 89%, 12.3 at 75 to 79% and 15.0 at 70 to 74%, then 30.0 at 65 to 69% and 62.9 at 60 to 64%, so the floor holds"),
+                    + ". FM27 Match Lab, Study 49, on 27.2 (14 December 2026): injuries in a match are about a fifth more frequent with the same shape, 11.0 at 95 to 100%, 10.5 at 85 to 89%, 12.3 at 75 to 79% and 15.0 at 70 to 74%, then 30.0 at 65 to 69% and 62.9 at 60 to 64%, so the floor holds"
+                    + "; FM27 Match Lab, Analysis A2 (17 December 2026): a fit, sharp, unjaded starter is hurt 7.1 in 1,000 a "
+                    + "match at 95 to 100% (Study 39's design gives 11.0 with sharpness, jadedness and Injury Proneness drawn at "
+                    + "random), and each position keeps its ratio to the team from 75 to 100%, so one floor serves every position"),
             injuryProneFloor: Parameter(
                 InjuryProneFloorRule(fromInjuryProneness: 15, floor: 0.75), .derived,
                 source: "FM27 Match Lab, Study 39: Injury Proneness 11 to 15 is x1.38 and 16 to 20 x1.50 against 1 to 5, and it "

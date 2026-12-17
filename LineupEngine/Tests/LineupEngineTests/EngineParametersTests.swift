@@ -1144,4 +1144,17 @@ import Testing
         #expect(p.injuryRiskNoteFrom.value == 1.5 && p.injuryRiskNoteFrom.evidence == .derived)
         #expect(p.injuryRiskNoteFrom.source.contains("17 December 2026"))
     }
+
+    /// The Lab's Analyses A1 and A2 (17 December 2026) back the values the owner kept; the sources say so.
+    @Test func thePhaseWeightsAndTheFloorCiteTheNightOf16December() {
+        let p = EngineParameters.fm27
+        for w in [p.defensivePhaseWeightIP, p.otherPhaseWeightIP] {
+            #expect(w.evidence == .carriedOverFM26)
+            #expect(w.source.hasPrefix("rating_calculator.py (branch customizable-tactics)"))
+            #expect(w.source.contains("Analysis A1") && w.source.contains("0.57 and 0.32"))
+        }
+        #expect(p.defensivePhaseWeightIP.value == 0.5 && p.otherPhaseWeightIP.value == 0.7)
+        #expect(p.conditionFloor.value == 0.70)
+        #expect(p.conditionFloor.source.contains("Analysis A2") && p.conditionFloor.source.contains("7.1 in 1,000"))
+    }
 }
