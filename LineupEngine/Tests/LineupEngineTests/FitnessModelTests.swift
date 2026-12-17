@@ -430,4 +430,27 @@ extension EngineParameters {
         parameters.positionInjuryRisk = Parameter(risk, .fm27Measured, source: "test")
         #expect(FitnessModel.problems(in: parameters) == ["positionInjuryRisk has no entry for ST (C)"])
     }
+
+    @Test(arguments: [
+        ([CurvePoint](), 0.0071, 1.9, ["injuryByCondition is empty"]),
+        ([CurvePoint(x: 0.62, factor: 0), CurvePoint(x: 0.975, factor: 1)], 0.0071, 1.9,
+         ["injuryByCondition needs a factor above 0 at each point, each at a different level"]),
+        ([CurvePoint(x: 0.62, factor: .nan), CurvePoint(x: 0.975, factor: 1)], 0.0071, 1.9,
+         ["injuryByCondition needs a factor above 0 at each point, each at a different level"]),
+        ([CurvePoint(x: 0.62, factor: 5.7), CurvePoint(x: 0.62, factor: 1)], 0.0071, 1.9,
+         ["injuryByCondition needs a factor above 0 at each point, each at a different level"]),
+        ([CurvePoint(x: 0.975, factor: 1)], 0, 1.9, ["fitInjuryRate must be above 0 and below 1"]),
+        ([CurvePoint(x: 0.975, factor: 1)], .infinity, 1.9, ["fitInjuryRate must be above 0 and below 1"]),
+        ([CurvePoint(x: 0.975, factor: 1)], 0.0071, -1, ["positionInjuryRisk must be a number of 0 or more at ST (C)"]),
+        ([CurvePoint(x: 0.975, factor: 1)], 0.0071, .nan, ["positionInjuryRisk must be a number of 0 or more at ST (C)"]),
+    ])
+    func anInjuryFigureThatCannotBeUsedIsNamed(_ curve: [CurvePoint], _ rate: Double, _ striker: Double, _ expected: [String]) {
+        var parameters = EngineParameters.fm27
+        parameters.injuryByCondition = Parameter(curve, .fm27Measured, source: "test")
+        parameters.fitInjuryRate = Parameter(rate, .fm27Measured, source: "test")
+        var risk = parameters.positionInjuryRisk.value
+        risk[.striker] = striker
+        parameters.positionInjuryRisk = Parameter(risk, .fm27Measured, source: "test")
+        #expect(FitnessModel.problems(in: parameters) == expected)
+    }
 }

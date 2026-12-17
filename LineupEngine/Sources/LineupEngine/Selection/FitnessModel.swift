@@ -162,6 +162,23 @@ public enum FitnessModel {
         for position in Position.allCases where injuryRisk[position] == nil {
             found.append("positionInjuryRisk has no entry for \(position.rawValue)")
         }
+        for position in Position.allCases {
+            if let value = injuryRisk[position], !(value.isFinite && value >= 0) {
+                found.append("positionInjuryRisk must be a number of 0 or more at \(position.rawValue)")
+            }
+        }
+        let rate = parameters.fitInjuryRate.value
+        if !(rate > 0 && rate < 1) {
+            found.append("fitInjuryRate must be above 0 and below 1")
+        }
+        let byCondition = parameters.injuryByCondition.value
+        let injuryLevels = byCondition.map(\.x).sorted()
+        if byCondition.isEmpty {
+            found.append("injuryByCondition is empty")
+        } else if !(byCondition.allSatisfy { $0.factor.isFinite && $0.factor > 0 && $0.x.isFinite }
+                    && zip(injuryLevels, injuryLevels.dropFirst()).allSatisfy { $0 < $1 }) {
+            found.append("injuryByCondition needs a factor above 0 at each point, each at a different level")
+        }
         let decayHigh = parameters.sharpnessDecayHigh.value
         if !(decayHigh.from > 0 && decayHigh.from <= 1 && decayHigh.perDay.isFinite && decayHigh.perDay >= 0) {
             found.append("sharpnessDecayHigh must start between 0 and 1 and lose 0 or more a day")
