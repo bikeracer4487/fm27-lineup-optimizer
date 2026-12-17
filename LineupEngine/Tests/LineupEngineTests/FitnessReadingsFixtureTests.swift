@@ -96,6 +96,26 @@ import Testing
         #expect(reading.replacing(earlier).includes == [FixtureID("x")])
     }
 
+    /// A reading records the club he was on loan to that day (16 December 2026); one saved before says nothing of it.
+    @Test func aReadingKeepsItsLoanThroughCodingAndAnOldOneKnowsNone() throws {
+        let day = Day(iso: "2032-08-01")!
+        let away = FitnessReading(day: day, jadedness: 5, condition: 0.9, sharpness: 0.8, isInjured: false, includes: [],
+                                  loanedTo: "Jeonbuk", loanKnown: true)
+        #expect(try JSONDecoder().decode(FitnessReading.self, from: JSONEncoder().encode(away)) == away)
+        let here = FitnessReading(day: day, jadedness: 5, condition: 0.9, sharpness: 0.8, isInjured: false, includes: [],
+                                  loanedTo: nil, loanKnown: true)
+        #expect(try JSONDecoder().decode(FitnessReading.self, from: JSONEncoder().encode(here)) == here)
+        let json = #"{"day": "2032-08-01", "jadedness": 5, "condition": 0.9, "sharpness": 0.8, "isInjured": false, "includes": []}"#
+        let old = try JSONDecoder().decode(FitnessReading.self, from: Data(json.utf8))
+        #expect(!old.loanKnown && old.loanedTo == nil)
+        // Taken from a player, it knows his loan; a later reading of the day keeps its own.
+        var player = Player.fixture(loanedTo: "Bolton")
+        player.club = "Oxford City"
+        let taken = FitnessReading(day: day, player: player, includes: [])
+        #expect(taken.loanKnown && taken.loanedTo == "Bolton")
+        #expect(taken.replacing(old).loanedTo == "Bolton" && taken.replacing(old).loanKnown)
+    }
+
     @Test func aMissingRequiredKeyIsStillAnError() {
         let json = #"{"day": "2026-11-13", "jadedness": 120, "condition": 0.9, "sharpness": 0.8, "isInjured": false}"#
         #expect(throws: (any Error).self) { try JSONDecoder().decode(FitnessReading.self, from: Data(json.utf8)) }

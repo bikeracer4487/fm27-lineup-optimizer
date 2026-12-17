@@ -698,6 +698,34 @@ import Testing
                                     readings: readings, asOf: day, parameters: parameters)
     }
 
+    /// A reading `daysAgo` days before `day` that records the club he was on loan to (nil: here).
+    func loanReading(_ daysAgo: Int, at club: String?) -> FitnessReading {
+        FitnessReading(day: day.adding(days: -daysAgo), jadedness: 0, condition: 1, sharpness: 1, isInjured: false,
+                       includes: [], loanedTo: club, loanKnown: true)
+    }
+
+    /// Matches played while he was out on loan are left out, as injured ones are (16 December 2026: Alan Locke, back
+    /// from a loan, was offered another because the matches of his loan counted as ones he did not start here).
+    @Test func matchesPlayedWhileHeWasOutOnLoanAreNotCounted() throws {
+        let p = player("Back from loan", slots: [.D_L])
+        let t = tiers(second: [.D_L: p], ratings: [(p, .D_L, 50)])
+        let h = history(starts: 0, of: 8, player: p)
+        func here(_ readings: [FitnessReading], ownClub: String? = "Oxford City") throws -> MatchesHere {
+            try Development.matchesHere(for: p, assignments: assignments, tiers: t, history: h, readings: readings,
+                                        asOf: day, ownClub: ownClub, parameters: parameters)
+        }
+        // Away at Barnet until the day of the advice: no match counts, and his place decides.
+        #expect(try here([loanReading(20, at: "Barnet"), loanReading(0, at: nil)])
+                == MatchesHere(starts: 0, matches: 0, missed: 8, basis: .solidSecondChoice))
+        // Back three days ago: the three matches since count.
+        #expect(try here([loanReading(20, at: "Barnet"), loanReading(3, at: nil)])
+                == MatchesHere(starts: 0, matches: 3, missed: 5, basis: .solidSecondChoice))
+        // A loan to his own club (a player on loan here) is no loan away.
+        #expect(try here([loanReading(20, at: "Oxford City")]) == MatchesHere(starts: 0, matches: 8, basis: .startedTooFew))
+        // A reading taken before loans were recorded says nothing of one: every match counts, as before.
+        #expect(try here([reading(20, injured: false)]) == MatchesHere(starts: 0, matches: 8, basis: .startedTooFew))
+    }
+
     /// A solid second choice injured throughout is not judged on matches he could not play in: his place decides.
     @Test func matchesMissedInjuredAreNotCounted() throws {
         let p = player("Injured", slots: [.D_L])

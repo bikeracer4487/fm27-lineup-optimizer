@@ -123,6 +123,8 @@ public struct AppEnvironment: Sendable {
     /// (`recordFitness(after:on:)`) and by `measureTrendAgain()`, which save it; the rates are worked out from it each time
     /// the plan or the advice is (`fitnessTrends`).
     public internal(set) var fitness: FitnessState
+    /// `fillReadingLoans` has run this launch.
+    @ObservationIgnored var readingLoansFilled = false
     /// For a marked player in no squad, the squads imported since he was last seen. His mark goes only once every squad
     /// held has been imported without him: squads are imported one at a time, so a player moved between two is in
     /// neither for a moment. Not saved: after a restart the count starts again, which only keeps a mark longer.

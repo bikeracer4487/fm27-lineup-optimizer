@@ -19,6 +19,33 @@ public struct FitnessState: Equatable, Codable, Sendable {
     /// all kept, and players left with none are dropped. A player recorded loses his readings dated after `day` first:
     /// the date was moved back, and they are from a timeline the game no longer has. Other players' readings are
     /// untouched.
+    /// Fills the loan of every reading saved before loans were recorded from `snapshots` of its day: the club he was
+    /// on loan to in the day's last kept import that holds him (by order), or none. A reading with no import of its day
+    /// holding him stays as it is. Returns whether anything changed (16 December 2026).
+    mutating func fillLoans(from snapshots: [SquadSnapshot]) -> Bool {
+        struct Key: Hashable { let player: PlayerID; let day: Day }
+        var loans: [Key: (order: Int, loanedTo: String?)] = [:]
+        for snapshot in snapshots {
+            for player in snapshot.players {
+                let key = Key(player: player.id, day: snapshot.day)
+                if let held = loans[key], held.order >= snapshot.order { continue }
+                loans[key] = (snapshot.order, player.loanedTo)
+            }
+        }
+        var changed = false
+        for (id, list) in readings {
+            var filled = list
+            for index in filled.indices where !filled[index].loanKnown {
+                guard let found = loans[Key(player: id, day: filled[index].day)] else { continue }
+                filled[index].loanedTo = found.loanedTo
+                filled[index].loanKnown = true
+                changed = true
+            }
+            readings[id] = filled
+        }
+        return changed
+    }
+
     mutating func record(_ players: [Player], on day: Day, including fixtures: [FixtureID], keptDays: Int,
                          abilityKeptDays: Int) {
         for player in players {

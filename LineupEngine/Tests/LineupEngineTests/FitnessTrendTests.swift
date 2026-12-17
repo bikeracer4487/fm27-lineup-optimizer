@@ -250,7 +250,8 @@ import Testing
             monthsLeft: 12, wagePerWeek: 100, askingPrice: nil, nationalities: [], extras: [:])
         #expect(FitnessReading(day: start, player: player, includes: [FixtureID("m1")])
             == FitnessReading(day: start, jadedness: 240, condition: 0.85, sharpness: 0.7, isInjured: true,
-                              includes: [FixtureID("m1")], currentAbility: 100, potentialAbility: 120))
+                              includes: [FixtureID("m1")], currentAbility: 100, potentialAbility: 120,
+                              loanedTo: nil, loanKnown: true))
     }
 
     @Test func aReadingIsKeptAsJSONWithItsFixturesAsRawIds() throws {

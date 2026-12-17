@@ -10,34 +10,42 @@ public struct FitnessReading: Equatable, Codable, Sendable {
     /// His current and potential ability on that day; nil in a reading taken before they were kept (not known).
     public var currentAbility: Int?
     public var potentialAbility: Int?
+    /// The club he was on loan to that day, as FMRTE showed it (his own club for a player on loan here); nil when he was
+    /// on loan nowhere, or when `loanKnown` is false (16 December 2026).
+    public var loanedTo: String?
+    /// The reading records his loan: false in a reading saved before loans were recorded, which says nothing of one.
+    public var loanKnown: Bool
 
     public init(day: Day, jadedness: Int, condition: Double, sharpness: Double, isInjured: Bool, includes: [FixtureID],
-                currentAbility: Int? = nil, potentialAbility: Int? = nil) {
+                currentAbility: Int? = nil, potentialAbility: Int? = nil, loanedTo: String? = nil, loanKnown: Bool = false) {
         self.day = day; self.jadedness = jadedness; self.condition = condition; self.sharpness = sharpness
         self.isInjured = isInjured
         self.includes = Self.normalised(includes)
         self.currentAbility = currentAbility; self.potentialAbility = potentialAbility
+        self.loanedTo = loanedTo; self.loanKnown = loanKnown
     }
 
     public init(day: Day, player: Player, includes: [FixtureID]) {
         self.init(day: day, jadedness: player.jadedness, condition: player.condition, sharpness: player.sharpness,
                   isInjured: player.isInjured, includes: includes,
-                  currentAbility: player.currentAbility, potentialAbility: player.potentialAbility)
+                  currentAbility: player.currentAbility, potentialAbility: player.potentialAbility,
+                  loanedTo: player.loanedTo, loanKnown: true)
     }
 
     /// This reading in place of `earlier` of the same day: its own figures, and both sets of fixtures.
     public func replacing(_ earlier: FitnessReading) -> FitnessReading {
         FitnessReading(day: day, jadedness: jadedness, condition: condition, sharpness: sharpness,
                        isInjured: isInjured, includes: includes + earlier.includes,
-                       currentAbility: currentAbility, potentialAbility: potentialAbility)
+                       currentAbility: currentAbility, potentialAbility: potentialAbility,
+                       loanedTo: loanKnown ? loanedTo : earlier.loanedTo, loanKnown: loanKnown || earlier.loanKnown)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case day, jadedness, condition, sharpness, isInjured, includes, currentAbility, potentialAbility
+        case day, jadedness, condition, sharpness, isInjured, includes, currentAbility, potentialAbility, loanedTo, loanKnown
     }
 
-    /// Every key is required, so a reading with no `includes` is an error, not an empty set, except the two abilities:
-    /// a file saved before they were kept has readings without them, and they read as not known.
+    /// Every key is required, so a reading with no `includes` is an error, not an empty set, except the two abilities
+    /// and the loan: a file saved before they were kept has readings without them, and they read as not known.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(day: try container.decode(Day.self, forKey: .day),
@@ -47,7 +55,9 @@ public struct FitnessReading: Equatable, Codable, Sendable {
                   isInjured: try container.decode(Bool.self, forKey: .isInjured),
                   includes: try container.decode([FixtureID].self, forKey: .includes),
                   currentAbility: try container.decodeIfPresent(Int.self, forKey: .currentAbility),
-                  potentialAbility: try container.decodeIfPresent(Int.self, forKey: .potentialAbility))
+                  potentialAbility: try container.decodeIfPresent(Int.self, forKey: .potentialAbility),
+                  loanedTo: try container.decodeIfPresent(String.self, forKey: .loanedTo),
+                  loanKnown: try container.decodeIfPresent(Bool.self, forKey: .loanKnown) ?? false)
     }
 
     /// `includes` is written as an array of raw ids, sorted; an ability only when known.
@@ -61,6 +71,11 @@ public struct FitnessReading: Equatable, Codable, Sendable {
         try container.encode(includes, forKey: .includes)
         try container.encodeIfPresent(currentAbility, forKey: .currentAbility)
         try container.encodeIfPresent(potentialAbility, forKey: .potentialAbility)
+        // The loan only when recorded, so a reading saved before reads as before.
+        if loanKnown {
+            try container.encode(true, forKey: .loanKnown)
+            try container.encodeIfPresent(loanedTo, forKey: .loanedTo)
+        }
     }
 
     private static func normalised(_ fixtures: [FixtureID]) -> [FixtureID] {

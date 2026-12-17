@@ -397,7 +397,8 @@ public enum LoanOut {
                   Depth.isWithinCoverShare(rating: mine, firstChoiceRating: firstRating, parameters: parameters),
                   let holder = without.second[slot].flatMap({ byID[$0] }) else { continue }
             let here = try Development.matchesHere(for: holder, assignments: assignments, tiers: without, history: history,
-                                                   readings: readings[holder.id] ?? [], asOf: asOf, parameters: parameters)
+                                                   readings: readings[holder.id] ?? [], asOf: asOf, ownClub: ownClub,
+                                                   parameters: parameters)
             guard here.isEnough else { continue }
             found[loanee.id] = LoanRecall(slot: slot, eleven: .second, incumbent: holder.name, timing: timing)
         }

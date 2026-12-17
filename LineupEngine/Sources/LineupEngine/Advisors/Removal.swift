@@ -261,7 +261,8 @@ public enum Removal {
             let outlook = outlooks[player.id]
             let matchesHere = outlook == nil ? nil
                 : try Development.matchesHere(for: player, assignments: assignments, tiers: tiers, history: history,
-                                              readings: readings[player.id] ?? [], asOf: asOf, parameters: parameters)
+                                              readings: readings[player.id] ?? [], asOf: asOf, ownClub: ownClub,
+                                              parameters: parameters)
             let tier = tiers.tier(of: player.id)
             var firstChoiceAt: SlotID?
             if case .first(let slot)? = tier { firstChoiceAt = slot }

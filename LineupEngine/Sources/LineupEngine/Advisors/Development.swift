@@ -241,14 +241,23 @@ public enum Development {
 
     /// Whether he could have played in a confirmed match: he started it, or he was at the club (`joined`, nil when not
     /// known) and the last of his `readings` from before it, one of that day whose import did not include it among them,
-    /// does not say he was injured. With no reading from before it he is taken to have been fit.
-    static func couldPlay(_ player: PlayerID, in lineup: ConfirmedLineup, joined: Day?, readings: [FitnessReading]) -> Bool {
+    /// says neither that he was injured nor that he was out on loan at another club than `ownClub` (16 December 2026; a
+    /// reading saved before loans were recorded says nothing of one). With no reading from before it he is taken to
+    /// have been fit and here.
+    static func couldPlay(_ player: PlayerID, in lineup: ConfirmedLineup, joined: Day?, readings: [FitnessReading],
+                          ownClub: String? = nil) -> Bool {
         if lineup.starters.values.contains(player) { return true }
         if let joined, lineup.date < joined { return false }
         let before = readings.filter {
             $0.day < lineup.date || ($0.day == lineup.date && !$0.includes.contains(lineup.fixture))
         }
-        return before.max { $0.day < $1.day }?.isInjured != true
+        guard let last = before.max(by: { $0.day < $1.day }) else { return true }
+        if last.isInjured { return false }
+        if last.loanKnown, let club = last.loanedTo,
+           ownClub.map({ PlayerID.normalise($0) != PlayerID.normalise(club) }) ?? true {
+            return false
+        }
+        return true
     }
 
     /// A first choice at any slot has enough, whatever he has started. Otherwise his starts are counted over the matches
@@ -256,8 +265,8 @@ public enum Development {
     /// than `matchesHereMinimumConfirmed` (the close season, or a gap in the confirmed matches), over the last
     /// `matchesHereMinimumConfirmed` confirmed on or before `asOf`, however old (the owner's choice of 15 December 2026,
     /// after a second choice who started 4 of the season's last 5 matches was offered a loan on 1 July). With at least
-    /// the minimum counted he has enough when he started `matchesHereShare` of them. Those he could not play in, injured or not yet at
-    /// the club (`couldPlay`, from his `readings` and the day he joined), are left out, except that the share of every
+    /// the minimum counted he has enough when he started `matchesHereShare` of them. Those he could not play in, injured,
+    /// out on loan or not yet at the club (`couldPlay`, from his `readings` and the day he joined), are left out, except that the share of every
     /// match is always enough. With fewer left than the minimum, they are not counted: a second choice
     /// at a slot he is solid at (`depthSolidFamiliarity` in both phases, Depth's line) has enough, and anyone else does
     /// not: a stand-in, such as an outfield player who is the second eleven's goalkeeper, a backup, or a player the tiers
@@ -266,7 +275,7 @@ public enum Development {
     /// The parameters must have passed `FitnessModel.problems(in:)`.
     public static func matchesHere(for player: Player, assignments: [SlotAssignment], tiers: SquadTiers,
                                    history: StartHistory, readings: [FitnessReading] = [], asOf: Day,
-                                   parameters: EngineParameters) throws -> MatchesHere {
+                                   ownClub: String? = nil, parameters: EngineParameters) throws -> MatchesHere {
         let window = parameters.matchesHereWindowDays.value
         let minimum = parameters.matchesHereMinimumConfirmed.value
         let confirmed = history.lineups(inDays: window, endingOn: asOf, atLeast: minimum)
@@ -280,7 +289,9 @@ public enum Development {
             return MatchesHere(starts: starts, matches: confirmed.count, basis: .startedEnough)
         }
         let joined = Day(fmrteDate: player.extras["JoinedClubDate"])
-        let matches = confirmed.filter { couldPlay(player.id, in: $0, joined: joined, readings: readings) }.count
+        let matches = confirmed.filter {
+            couldPlay(player.id, in: $0, joined: joined, readings: readings, ownClub: ownClub)
+        }.count
         let missed = confirmed.count - matches
         guard matches >= minimum else {
             var isSolidSecond = false

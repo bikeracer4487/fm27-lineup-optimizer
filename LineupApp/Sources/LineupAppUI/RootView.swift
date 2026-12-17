@@ -101,6 +101,7 @@ public struct RootView: View {
             }
         }
         .environment(\.showScreen, ShowScreen { navigation.screen = $0 })
+        .task { await model.fillReadingLoans() }
         .boardAppearance()
         .frame(minWidth: Theme.Layout.minimumWindow.width, minHeight: Theme.Layout.minimumWindow.height)
     }

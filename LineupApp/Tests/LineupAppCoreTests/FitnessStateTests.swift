@@ -33,7 +33,7 @@ import LineupEngine
         let b = try #require(state.readings[bob])
         #expect(a == [FitnessReading(day: day, jadedness: 120, condition: 0.9, sharpness: 0.8, isInjured: false,
                                      includes: [FixtureID("a"), FixtureID("b")], currentAbility: 100,
-                                     potentialAbility: 120)])
+                                     potentialAbility: 120, loanedTo: nil, loanKnown: true)])
         #expect(b.count == 1)
         #expect(b.first?.jadedness == -40)
         #expect(b.first?.isInjured == true)
