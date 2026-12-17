@@ -120,4 +120,45 @@ import Testing
             #expect(try exclusion(.fixture(condition: 1, sharpness: 1, jadedness: 0), importance: importance) == nil)
         }
     }
+
+    // MARK: Injury risk by position (FM27 Match Lab, Analysis A2)
+
+    @Test func aStrikersRiskAtTwoConditions() throws {
+        let p = EngineParameters.fm27
+        let striker = Player.fixture(familiarity: [.striker: 20, .attackingMidLeft: 15])
+        let at69 = try #require(RiskRules.injuryRisk(for: striker, condition: 0.69, parameters: p))
+        #expect(at69.position == .striker && at69.ratio == 1.9 && !at69.belowMeasured)
+        #expect(Int((1 / at69.perMatch).rounded()) == 34)   // 0.0071 × 1.9 × 2.192
+        let at65 = try #require(RiskRules.injuryRisk(for: striker, condition: 0.65, parameters: p))
+        #expect(Int((1 / at65.perMatch).rounded()) == 19)   // 0.0071 × 1.9 × 3.924
+    }
+
+    @Test func belowTheLineOrWithNoPositionThereIsNoRisk() {
+        let p = EngineParameters.fm27
+        #expect(RiskRules.injuryRisk(for: .fixture(familiarity: [.defenderCentral: 20]), condition: 0.65, parameters: p) == nil)
+        #expect(RiskRules.injuryRisk(for: .fixture(familiarity: [.goalkeeper: 20]), condition: 0.65, parameters: p) == nil)
+        #expect(RiskRules.injuryRisk(for: .fixture(familiarity: [.midfielderCentral: 20]), condition: 0.65, parameters: p) == nil)  // 1.2
+        // The fixture rates every other position 1: no position he can play, so no risk to name.
+        #expect(RiskRules.injuryRisk(for: .fixture(), condition: 0.65, parameters: p) == nil)
+        #expect(RiskRules.injuryRisk(for: .fixture(familiarity: [.striker: 9]), condition: 0.65, parameters: p) == nil)
+    }
+
+    @Test func aTieTakesTheRiskierPosition() throws {
+        let p = EngineParameters.fm27
+        let risk = try #require(RiskRules.injuryRisk(for: .fixture(familiarity: [.defenderCentral: 18, .striker: 18]),
+                                                     condition: 0.68, parameters: p))
+        #expect(risk.position == .striker)
+        // A higher rating wins over a riskier position.
+        #expect(RiskRules.injuryRisk(for: .fixture(familiarity: [.defenderCentral: 19, .striker: 18]),
+                                     condition: 0.68, parameters: p) == nil)
+    }
+
+    @Test func underSixtyPercentIsBeyondWhatWasMeasured() throws {
+        let risk = try #require(RiskRules.injuryRisk(for: .fixture(familiarity: [.attackingMidCentral: 20]),
+                                                     condition: 0.55, parameters: .fm27))
+        #expect(risk.belowMeasured && risk.ratio == 1.65)
+        let at60 = try #require(RiskRules.injuryRisk(for: .fixture(familiarity: [.attackingMidCentral: 20]),
+                                                     condition: 0.60, parameters: .fm27))
+        #expect(!at60.belowMeasured)
+    }
 }

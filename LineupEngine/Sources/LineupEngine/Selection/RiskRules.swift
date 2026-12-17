@@ -15,7 +15,42 @@ public enum Exclusion: Equatable, Sendable {
     case rejected
 }
 
+/// A starter's chance of being hurt in a match at his position and condition, for Rest's sentence.
+public struct InjuryRisk: Equatable, Sendable {
+    /// The position he is rated highest at.
+    public let position: Position
+    /// How often he is hurt there over the average starter (`positionInjuryRisk`).
+    public let ratio: Double
+    /// His chance of being hurt in one match: `fitInjuryRate × ratio × injuryByCondition`, Injury Proneness left out.
+    public let perMatch: Double
+    /// His condition is under 60%, below anything the Lab measured; `perMatch` is then the figure at 60%.
+    public let belowMeasured: Bool
+}
+
 public enum RiskRules {
+    /// The lowest condition the Lab measured injuries at (Study 49's 60 to 64% band).
+    static let lowestMeasuredCondition = 0.60
+
+    /// His risk of injury in a match at `condition`, when his position is one hurt at least `injuryRiskNoteFrom` times
+    /// as often as the average starter; nil otherwise. His position is the one he is rated highest at, from
+    /// `outOfPositionBelow` up (a player rated lower everywhere has none); on a tie, the riskier position, then
+    /// `Position.allCases` order.
+    public static func injuryRisk(for player: Player, condition: Double, parameters: EngineParameters) -> InjuryRisk? {
+        let risk = parameters.positionInjuryRisk.value
+        var best: (position: Position, rating: Int, ratio: Double)?
+        for position in Position.allCases {
+            guard let rating = player.familiarity[position], rating >= parameters.outOfPositionBelow.value,
+                  let ratio = risk[position] else { continue }
+            if let b = best, rating < b.rating || (rating == b.rating && ratio <= b.ratio) { continue }
+            best = (position, rating, ratio)
+        }
+        guard let best, best.ratio >= parameters.injuryRiskNoteFrom.value else { return nil }
+        let factor = FitnessModel.evaluate(parameters.injuryByCondition.value, at: condition)
+        return InjuryRisk(position: best.position, ratio: best.ratio,
+                          perMatch: parameters.fitInjuryRate.value * best.ratio * factor,
+                          belowMeasured: condition < lowestMeasuredCondition)
+    }
+
     /// The condition below which this player is left out: the standard floor, or the injury-prone floor when his
     /// Injury Proneness is at or over the rule's line and that floor is the higher. Throws
     /// `RatingError.missingAttribute` for a player with no Injury Proneness on his record.

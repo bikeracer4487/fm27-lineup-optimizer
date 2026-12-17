@@ -167,6 +167,12 @@ public enum Rest {
                                + (ownFloor.injuryProne ? ErrorDescriptions.injuryProneClause(parameters) : ""))
                 evidence.append(parameters.conditionFloor.evidence)
                 if ownFloor.injuryProne { evidence.append(parameters.injuryProneFloor.evidence) }
+                if let risk = RiskRules.injuryRisk(for: player, condition: player.condition, parameters: parameters) {
+                    reasons.append(AdvisorText.injuryRiskReason(risk, condition: player.condition))
+                    // Its figures' evidence; the 1.5 line decides only whether it is said.
+                    evidence += [parameters.positionInjuryRisk.evidence, parameters.fitInjuryRate.evidence,
+                                 parameters.injuryByCondition.evidence]
+                }
                 conditionDays = try daysToFloor(player, floor: floor, training: training, justPlayed: justPlayed,
                                                 rates: trend?.pair,
                                                 parameters: parameters)

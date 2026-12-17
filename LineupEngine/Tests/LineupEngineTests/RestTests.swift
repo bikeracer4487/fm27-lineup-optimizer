@@ -773,4 +773,38 @@ import Testing
         // With no measure-from day his reading counts.
         #expect(try self.one(p, trends: measured(p, readingsDaysBack: [10], from: nil))?.trend.imports == 1)
     }
+
+    // MARK: A tired attacker's risk of injury (FM27 Match Lab, Analysis A2; the owner's choice of 17 December 2026)
+
+    @Test func aTiredStrikerIsToldHisRiskOfInjury() throws {
+        let advice = try #require(try one(Player.fixture(familiarity: [.striker: 20], condition: 0.65)))
+        #expect(advice.reasons == ["Condition 65% is below the 70% floor",
+            "Playing striker, he is hurt about 1.9 times as often as the average starter: at 65% condition, about one match in 19"])
+    }
+
+    @Test func aTiredCentreBackOrAFitStrikerGetsNoRiskSentence() throws {
+        let back = try #require(try one(Player.fixture(familiarity: [.defenderCentral: 20], condition: 0.65)))
+        #expect(back.reasons == ["Condition 65% is below the 70% floor"])
+        #expect(try one(Player.fixture(familiarity: [.striker: 20], condition: 0.75)) == nil)
+    }
+
+    @Test func anInjuryProneStrikersRiskLeavesHisPronenessOut() throws {
+        let man = Player.fixture(attributes: [.injuryProneness: 18], familiarity: [.striker: 20], condition: 0.72)
+        let advice = try #require(try one(man))
+        #expect(advice.reasons.last == "Playing striker, he is hurt about 1.9 times as often as the average starter: at 72% condition, about one match in 54")
+    }
+
+    @Test func belowSixtyPercentTheSentenceSaysNothingWasMeasured() throws {
+        let advice = try #require(try one(Player.fixture(familiarity: [.attackingMidLeft: 20], condition: 0.55)))
+        #expect(advice.reasons.last == "Playing left attacking midfield, he is hurt about 1.9 times as often as the average starter: "
+                + "below 60% condition, more often than one match in 13, and the Lab measured nothing lower")
+    }
+
+    @Test func theRiskSentenceDoesNotWeakenTheAdvicesEvidence() throws {
+        // Its figures are FM27 measured; the 1.5 line decides only whether it is said, so the rest advice keeps its basis.
+        let striker = try #require(try one(Player.fixture(familiarity: [.striker: 20], condition: 0.65)))
+        let back = try #require(try one(Player.fixture(familiarity: [.defenderCentral: 20], condition: 0.65)))
+        #expect(striker.reasons.count == 2 && back.reasons.count == 1)
+        #expect(striker.basis == back.basis)
+    }
 }

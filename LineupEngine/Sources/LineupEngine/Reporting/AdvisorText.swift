@@ -574,4 +574,17 @@ public enum AdvisorText {
         if reading.ownDay != nil { text += " Paste their squad again if it has changed." }
         return text
     }
+
+    /// Rest's sentence on a tired attacker's risk of injury: "Playing striker, he is hurt about 1.9 times as often as
+    /// the average starter: at 65% condition, about one match in 19".
+    public static func injuryRiskReason(_ risk: InjuryRisk, condition: Double) -> String {
+        let ratio = String(format: "%.1f", risk.ratio)
+        let oneIn = Int((1 / risk.perMatch).rounded())
+        let opening = "Playing \(PositionText.plain(risk.position)), he is hurt about \(ratio) times as often as the average starter: "
+        if risk.belowMeasured {
+            return opening + "below \(Display.percent(RiskRules.lowestMeasuredCondition)) condition, more often than one match "
+                + "in \(oneIn), and the Lab measured nothing lower"
+        }
+        return opening + "at \(Display.percent(condition)) condition, about one match in \(oneIn)"
+    }
 }
