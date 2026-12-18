@@ -946,32 +946,64 @@ import Testing
 
     // MARK: - Short squads
 
-    @Test func withBothGoalkeepersInjuredAnOutfielderIsFlaggedInGoal() throws {
+    @Test func withNoGoalkeeperAvailableGoalIsLeftToThePlaceholderInEveryMatch() throws {
         let spareKeeper = natural("Spare Goalkeeper", at: [.goalkeeper])
         let spareDefender = natural("Spare Defender", at: [.defenderCentral])
-        var players = changing("Goalkeeper", in: squad(spareKeeper, spareDefender)) { $0.isInjured = true }
-        players = changing("Spare Goalkeeper", in: players) { $0.isInjured = true }
+        let players = changing("Goalkeeper", in: squad(spareKeeper, spareDefender)) { $0.isInjured = true }
+        for importance in Importance.allCases {
+            // One goalkeeper left: he plays.
+            var one = request(players)
+            one.importance = importance
+            let covered = try selector.select(one)
+            #expect(pick(covered, .GK)?.player == id("Spare Goalkeeper"))
+            #expect(!covered.needsPlaceholderGoalkeeper && covered.unfilled.isEmpty)
+
+            // The manager says the last one is away: nobody goes in goal, and the other ten keep their places.
+            var none = one
+            none.rejected = [id("Spare Goalkeeper")]
+            let lineup = try selector.select(none)
+            #expect(lineup.needsPlaceholderGoalkeeper && lineup.unfilled == [.GK])
+            #expect(lineup.picks == covered.picks.filter { $0.slot != .GK })
+            #expect(lineup.omissions.map(\.player).contains(id("Goalkeeper")))
+            #expect(!lineup.omissions.contains { $0.player == id("Spare Defender") })
+            #expect(try selector.goalkeepersNotInGoal(none)
+                == ["Goalkeeper: injured", "Spare Goalkeeper: rejected for this fixture"])
+        }
+    }
+
+    @Test func theManagersOwnChoiceInGoalReplacesThePlaceholder() throws {
+        let spareDefender = natural("Spare Defender", at: [.defenderCentral])
+        let players = changing("Goalkeeper", in: squad(spareDefender)) { $0.isInjured = true }
+        for chosen in ["Spare Defender", "Goalkeeper"] {
+            let lineup = try selector.select(request(players, overrides: [.GK: id(chosen)]))
+            #expect(pick(lineup, .GK)?.player == id(chosen))
+            #expect(!lineup.needsPlaceholderGoalkeeper && lineup.ignoredOverrides.isEmpty)
+        }
+        // The only goalkeeper chosen up front leaves goal to the placeholder.
+        let up = request(squad(spareDefender), overrides: [.ST_C: id("Goalkeeper")])
+        #expect(try selector.select(up).needsPlaceholderGoalkeeper)
+        #expect(try selector.goalkeepersNotInGoal(up) == ["Goalkeeper: chosen by you for another position"])
+    }
+
+    @Test func aSquadWithNoGoalkeeperHasThePlaceholderAndNoFalseOmission() throws {
+        let players = squad(natural("Spare Defender", at: [.defenderCentral])).filter { $0.name != "Goalkeeper" }
         let lineup = try selector.select(request(players))
-        #expect(lineup.picks.count == 11)
-        #expect(lineup.unfilled.isEmpty)
-        let gk = try #require(pick(lineup, .GK))
-        #expect(gk.warnings.contains(.outOfPosition(.inPossession, familiarity: 1)))
-        #expect(gk.warnings == [.outOfPosition(.inPossession, familiarity: 1), .outOfPosition(.outOfPossession, familiarity: 1)])
-        #expect(gk.player != id("Goalkeeper") && gk.player != id("Spare Goalkeeper"))
+        #expect(lineup.unfilled == [.GK] && lineup.picks.count == 10)
+        #expect(try selector.goalkeepersNotInGoal(request(players)).isEmpty)
     }
 
     @Test func aPairingWorthZeroStillFillsASlot() throws {
-        // With the lowest familiarity step at factor 0, an outfielder in goal is worth exactly 0.
+        // With the lowest familiarity step at factor 0, a second goalkeeper is worth exactly 0 anywhere outfield.
         var parameters = Self.scenario
         parameters.familiaritySteps = Parameter(
             parameters.familiaritySteps.value.dropLast() + [FamiliarityStep(minimum: 0, factor: 0)],
             .derived, source: "test: zero lowest familiarity step")
         let zeroing = LineupSelector(catalog: try RoleCatalog.fm27(), profile: try RatingProfile.carriedOver(), parameters: parameters)
-        let spareDefender = natural("Spare Defender", at: [.defenderCentral])
-        let players = changing("Goalkeeper", in: squad(spareDefender)) { $0.isInjured = true }
+        let spareKeeper = natural("Spare Goalkeeper", at: [.goalkeeper])
+        let players = changing("Striker", in: squad(spareKeeper)) { $0.isInjured = true }
         let lineup = try zeroing.select(request(players))
-        let gk = try #require(pick(lineup, .GK))
-        #expect(gk.rating.value == 0 && gk.value == 0)
+        let outfield = try #require(lineup.picks.first { $0.slot != .GK && $0.player.key.contains("goalkeeper") })
+        #expect(outfield.rating.value == 0 && outfield.value == 0)
         #expect(lineup.unfilled.isEmpty)
         #expect(lineup.picks.count == 11)
     }

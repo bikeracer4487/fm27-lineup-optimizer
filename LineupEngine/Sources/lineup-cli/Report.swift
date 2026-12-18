@@ -480,6 +480,9 @@ enum Report {
             out.append("Unfilled slots: none")
         } else {
             out.append("Unfilled slots: " + lineup.unfilled.map(\.rawValue).joined(separator: ", "))
+            if lineup.needsPlaceholderGoalkeeper {
+                out.append("\(AdvisorText.placeholderGoalkeeper) in goal: \(AdvisorText.placeholderGoalkeeperNote)")
+            }
         }
 
         out.append("")
@@ -537,7 +540,7 @@ enum Report {
                                    tactic: Tactic) -> [String] {
         func picked(_ lineup: Lineup, _ slot: SlotID) -> (id: PlayerID?, name: String) {
             let pick = lineup.picks.first { $0.slot == slot }
-            return (pick?.player, pick?.name ?? "(unfilled)")
+            return (pick?.player, pick?.name ?? (slot == .GK ? AdvisorText.placeholderGoalkeeper : "(unfilled)"))
         }
         var out = ["Comparison", "  \(pad("Slot", 6)) \(pad(a.profile.name, 26)) \(b.profile.name)"]
         var differ = 0

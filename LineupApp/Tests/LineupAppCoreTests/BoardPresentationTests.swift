@@ -306,7 +306,7 @@ import LineupEngine
         let tokens = model.tokens(for: plan)
         #expect(!tokens.isEmpty)
         for token in tokens {
-            #expect(token.initials == BoardText.initials(token.name))
+            #expect(token.initials == (token.isPlaceholder ? "GK" : BoardText.initials(token.name)))
             #expect(token.line == PitchLine(token.slot))
         }
     }

@@ -132,6 +132,7 @@ public enum OverrideProblem: Equatable, Sendable {
 public struct Lineup: Equatable, Sendable {
     /// In `SlotID` order.
     public let picks: [Pick]
+    /// The goalkeeper's slot is among them when no goalkeeper can play: `needsPlaceholderGoalkeeper`.
     public let unfilled: [SlotID]
     /// The ideal eleven's omissions in its slot order, then the best available eleven's in its slot order.
     /// A player is listed at most once.
@@ -141,6 +142,10 @@ public struct Lineup: Equatable, Sendable {
     public init(picks: [Pick], unfilled: [SlotID], omissions: [Omission], ignoredOverrides: [SlotID: OverrideProblem]) {
         self.picks = picks; self.unfilled = unfilled; self.omissions = omissions; self.ignoredOverrides = ignoredOverrides
     }
+
+    /// Whether goal is left to the placeholder goalkeeper the game provides, because the squad has no goalkeeper who can
+    /// play and the manager chose nobody for it.
+    public var needsPlaceholderGoalkeeper: Bool { unfilled.contains(.GK) }
 }
 
 /// Chooses the best available eleven for one fixture and explains every pick and every notable omission.
@@ -201,6 +206,10 @@ public struct LineupSelector: Sendable {
         let players = Self.distinct(request.players)
         let index = Dictionary(uniqueKeysWithValues: players.enumerated().map { ($1.id, $0) })
         let exclusions = try players.map { try exclusion(for: $0, request) }
+        // Only a goalkeeper is put in goal, in a match of any importance: with none who can play, the slot is left
+        // unfilled and the game provides a placeholder. The manager's own choice may still be anybody.
+        let goalkeepers = players.map { RatingEngine.isGoalkeeper($0, parameters: parameters) }
+        func mayTake(_ s: Int, _ i: Int) -> Bool { assignments[s].ipPosition != .goalkeeper || goalkeepers[i] }
         let ratings = try rated(players, in: assignments, ownClub: request.ownClub)
         // The ideal eleven: everyone not out on loan, at full fitness, with no exclusions, overrides or adjustments. It
         // names the first-choice players left out, and the scale is measured on it when the request carries none.
@@ -240,7 +249,7 @@ public struct LineupSelector: Sendable {
         /// A candidate's adjusted match-day value in a slot, with `change` applied; nil when he cannot play.
         /// With no change it is the real value.
         func value(_ s: Int, _ i: Int, _ change: Change) -> Double? {
-            guard exclusions[i] == nil, let rating = ratings[s][i] else { return nil }
+            guard exclusions[i] == nil, mayTake(s, i), let rating = ratings[s][i] else { return nil }
             let own = change.player == i
             let product = own && change.atFullFitness ? 1 : fitness[i].product
             var adjustments = applied[s][i]
@@ -282,8 +291,8 @@ public struct LineupSelector: Sendable {
 
         // The best available eleven: the same, over the players not excluded for this fixture. An injured player
         // can hold a slot in the ideal eleven; the first choice among those who can play is in this one.
-        let available = AssignmentSolver.maximise(values: ratings.map { row in
-            row.indices.map { i in exclusions[i] == nil ? row[i]?.value : nil }
+        let available = AssignmentSolver.maximise(values: assignments.indices.map { s in
+            players.indices.map { i in exclusions[i] == nil && mayTake(s, i) ? ratings[s][i]?.value : nil }
         })
         let inLineup = Set(placed.values)
         let workings = Workings(players: players, assignments: assignments, ratings: ratings, fitness: fitness, applied: applied,
@@ -293,7 +302,7 @@ public struct LineupSelector: Sendable {
         var omitted = Set<Int>()
         for eleven in [ideal, available] {
             for (s, choice) in eleven.enumerated() {
-                guard let i = choice, !inLineup.contains(i), !omitted.contains(i), ratings[s][i] != nil else { continue }
+                guard let i = choice, !inLineup.contains(i), !omitted.contains(i), mayTake(s, i), ratings[s][i] != nil else { continue }
                 let displacement: Displacement? = !startsWithoutOverrides.contains(i) ? nil
                     : overridden.contains(s) ? .inHisSlot(by: players[placed[s]!]) : .elsewhere(by: overridePlayers)
                 omissions.append(omission(i, expected: s, displacement: displacement, workings))
@@ -321,6 +330,25 @@ public struct LineupSelector: Sendable {
                          value: adjustedValue(matchDayValue(rating, fitness), applied),
                          working: working(player, fitness: fitness, adjustments: applied, projected: request.fitnessIsProjected),
                          exclusion: try exclusion(for: player, request))
+    }
+
+    /// Why each of the squad's goalkeepers is not in goal when a lineup for `request` needs a placeholder there
+    /// (`Lineup.needsPlaceholderGoalkeeper`), by name then id key: "Matty Taylor: rejected for this fixture". Those out
+    /// on loan are left off. Throws `RatingError` for a goalkeeper with missing data.
+    public func goalkeepersNotInGoal(_ request: SelectionRequest) throws -> [String] {
+        let goalkeepers = Self.distinct(request.players)
+            .filter { RatingEngine.isGoalkeeper($0, parameters: parameters) }
+            .sorted { ($0.name, $0.id.key) < ($1.name, $1.id.key) }
+        return try goalkeepers.compactMap { player in
+            switch try exclusion(for: player, request) {
+            case .outOnLoan?: return nil
+            case let excluded?: return "\(player.name): \(rule(excluded, projected: request.fitnessIsProjected))"
+            case nil:
+                // He can play, so only the manager's choice of him for another slot keeps him out of goal.
+                return SlotID.allCases.contains { request.overrides[$0] == player.id }
+                    ? "\(player.name): chosen by you for another position" : nil
+            }
+        }
     }
 
     /// What takes a player's value from his rating, in sentences: a line for each fitness factor that has one

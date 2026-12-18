@@ -155,7 +155,8 @@ import Testing
         #expect(plans.map(\.id) == model.fixtures.map(\.id))
         #expect(plans.map(\.fixture.date) == plans.map(\.fixture.date).sorted())
         for plan in plans {
-            #expect(lineup(plan)?.picks.count == 11)
+            // The squads' goalkeepers are injured and on loan, so the placeholder is in goal.
+            #expect(lineup(plan)?.picks.count == 10 && lineup(plan)?.unfilled == [.GK])
             #expect(plan.tacticName == model.primaryTactic?.tactic.name)
             #expect(!plan.usesPrimaryBecauseItsTacticWasDeleted)
             #expect(plan.ignoredOverrides.isEmpty)
@@ -266,7 +267,7 @@ import Testing
         let gone = PlayerID(key: "nobody of that name")
         model.reject(gone, in: id)
         #expect(model.fixtures[0].rejected == [gone])
-        #expect(lineup(plan(model, id))?.picks.count == 11)
+        #expect(lineup(plan(model, id))?.picks.count == 10)
     }
 
     @Test func anOverrideNamingAPlayerWhoHasLeftIsReportedAsIgnored() throws {
@@ -322,9 +323,9 @@ import Testing
         guard let record = record(plan(model, ids[0])) else { return }
         #expect(model.history.last == record)
         #expect(record.lineup.fixture == ids[0] && record.lineup.date == model.fixtures[0].date)
-        #expect(record.lineup.starters.count == 11)
+        #expect(record.lineup.starters.count == 10)
         #expect(record.lineup.starters == Dictionary(uniqueKeysWithValues: planned.picks.map { ($0.slot, $0.player) }))
-        #expect(record.names.count == 11)
+        #expect(record.names.count == 10)
         #expect(record.names == Dictionary(uniqueKeysWithValues: planned.picks.map { ($0.player, $0.name) }))
         #expect(record.tacticName == model.primaryTactic?.tactic.name)
         #expect(plans(model).count == 5)
@@ -447,7 +448,7 @@ import Testing
         let plans = plans(model)
         #expect(plans[0].tacticName == "\(primary.tactic.name) copy" && !plans[0].usesPrimaryBecauseItsTacticWasDeleted)
         #expect(plans[1].tacticName == primary.tactic.name && plans[1].usesPrimaryBecauseItsTacticWasDeleted)
-        #expect(lineup(plans[1])?.picks.count == 11)
+        #expect(lineup(plans[1])?.picks.count == 10)
     }
 
     @Test func anUnconfirmedFixtureBeforeTheImportIsMissedAndThePlanGoesOn() throws {
@@ -465,7 +466,7 @@ import Testing
         #expect(plans[0].body == .missed(model.fixtures[0].lastPlanned))
         #expect(plans[0].tacticName == model.primaryTactic?.tactic.name)
         #expect(plans[0].missedNote?.hasPrefix("This match is before the squad was last imported and its lineup was never confirmed.") == true)
-        #expect(lineup(plans[1])?.picks.count == 11)
+        #expect(lineup(plans[1])?.picks.count == 10)
         #expect(plans[1].missedNote == nil)
 
         // The missed match is not planned, so it offers no one to choose by rating; its eleven can be confirmed, and so
@@ -631,8 +632,9 @@ import Testing
         #expect(his?.name == injured.name && his?.squad == injured.squad)
         #expect((his?.rating ?? 0) > 0)
 
-        let picked = pick(at: .GK, plan(model, id))
-        let pickedCandidate = candidates.first { $0.player == picked?.player }
+        #expect(pick(at: .GK, plan(model, id)) == nil, "nobody who can play is a goalkeeper")
+        let picked = pick(at: .ST_C, plan(model, id))
+        let pickedCandidate = model.candidates(for: .ST_C, in: id).first { $0.player == picked?.player }
         #expect(pickedCandidate?.unavailable == nil)
         #expect(pickedCandidate?.canBeChosen == true)
         #expect(pickedCandidate?.rating == picked?.rating.value)
@@ -910,7 +912,7 @@ import Testing
         model.confirm(ids[0])
         #expect(model.history.first?.awaitingImport == [.firstTeam, .u21])
         let after = fitness(plan(model, ids[1]))
-        #expect(first.picks.count == 11)
+        #expect(first.picks.count == 10)
         for pick in first.picks {
             guard let was = before[pick.player], let now = after[pick.player] else {
                 Issue.record("no fitness for \(pick.name)"); continue
@@ -1123,12 +1125,12 @@ import Testing
 
         // It follows the plan, and writing it down does not plan again.
         let id = model.fixtures[0].id
-        let keeper = try #require(pick(at: .GK, plan(model, id))?.player)
+        let striker = try #require(pick(at: .ST_C, plan(model, id))?.player)
         let planned = model.timesPlanned
-        model.reject(keeper, in: id)
+        model.reject(striker, in: id)
         #expect(model.timesPlanned == planned + 1)
         #expect(model.fixtures[0].lastPlanned == eleven(plan(model, id)))
-        #expect(model.fixtures[0].lastPlanned?.starters.values.contains(keeper) == false)
+        #expect(model.fixtures[0].lastPlanned?.starters.values.contains(striker) == false)
 
         // It survives a reload, and confirming keeps it.
         #expect(t.reopened().fixtures == model.fixtures)
@@ -1149,9 +1151,9 @@ import Testing
         #expect(model.canConfirm(ids[0]) && model.whyNotConfirm(ids[0]) == nil)
         // Its tokens are the remembered eleven's surnames, without values.
         let tokens = try model.tokens(for: #require(missed))
-        #expect(tokens.map(\.slot) == SlotID.allCases.filter { remembered.starters[$0] != nil })
+        #expect(tokens.map(\.slot) == SlotID.allCases.filter { $0 == .GK || remembered.starters[$0] != nil })
         #expect(tokens.allSatisfy { $0.value == nil && $0.marks.isEmpty })
-        #expect(tokens.map(\.name) == tokens.map { remembered.names[$0.player] ?? "" })
+        #expect(tokens.map(\.name) == tokens.map { $0.player.flatMap { remembered.names[$0] } ?? "PLACEHOLDER" })
 
         /// The players picked in the next fixture for having held their slot in their last start.
         func heldTheirSlot() -> Set<PlayerID> {
@@ -1215,14 +1217,14 @@ import Testing
         #expect(model.shownPlans.map(\.id) == [ids[0]])
         #expect(model.shownPlans.first?.body == .missed(remembered))
         #expect(model.canConfirm(ids[0]))
-        let keeper = try #require(remembered.starters[.GK])
+        let rightBack = try #require(remembered.starters[.D_R])
         let leftBack = try #require(remembered.starters[.D_L])
-        model.setRemembered(leftBack, at: .GK, in: ids[0])
+        model.setRemembered(leftBack, at: .D_R, in: ids[0])
         #expect(model.shownPlans.first?.body == .missed(model.fixtures[0].lastPlanned))
-        #expect(model.fixtures[0].lastPlanned?.starters[.D_L] == keeper)
+        #expect(model.fixtures[0].lastPlanned?.starters[.D_L] == rightBack)
         model.confirm(ids[0])
         let confirmed = try #require(model.history.first { $0.lineup.fixture == ids[0] })
-        #expect(confirmed.lineup.starters[.GK] == leftBack)
+        #expect(confirmed.lineup.starters[.D_R] == leftBack)
         #expect(model.shownPlans.isEmpty)
     }
 
@@ -1234,12 +1236,12 @@ import Testing
     @Test func aPlayerPutInTheRememberedElevenSwapsWithHisOldSlot() throws {
         let t = try TestModel()
         let (model, ids, remembered) = try missedWithEleven(t)
-        let keeper = try #require(remembered.starters[.GK])
+        let rightBack = try #require(remembered.starters[.D_R])
         let leftBack = try #require(remembered.starters[.D_L])
 
-        model.setRemembered(leftBack, at: .GK, in: ids[0])
-        #expect(model.fixtures[0].lastPlanned?.starters[.GK] == leftBack)
-        #expect(model.fixtures[0].lastPlanned?.starters[.D_L] == keeper)
+        model.setRemembered(leftBack, at: .D_R, in: ids[0])
+        #expect(model.fixtures[0].lastPlanned?.starters[.D_R] == leftBack)
+        #expect(model.fixtures[0].lastPlanned?.starters[.D_L] == rightBack)
         #expect(model.fixtures[0].lastPlanned?.starters.count == remembered.starters.count)
         #expect(plan(model, ids[0])?.body == .missed(model.fixtures[0].lastPlanned))
 
@@ -1260,19 +1262,36 @@ import Testing
             if case .loanedOut = LoanStatus.of($0, ownClub: model.ownClub) { true } else { false }
         }
         #expect(!loaned.isEmpty)
-        model.setRemembered(PlayerID(key: "nobody"), at: .GK, in: ids[0])
-        model.setRemembered(loaned[0].id, at: .GK, in: ids[0])
+        model.setRemembered(PlayerID(key: "nobody"), at: .D_R, in: ids[0])
+        model.setRemembered(loaned[0].id, at: .D_R, in: ids[0])
         #expect(model.fixtures[0].lastPlanned == changed)
         let next = model.fixtures[1].lastPlanned
-        model.setRemembered(keeper, at: .ST_C, in: ids[1])
+        model.setRemembered(rightBack, at: .ST_C, in: ids[1])
         #expect(model.fixtures[1].lastPlanned == next)
-        #expect(model.rememberedCandidates(for: .GK, in: ids[1]).isEmpty)
+        #expect(model.rememberedCandidates(for: .D_R, in: ids[1]).isEmpty)
+    }
+
+    @Test func thePlaceholderInARememberedElevenGivesWayOnlyToSomeoneOutsideIt() throws {
+        let t = try TestModel()
+        let (model, ids, remembered) = try missedWithEleven(t)
+        #expect(remembered.starters[.GK] == nil)
+        let leftBack = try #require(remembered.starters[.D_L])
+        let candidates = model.rememberedCandidates(for: .GK, in: ids[0])
+        #expect(!candidates.isEmpty)
+        #expect(candidates.allSatisfy { !remembered.starters.values.contains($0.player) })
+        // The left back has nobody to swap with, and his own slot would be left empty.
+        model.setRemembered(leftBack, at: .GK, in: ids[0])
+        #expect(model.fixtures[0].lastPlanned == remembered)
+        let keeper = try #require(candidates.first)
+        model.setRemembered(keeper.player, at: .GK, in: ids[0])
+        #expect(model.fixtures[0].lastPlanned?.starters.count == 11)
+        #expect(try model.tokens(for: #require(plan(model, ids[0]))).allSatisfy { !$0.isPlaceholder })
     }
 
     @Test func theCandidatesForARememberedSlotAreTheSquadWithTheElevenLast() throws {
         let t = try TestModel()
         let (model, ids, remembered) = try missedWithEleven(t)
-        let candidates = model.rememberedCandidates(for: .GK, in: ids[0])
+        let candidates = model.rememberedCandidates(for: .D_R, in: ids[0])
         let available = model.players.filter {
             if case .loanedOut = LoanStatus.of($0, ownClub: model.ownClub) { false } else { true }
         }
@@ -1286,9 +1305,9 @@ import Testing
         #expect(inside.map(\.name) == inside.map(\.name).sorted())
         #expect(candidates.allSatisfy { $0.rating == nil && $0.unavailable == nil })
         // As rows: the one in the slot now is marked, and those elsewhere in the eleven say where.
-        let rows = model.rememberedCandidateRows(for: .GK, in: ids[0])
+        let rows = model.rememberedCandidateRows(for: .D_R, in: ids[0])
         #expect(rows.map(\.player) == candidates.map(\.player))
-        #expect(rows.filter(\.isCurrent).map(\.player) == [remembered.starters[.GK]])
+        #expect(rows.filter(\.isCurrent).map(\.player) == [remembered.starters[.D_R]])
         #expect(rows.allSatisfy { $0.ratingText == nil && $0.valueText == nil && $0.workingText == nil })
         let leftBack = try #require(rows.first { $0.player == remembered.starters[.D_L] })
         #expect(leftBack.note == "At left back in this eleven")

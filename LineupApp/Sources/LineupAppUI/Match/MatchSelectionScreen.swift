@@ -220,7 +220,7 @@ struct FixtureBody: View {
         case .planned(let lineup, _):
             let selected = MatchPresentation.selectedSlot(selection, in: plan)
             PitchBeside(layout: layout) {
-                TeamSheet(tokens: model.tokens(for: plan), unfilled: lineup.unfilled, selected: selected) { slot in
+                TeamSheet(tokens: model.tokens(for: plan), unfilled: model.emptySlots(in: lineup), selected: selected) { slot in
                     selection = MatchPresentation.selection(at: slot, in: plan)
                 }
             } detail: {
@@ -231,6 +231,9 @@ struct FixtureBody: View {
                         Text(gamePlan.line)
                             .font(Theme.Typeface.text(Theme.TypeSize.body, weight: .bold))
                             .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if let note = model.placeholderNote(for: plan) {
+                        PlaceholderPart(model: model, fixture: plan.id, note: note) { selection = $0 }
                     }
                     if let slot = selected, let detail = model.pickDetail(at: slot, in: plan) {
                         PickDetailView(model: model, fixture: plan.id, detail: detail) { selection = $0 }
@@ -302,6 +305,38 @@ struct FixtureBody: View {
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: Theme.Layout.readingWidth, alignment: .leading)
+        }
+    }
+}
+
+/// Why the placeholder is in goal, and the button to choose somebody instead.
+private struct PlaceholderPart: View {
+    let model: AppModel
+    let fixture: FixtureID
+    let note: PlaceholderNote
+    let select: (PickSelection?) -> Void
+    @State private var choosing = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+            CautionLine(note.sentence)
+            ForEach(note.goalkeepers, id: \.self) { line in
+                Text(line)
+                    .font(Theme.Typeface.text())
+                    .foregroundStyle(Theme.Colour.mutedInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Button(PlaceholderNote.chooseTitle) { choosing = true }
+                .buttonStyle(.secondary)
+                .popover(isPresented: $choosing, arrowEdge: .leading) {
+                    CandidatePicker(text: PickerText.planned(.GK),
+                                    rows: model.candidateRows(for: .GK, in: fixture)) { player in
+                        select(model.choose(player, at: .GK, in: fixture))
+                        choosing = false
+                    } cancel: {
+                        choosing = false
+                    }
+                }
         }
     }
 }

@@ -37,10 +37,8 @@ import Testing
         }
         for p in book.allPlayers where p.isInjured { #expect(!names.contains(p.name), sourceLocation: sourceLocation) }
         #expect(lineup.picks.allSatisfy { !$0.reasons.isEmpty }, sourceLocation: sourceLocation)
-        // Both goalkeepers are unavailable (Maxted injured, Treml on loan), so an outfield player stands in.
-        let keeper = lineup.picks.first { $0.slot == .GK }
-        #expect(keeper?.warnings.contains { if case .outOfPosition(.inPossession, _) = $0 { true } else { false } } == true,
-                sourceLocation: sourceLocation)
+        // Both goalkeepers are unavailable (Maxted injured, Treml on loan), so goal is left to the placeholder.
+        #expect(lineup.unfilled == [.GK] && lineup.needsPlaceholderGoalkeeper, sourceLocation: sourceLocation)
     }
 
     @Test func realSquadsProduceAFullExplainedLineupUnderTheCarriedOverProfile() throws {
@@ -48,8 +46,7 @@ import Testing
         expectSound(lineup, book)
         // Three picks pinned from the real data, without role thresholds. With them, Taylor (Acceleration and Pace 8)
         // fell to the 0.80 floor as a Channel Forward, Marsh led the line and Taylor went in goal. Without them Taylor
-        // rates 90.7 up front to Marsh's 89.7, so he leads the line. The stand-in goalkeeper is a near tie between
-        // outfielders, so it is not pinned; `expectSound` checks that he is flagged out of position.
+        // rates 90.7 up front to Marsh's 89.7, so he leads the line.
         let bySlot = Dictionary(uniqueKeysWithValues: lineup.picks.map { ($0.slot, $0.name) })
         #expect(bySlot[.AM_C] == "Zac McEachran")
         #expect(bySlot[.D_L] == "Evan Humphries")
@@ -63,7 +60,6 @@ import Testing
         // Pace and Acceleration weigh heavily here, so the quicker Marsh (12 and 12) leads the line over Taylor
         // (8 and 8): match-day value 92.8 to 84.7. McEachran keeps AM_C: moving Marsh there and Taylor up front
         // would total 5.7 less. Humphries, the natural left back, leads D_L clearly (84.7 to Nelson's 71.7).
-        // The stand-in goalkeeper is a near tie, so it is not pinned.
         let bySlot = Dictionary(uniqueKeysWithValues: lineup.picks.map { ($0.slot, $0.name) })
         #expect(bySlot[.AM_C] == "Zac McEachran")
         #expect(bySlot[.ST_C] == "Tyrone Marsh")
@@ -136,14 +132,15 @@ import Testing
         // 10, and a related natural position doing the same (Study 48's later runs, 13 December 2026), the same
         // elevens total a little less: the sample 4-2-3-1's wide attackers are wide midfielders out of possession.
         // With Finishing a straight line from 8 to 20 (Study 50, 14 December 2026) the same elevens total a little more.
-        #expect(abs(strength[0] - 1094.386) < 0.001 && abs(strength[high] - 1097.559) < 0.001, "\(strength[0]) and \(strength[high])")
-        #expect(abs(strength[strength.count - 1] - 1096.953) < 0.001, "\(strength)")
+        // Since 17 December 2026 goal is left to the placeholder when no goalkeeper can play, so each total is of ten
+        // players and Brayden Daniel is no longer in goal.
+        #expect(abs(strength[0] - 1088.699) < 0.001 && abs(strength[high] - 1091.694) < 0.001, "\(strength[0]) and \(strength[high])")
+        #expect(abs(strength[strength.count - 1] - 1091.694) < 0.001, "\(strength)")
         for (index, total) in strength.enumerated() where index > 0 && index < strength.count - 1 {
             #expect(strength[high] >= total, "\(ordered[index].id.raw) totals \(total), more than the high fixture's \(strength[high])")
         }
         #expect(high > 0 && plan.fixtures[0].lineup.picks.contains { $0.slot == .AM_L && $0.name == "Ewan Clark" }
                     && plan.fixtures[high].lineup.picks.contains { $0.slot == .AM_L && $0.name == "Ewan Clark" })
-        #expect(plan.fixtures[high].lineup.picks.first { $0.slot == .GK }?.name == "Brayden Daniel")
         #expect(plan.fixtures[high].lineup.picks.first { $0.slot == .AM_R }?.name == "Dillon De Silva")
         #expect(plan.fixtures[high].lineup.picks.first { $0.slot == .D_L }?.name == "Evan Humphries")
         #expect(plan.fixtures[high].lineup.picks.first { $0.slot == .D_R }?.name == "Deago Nelson")

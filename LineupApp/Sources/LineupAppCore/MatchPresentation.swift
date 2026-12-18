@@ -116,7 +116,10 @@ public struct TokenContent: Identifiable, Equatable, Sendable {
     public var id: SlotID { slot }
     public let slot: SlotID
     public var slotText: String { slot.displayName }
-    public let player: PlayerID
+    /// Nil for the placeholder goalkeeper, who is nobody in the squads.
+    public let player: PlayerID?
+    /// Whether this is the goalkeeper the game provides when none of the squad's can play.
+    public var isPlaceholder: Bool { player == nil }
     /// His full name, for the token's help.
     public let name: String
     public let surname: String
@@ -127,6 +130,12 @@ public struct TokenContent: Identifiable, Equatable, Sendable {
     /// His match-day value to one decimal place; nil for a confirmed lineup.
     public let value: String?
     public let marks: [TokenMark]
+
+    /// The placeholder in goal: no figures, only a dash for his value in a planned lineup (`value`).
+    static func placeholder(value: String? = nil) -> TokenContent {
+        TokenContent(slot: .GK, player: nil, name: AdvisorText.placeholderGoalkeeper,
+                     surname: AdvisorText.placeholderGoalkeeper, initials: SlotID.GK.displayName, value: value, marks: [])
+    }
 
     /// What the token says to assistive technology: "Evan Humphries, D L, 124.4", or without the value.
     public var spokenText: String {
@@ -189,6 +198,15 @@ public struct PickDetail: Equatable, Sendable {
             }
         }
     }
+}
+
+/// What Match Selection says when the game's placeholder is in goal, in the engine's words.
+public struct PlaceholderNote: Equatable, Sendable {
+    public static let chooseTitle = "Choose who plays in goal"
+
+    public let sentence: String
+    /// Why each of the squad's goalkeepers is not in goal.
+    public let goalkeepers: [String]
 }
 
 // MARK: Lists
@@ -607,13 +625,14 @@ public enum MatchPresentation {
 
 extension AppModel {
     /// A token for each starter: a planned lineup's picks with their values and marks, or a confirmed lineup's or a
-    /// missed fixture's remembered starters with the names recorded; in `SlotID` order. None for a missed fixture with
-    /// no remembered eleven.
+    /// missed fixture's remembered starters with the names recorded; in `SlotID` order. The placeholder's is first when
+    /// nobody is in goal. None for a missed fixture with no remembered eleven.
     public func tokens(for plan: FixturePlan) -> [TokenContent] {
         switch plan.body {
         case .planned(let lineup, _):
             let squads = squadsByPlayer
-            return lineup.picks.map { pick in
+            let goal = lineup.needsPlaceholderGoalkeeper ? [TokenContent.placeholder(value: MatchText.noFigure)] : []
+            return goal + lineup.picks.map { pick in
                 TokenContent(slot: pick.slot, player: pick.player, name: pick.name, surname: MatchText.surname(pick.name),
                              initials: BoardText.initials(pick.name), value: MatchText.oneDecimal(pick.value),
                              marks: TokenMark.marks(isOverride: pick.isOverride, warnings: pick.warnings,
@@ -632,7 +651,9 @@ extension AppModel {
     /// player no longer in the squads.
     private func namedTokens(_ starters: [SlotID: PlayerID], names: [PlayerID: String]) -> [TokenContent] {
         let current = namesByPlayer
-        return SlotID.allCases.compactMap { slot in
+        // Every tactic has a goalkeeper, so an eleven recorded without one had the placeholder.
+        let goal = starters[.GK] == nil ? [TokenContent.placeholder()] : []
+        return goal + SlotID.allCases.compactMap { slot in
             starters[slot].map { player in
                 if let name = names[player] ?? current[player] {
                     return TokenContent(slot: slot, player: player, name: name, surname: MatchText.surname(name),
@@ -643,6 +664,21 @@ extension AppModel {
             }
         }
     }
+
+    /// What to say about the placeholder in goal of a planned lineup; nil when the lineup has a goalkeeper, or for a
+    /// confirmed or missed fixture.
+    public func placeholderNote(for plan: FixturePlan) -> PlaceholderNote? {
+        guard case .planned(let lineup, _) = plan.body, lineup.needsPlaceholderGoalkeeper,
+              let selection = plan.selection else { return nil }
+        let selector = LineupSelector(catalog: catalog, profile: profile, parameters: planParameters)
+        // The planner made this plan from the same request, so it has already found every goalkeeper's data sound.
+        let goalkeepers = (try? selector.goalkeepersNotInGoal(selection)) ?? []
+        return PlaceholderNote(sentence: AdvisorText.placeholderGoalkeeperNote, goalkeepers: goalkeepers)
+    }
+
+    /// The slots of a planned lineup its pitch shows as empty: the unfilled ones but goal, which has the placeholder's
+    /// token.
+    public func emptySlots(in lineup: Lineup) -> [SlotID] { lineup.unfilled.filter { $0 != .GK } }
 
     /// The detail for the pick in `slot` of a planned lineup; nil when the slot has no pick.
     public func pickDetail(at slot: SlotID, in plan: FixturePlan) -> PickDetail? {

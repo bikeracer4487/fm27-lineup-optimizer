@@ -13,7 +13,7 @@ struct PlayerToken: View {
     var body: some View {
         Button(action: select) {
             VStack(spacing: Theme.Spacing.xxs) {
-                Magnet.player(token.line, letters: token.initials)
+                magnet
                     .overlay {
                         if isSelected {
                             Circle()
@@ -23,7 +23,7 @@ struct PlayerToken: View {
                     }
                     .overlay(alignment: .top) { MarksOnRim(marks: token.marks) }
                     .padding(.top, Theme.Magnet.ringWidth)
-                PitchLabel(text: token.surname, font: Theme.Typeface.display(Theme.Pitch.nameSize, weight: .bold))
+                name
                 if let value = token.value {
                     PitchLabel(text: value, font: Theme.Typeface.text(Theme.Pitch.valueSize, weight: .bold))
                         .foregroundStyle(Theme.Colour.markerBlue)
@@ -38,6 +38,26 @@ struct PlayerToken: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(token.spokenText)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    /// The placeholder's name is wider than a cell, and nobody stands beside the goalkeeper, so it is written in full
+    /// over the cells either side instead of being shrunk and cut.
+    @ViewBuilder private var name: some View {
+        let label = PitchLabel(text: token.surname, font: Theme.Typeface.display(Theme.Pitch.nameSize, weight: .bold))
+        if token.isPlaceholder {
+            label.hidden().overlay { label.fixedSize() }
+        } else {
+            label
+        }
+    }
+
+    /// The placeholder goalkeeper's is the empty place for a magnet: he is nobody in the squads.
+    @ViewBuilder private var magnet: some View {
+        if token.isPlaceholder {
+            EmptyMagnet(letters: token.initials)
+        } else {
+            Magnet.player(token.line, letters: token.initials)
+        }
     }
 }
 

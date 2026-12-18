@@ -172,14 +172,16 @@ extension AppModel {
     }
 
     /// Puts a squad player not out on loan in `slot` of a missed fixture's remembered eleven. If he is already in it at
-    /// another slot, he and the one in `slot` swap; otherwise the one in `slot` leaves the eleven. Nothing happens for
-    /// any other player or fixture.
+    /// another slot, he and the one in `slot` swap; otherwise the one in `slot` leaves the eleven. With the
+    /// placeholder in `slot` there is nobody to swap with, so one already in the eleven cannot take it: his own slot
+    /// would be left with nobody. Nothing happens for any other player or fixture.
     public func setRemembered(_ player: PlayerID, at slot: SlotID, in fixture: FixtureID) {
         guard var eleven = rememberedEleven(fixture),
               let chosen = playersNotOnLoan.first(where: { $0.id == player }),
               let index = fixtures.firstIndex(where: { $0.id == fixture }) else { return }
         let replaced = eleven.starters[slot]
         if let from = SlotID.allCases.first(where: { $0 != slot && eleven.starters[$0] == player }) {
+            guard let replaced else { return }
             eleven.starters[from] = replaced
         } else if let replaced {
             eleven.names[replaced] = nil
@@ -196,7 +198,8 @@ extension AppModel {
     }
 
     /// Everyone who could have started in `slot` of a missed fixture's remembered eleven: every squad player not out on
-    /// loan, those already in the eleven last, each group by name, then key. Empty for any other fixture.
+    /// loan, those already in the eleven last, each group by name, then key. Those in the eleven are left off when the
+    /// placeholder is in `slot` (`setRemembered`). Empty for any other fixture.
     public func rememberedCandidates(for slot: SlotID, in fixture: FixtureID) -> [Candidate] {
         guard let eleven = rememberedEleven(fixture) else { return [] }
         let inEleven = Set(eleven.starters.values)
@@ -204,8 +207,9 @@ extension AppModel {
         func candidate(_ player: Player) -> Candidate {
             Candidate(player: player.id, name: player.name, squad: player.squad, rating: nil, unavailable: nil)
         }
-        return byName.filter { !inEleven.contains($0.id) }.map(candidate)
-            + byName.filter { inEleven.contains($0.id) }.map(candidate)
+        let outside = byName.filter { !inEleven.contains($0.id) }.map(candidate)
+        guard eleven.starters[slot] != nil else { return outside }
+        return outside + byName.filter { inEleven.contains($0.id) }.map(candidate)
     }
 
     /// Every player not out on loan, with what he would be worth in the slot of that fixture: the match-day value his

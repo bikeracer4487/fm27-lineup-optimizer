@@ -165,6 +165,13 @@ public enum AdvisorText {
             + "match that takes bans."
     }
 
+    /// The name shown in goal when no goalkeeper can play.
+    public static let placeholderGoalkeeper = "PLACEHOLDER"
+
+    /// Beside a planned lineup whose goal is left to a placeholder.
+    public static let placeholderGoalkeeperNote = "None of your goalkeepers is available for this match, so goal is left "
+        + "to the placeholder goalkeeper the game provides, and nobody else is moved there."
+
     static func nameList(_ names: [String]) -> String {
         names.count <= 1 ? (names.first ?? "") : names.dropLast().joined(separator: ", ") + " and " + names[names.count - 1]
     }

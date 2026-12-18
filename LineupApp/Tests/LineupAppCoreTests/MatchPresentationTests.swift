@@ -431,9 +431,10 @@ import LineupEngine
         let plan = try firstPlan(model)
         guard case .planned(let lineup, _) = plan.body else { Issue.record("not planned"); return }
         let tokens = model.tokens(for: plan)
-        #expect(tokens.map(\.slot) == lineup.picks.map(\.slot))
+        // The placeholder first, then a token for each pick.
+        #expect(tokens.map(\.slot) == [.GK] + lineup.picks.map(\.slot))
         #expect(tokens.count == 11)
-        for (token, pick) in zip(tokens, lineup.picks) {
+        for (token, pick) in zip(tokens.dropFirst(), lineup.picks) {
             #expect(token.surname == MatchText.surname(pick.name))
             #expect(token.name == pick.name)
             #expect(token.value == MatchText.oneDecimal(pick.value))
@@ -448,13 +449,14 @@ import LineupEngine
         model.confirm(plan.id)
         guard case .ready(let plans) = model.planState, let after = plans.first(where: { $0.id == plan.id }),
               case .confirmed(let record) = after.body else { Issue.record("not confirmed"); return }
-        let tokens = model.tokens(for: after)
+        let tokens = model.tokens(for: after).filter { !$0.isPlaceholder }
         #expect(Set(tokens.map(\.slot)) == Set(record.lineup.starters.keys))
         #expect(tokens.map(\.slot) == SlotID.allCases.filter { record.lineup.starters[$0] != nil })
         #expect(tokens.allSatisfy { $0.value == nil && $0.marks.isEmpty })
         for token in tokens {
             #expect(token.slotText == token.slot.displayName)
-            #expect(token.surname == MatchText.surname(record.names[token.player] ?? ""))
+            let player = try #require(token.player)
+            #expect(token.surname == MatchText.surname(record.names[player] ?? ""))
         }
     }
 
@@ -583,15 +585,41 @@ import LineupEngine
         #expect(MatchPresentation.selection(at: .M_C, in: first) == nil)
     }
 
-    @Test func theGoalkeeperOutOfPositionHasACautionLine() throws {
+    @Test func withTheOnlyGoalkeeperInjuredThePlaceholderIsInGoalUntilTheOwnerChooses() throws {
         let model = try sample()
         let plan = try firstPlan(model)
         guard case .planned(let lineup, _) = plan.body else { Issue.record("not planned"); return }
-        let keeper = try #require(lineup.picks.first { $0.slot == .GK })
-        let detail = try #require(model.pickDetail(at: .GK, in: plan))
-        #expect(detail.cautions == PickDetail.cautions(keeper.warnings, parameters: .fm27, projected: plan.fitnessIsProjected))
+        #expect(lineup.needsPlaceholderGoalkeeper && lineup.picks.count == 10)
+        #expect(model.emptySlots(in: lineup).isEmpty)
+        let token = try #require(model.tokens(for: plan).first)
+        #expect(token.slot == .GK && token.isPlaceholder && token.name == "PLACEHOLDER" && token.surname == "PLACEHOLDER")
+        #expect(token.value == MatchText.noFigure && token.marks.isEmpty)
+        #expect(model.tokens(for: plan).count == 11)
+        #expect(model.pickDetail(at: .GK, in: plan) == nil)
+        let note = try #require(model.placeholderNote(for: plan))
+        #expect(note.sentence == AdvisorText.placeholderGoalkeeperNote)
+        #expect(note.goalkeepers.count == 1 && note.goalkeepers.first?.hasSuffix(": injured") == true)
+
+        // An outfielder the owner chooses himself goes in goal, out of position, and the placeholder is gone.
+        let outfielder = try #require(model.candidateRows(for: .GK, in: plan.id).first { $0.unavailable == nil })
+        #expect(model.choose(outfielder.player, at: .GK, in: plan.id)?.player == outfielder.player)
+        let chosen = try firstPlan(model)
+        #expect(model.placeholderNote(for: chosen) == nil)
+        #expect(model.tokens(for: chosen).allSatisfy { !$0.isPlaceholder })
+        let detail = try #require(model.pickDetail(at: .GK, in: chosen))
         #expect(detail.cautions.first == "Out of position in possession: familiarity 1, below 10.")
-        #expect(!keeper.warnings.isEmpty, "the sample's real goalkeeper is injured, so an outfielder is in goal")
+    }
+
+    @Test func aLineupConfirmedWithThePlaceholderKeepsItAndCountsNoStartInGoal() throws {
+        let model = try sample()
+        let plan = try firstPlan(model)
+        model.confirm(plan.id)
+        guard case .ready(let plans) = model.planState, let after = plans.first(where: { $0.id == plan.id }),
+              case .confirmed(let record) = after.body else { Issue.record("not confirmed"); return }
+        #expect(record.lineup.starters.count == 10 && record.lineup.starters[.GK] == nil)
+        let token = try #require(model.tokens(for: after).first)
+        #expect(token.isPlaceholder && token.value == nil && token.spokenText == "PLACEHOLDER, GK")
+        #expect(model.placeholderNote(for: after) == nil)
     }
 
     @Test func theCurrentPickIsMarkedAmongTheCandidates() throws {

@@ -74,7 +74,7 @@ import LineupEngine
         #expect(model.notices.isEmpty)
         let planned = plans(model).compactMap { lineup($0) }
         #expect(planned.count == 5)
-        #expect(planned.allSatisfy { $0.picks.count == 11 && $0.unfilled.isEmpty })
+        #expect(planned.allSatisfy { $0.picks.count == 10 && $0.unfilled == [.GK] })
 
         // The owner's choices in the first fixture: a player outside the eleven fixed up front, then the left back left out.
         let ids = model.fixtures.map(\.id)
