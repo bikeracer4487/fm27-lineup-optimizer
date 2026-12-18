@@ -229,7 +229,7 @@ extension DayText {
 
 /// A column of the squad table.
 public enum SquadColumn: CaseIterable, Hashable, Sendable {
-    case name, squad, age, position, ability, condition, sharpness, jadedness, status
+    case name, squad, age, position, ability, maximumAbility, condition, sharpness, jadedness, status
 
     public var title: String {
         switch self {
@@ -237,7 +237,8 @@ public enum SquadColumn: CaseIterable, Hashable, Sendable {
         case .squad: "Squad"
         case .age: "Age"
         case .position: "Position"
-        case .ability: "Ability now and potential"
+        case .ability: "Current ability"
+        case .maximumAbility: "Max ability"
         case .condition: "Condition"
         case .sharpness: "Sharpness"
         case .jadedness: "Jadedness"
@@ -255,6 +256,7 @@ public enum SquadColumn: CaseIterable, Hashable, Sendable {
         case .age: KeyPathComparator(\.age, order: order)
         case .position: KeyPathComparator(\.positions, order: order)
         case .ability: KeyPathComparator(\.currentAbility, order: order)
+        case .maximumAbility: KeyPathComparator(\.maximumAbility, order: order)
         case .condition: KeyPathComparator(\.condition, order: order)
         case .sharpness: KeyPathComparator(\.sharpness, order: order)
         case .jadedness: KeyPathComparator(\.jadedness, order: order)

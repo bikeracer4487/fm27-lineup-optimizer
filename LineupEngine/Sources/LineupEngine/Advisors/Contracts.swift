@@ -133,7 +133,7 @@ public enum Contracts {
                               removal: RemovalReport, elevens: ElevensReport, depth: DepthReport, tactic: Tactic,
                               dismissed: Set<PlayerID>, wanted: Set<PlayerID>, today: Day, catalog: RoleCatalog,
                               profile: RatingProfile, parameters: EngineParameters,
-                              growth: GrowthContext = .unknown) throws -> ContractsReport {
+                              growth: GrowthContext = .unknown, withSold: SquadView? = nil) throws -> ContractsReport {
         let problems = FitnessModel.problems(in: parameters)
         guard problems.isEmpty else { throw PlanError.badParameters(problems) }
         let rules = parameters.wageRangeRules.value
@@ -151,6 +151,11 @@ public enum Contracts {
         }
         let worths = try Renewal.worths(players: measured, ownClub: ownClub, elevens: elevens, depth: depth,
                                         parameters: parameters, growth: growth)
+        // A player marked to sell is in neither the elevens nor the depth: his worth and place are read with him in.
+        let worthsWithSold = try withSold.map {
+            try Renewal.worths(players: measured, ownClub: ownClub, elevens: $0.elevens, depth: $0.depth,
+                               parameters: parameters, growth: growth)
+        }
         let hasStandard = Renewal.standard(elevens: elevens, depth: depth, players: measured,
                                            parameters: parameters).rating != nil
 
@@ -166,6 +171,9 @@ public enum Contracts {
             }
             guard let part = part(of: player, today: today, parameters: parameters) else { continue }
 
+            let isSold = withSold != nil && marks[player.id] == .toSell
+            let elevens = isSold ? withSold!.elevens : elevens, depth = isSold ? withSold!.depth : depth
+            let worths = isSold ? worthsWithSold! : worths
             let standing: ContractStanding, tier: WageTier, slot: SlotID?, action: RemovalAction?
             let advice: RemovalAdvice?
             if let club {

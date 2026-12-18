@@ -277,6 +277,41 @@ import Testing
             try report(request(try busySquad()), parameters: q)
         }
     }
+
+    // MARK: Marked to sell (17 December 2026)
+
+    @Test func aPlayerMarkedToSellIsInNeitherElevenNorDepthNorTraining() throws {
+        let players = try busySquad()
+        let first = id(PlannerFixture.name(.ST_C, "first"))
+        let before = try report(request(players))
+        let place = try #require(before.elevens.first.first { $0.player == first })
+        #expect(before.sold.isEmpty && before.withSold == nil)
+
+        var marked = request(players)
+        marked.marks = [first: .toSell]
+        let after = try report(marked)
+        #expect(after.sold == [first])
+        #expect(!(after.elevens.first + after.elevens.second).contains { $0.player == first })
+        #expect(after.elevens.first.contains { $0.slot == place.slot })
+        #expect(!after.depth.slots.contains { ($0.options + $0.onLoan).contains { $0.player == first } })
+        #expect(!after.training.recommendations.contains { $0.choice.player == first })
+        #expect(after.leaving.contains(first))
+        // The elevens are those of the squad without him.
+        let without = try report(request(players.filter { $0.id != first }))
+        #expect(after.elevens == without.elevens && after.depth == without.depth)
+        // His own advice is still read with him in the squad.
+        #expect(after.withSold == SquadView(elevens: before.elevens, depth: before.depth))
+        #expect(after.removal.advice.first { $0.player == first } == before.removal.advice.first { $0.player == first })
+    }
+
+    @Test func aMarkToLoanOutOrOnALoaneeHereLeavesTheElevensAsTheyWere() throws {
+        let players = try busySquad()
+        let before = try report(request(players))
+        var marked = request(players)
+        marked.marks = [id(PlannerFixture.name(.ST_C, "first")): .toLoanOut, id("Loanee"): .toSell]
+        let after = try report(marked)
+        #expect(after == before)
+    }
 }
 
 private struct SeededGenerator: RandomNumberGenerator {

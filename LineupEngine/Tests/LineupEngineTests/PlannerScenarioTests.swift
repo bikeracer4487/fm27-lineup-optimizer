@@ -628,6 +628,47 @@ import Testing
         #expect(pick(sold.fixtures[0], .ST_C)?.player == id(.ST_C))
     }
 
+    @Test func aPlayerMarkedToSellIsPickedOnlyForHighImportanceUnlessChosen() throws {
+        let players = try PlannerFixture.squad(first: 14, second: 12)
+        let striker = id(.ST_C)
+        for importance in Importance.allCases {
+            let free = try plan([fixture("f", importance, day: 0)], players, settings: PlanSettings(savingPlayers: 0))
+            #expect(pick(free.fixtures[0], .ST_C)?.player == striker, "\(importance)")
+            let marked = try plan([fixture("f", importance, day: 0)], players, settings: PlanSettings(savingPlayers: 0),
+                                  marks: [striker: .toSell]).fixtures[0]
+            #expect(marked.lineup.unfilled.isEmpty)
+            #expect((pick(marked, .ST_C)?.player == striker) == (importance == .high), "\(importance)")
+            if importance != .high {
+                #expect(!marked.lineup.picks.contains { $0.player == striker })
+                let omission = try #require(marked.lineup.omissions.first { $0.player == striker })
+                #expect(omission.cause == .excluded(.markedToSell))
+                #expect(omission.reason == "Left out: marked to sell, so picked only for High importance")
+            }
+        }
+        var chosen = fixture("f", .low, day: 0)
+        chosen.overrides = [.ST_C: striker]
+        let result = try plan([chosen], players, settings: PlanSettings(savingPlayers: 0), marks: [striker: .toSell])
+        #expect(pick(result.fixtures[0], .ST_C)?.player == striker)
+        #expect(result.fixtures[0].lineup.ignoredOverrides.isEmpty)
+    }
+
+    @Test func theOnlyGoalkeeperWhoCanPlayStaysThoughMarkedToSell() throws {
+        let all = try PlannerFixture.squad(first: 14, second: 12)
+        let keeper = id(.GK)
+        let other = PlayerID(key: PlayerID.normalise(PlannerFixture.name(.GK, "second")))
+        let covered = try plan([fixture("f", .medium, day: 0)], all, marks: [keeper: .toSell])
+        #expect(pick(covered.fixtures[0], .GK)?.player == other)
+        let alone = try plan([fixture("f", .medium, day: 0)], all.filter { $0.id != other }, marks: [keeper: .toSell])
+        #expect(pick(alone.fixtures[0], .GK)?.player == keeper)
+    }
+
+    @Test func aMarkedPlayerStaysWhenFewerThanElevenOthersCanPlay() throws {
+        let eleven = try PlannerFixture.squad(first: 14, second: 12).filter { $0.name.contains("first") }
+        try #require(eleven.count == 11)
+        let result = try plan([fixture("f", .low, day: 0)], eleven, marks: [id(.ST_C): .toSell])
+        #expect(result.fixtures[0].lineup.picks.count == 11)
+    }
+
     @Test func aMarkedPlayerDoesNotWinTheNearTieInAMediumOrHighFixture() throws {
         var players = try PlannerFixture.squad(first: 14, second: 12)
         let marked = nearStriker()

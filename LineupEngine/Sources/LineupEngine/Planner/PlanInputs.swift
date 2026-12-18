@@ -93,6 +93,19 @@ public enum SaleMark: String, Codable, CaseIterable, Sendable {
     case toSell, toLoanOut
 }
 
+extension SaleMark {
+    /// The players of `players` the owner has marked to sell: the advisors' elevens and depth are worked out without
+    /// them, and the planner picks them only for High importance (the owner's request of 17 December 2026: the squad he
+    /// will have). Not one on loan here, on whom a mark means nothing, nor one only advised to be sold.
+    public static func sold(_ marks: [PlayerID: SaleMark], among players: [Player], ownClub: String?) -> Set<PlayerID> {
+        Set(players.filter { player in
+            guard marks[player.id] == .toSell else { return false }
+            if case .loanedIn = LoanStatus.of(player, ownClub: ownClub) { return false }
+            return true
+        }.map(\.id))
+    }
+}
+
 /// A position change the manager accepted for a player.
 public struct Retraining: Equatable, Codable, Sendable {
     public var player: PlayerID

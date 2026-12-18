@@ -95,6 +95,10 @@ public struct SquadRow: Identifiable, Equatable, Sendable {
     public let positions: String
     public let currentAbility: Int
     public let potentialAbility: Int
+    /// The most the engine expects his ability to reach (`Reach.estimate`), to a whole point; his ability when no more
+    /// growth is expected. Nil when it cannot be worked out.
+    public let maximumAbility: Int?
+    public let maximumAbilityText: String
     public let condition: Double
     public let conditionText: String
     public let sharpness: Double
@@ -112,7 +116,7 @@ public struct SquadRow: Identifiable, Equatable, Sendable {
     /// His statuses as stamps.
     public let stamps: [StatusStamp]
 
-    init(_ player: Player, loan: LoanStatus, needsHoliday: Bool = false) {
+    init(_ player: Player, loan: LoanStatus, needsHoliday: Bool = false, maximumAbility: Int? = nil) {
         id = player.id
         name = player.name
         squad = player.squad
@@ -122,6 +126,8 @@ public struct SquadRow: Identifiable, Equatable, Sendable {
         positions = player.positionsText
         currentAbility = player.currentAbility
         potentialAbility = player.potentialAbility
+        self.maximumAbility = maximumAbility
+        maximumAbilityText = maximumAbility.map(String.init) ?? "\u{2013}"
         condition = player.condition
         conditionText = Self.percent(player.condition)
         sharpness = player.sharpness
@@ -244,11 +250,19 @@ extension AppModel {
     public func squadRows(in squad: Squad?, matching search: String) -> [SquadRow] {
         let wanted = PlayerID.normalise(search)
         let holiday = needsHoliday
+        let growth = growthContext, parameters = planParameters
+        // With faulty parameters no estimate can be made; the plan and the advice report them.
+        let canEstimate = FitnessModel.problems(in: parameters).isEmpty
+        func maximum(_ player: Player) -> Int? {
+            guard canEstimate, let estimate = try? Reach.estimate(for: player, parameters: parameters, growth: growth)
+            else { return nil }
+            return Int(estimate.reach.rounded())
+        }
         return players
             .filter { squad == nil || $0.squad == squad }
             .filter { wanted.isEmpty || PlayerID.normalise($0.name).contains(wanted) }
             .map { SquadRow($0, loan: self.squad.book.loanStatus(of: $0, override: settings.clubOverride),
-                            needsHoliday: holiday.contains($0.id)) }
+                            needsHoliday: holiday.contains($0.id), maximumAbility: maximum($0)) }
     }
 
     /// "Imported 13 Nov, 18 players", or "Not imported yet".

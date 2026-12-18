@@ -6,7 +6,7 @@ import SwiftUI
 /// note beside them, then the squad table with its filter and search. The whole screen scrolls, the table's headings
 /// staying in view; when the board is narrower than the table, the table scrolls sideways and its headings go with it.
 /// Clicking a player opens his advice in a panel beside the whole screen, which scrolls on its own; while it is open the
-/// table shows only its first five columns.
+/// table shows only its first six columns.
 public struct SquadScreen: View {
     let model: AppModel
     @Bindable var navigation: Navigation
@@ -154,7 +154,7 @@ public struct SquadScreen: View {
     }
 }
 
-/// Which form of the table the list's width holds: every column, only the five beside the panel, or neither. Kept as
+/// Which form of the table the list's width holds: every column, only the six beside the panel, or neither. Kept as
 /// this rather than the width, so the screen is drawn again only when a resize crosses a threshold.
 private enum TableFit: Equatable {
     case wide, narrow, neither

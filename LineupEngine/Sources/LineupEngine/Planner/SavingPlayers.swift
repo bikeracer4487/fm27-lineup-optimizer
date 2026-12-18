@@ -131,7 +131,7 @@ public enum SavingPlayers {
         projected.isBanned = false
         switch try RiskRules.exclusion(for: projected, loan: .own, importance: importance, isNextFixture: false, parameters: parameters) {
         case .belowConditionFloor, .jaded: return true
-        case .injured, .outOnLoan, .banned, .rejected, nil: return false
+        case .injured, .outOnLoan, .banned, .rejected, .markedToSell, nil: return false
         }
     }
 }

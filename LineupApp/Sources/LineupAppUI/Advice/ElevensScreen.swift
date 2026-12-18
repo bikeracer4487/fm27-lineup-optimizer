@@ -46,6 +46,12 @@ public struct ElevensScreen: View {
                     .font(Theme.Typeface.text(Theme.TypeSize.caption))
                     .foregroundStyle(Theme.Colour.mutedInk)
             }
+            if let sold = model.soldLeftOutLine {
+                Text(sold)
+                    .font(Theme.Typeface.text(Theme.TypeSize.caption))
+                    .foregroundStyle(Theme.Colour.mutedInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             ElevensContent(model: model, navigation: navigation, layout: layout)
         }
     }

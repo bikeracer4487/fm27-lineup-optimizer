@@ -27,7 +27,12 @@ import Testing
         #expect(AdvisorText.name(SaleMark.toSell) == "To sell")
         #expect(AdvisorText.name(SaleMark.toLoanOut) == "To loan out")
         #expect(AdvisorText.marksNote == "A player marked to loan out gets a little more playing time in low-importance and "
-                + "sharpness fixtures; one marked to sell gets none. Whether playing a player brings offers has not been tested.")
+                + "sharpness fixtures; one marked to sell is left out of your elevens, depth and training "
+                + "advice, and is picked only for High importance. Whether playing a player brings offers has not been tested.")
+        #expect(AdvisorText.leftOutAsSold([]) == nil)
+        #expect(AdvisorText.leftOutAsSold(["Ann"]) == "Left out, as you have marked him to sell: Ann.")
+        #expect(AdvisorText.leftOutAsSold(["Ann", "Bea", "Cat"])
+                == "Left out, as you have marked them to sell: Ann, Bea and Cat.")
     }
 
     @Test func theBanSentencesNameThePlayersAndSayWhatFMRTEDoesNotShow() {
@@ -1038,6 +1043,12 @@ import Testing
                 == plain + " Left out as away on loan: players at Reading and Wallingford.")
         #expect(AdvisorText.opponentReading(reading(["Marlow", "Reading", "Wallingford"]), on: "Sun 15 Nov")
                 == plain + " Left out as away on loan: players at Marlow, Reading and Wallingford.")
+    }
+
+    @Test func theAbilityBesideAnOpponentIsBothBestElevensAverages() {
+        let reading = OpponentReading(club: "Banbury United", day: Day(year: 2026, month: 11, day: 15)!, theirTotal: 816,
+                                      ownTotal: 754, strength: .stronger, awayOnLoanAt: ["Wallingford"])
+        #expect(AdvisorText.opponentAbility(reading) == "Ability 74.2, yours 68.5")
     }
 
     @Test func aCarriedReadingNamesTheDayYoursWasMeasuredAndAsksForTheSquadIfItHasChanged() {

@@ -232,6 +232,37 @@ import LineupEngine
         #expect(!picks(t.model, low).contains { $0.adjustments.contains { $0.kind == .shopWindow } })
     }
 
+    @Test func aPlayerMarkedToSellLeavesTheElevensTheTrainingPlaceAndTheLesserMatches() throws {
+        let (t, low, high) = try ready()
+        guard case .ready(let before) = t.model.adviceState else { Issue.record("no advice"); return }
+        #expect(t.model.soldLeftOutLine == nil)
+        let keepers = Set(t.model.players.filter { ($0.familiarity[.goalkeeper] ?? 0) >= 10 }.map(\.id))
+        let playing = Set(picks(t.model, low).map(\.player)).intersection(picks(t.model, high).map(\.player))
+        let place = try #require(before.elevens.first.first { playing.contains($0.player) && !keepers.contains($0.player) })
+
+        t.model.setMark(.toSell, for: place.player)
+        guard case .ready(let after) = t.model.adviceState, case .ready(let elevens, _) = t.model.elevens(for: nil) else {
+            Issue.record("no advice"); return
+        }
+        #expect(!(after.elevens.first + after.elevens.second).contains { $0.player == place.player })
+        #expect(elevens == after.elevens)
+        #expect(t.model.soldLeftOutLine == "Left out, as you have marked him to sell: \(place.name).")
+        #expect(!picks(t.model, low).contains { $0.player == place.player })
+        guard case .ready(let plans) = t.model.planState,
+              let request = plans.first(where: { $0.id == high })?.selection else { Issue.record("no plan"); return }
+        // Free to be picked for High importance, though two matches' sharpness and stability may go to another.
+        #expect(request.sold.isEmpty)
+        guard case .ready(let training) = t.model.individualTraining else { Issue.record("no training"); return }
+        let his = try #require(training.advice.first { $0.player == place.player })
+        #expect(his.basis != .firstEleven && his.basis != .secondEleven)
+        for one in after.elevens.first where !keepers.contains(one.player) {
+            #expect(training.advice.first { $0.player == one.player }?.slot == one.slot)
+        }
+        t.model.setMark(nil, for: place.player)
+        guard case .ready(let again) = t.model.adviceState else { Issue.record("no advice"); return }
+        #expect(again == before)
+    }
+
     @Test func markingDoesNotChangeAConfirmedLineup() throws {
         let (t, low, _) = try ready()
         t.model.confirm(low)

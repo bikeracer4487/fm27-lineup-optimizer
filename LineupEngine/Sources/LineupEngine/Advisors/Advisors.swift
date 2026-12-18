@@ -29,6 +29,9 @@ public struct AdvisorsRequest: Sendable {
     /// The players the owner keeps with "Renew anyway" on Contracts: Player Removal does not sell them before their
     /// contracts run out (16 December 2026).
     public var renewing: Set<PlayerID>
+    /// The owner's marks. Those marked to sell (`SaleMark.sold`) are left out of the elevens and the depth, and so of
+    /// everything read from them; a mark to loan out changes nothing here.
+    public var marks: [PlayerID: SaleMark] = [:]
 
     public init(primary: Tactic, tactics: [Tactic], players: [Player], ownClub: String?, history: StartHistory,
                 asOf: Day, training: TrainingTable, accepted: [Retraining], rejected: Set<RetrainingChoice>,
@@ -59,10 +62,17 @@ public struct AdvisorsReport: Equatable, Sendable {
     public let depth: DepthReport
     public let rest: [RestAdvice]
     public let removal: RemovalReport
-    /// Never recommends a player in `removal.advisedToLeave`.
+    /// Never recommends a player in `leaving`.
     public let training: TrainingReport
     /// The trends the request was handed, for the Rest screen's squad lines.
     public let trends: FitnessTrends
+    /// The players marked to sell, whom `elevens`, `depth` and `training` leave out.
+    public var sold: Set<PlayerID> = []
+    /// The elevens and depth with them still in, by which each of them alone is judged on Player Removal and Contracts;
+    /// nil when nobody is marked to sell.
+    public var withSold: SquadView?
+    /// Whom Training does not consider: advised to leave by Player Removal, or marked to sell.
+    public var leaving: Set<PlayerID> { removal.advisedToLeave.union(sold) }
 }
 
 public enum Advisors {
@@ -80,15 +90,18 @@ public enum Advisors {
         let players = request.players
         let ownClub = request.ownClub
 
-        func solve(_ tactic: Tactic) throws -> (elevens: ElevensReport, depth: DepthReport) {
-            let elevens = try Elevens.report(tactic: tactic, players: players, ownClub: ownClub, catalog: catalog,
-                                             profile: profile, parameters: parameters)
-            let depth = try Depth.report(tactic: tactic, players: players, ownClub: ownClub, elevens: elevens,
-                                         catalog: catalog, profile: profile, parameters: parameters)
-            return (elevens, depth)
+        // The squad the owner will have: without the players he has marked to sell.
+        let sold = SaleMark.sold(request.marks, among: players, ownClub: ownClub)
+        let staying = sold.isEmpty ? players : players.filter { !sold.contains($0.id) }
+
+        func solve(_ tactic: Tactic, _ players: [Player]) throws -> SquadView {
+            try SquadView.solve(tactic: tactic, players: players, ownClub: ownClub, catalog: catalog, profile: profile,
+                                parameters: parameters)
         }
 
-        let primary = try solve(request.primary)
+        try DuplicatePlayerError.check(players)
+        let primary = try solve(request.primary, staying)
+        let withSold = sold.isEmpty ? nil : try solve(request.primary, players)
         let rest = try Rest.advice(players: players, ownClub: ownClub, history: request.history, asOf: request.asOf,
                                    training: request.training, trends: request.trends,
                                    justPlayed: request.justPlayed, parameters: parameters)
@@ -97,7 +110,8 @@ public enum Advisors {
                                          assignments: try request.primary.assignments(catalog: catalog),
                                          elevens: primary.elevens, depth: primary.depth, parameters: parameters,
                                          loans: request.loans, growth: request.growth, renewing: request.renewing,
-                                         recalls: try LoanOut.recalls(tactic: request.primary, players: players,
+                                         sold: sold, withSold: withSold,
+                                         recalls: try LoanOut.recalls(tactic: request.primary, players: staying,
                                                                       ownClub: ownClub, history: request.history,
                                                                       readings: request.readings, asOf: request.asOf,
                                                                       catalog: catalog, profile: profile,
@@ -107,12 +121,13 @@ public enum Advisors {
         for tactic in request.tactics where !tactics.contains(tactic) { tactics.append(tactic) }
         let training = try Training.report(
             tactics: tactics, players: players, ownClub: ownClub, accepted: request.accepted, rejected: request.rejected,
-            leaving: removal.advisedToLeave, catalog: catalog, profile: profile, parameters: parameters
+            leaving: removal.advisedToLeave.union(sold), catalog: catalog, profile: profile, parameters: parameters
         ) { tactic in
-            tactic == request.primary ? primary : try solve(tactic)
+            let view = tactic == request.primary ? primary : try solve(tactic, staying)
+            return (view.elevens, view.depth)
         }
 
         return AdvisorsReport(elevens: primary.elevens, depth: primary.depth, rest: rest, removal: removal,
-                              training: training, trends: request.trends)
+                              training: training, trends: request.trends, sold: sold, withSold: withSold)
     }
 }

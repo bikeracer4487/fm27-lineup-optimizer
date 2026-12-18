@@ -194,34 +194,38 @@ public enum Removal {
                               history: StartHistory, readings: [PlayerID: [FitnessReading]] = [:], asOf: Day,
                               retraining: [Retraining], catalog: RoleCatalog, profile: RatingProfile,
                               parameters: EngineParameters, loans: LoanOutInputs = .none,
-                              growth: GrowthContext = .unknown, renewing: Set<PlayerID> = []) throws -> RemovalReport {
+                              growth: GrowthContext = .unknown, renewing: Set<PlayerID> = [],
+                              sold: Set<PlayerID> = []) throws -> RemovalReport {
         let problems = FitnessModel.problems(in: parameters)
         guard problems.isEmpty else { throw PlanError.badParameters(problems) }
-        let elevens = try Elevens.report(tactic: tactic, players: players, ownClub: ownClub, catalog: catalog,
-                                         profile: profile, parameters: parameters)
-        let depth = try Depth.report(tactic: tactic, players: players, ownClub: ownClub, elevens: elevens, catalog: catalog,
-                                     profile: profile, parameters: parameters)
+        func solve(_ players: [Player]) throws -> SquadView {
+            try SquadView.solve(tactic: tactic, players: players, ownClub: ownClub, catalog: catalog, profile: profile,
+                                parameters: parameters)
+        }
+        try DuplicatePlayerError.check(players)
+        let staying = sold.isEmpty ? players : players.filter { !sold.contains($0.id) }
+        let view = try solve(staying)
         return try report(players: players, ownClub: ownClub, money: money, history: history, readings: readings, asOf: asOf,
                           retraining: retraining, assignments: try tactic.assignments(catalog: catalog),
-                          elevens: elevens, depth: depth, parameters: parameters, loans: loans, growth: growth,
-                          renewing: renewing,
-                          recalls: try LoanOut.recalls(tactic: tactic, players: players, ownClub: ownClub,
+                          elevens: view.elevens, depth: view.depth, parameters: parameters, loans: loans, growth: growth,
+                          renewing: renewing, sold: sold, withSold: sold.isEmpty ? nil : try solve(players),
+                          recalls: try LoanOut.recalls(tactic: tactic, players: staying, ownClub: ownClub,
                                                        history: history, readings: readings, asOf: asOf, catalog: catalog,
                                                        profile: profile, parameters: parameters))
     }
 
     /// The same, from `elevens` and `depth` already worked out for the tactic and these players (`Elevens.report`
-    /// keeps injured players in), and the tactic's `assignments`. The caller has checked the parameters with
+    /// keeps injured players in), and the tactic's `assignments`. With players marked to sell (`sold`), `elevens` and
+    /// `depth` are those without them, and `withSold` those with them: each of `sold` is judged by the second, as his
+    /// place today and whether he must be replaced are read from it, and everyone else by the first. The caller has checked the parameters with
     /// `FitnessModel.problems(in:)`. Throws `RatingError.missingAttribute` as above, and what `Development.outlooks`,
     /// `Development.matchesHere` and `Renewal.worths` throw.
     static func report(players: [Player], ownClub: String?, money: MoneyStyle, history: StartHistory,
                        readings: [PlayerID: [FitnessReading]] = [:], asOf: Day, retraining: [Retraining], assignments: [SlotAssignment], elevens: ElevensReport,
                        depth depthReport: DepthReport, parameters: EngineParameters, loans: LoanOutInputs = .none,
                        growth: GrowthContext = .unknown, renewing: Set<PlayerID> = [],
+                       sold: Set<PlayerID> = [], withSold: SquadView? = nil,
                        recalls: [PlayerID: LoanRecall] = [:]) throws -> RemovalReport {
-        let tiers = elevens.tiers
-        let depth = depthReport.slots
-
         // Sorting by key makes every list, and the first error, independent of input order.
         var own: [Player] = []
         var loanedIn: [Player] = []
@@ -237,19 +241,30 @@ public enum Removal {
             }
             traits[player.id] = try Traits(player)
         }
-        let outlooks = try Development.outlooks(players: players, ownClub: ownClub, assignments: assignments, tiers: tiers,
-                                                retraining: retraining, parameters: parameters, growth: growth)
-        // Only the players assessed here: one out on loan, who is given no advice, cannot stop the report. Those on loan
-        // here get no worth, but they are handed in so a first choice among them still counts in the standard.
-        let worths = try Renewal.worths(players: own + loanedIn, ownClub: ownClub, elevens: elevens, depth: depthReport,
-                                        parameters: parameters, growth: growth)
-
         let firstTeam = own.filter { $0.squad == .firstTeam }
-        let squad = SquadFacts(
-            averageAbility: Development.averageAbility(of: players, ownClub: ownClub),
-            medianWage: median(firstTeam.map(\.wagePerWeek)),
-            weakest: weakest(own + loanedIn, tiers: tiers, share: parameters.removalRules.value.weakestShare),
-            tiers: tiers, depth: depth, thinBelow: parameters.depthThinBelow.value)
+        let average = Development.averageAbility(of: players, ownClub: ownClub)
+        let wage = median(firstTeam.map(\.wagePerWeek))
+        /// What the players judged by one solve of the elevens are judged with.
+        func judging(_ view: SquadView, pool: [Player])
+            throws -> (outlooks: [PlayerID: Outlook], worths: [PlayerID: RenewalWorth], squad: SquadFacts) {
+            let tiers = view.elevens.tiers
+            let outlooks = try Development.outlooks(players: players, ownClub: ownClub, assignments: assignments,
+                                                    tiers: tiers, retraining: retraining, parameters: parameters,
+                                                    growth: growth)
+            // Only the players assessed here: one out on loan, who is given no advice, cannot stop the report. Those on
+            // loan here get no worth, but they are handed in so a first choice among them still counts in the standard.
+            let worths = try Renewal.worths(players: pool, ownClub: ownClub, elevens: view.elevens, depth: view.depth,
+                                            parameters: parameters, growth: growth)
+            return (outlooks, worths, SquadFacts(
+                averageAbility: average, medianWage: wage,
+                weakest: weakest(pool, tiers: tiers, share: parameters.removalRules.value.weakestShare),
+                tiers: tiers, depth: view.depth.slots, thinBelow: parameters.depthThinBelow.value))
+        }
+        let everyone = own + loanedIn
+        let staying = try judging(SquadView(elevens: elevens, depth: depthReport),
+                                  pool: sold.isEmpty ? everyone : everyone.filter { !sold.contains($0.id) })
+        let going = try withSold.map { try judging($0, pool: everyone) }
+        let squad = staying.squad
 
         var advice: [RemovalAdvice] = []
         var wagesAtStake = 0.0
@@ -258,6 +273,8 @@ public enum Removal {
         var betterStaying: [LoanOutAdvice] = []
         var notConsidered: [NotConsidered] = []
         for player in own {
+            let (outlooks, worths, squad) = sold.contains(player.id) ? going ?? staying : staying
+            let tiers = squad.tiers
             let outlook = outlooks[player.id]
             let matchesHere = outlook == nil ? nil
                 : try Development.matchesHere(for: player, assignments: assignments, tiers: tiers, history: history,

@@ -239,7 +239,7 @@ public enum TrainingPresentation {
 
     /// A row for each accepted retraining, in the saved order, with each player's name from `inSquads` (the players in
     /// any squad), else as saved. The track runs from the first counted observation to the latest, with the solid line
-    /// at `depthSolidFamiliarity`. A player in `advisedToLeave`, Player Removal's list, has the engine's sentence saying so.
+    /// at `depthSolidFamiliarity`. A player in `advisedToLeave`, Player Removal's list, has the engine's sentence saying so, as has one in `sold`, marked to sell, before it.
     /// For a player in `players` the engine works out what the retraining was estimated to take, so it can say when he
     /// is well behind it; for anyone else it has no estimate. A retraining in `notNeeded`, the advice's list of those no
     /// thin slot needs, has the engine's sentence saying so while he is in a squad. A retraining `review` has an entry
@@ -248,6 +248,7 @@ public enum TrainingPresentation {
     /// player's age band has a measured pace.
     public static func underWay(_ state: TrainingState, inSquads names: [PlayerID: String], players: [PlayerID: Player] = [:],
                                 parameters: EngineParameters, advisedToLeave: Set<PlayerID> = [],
+                                sold: Set<PlayerID> = [],
                                 notNeeded: Set<RetrainingChoice> = [], review: [RetrainingUnderWay] = [],
                                 paces: RetrainingPaces = .none) -> [RetrainingRow] {
         let reviewed = Dictionary(review.map { ($0.choice, $0) }, uniquingKeysWith: { first, _ in first })
@@ -271,7 +272,8 @@ public enum TrainingPresentation {
                 progressIsCaution: inSquad && isOffCourse(progress.state),
                 notNeededText: inSquad && notNeeded.contains(choice) ? AdvisorText.notNeededForCover(retraining.position) : nil,
                 departedStamp: inSquad ? nil : departed,
-                leavingText: advisedToLeave.contains(retraining.player) ? AdvisorText.advisedToLeave(shownName) : nil,
+                leavingText: sold.contains(retraining.player) ? AdvisorText.markedToSell
+                    : advisedToLeave.contains(retraining.player) ? AdvisorText.advisedToLeave(shownName) : nil,
                 verdictText: lines?.verdict, verdictIsCaution: lines?.isCaution ?? false, worthText: lines?.worth,
                 todayText: lines?.today)
         }
@@ -345,6 +347,7 @@ extension AppModel {
             options: options,
             underWay: TrainingPresentation.underWay(training, inSquads: names, players: players, parameters: planParameters,
                                                     advisedToLeave: report?.removal.advisedToLeave ?? [],
+                                                    sold: report?.sold ?? [],
                                                     review: retrainingReview, paces: training.paces),
             turnedDown: TrainingPresentation.turnedDown(training, inSquads: names))
     }

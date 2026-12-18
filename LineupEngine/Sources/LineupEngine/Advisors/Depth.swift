@@ -64,12 +64,12 @@ public struct DepthReport: Equatable, Sendable {
 public enum Depth {
     /// Whether an exclusion stops an option counting as cover. An injury or a loan elsewhere does; a ban, condition or
     /// jadedness on the wrong side of its line today does not, since the planner decides who can play today.
-    /// `.rejected` is never produced by `RiskRules` and is treated like the short-term ones.
+    /// `.rejected` and `.markedToSell` are never produced by `RiskRules` and are treated like the short-term ones.
     static func stopsCover(_ exclusion: Exclusion?) -> Bool {
         guard let exclusion else { return false }
         switch exclusion {
         case .injured, .outOnLoan: return true
-        case .banned, .belowConditionFloor, .jaded, .rejected: return false
+        case .banned, .belowConditionFloor, .jaded, .rejected, .markedToSell: return false
         }
     }
 

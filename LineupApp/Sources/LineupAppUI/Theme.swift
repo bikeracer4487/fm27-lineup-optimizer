@@ -914,7 +914,8 @@ public enum Theme {
         public static let squad: CGFloat = 84
         public static let age: CGFloat = 40
         public static let position: CGFloat = 118
-        public static let ability: CGFloat = 178
+        public static let ability: CGFloat = 116
+        public static let maximumAbility: CGFloat = 104
         public static let meter: CGFloat = 128
         public static let jadedness: CGFloat = 80
         public static let statusMinimum: CGFloat = 140

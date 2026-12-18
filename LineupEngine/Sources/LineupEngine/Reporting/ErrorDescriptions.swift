@@ -279,6 +279,7 @@ public enum ErrorDescriptions {
                 + (injuryProne ? injuryProneClause(parameters) : "")
         case .jaded(let jadedness): "\(figure)jadedness \(jadedness) is above \(parameters.jadedThreshold.value)"
         case .rejected: "rejected for this fixture"
+        case .markedToSell: "marked to sell, so picked only for High importance"
         }
     }
 

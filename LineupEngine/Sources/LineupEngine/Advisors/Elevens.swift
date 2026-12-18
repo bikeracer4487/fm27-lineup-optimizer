@@ -32,6 +32,26 @@ public struct ElevensReport: Equatable, Sendable {
     public let tiers: SquadTiers
 }
 
+/// The elevens and the depth of one tactic for one list of players.
+public struct SquadView: Equatable, Sendable {
+    public let elevens: ElevensReport
+    public let depth: DepthReport
+
+    public init(elevens: ElevensReport, depth: DepthReport) {
+        self.elevens = elevens; self.depth = depth
+    }
+
+    /// Solves both. Throws what `Elevens.report` and `Depth.report` throw.
+    static func solve(tactic: Tactic, players: [Player], ownClub: String?, catalog: RoleCatalog, profile: RatingProfile,
+                      parameters: EngineParameters) throws -> SquadView {
+        let elevens = try Elevens.report(tactic: tactic, players: players, ownClub: ownClub, catalog: catalog,
+                                         profile: profile, parameters: parameters)
+        return SquadView(elevens: elevens, depth: try Depth.report(
+            tactic: tactic, players: players, ownClub: ownClub, elevens: elevens, catalog: catalog, profile: profile,
+            parameters: parameters))
+    }
+}
+
 public enum Elevens {
     /// Throws what `SquadTiers.compute` throws, and `RatingError` for a player with missing data.
     public static func report(tactic: Tactic, players: [Player], ownClub: String?, catalog: RoleCatalog,

@@ -28,7 +28,7 @@ extension AppModel {
             do {
                 options = .ready(try RetrainingOptions.report(
                     tactic: primary.tactic, players: squad.book.allPlayers, ownClub: ownClub, elevens: report.elevens,
-                    accepted: retrainingForPlan, rejected: training.rejected, leaving: report.removal.advisedToLeave,
+                    accepted: retrainingForPlan, rejected: training.rejected, leaving: report.leaving,
                     weeksToSolid: Dictionary(retrainingReview.compactMap { row in row.weeksLeft.map { (row.choice, $0) } },
                                              uniquingKeysWith: { first, _ in first }),
                     paces: training.paces, catalog: catalog, profile: profile, parameters: planParameters))
@@ -63,7 +63,7 @@ extension AppModel {
         }
         let review = accepted.isEmpty ? [] : (try? RetrainingReview.report(
             tactic: primary.tactic, players: squad.book.allPlayers, ownClub: ownClub, elevens: report.elevens,
-            accepted: accepted, progress: progress, leaving: report.removal.advisedToLeave, paces: training.paces,
+            accepted: accepted, progress: progress, leaving: report.leaving, paces: training.paces,
             catalog: catalog, profile: profile, parameters: planParameters)) ?? []
         adviceCache?.retrainingReview = review
         return review

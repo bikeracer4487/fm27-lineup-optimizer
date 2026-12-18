@@ -22,6 +22,8 @@ public struct SelectionRequest: Equatable, Sendable {
     /// measures it from this request's players and tactic (`LineupSelector.pointScale`), which gives the same lineup, only
     /// slower.
     public var pointScale: PointScale?
+    /// Players the manager has marked to sell whom this fixture leaves out unless he chooses them.
+    public var sold: Set<PlayerID> = []
 
     public init(tactic: Tactic, players: [Player], ownClub: String?, importance: Importance, isNextFixture: Bool,
                 overrides: [SlotID: PlayerID], rejected: Set<PlayerID>, adjustments: [PlayerID: [Adjustment]] = [:],
@@ -373,22 +375,24 @@ public struct LineupSelector: Sendable {
         }
     }
 
-    /// A risk rule's exclusion, else `.rejected` if the manager rejected him, else nil.
+    /// A risk rule's exclusion, else `.rejected` if the manager rejected him, else `.markedToSell`, else nil.
     private func exclusion(for player: Player, _ request: SelectionRequest) throws -> Exclusion? {
         try Self.exclusion(for: player, ownClub: request.ownClub, importance: request.importance,
-                       isNextFixture: request.isNextFixture, rejected: request.rejected, parameters: parameters)
+                       isNextFixture: request.isNextFixture, rejected: request.rejected, sold: request.sold, parameters: parameters)
     }
 
     /// Why the selector keeps a player out of a fixture whatever his value: a risk rule's exclusion, else `.rejected` if
-    /// the manager rejected him, else nil. The planner asks the same before it chooses the successors to favour.
+    /// the manager rejected him, else `.markedToSell` if he is in `sold`, else nil. The planner asks the same before it chooses the successors to favour.
     static func exclusion(for player: Player, ownClub: String?, importance: Importance, isNextFixture: Bool,
-                          rejected: Set<PlayerID>, parameters: EngineParameters) throws -> Exclusion? {
+                          rejected: Set<PlayerID>, sold: Set<PlayerID> = [],
+                          parameters: EngineParameters) throws -> Exclusion? {
         let loan = LoanStatus.of(player, ownClub: ownClub)
         if let ruled = try RiskRules.exclusion(for: player, loan: loan, importance: importance,
                                            isNextFixture: isNextFixture, parameters: parameters) {
             return ruled
         }
-        return rejected.contains(player.id) ? .rejected : nil
+        if rejected.contains(player.id) { return .rejected }
+        return sold.contains(player.id) ? .markedToSell : nil
     }
 
     private func pick(_ assignment: SlotAssignment, _ player: Player, rating: SlotRating, fitness: FitnessFactors,
@@ -595,7 +599,7 @@ public struct LineupSelector: Sendable {
         case .banned: "banned for this fixture"
         case .belowConditionFloor(let condition, let floor, let injuryProne) where !projected:
             "below the \(percent(floor)) condition floor\(injuryProne ? ErrorDescriptions.injuryProneClause(parameters) : "") at \(percent(condition))"
-        case .injured, .outOnLoan, .belowConditionFloor, .jaded, .rejected: rule(exclusion, projected: projected)
+        case .injured, .outOnLoan, .belowConditionFloor, .jaded, .rejected, .markedToSell: rule(exclusion, projected: projected)
         }
     }
 

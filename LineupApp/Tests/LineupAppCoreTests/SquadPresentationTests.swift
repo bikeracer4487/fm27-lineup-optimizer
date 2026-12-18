@@ -95,6 +95,29 @@ private func player(
         #expect(row.jadedness == source.jadedness)
     }
 
+    @Test func theMaximumAbilityIsTheEnginesReachAndHisAbilityOnceHeIsPastGrowing() throws {
+        let t = try TestModel()
+        try t.importFirstTeam()
+        try t.importU21()
+        var growing = 0, grown = 0
+        for row in t.model.squadRows(in: nil, matching: "") {
+            let player = try #require(t.model.players.first { $0.id == row.id })
+            let reach = try Reach.estimate(for: player, parameters: t.model.planParameters, growth: t.model.growthContext).reach
+            #expect(row.maximumAbility == Int(reach.rounded()))
+            #expect(row.maximumAbilityText == String(Int(reach.rounded())))
+            if player.age > 26 {
+                #expect(row.maximumAbility == player.currentAbility)
+                grown += 1
+            } else if reach.rounded() > Double(player.currentAbility) { growing += 1 }
+        }
+        #expect(growing > 0 && grown > 0)
+    }
+
+    @Test func aMaximumAbilityThatCannotBeWorkedOutIsADash() {
+        let row = SquadRow(player(), loan: .own)
+        #expect(row.maximumAbility == nil && row.maximumAbilityText == "\u{2013}")
+    }
+
     @Test func percentagesAreRoundedDownAsTheEngineWritesThem() {
         #expect(SquadRow.percent(0.84) == "84%")
         #expect(SquadRow.percent(0.999) == "99%")

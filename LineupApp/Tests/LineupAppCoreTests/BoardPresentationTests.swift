@@ -255,8 +255,8 @@ import LineupEngine
     }
 
     @Test func eachColumnHasItsHeading() {
-        #expect(SquadColumn.allCases.map(\.title) == ["Name", "Squad", "Age", "Position", "Ability now and potential",
-                                                       "Condition", "Sharpness", "Jadedness", "Status"])
+        #expect(SquadColumn.allCases.map(\.title) == ["Name", "Squad", "Age", "Position", "Current ability",
+                                                       "Max ability", "Condition", "Sharpness", "Jadedness", "Status"])
     }
 
     @Test func aColumnSortsTheRowsByItsValue() {
@@ -266,11 +266,15 @@ import LineupEngine
                    condition: 1, sharpness: 1, jadedness: 0, isInjured: false, isBanned: false, club: nil, loanedTo: nil,
                    contractType: .fullTime, monthsLeft: 10, wagePerWeek: 1, askingPrice: nil, nationalities: [], extras: [:])
         }
-        let rows = [SquadRow(player("Ann", age: 30, ability: 50), loan: .own),
-                    SquadRow(player("Bea", age: 20, ability: 70), loan: .own)]
+        let rows = [SquadRow(player("Ann", age: 30, ability: 50), loan: .own, maximumAbility: 90),
+                    SquadRow(player("Bea", age: 20, ability: 70), loan: .own, maximumAbility: 80)]
         #expect(SquadRow.sorted(rows, using: SquadSort().choosing(.age).comparators).map(\.name) == ["Bea", "Ann"])
         #expect(SquadRow.sorted(rows, using: SquadSort(column: .ability, ascending: false).comparators).map(\.name)
                 == ["Bea", "Ann"])
+        #expect(SquadRow.sorted(rows, using: SquadSort().choosing(.maximumAbility).comparators).map(\.name)
+                == ["Bea", "Ann"])
+        #expect(SquadRow.sorted(rows, using: SquadSort(column: .maximumAbility, ascending: false).comparators).map(\.name)
+                == ["Ann", "Bea"])
         #expect(rows[0].line == .defence)
         #expect(rows[0].conditionMeter == Meter(percent: 100))
     }
@@ -359,7 +363,8 @@ import LineupEngine
 
     @Test func aColumnHeadingSaysWhatClickingItDoes() {
         #expect(SquadColumn.age.sortHelp == "Sort by age")
-        #expect(SquadColumn.ability.sortHelp == "Sort by ability now and potential")
+        #expect(SquadColumn.ability.sortHelp == "Sort by current ability")
+        #expect(SquadColumn.maximumAbility.sortHelp == "Sort by max ability")
     }
 
     @Test func aSquadRowWritesJadednessWithATrueMinus() {

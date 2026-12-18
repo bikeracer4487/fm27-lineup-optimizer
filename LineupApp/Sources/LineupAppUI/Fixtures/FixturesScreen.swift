@@ -194,9 +194,7 @@ private struct FixtureRow: View {
                 Text(DayText.short(fixture.date))
                     .font(Theme.Typeface.display(Theme.TypeSize.noteHeading))
                     .frame(width: Theme.Column.fixtureDate, alignment: .leading)
-                Text(fixture.opponent)
-                    .lineLimit(Theme.Table.wrappedLines)
-                    .help(fixture.opponent)
+                opponent
                     .padding(.trailing, Theme.Spacing.s)
                     .frame(minWidth: Theme.Column.opponentMinimum, maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
@@ -241,6 +239,39 @@ private struct FixtureRow: View {
         .frame(minHeight: Theme.Table.rowHeight + Theme.Spacing.s)
         .coordinateSpace(.named(Self.space))
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
+    }
+
+    /// The opponent, with both sides' ability beside the name in muted ink once their squad has been read; under it
+    /// where the column is too narrow for the two on a line.
+    @ViewBuilder private var opponent: some View {
+        if let ability = model.opponentAbilityText(for: fixture) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.s) {
+                    opponentName
+                    abilityNote(ability)
+                }
+                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                    opponentName
+                    abilityNote(ability)
+                }
+            }
+        } else {
+            opponentName
+        }
+    }
+
+    private var opponentName: some View {
+        Text(fixture.opponent)
+            .lineLimit(Theme.Table.wrappedLines)
+            .help(fixture.opponent)
+    }
+
+    private func abilityNote(_ text: String) -> some View {
+        Text(text)
+            .font(Theme.Typeface.text(Theme.TypeSize.small, weight: .semibold))
+            .foregroundStyle(Theme.Colour.mutedInk)
+            .lineLimit(Theme.Table.wrappedLines)
+            .help(model.opponentAbilityHelp(for: fixture) ?? text)
     }
 
     /// The importance note's left edge, unless the reasons would then have less than their least width.

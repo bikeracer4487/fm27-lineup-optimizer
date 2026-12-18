@@ -16,7 +16,8 @@ public struct PlanRequest: Sendable {
     /// should count towards runs of starts belongs in `confirmed` too.
     public var played: [ConfirmedLineup]
     public var retraining: [Retraining]
-    /// The players the owner has marked to sell or to loan out.
+    /// The players the owner has marked to sell or to loan out. One marked to sell is in no fixture's tiers, and is
+    /// picked only for High importance (the owner's choice of 17 December 2026).
     public var marks: [PlayerID: SaleMark]
     /// The players Player Removal advises to move on (`RemovalReport.advisedToLeave`), worked out by the caller from the
     /// same squads; neither development favour goes to them. Empty when the advice could not be worked out, and not
@@ -116,9 +117,12 @@ public struct Planner: Sendable {
         guard !fixtures.isEmpty else { return Plan(fixtures: []) }
 
         let players = request.players.sorted { $0.id.key < $1.id.key }
+        // The squad the owner will have: without the players he has marked to sell.
+        let sold = SaleMark.sold(request.marks, among: players, ownClub: request.ownClub)
+        let staying = sold.isEmpty ? players : players.filter { !sold.contains($0.id) }
         let assignmentsByFixture = try fixtures.map { try $0.tactic.assignments(catalog: catalog) }
         // Tiers ignore fitness, and injury and loan status do not change during a plan, so each is computed once.
-        let tiersByFixture = try fixtures.map { try squadTiers(for: $0, players, ownClub: request.ownClub) }
+        let tiersByFixture = try fixtures.map { try squadTiers(for: $0, staying, ownClub: request.ownClub) }
         let settings = request.settings
         let retraining = Self.latestRetraining(request.retraining)
         // For the development favours, each fixture's outlooks come from a second set of tiers with injured players
@@ -130,7 +134,7 @@ public struct Planner: Sendable {
         let outlooksByFixture = try fixtures.map { fixture -> [PlayerID: Outlook] in
             if settings.development == 0 { return [:] }
             if let known = outlooksByTactic.first(where: { $0.tactic == fixture.tactic }) { return known.outlooks }
-            let outlooks = try developmentOutlooks(for: fixture, players: players, ownClub: request.ownClub,
+            let outlooks = try developmentOutlooks(for: fixture, players: staying, ownClub: request.ownClub,
                                                    retraining: retraining, growth: request.growth)
             outlooksByTactic.append((fixture.tactic, outlooks))
             return outlooks
@@ -179,6 +183,8 @@ public struct Planner: Sendable {
             let later = fixtures.indices.dropFirst(index + 1).map {
                 LaterFixture(fixture: fixtures[$0], tiers: tiersByFixture[$0], scale: scaleByFixture[$0])
             }
+            let leftOut = try soldLeftOut(sold, of: onTheDay, for: fixture, ownClub: request.ownClub,
+                                          isNextFixture: index == servingBans)
             var context = RuleContext(importance: fixture.importance, date: fixture.date, assignments: assignments,
                                       ownClub: request.ownClub, history: history, tiers: tiersByFixture[index], retraining: retraining,
                                       marks: request.marks, stability: settings.stability,
@@ -191,7 +197,7 @@ public struct Planner: Sendable {
                 let pickable = try onTheDay.filter { player in
                     try LineupSelector.exclusion(for: player, ownClub: request.ownClub, importance: fixture.importance,
                                              isNextFixture: index == servingBans, rejected: fixture.rejected,
-                                             parameters: parameters) == nil
+                                             sold: leftOut, parameters: parameters) == nil
                 }
                 context.successorsFavoured = ImportanceRules.successors(players: pickable, context: context,
                                                                         parameters: parameters)
@@ -229,10 +235,11 @@ public struct Planner: Sendable {
             }
 
             let projected = anyMatchSoFar || request.asOf < fixture.date
-            let selection = SelectionRequest(
+            var selection = SelectionRequest(
                 tactic: fixture.tactic, players: onTheDay, ownClub: request.ownClub, importance: fixture.importance,
                 isNextFixture: index == servingBans, overrides: fixture.overrides, rejected: fixture.rejected,
                 adjustments: everySlot, slotAdjustments: bySlot, fitnessIsProjected: projected, pointScale: scaleByFixture[index])
+            selection.sold = leftOut
             let lineup = try selector.select(selection)
             planned.append(PlannedFixture(fixture: fixture.id, lineup: lineup, fitness: fitness, fitnessIsProjected: projected,
                                           selection: selection))
@@ -256,6 +263,22 @@ public struct Planner: Sendable {
             anyMatchSoFar = true
         }
         return Plan(fixtures: planned)
+    }
+
+    /// Which of `sold` a fixture leaves out: nobody at High importance; otherwise all of them, except that a goalkeeper
+    /// among them stays when no other goalkeeper could play, and all stay when fewer than eleven others could.
+    private func soldLeftOut(_ sold: Set<PlayerID>, of players: [Player], for fixture: Fixture, ownClub: String?,
+                             isNextFixture: Bool) throws -> Set<PlayerID> {
+        guard !sold.isEmpty, fixture.importance != .high else { return [] }
+        let others = try players.filter { player in
+            try !sold.contains(player.id) && LineupSelector.exclusion(
+                for: player, ownClub: ownClub, importance: fixture.importance, isNextFixture: isNextFixture,
+                rejected: fixture.rejected, parameters: parameters) == nil
+        }
+        guard others.count >= 11 else { return [] }
+        func keepsGoal(_ player: Player) -> Bool { RatingEngine.isGoalkeeper(player, parameters: parameters) }
+        if others.contains(where: keepsGoal) { return sold }
+        return sold.subtracting(players.filter(keepsGoal).map(\.id))
     }
 
     /// Something that moves fitness on a day: a fixture to plan, by its index in the planned fixtures, or a match played

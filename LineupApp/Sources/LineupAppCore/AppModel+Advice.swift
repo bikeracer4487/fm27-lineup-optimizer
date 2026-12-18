@@ -49,6 +49,20 @@ extension AppModel {
         return AdvicePresentation.importLine(day)
     }
 
+    /// Every player held but those marked to sell: whom the elevens and the planner's tiers are worked out from.
+    var stayingPlayers: [Player] {
+        let players = squad.book.allPlayers
+        let sold = SaleMark.sold(marks, among: players, ownClub: ownClub)
+        return sold.isEmpty ? players : players.filter { !sold.contains($0.id) }
+    }
+
+    /// The engine's line on Elevens and Depth naming the players left out as marked to sell; nil with none.
+    public var soldLeftOutLine: String? {
+        let players = squad.book.allPlayers
+        let sold = SaleMark.sold(marks, among: players, ownClub: ownClub)
+        return AdvisorText.leftOutAsSold(players.filter { sold.contains($0.id) }.map(\.name).sorted())
+    }
+
     // MARK: Working it out
 
     /// Missing things first, in the order the plan asks for them: a squad, then a usable primary tactic.
@@ -59,12 +73,13 @@ extension AppModel {
         if tactics.isEmpty { return .needsTactic([]) }
         guard let primary = primaryTactic else { return .needsTactic([Self.noPrimaryTactic]) }
         if let sentence = unusableSentence(primary.tactic) { return .needsTactic([sentence]) }
-        let request = AdvisorsRequest(
+        var request = AdvisorsRequest(
             primary: primary.tactic, tactics: tactics.map(\.tactic).filter { unusableSentence($0) == nil },
             players: players, ownClub: ownClub, history: StartHistory(history.map(\.lineup)), asOf: asOf,
             training: settings.plan.training, accepted: retrainingForPlan, rejected: training.rejected,
             trends: fitnessTrends, justPlayed: justPlayed, growth: growthContext, loans: loanInputs,
             readings: fitness.readings, renewing: Set(contracts.wanted.keys))
+        request.marks = marks
         do {
             return .ready(try Advisors.report(request, money: squad.book.moneyStyle, catalog: catalog, profile: profile,
                                               parameters: planParameters))
@@ -131,7 +146,7 @@ extension AppModel {
     /// nil when the engine refuses it.
     private func tiers(for tactic: StoredTactic) -> SquadTiers? {
         if let cached = adviceCache?.tiers[tactic.id] { return cached }
-        let tiers = try? SquadTiers.compute(tactic: tactic.tactic, players: squad.book.allPlayers, ownClub: ownClub,
+        let tiers = try? SquadTiers.compute(tactic: tactic.tactic, players: stayingPlayers, ownClub: ownClub,
                                             catalog: catalog, profile: profile, parameters: planParameters)
         adviceCache?.tiers[tactic.id] = .some(tiers)
         return tiers
@@ -162,7 +177,7 @@ extension AppModel {
         timesElevensWorkedOut += 1
         let problems = problems(of: tactic)
         guard problems.isEmpty else { return .failed(problems) }
-        let players = squad.book.allPlayers
+        let players = stayingPlayers
         let club = ownClub
         let parameters = planParameters
         do {

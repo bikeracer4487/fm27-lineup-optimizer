@@ -227,6 +227,17 @@ extension AppModel {
         return SuggestionNote(suggestion, chosen: fixture.importance)
     }
 
+    /// What stands beside the opponent's name in the table: the opponent's ability and the owner's, as in the editor's
+    /// sentence; nil when the fixture has no reading of their squad.
+    public func opponentAbilityText(for fixture: StoredFixture) -> String? {
+        fixture.opponentReading.map(AdvisorText.opponentAbility)
+    }
+
+    /// The whole sentence behind `opponentAbilityText`, with the day their squad was read.
+    public func opponentAbilityHelp(for fixture: StoredFixture) -> String? {
+        fixture.opponentReading.map { AdvisorText.opponentReading($0, on: DayText.short($0.day)) }
+    }
+
     public func state(of fixture: StoredFixture) -> FixtureState {
         if history.contains(where: { $0.lineup.fixture == fixture.id }) { return .confirmed }
         return fixture.date < settings.currentDate ? .pastNotConfirmed : .toPlay

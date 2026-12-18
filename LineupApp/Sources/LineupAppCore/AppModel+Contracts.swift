@@ -18,7 +18,7 @@ extension AppModel {
                 elevens: advice.elevens, depth: advice.depth, tactic: primary.tactic,
                 dismissed: Set(contracts.dismissed.keys), wanted: Set(contracts.wanted.keys),
                 today: settings.currentDate, catalog: catalog, profile: profile, parameters: planParameters,
-                growth: growthContext)
+                growth: growthContext, withSold: advice.withSold)
         })
     }
 

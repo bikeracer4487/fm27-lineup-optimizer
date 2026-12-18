@@ -1095,6 +1095,12 @@ import Testing
         #expect(stored.opponentStrength == draft.opponentStrength)
         #expect(stored.opponentReading == draft.opponentReading)
         #expect(stored.opponentReading != nil)
+        #expect(t.model.opponentAbilityText(for: stored) == stored.opponentReading.map(AdvisorText.opponentAbility))
+        for other in t.model.fixtures where other.id != id {
+            #expect(t.model.opponentAbilityText(for: other) == nil)
+            #expect(t.model.opponentAbilityHelp(for: other) == nil)
+        }
+        #expect(t.model.opponentAbilityHelp(for: stored) == draft.opponentReadingText)
         let reopened = t.reopened().fixtures.first { $0.id == id }
         #expect(reopened?.opponentReading == draft.opponentReading)
         #expect(reopened?.opponentStrength == draft.opponentStrength)

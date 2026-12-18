@@ -10,10 +10,10 @@ enum PlayerTable {
     static let leastWidth: CGFloat = narrowWidth + 2 * Theme.Column.meter + Theme.Column.jadedness
         + Theme.Column.statusMinimum
 
-    /// The width the five columns shown beside the player panel need: name, squad, age, position and ability.
+    /// The width the six columns shown beside the player panel need: name, squad, age, position and the two abilities.
     static let narrowWidth: CGFloat = {
         typealias C = Theme.Column
-        return C.nameMinimum + C.squad + C.age + C.position + C.ability
+        return C.nameMinimum + C.squad + C.age + C.position + C.ability + C.maximumAbility
     }()
 
     /// The width the table needs, narrowed or not.
@@ -22,7 +22,7 @@ enum PlayerTable {
     /// The headings and the heavy rule under them, on the board's white so rows scroll out of sight beneath.
     struct Headings: View {
         @Binding var sort: SquadSort
-        /// Beside the player panel: the five columns only.
+        /// Beside the player panel: the first six columns only.
         var narrow = false
 
         var body: some View {
@@ -33,10 +33,12 @@ enum PlayerTable {
                     heading(.age).frame(width: Theme.Column.age, alignment: .trailing)
                     heading(.position).padding(.leading, Theme.Table.columnLead)
                         .frame(width: Theme.Column.position, alignment: .leading)
+                    heading(.ability).frame(width: Theme.Column.ability, alignment: .leading)
                     if narrow {
-                        heading(.ability).frame(minWidth: Theme.Column.ability, maxWidth: .infinity, alignment: .leading)
+                        heading(.maximumAbility)
+                            .frame(minWidth: Theme.Column.maximumAbility, maxWidth: .infinity, alignment: .leading)
                     } else {
-                        heading(.ability).frame(width: Theme.Column.ability, alignment: .leading)
+                        heading(.maximumAbility).frame(width: Theme.Column.maximumAbility, alignment: .leading)
                         heading(.condition).frame(width: Theme.Column.meter, alignment: .leading)
                         heading(.sharpness).frame(width: Theme.Column.meter, alignment: .leading)
                         heading(.jadedness).frame(width: Theme.Column.jadedness, alignment: .trailing)
@@ -126,16 +128,13 @@ struct PlayerRow: View {
             }
             .padding(.leading, Theme.Table.columnLead)
             .frame(width: Theme.Column.position, alignment: .leading)
-            HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xs + Theme.Spacing.xxs) {
-                Text(String(row.currentAbility))
-                    .font(Theme.Typeface.text(Theme.TypeSize.button, weight: .extraBold))
-                Text("of a possible")
-                    .foregroundStyle(Theme.Colour.mutedInk)
-                Text(String(row.potentialAbility))
-                    .font(Theme.Typeface.text(Theme.TypeSize.body, weight: .semibold))
-            }
-            .lineLimit(1)
-            .frame(minWidth: Theme.Column.ability, maxWidth: narrow ? .infinity : Theme.Column.ability, alignment: .leading)
+            Text(String(row.currentAbility))
+                .font(Theme.Typeface.text(Theme.TypeSize.button, weight: .extraBold))
+                .frame(width: Theme.Column.ability, alignment: .leading)
+            Text(row.maximumAbilityText)
+                .font(Theme.Typeface.text(Theme.TypeSize.button, weight: .semibold))
+                .frame(minWidth: Theme.Column.maximumAbility,
+                       maxWidth: narrow ? .infinity : Theme.Column.maximumAbility, alignment: .leading)
             if !narrow { wideCells }
         }
         .font(Theme.Typeface.text())

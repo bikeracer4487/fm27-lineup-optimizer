@@ -519,6 +519,21 @@ import Testing
         #expect(aside.listed.isEmpty && aside.dismissed.map(\.player) == expected(order))
     }
 
+    @Test func aPlayerMarkedToSellIsReadWithHimInTheSquadThoughTheElevensLeaveHimOut() throws {
+        let target = id(.D_L, "first")
+        let players = try squad(changing: target) { $0.monthsLeft = 10 }
+        let staying = players.filter { $0.id != target }
+        let today = SquadView(elevens: try elevens(players), depth: try depth(players))
+        let marked = try Contracts.report(
+            players: players, ownClub: ownClub, marks: [target: .toSell], removal: try removal(players),
+            elevens: try elevens(staying), depth: try depth(staying), tactic: tactic, dismissed: [], wanted: [],
+            today: self.today, catalog: catalog, profile: profile, parameters: parameters, withSold: today)
+        let entry = try #require(notRecommended(target, in: marked))
+        #expect(entry.standing == .first(.D_L))
+        #expect(entry.worth == (try worth(target, in: players)))
+        #expect(entry.reasons.contains(.markedToSell) && !entry.reasons.contains(.noSlot))
+    }
+
     @Test func aPlayerMarkedToSellIsNotRecommendedAndOneMarkedToLoanOutIsJudgedLikeAnyone() throws {
         let target = id(.D_L, "first")
         let players = try squad(changing: target) { $0.monthsLeft = 10 }

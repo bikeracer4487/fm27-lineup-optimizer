@@ -78,7 +78,9 @@
 //                                              and the editor on its own for the second fixture after its
 //                                              opponent's squad was pasted ("fixtures-editor-reading-…") and
 //                                              after the sample's own first team was pasted and refused
-//                                              ("fixtures-editor-refused-…").
+//                                              ("fixtures-editor-refused-…"). The screen with both sides'
+//                                              ability beside an opponent whose squad was read
+//                                              ("fixtures-ability-…", "fixtures-ability-small-…").
 //                                              Match Selection ("match-…") is drawn on the first fixture with the
 //                                              left back selected; as starts ("match-starts-…"); with the owner's
 //                                              choices in the first fixture, in a taller window
@@ -119,7 +121,8 @@
 //                                              the lists under the pitch, in a window as narrow and
 //                                              taller ("elevens-first-tall-…", and "elevens-depth-tall-…"
 //                                              on the right attacking midfielder), and with the primary
-//                                              tactic changed but not saved ("elevens-unsaved-…").
+//                                              tactic changed but not saved ("elevens-unsaved-…"). The first choice at left
+//                                              back marked to sell ("elevens-sold-…").
 //                                              The Rest screen is drawn with nobody to list
 //                                              ("rest-nobody-…"), tall enough for the whole
 //                                              sample list ("rest-tall-…"), and with two players' jadedness
@@ -536,6 +539,16 @@ let narrowWindow = CGSize(width: 800, height: 700)
     situation.setLeagueSituation(.nothingToPlayFor)
     try ScreenPictures.write(model: situation, to: directory, size: size, variant: "situation", screens: [.fixtures])
 
+    // A fixture whose opponent's squad has been read: both sides' ability beside the name.
+    let readURL = URL(fileURLWithPath: root, isDirectory: true)
+    do {
+        let read = try SampleData.draftWithOpponentReading(repositoryRoot: readURL)
+        guard read.model.save(read.draft) != nil else { fail("The sample fixture with a squad reading could not be saved.") }
+        for (variant, window) in [("ability", size), ("ability-small", Theme.Layout.minimumWindow)] {
+            try ScreenPictures.write(model: read.model, to: directory, size: window, variant: variant, screens: [.fixtures])
+        }
+    } catch { fail("\(error)") }
+
     // Twelve fixtures with the first six confirmed, in the smallest window: the table scrolls, and opens with the next
     // match in the middle.
     try ScreenPictures.write(model: sampleModel(root, .midSeason), to: directory, size: Theme.Layout.minimumWindow,
@@ -605,6 +618,12 @@ let narrowWindow = CGSize(width: 800, height: 700)
                              variant: "depth-below", screens: [.elevens], elevensStart: ElevensStart(view: .depth, slot: .D_CL))
     try ScreenPictures.write(model: plain, to: directory, size: Theme.Layout.minimumWindow, variant: "depth-small",
                              screens: [.elevens], elevensStart: ElevensStart(view: .depth))
+    // The first choice at left back marked to sell: both elevens and Depth without him, and the line naming him.
+    let sold = sampleModel(root)
+    if case .ready(let report) = sold.adviceState, let leftBack = report.elevens.first.first(where: { $0.slot == .D_L }) {
+        sold.setMark(.toSell, for: leftBack.player)
+    }
+    try ScreenPictures.write(model: sold, to: directory, size: size, variant: "sold", screens: [.elevens])
     // The primary with an unsaved change, so the line saying the saved version is shown appears.
     try ScreenPictures.write(model: sampleModel(root, .unsavedTacticChange), to: directory, size: size,
                              variant: "unsaved", screens: [.elevens])

@@ -63,7 +63,7 @@ extension AdvisorText {
     /// before he goes." and the rest.
     public static func contractReasonLine(_ reason: ContractReason) -> String {
         switch reason {
-        case .markedToSell: return "You have marked him to sell."
+        case .markedToSell: return markedToSell
         case .advisedToLeave(let action):
             switch action {
             case .sell: return "Player Removal advises selling him."

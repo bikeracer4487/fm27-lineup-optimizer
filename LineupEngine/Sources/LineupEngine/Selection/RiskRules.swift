@@ -13,6 +13,9 @@ public enum Exclusion: Equatable, Sendable {
     case jaded(Int)
     /// Produced by the selector when the user rejects a player, never by `RiskRules`.
     case rejected
+    /// The manager has marked him to sell and the match is not High importance. Produced by the selector for the players
+    /// the planner hands it (`SelectionRequest.sold`), never by `RiskRules`.
+    case markedToSell
 }
 
 /// A starter's chance of being hurt in a match at his position and condition, for Rest's sentence.
@@ -87,7 +90,7 @@ public enum RiskRules {
     public static func canBeOverridden(_ exclusion: Exclusion) -> Bool {
         switch exclusion {
         case .outOnLoan: false
-        case .injured, .banned, .belowConditionFloor, .jaded, .rejected: true
+        case .injured, .banned, .belowConditionFloor, .jaded, .rejected, .markedToSell: true
         }
     }
 }
