@@ -152,6 +152,12 @@ public enum RefreshText {
             + "so \(notFetched(part, opponent: opponent))."
     }
 
+    /// Every copy had another number of rows than the player count FMRTE shows: its list was still filling, most likely.
+    public static func squadIncomplete(_ part: RefreshPart, shown: Int, copied: Int, opponent: String?) -> String {
+        "FMRTE shows \(shown) player\(shown == 1 ? "" : "s") for \(the(part, opponent: opponent)) but copied \(copied), "
+            + "so \(notFetched(part, opponent: opponent)). Refresh again."
+    }
+
     /// A fetch of opponents copied the same text for a club as for an earlier one: FMRTE's grid still showed that
     /// club's rows.
     public static func sameRowsAsOpponent(_ club: String, sameAs earlier: String) -> String {

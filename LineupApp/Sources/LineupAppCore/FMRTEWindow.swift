@@ -24,6 +24,11 @@ public protocol FMRTEWindow: Sendable {
     func selectSquadRow(_ title: String) -> Bool
     /// True once `btnRefresh` was pressed and its wait has passed.
     func pressRefresh() -> Bool
+    /// Waits, up to a limit, until the squad showing has stopped changing: FMRTE fills its list a player at a time, and
+    /// a man it has not shown before comes in after the rest.
+    func waitForSquad()
+    /// The number of players FMRTE shows below a squad's grid ("( 27 Players )"); nil when it shows none.
+    func playerCount() -> Int?
     /// The clipboard's text when it changed after Command-A and Command-C were sent to the grid; nil when it did not.
     func copyGrid() -> String?
     /// Keeps every item on the clipboard, every type.
@@ -46,7 +51,23 @@ public struct NoFMRTE: FMRTEWindow {
     public func squadRows() -> [String] { [] }
     public func selectSquadRow(_ title: String) -> Bool { false }
     public func pressRefresh() -> Bool { false }
+    public func waitForSquad() {}
+    public func playerCount() -> Int? { nil }
     public func copyGrid() -> String? { nil }
     public func keepClipboard() {}
     public func restoreClipboard() -> Bool { false }
+}
+
+/// Reads FMRTE's own texts.
+public enum FMRTEText {
+    /// The player count among a squad page's texts in the order shown. FMRTE writes it as four texts: "(", "27",
+    /// "Players" and ")". Nil when they are not there.
+    public static func playerCount(in texts: [String]) -> Int? {
+        guard texts.count >= 4 else { return nil }
+        for start in 0...(texts.count - 4)
+        where texts[start] == "(" && ["Player", "Players"].contains(texts[start + 2]) && texts[start + 3] == ")" {
+            if let count = Int(texts[start + 1]) { return count }
+        }
+        return nil
+    }
 }

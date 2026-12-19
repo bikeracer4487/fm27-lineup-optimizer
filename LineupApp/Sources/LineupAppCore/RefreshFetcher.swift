@@ -102,6 +102,8 @@ public enum RefreshFetcher {
     static let informationSection = "Information"
     /// The section only a competition's tab has.
     static let competitionSection = "Stages / Fixtures"
+    /// How many times a squad is copied while the copy's rows differ in number from the players FMRTE shows.
+    static let squadCopyAttempts = 3
 
     public static func fetch(_ request: RefreshRequest, from window: any FMRTEWindow,
                              progress: @Sendable (RefreshPart) -> Void) -> RefreshFetch {
@@ -157,6 +159,12 @@ public enum RefreshFetcher {
 /// A part that could not be copied, with its sentence.
 private struct PartFailed: Error {
     let sentence: String
+}
+
+/// A grid's copy, nil when none arrived, and for a squad still short after every try, the players shown and copied.
+private struct GridCopy {
+    var text: String?
+    var short: (shown: Int, copied: Int)?
 }
 
 /// One run's state: what was copied, and what to put back.
@@ -356,9 +364,10 @@ private struct Run {
 
     /// The grid's copy, unless it is the same text as an earlier part's: FMRTE's grid may still show the rows before
     /// (the live window waits only for its first texts to change), and every squad copies to one shape, so the importer
-    /// would take the first team's rows for the U21s.
+    /// would take the first team's rows for the U21s. A squad's copy must also have as many rows as FMRTE shows players.
     private func copy(_ part: RefreshPart) throws(PartFailed) -> String {
-        guard let text = window.copyGrid() else {
+        let grid = part == .leagueTable ? GridCopy(text: window.copyGrid()) : copyWholeSquad()
+        guard let text = grid.text else {
             throw PartFailed(sentence: RefreshText.copyNeverArrived(part, opponent: currentOpponent))
         }
         if let earlier = RefreshPart.allCases.first(where: { copies.texts[$0] == text }) {
@@ -367,7 +376,28 @@ private struct Run {
         if let earlier = opponentCopies.first(where: { $0.text == text }), let club = currentOpponent {
             throw PartFailed(sentence: RefreshText.sameRowsAsOpponent(club, sameAs: earlier.club))
         }
+        if let short = grid.short {
+            throw PartFailed(sentence: RefreshText.squadIncomplete(part, shown: short.shown, copied: short.copied,
+                                                                   opponent: currentOpponent))
+        }
         return text
+    }
+
+    /// The squad showing, copied once its list has stopped changing, and again while the copy's rows differ in number
+    /// from the players FMRTE shows: Command-A takes only the rows there when it is sent, and a player FMRTE has not
+    /// shown before is added after the rest. `short` is set when the last copy still differed. A copy that is no grid is
+    /// the importer's to refuse, and with no player count shown the copy is taken as it is.
+    private func copyWholeSquad() -> GridCopy {
+        var last = GridCopy()
+        for _ in 0..<RefreshFetcher.squadCopyAttempts {
+            window.waitForSquad()
+            guard let text = window.copyGrid() else { return GridCopy() }
+            // Read after the copy, so that a player added while it was made is counted.
+            guard let shown = window.playerCount(), let copied = (try? ClipboardText.rows(text))?.count,
+                  copied != shown else { return GridCopy(text: text) }
+            last = GridCopy(text: text, short: (shown, copied))
+        }
+        return last
     }
 
     // MARK: Tabs

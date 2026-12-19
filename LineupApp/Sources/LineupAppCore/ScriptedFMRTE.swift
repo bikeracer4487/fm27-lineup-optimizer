@@ -1,4 +1,5 @@
 import Foundation
+import LineupEngine
 import Synchronization
 
 /// An FMRTE whose tabs, squads and faults are set by code, for the tests, the pictures and the sample run.
@@ -30,6 +31,9 @@ final class ScriptedFMRTE: FMRTEWindow, Sendable {
         var clipboardRestored = false
         var copyNeverArrives: Set<String> = []
         var copyRepeatsPrevious: Set<String> = []
+        var copiesMissingRows: [String: Int] = [:]
+        var showsPlayerCount = true
+        var squadWaits = 0
         /// The text the last copy returned.
         var lastCopy: String?
         var ownerCopiesDuringRun = false
@@ -62,6 +66,17 @@ final class ScriptedFMRTE: FMRTEWindow, Sendable {
         get { state.withLock { $0.copyRepeatsPrevious } }
         set { state.withLock { $0.copyRepeatsPrevious = newValue } }
     }
+    /// By squad title, how many of its next copies miss the squad's last row, as a copy made while FMRTE's list was
+    /// still filling does. The player count shown is the whole squad's.
+    var copiesMissingRows: [String: Int] {
+        get { state.withLock { $0.copiesMissingRows } }
+        set { state.withLock { $0.copiesMissingRows = newValue } }
+    }
+    /// False for a window whose player count cannot be read.
+    var showsPlayerCount: Bool {
+        get { state.withLock { $0.showsPlayerCount } }
+        set { state.withLock { $0.showsPlayerCount = newValue } }
+    }
     /// Makes `restoreClipboard` return false.
     var ownerCopiesDuringRun: Bool {
         get { state.withLock { $0.ownerCopiesDuringRun } }
@@ -84,6 +99,9 @@ final class ScriptedFMRTE: FMRTEWindow, Sendable {
     var selectedRow: String? { state.withLock { $0.selectedRow } }
     /// Copies made with no refresh since their tab was selected, over the whole run; never reset.
     var copiesWithoutRefresh: Int { state.withLock { $0.copiesWithoutRefresh } }
+    var totalCopies: Int { state.withLock { $0.totalCopies } }
+    /// How many times the run waited for a squad's list to finish filling.
+    var squadWaits: Int { state.withLock { $0.squadWaits } }
     /// Every `selectTab` index, in order.
     var tabSelections: [Int] { state.withLock { $0.tabSelections } }
     var refreshPresses: Int { state.withLock { $0.refreshPresses } }
@@ -162,6 +180,19 @@ final class ScriptedFMRTE: FMRTEWindow, Sendable {
         }
     }
 
+    func waitForSquad() {
+        state.withLock { $0.squadWaits += 1 }
+    }
+
+    func playerCount() -> Int? {
+        state.withLock { state in
+            guard !state.windowGone, state.showsPlayerCount, state.tabs.indices.contains(state.selected),
+                  state.tabs[state.selected].section == "Squads", let row = state.selectedRow,
+                  let squad = state.tabs[state.selected].squads.first(where: { $0.title == row }) else { return nil }
+            return (try? ClipboardText.rows(squad.copy))?.count
+        }
+    }
+
     func copyGrid() -> String? {
         state.withLock { state in
             guard !state.windowGone, state.tabs.indices.contains(state.selected) else { return nil }
@@ -184,7 +215,11 @@ final class ScriptedFMRTE: FMRTEWindow, Sendable {
                 state.closeTab = nil
             }
             guard let key, !state.copyNeverArrives.contains(key) else { return nil }
-            let copied = state.copyRepeatsPrevious.contains(key) ? state.lastCopy ?? text : text
+            var copied = state.copyRepeatsPrevious.contains(key) ? state.lastCopy ?? text : text
+            if let left = state.copiesMissingRows[key], left > 0, let whole = copied {
+                state.copiesMissingRows[key] = left - 1
+                copied = whole.components(separatedBy: "\r\n").filter { !$0.isEmpty }.dropLast().joined(separator: "\r\n")
+            }
             state.lastCopy = copied
             return copied
         }

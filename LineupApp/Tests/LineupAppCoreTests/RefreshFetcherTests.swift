@@ -324,6 +324,61 @@ import LineupEngine
         #expect(result.texts.count == 5)
     }
 
+    // MARK: A copy made while FMRTE's list was still filling
+
+    @Test func aSquadCopiedBeforeItsLastPlayersIsCopiedAgain() throws {
+        let fmrte = try sample()
+        fmrte.copiesMissingRows = ["\(club) U21": 1]
+        let result = try copies(RefreshFetcher.fetch(request(), from: fmrte, progress: { _ in }))
+        #expect(result.texts[.u21] == (try Captures.u21))
+        #expect(result.failures.isEmpty)
+        // Five parts, and the U21s' second copy.
+        #expect(fmrte.totalCopies == 6)
+        // Waited for before every copy of a squad, the one made again among them; the league's table has no such wait.
+        #expect(fmrte.squadWaits == 5)
+    }
+
+    @Test func aSquadThatStaysShortIsNotFetched() throws {
+        let fmrte = try sample()
+        fmrte.copiesMissingRows = ["\(club) U21": 100]
+        let result = try copies(RefreshFetcher.fetch(request(), from: fmrte, progress: { _ in }))
+        #expect(result.texts[.u21] == nil)
+        #expect(result.failures[.u21]
+                == "FMRTE shows 6 players for the U21s but copied 5, so the U21s were not fetched. Refresh again.")
+        #expect(result.failures.count == 1)
+        #expect(Set(result.texts.keys) == [.firstTeam, .u18, .leagueTable, .opponent])
+        #expect(fmrte.totalCopies == 4 + RefreshFetcher.squadCopyAttempts)
+    }
+
+    @Test func anOpponentCopiedBeforeItsLastPlayersIsCopiedAgain() throws {
+        let sampleTabs = try tabs()
+        let fmrte = ScriptedFMRTE(tabs: sampleTabs, selected: 0)
+        fmrte.copiesMissingRows = [opponent: 1]
+        let fetch = RefreshFetcher.fetchOpponents([OpponentToFetch(club: opponent, date: matchDay)], from: fmrte,
+                                                  progress: { _, _ in })
+        guard case .fetched(let result) = fetch else { Issue.record("expected copies, got \(fetch)"); return }
+        #expect(result.texts[opponent] == sampleTabs[2].squads[0].copy)
+        #expect(fmrte.totalCopies == 2)
+    }
+
+    @Test func withNoPlayerCountShownTheCopyIsTaken() throws {
+        let fmrte = try sample()
+        fmrte.showsPlayerCount = false
+        let result = try copies(RefreshFetcher.fetch(request(), from: fmrte, progress: { _ in }))
+        #expect(result.failures.isEmpty)
+        #expect(result.texts[.u21] == (try Captures.u21))
+        #expect(fmrte.totalCopies == 5)
+    }
+
+    @Test func thePlayerCountIsReadFromTheTextsBelowTheGrid() {
+        #expect(FMRTEText.playerCount(in: ["Player(s) Presets", "Settings", "(", "27", "Players", ")"]) == 27)
+        #expect(FMRTEText.playerCount(in: ["(", "1", "Player", ")"]) == 1)
+        // A number that is not the count's, and no count.
+        #expect(FMRTEText.playerCount(in: ["27", "Players"]) == nil)
+        #expect(FMRTEText.playerCount(in: ["(", "Players", ")"]) == nil)
+        #expect(FMRTEText.playerCount(in: []) == nil)
+    }
+
     @Test func anOpponentTabWithNoSquad() throws {
         var sampleTabs = try tabs()
         sampleTabs[2].squads = []

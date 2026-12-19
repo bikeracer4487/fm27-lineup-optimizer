@@ -27,6 +27,12 @@ public final class LiveFMRTE: FMRTEWindow {
     /// After a tab reports selected with a grid or a rail, the longest wait for its content to differ from the tab's
     /// before. A second tab of the same club on the same section looks the same, so past this the tab is taken as showing.
     static let tabChangeLimit: Duration = .seconds(2)
+    /// How long a squad's rows and player count must stay the same before they are copied. FMRTE fills the list a player
+    /// at a time, and one it has not shown before came in after the copy (19 December 2026). 1.5 seconds is the wait the
+    /// test of 2 December 2026 left after selecting a squad, when every row came.
+    static let squadQuiet: Duration = .milliseconds(1500)
+    /// The longest wait for that: past it the squad is copied, and the copy checked against the player count.
+    static let squadQuietLimit: Duration = .seconds(10)
     /// The longest wait for the grid's cell to take the focus the keystrokes go to.
     static let focusLimit: Duration = .seconds(1)
     /// The longest wait for the clipboard to change after Command-C.
@@ -138,6 +144,35 @@ public final class LiveFMRTE: FMRTEWindow {
             guard isSelected(row), let now = gridSignature() else { return false }
             return now != before
         }
+    }
+
+    public func waitForSquad() {
+        var last = squadState()
+        var since = ContinuousClock.now
+        _ = wait(limit: Self.squadQuietLimit) {
+            let now = squadState()
+            if now != last {
+                last = now
+                since = ContinuousClock.now
+            }
+            return ContinuousClock.now - since >= Self.squadQuiet
+        }
+    }
+
+    public func playerCount() -> Int? {
+        guard let content = contentRoot() else { return nil }
+        // The count is below the grid, not in it.
+        return FMRTEText.playerCount(in: all(in: content) { $0.role == kAXStaticTextRole }.compactMap(\.value))
+    }
+
+    /// What changes while FMRTE fills a squad's list: the count below it and the rows in sight.
+    private func squadState() -> SquadState {
+        SquadState(count: playerCount(), rows: gridSignature())
+    }
+
+    private struct SquadState: Equatable {
+        let count: Int?
+        let rows: [String]?
     }
 
     // MARK: Refresh and copy
