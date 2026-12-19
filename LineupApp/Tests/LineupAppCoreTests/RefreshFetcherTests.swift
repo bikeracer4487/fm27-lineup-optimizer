@@ -324,41 +324,70 @@ import LineupEngine
         #expect(result.texts.count == 5)
     }
 
-    // MARK: A copy made while FMRTE's list was still filling
+    // MARK: A squad FMRTE holds an older list of
 
-    @Test func aSquadCopiedBeforeItsLastPlayersIsCopiedAgain() throws {
-        let fmrte = try sample()
-        fmrte.copiesMissingRows = ["\(club) U21": 1]
-        let result = try copies(RefreshFetcher.fetch(request(), from: fmrte, progress: { _ in }))
-        #expect(result.texts[.u21] == (try Captures.u21))
-        #expect(result.failures.isEmpty)
-        // Five parts, and the U21s' second copy.
-        #expect(fmrte.totalCopies == 6)
-        // Waited for before every copy of a squad, the one made again among them; the league's table has no such wait.
-        #expect(fmrte.squadWaits == 5)
+    private func withoutItsLastRow(_ copy: String) -> String {
+        copy.components(separatedBy: "\r\n").filter { !$0.isEmpty }.dropLast().joined(separator: "\r\n") + "\r\n"
     }
 
-    @Test func aSquadThatStaysShortIsNotFetched() throws {
-        let fmrte = try sample()
-        fmrte.copiesMissingRows = ["\(club) U21": 100]
-        let result = try copies(RefreshFetcher.fetch(request(), from: fmrte, progress: { _ in }))
-        #expect(result.texts[.u21] == nil)
-        #expect(result.failures[.u21]
-                == "FMRTE shows 6 players for the U21s but copied 5, so the U21s were not fetched. Refresh again.")
-        #expect(result.failures.count == 1)
-        #expect(Set(result.texts.keys) == [.firstTeam, .u18, .leagueTable, .opponent])
-        #expect(fmrte.totalCopies == 4 + RefreshFetcher.squadCopyAttempts)
-    }
-
-    @Test func anOpponentCopiedBeforeItsLastPlayersIsCopiedAgain() throws {
+    @Test func eachSquadIsRefreshedWhileItShows() throws {
         let sampleTabs = try tabs()
         let fmrte = ScriptedFMRTE(tabs: sampleTabs, selected: 0)
-        fmrte.copiesMissingRows = [opponent: 1]
+        for squad in sampleTabs[0].squads + sampleTabs[2].squads {
+            fmrte.cachedSquads[squad.title] = withoutItsLastRow(squad.copy)
+        }
+        let result = try copies(RefreshFetcher.fetch(request(), from: fmrte, progress: { _ in }))
+        #expect(result.texts[.firstTeam] == (try Captures.firstTeam))
+        #expect(result.texts[.u21] == (try Captures.u21))
+        #expect(result.texts[.u18] == sampleTabs[0].squads[2].copy)
+        #expect(result.texts[.opponent] == sampleTabs[2].squads[0].copy)
+        #expect(result.failures.isEmpty)
+        #expect(result.warnings.isEmpty)
+        #expect(fmrte.refreshPresses == 5)
+    }
+
+    @Test func eachOpponentIsRefreshedWhileItShows() throws {
+        let sampleTabs = try tabs()
+        let fmrte = ScriptedFMRTE(tabs: sampleTabs, selected: 0)
+        fmrte.cachedSquads = [opponent: withoutItsLastRow(sampleTabs[2].squads[0].copy)]
         let fetch = RefreshFetcher.fetchOpponents([OpponentToFetch(club: opponent, date: matchDay)], from: fmrte,
                                                   progress: { _, _ in })
         guard case .fetched(let result) = fetch else { Issue.record("expected copies, got \(fetch)"); return }
         #expect(result.texts[opponent] == sampleTabs[2].squads[0].copy)
-        #expect(fmrte.totalCopies == 2)
+    }
+
+    @Test func aCountThatDiffersOnceHasTheSquadRefreshedAndCopiedAgain() throws {
+        let fmrte = try sample()
+        fmrte.playerCountsShown = ["\(club) U21": [7, 6]]
+        let result = try copies(RefreshFetcher.fetch(request(), from: fmrte, progress: { _ in }))
+        #expect(result.texts[.u21] == (try Captures.u21))
+        #expect(result.warnings.isEmpty)
+        #expect(fmrte.refreshPresses == 6)
+        #expect(fmrte.totalCopies == 6)
+    }
+
+    @Test func aCountThatStaysDifferentLeavesTheCopyUsedWithAWarning() throws {
+        let fmrte = try sample()
+        fmrte.playerCountsShown = ["\(club) U21": [7], opponent: [40]]
+        let result = try copies(RefreshFetcher.fetch(request(), from: fmrte, progress: { _ in }))
+        #expect(result.texts[.u21] == (try Captures.u21))
+        #expect(result.failures.isEmpty)
+        #expect(result.warnings[.u21] == "FMRTE's count says 7 for the U21s, but its list had 6. "
+                + "The list was used; if someone is missing, refresh again.")
+        #expect(Set(result.warnings.keys) == [.u21, .opponent])
+        #expect(fmrte.totalCopies == 5 + 2)
+    }
+
+    @Test func anOpponentsCountThatStaysDifferentIsThatClubsWarning() throws {
+        let fmrte = try sample()
+        fmrte.playerCountsShown = [opponent: [40]]
+        let fetch = RefreshFetcher.fetchOpponents([OpponentToFetch(club: opponent, date: matchDay)], from: fmrte,
+                                                  progress: { _, _ in })
+        guard case .fetched(let result) = fetch else { Issue.record("expected copies, got \(fetch)"); return }
+        #expect(result.texts[opponent] != nil)
+        #expect(result.failures.isEmpty)
+        #expect(result.warnings[opponent]
+                == RefreshText.playerCountDiffers(.opponent, shown: 40, copied: 18, opponent: opponent))
     }
 
     @Test func withNoPlayerCountShownTheCopyIsTaken() throws {

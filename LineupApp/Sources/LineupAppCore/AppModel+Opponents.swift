@@ -95,6 +95,7 @@ extension AppModel {
                         editing: FixtureID?) -> RefreshReport {
         var fetched: [String] = []
         var notFetched: [String] = []
+        var warnings: [String] = []
         var written: [FixtureID] = []
         func addNotFetched(_ sentence: String) {
             if !notFetched.contains(sentence) { notFetched.append(sentence) }
@@ -120,6 +121,7 @@ extension AppModel {
             case .success(let line):
                 fetched.append(line)
                 written.append(entry.fixture)
+                if let warning = copies.warnings[entry.club], !warnings.contains(warning) { warnings.append(warning) }
             case .failure(let failure):
                 addNotFetched(failure.reason)
             }
@@ -137,7 +139,7 @@ extension AppModel {
             heading: fetched.isEmpty ? RefreshText.opponentsNotFetchedHeading
                 : RefreshText.opponentsFetchedHeading(settings.currentDate),
             fetched: fetched, notFetched: notFetched,
-            notes: copies.clipboardLeftAlone ? [RefreshText.clipboardLeftAlone] : [], warnings: [],
+            notes: copies.clipboardLeftAlone ? [RefreshText.clipboardLeftAlone] : [], warnings: warnings,
             needsPermission: false)
     }
 

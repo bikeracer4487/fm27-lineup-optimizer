@@ -152,10 +152,11 @@ public enum RefreshText {
             + "so \(notFetched(part, opponent: opponent))."
     }
 
-    /// Every copy had another number of rows than the player count FMRTE shows: its list was still filling, most likely.
-    public static func squadIncomplete(_ part: RefreshPart, shown: Int, copied: Int, opponent: String?) -> String {
-        "FMRTE shows \(shown) player\(shown == 1 ? "" : "s") for \(the(part, opponent: opponent)) but copied \(copied), "
-            + "so \(notFetched(part, opponent: opponent)). Refresh again."
+    /// The copy still had another number of rows than the player count FMRTE shows, after a second refresh. The rows are
+    /// used: the count has been the one out of date (19 December 2026).
+    public static func playerCountDiffers(_ part: RefreshPart, shown: Int, copied: Int, opponent: String?) -> String {
+        "FMRTE's count says \(shown) for \(the(part, opponent: opponent)), but its list had \(copied). "
+            + "The list was used; if someone is missing, refresh again."
     }
 
     /// A fetch of opponents copied the same text for a club as for an earlier one: FMRTE's grid still showed that

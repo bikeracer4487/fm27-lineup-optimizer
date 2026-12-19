@@ -31,9 +31,9 @@ final class ScriptedFMRTE: FMRTEWindow, Sendable {
         var clipboardRestored = false
         var copyNeverArrives: Set<String> = []
         var copyRepeatsPrevious: Set<String> = []
-        var copiesMissingRows: [String: Int] = [:]
+        var cachedSquads: [String: String] = [:]
+        var playerCountsShown: [String: [Int]] = [:]
         var showsPlayerCount = true
-        var squadWaits = 0
         /// The text the last copy returned.
         var lastCopy: String?
         var ownerCopiesDuringRun = false
@@ -66,11 +66,16 @@ final class ScriptedFMRTE: FMRTEWindow, Sendable {
         get { state.withLock { $0.copyRepeatsPrevious } }
         set { state.withLock { $0.copyRepeatsPrevious = newValue } }
     }
-    /// By squad title, how many of its next copies miss the squad's last row, as a copy made while FMRTE's list was
-    /// still filling does. The player count shown is the whole squad's.
-    var copiesMissingRows: [String: Int] {
-        get { state.withLock { $0.copiesMissingRows } }
-        set { state.withLock { $0.copiesMissingRows = newValue } }
+    /// By squad title, the older list FMRTE holds for it: shown and copied until a refresh is pressed with that squad
+    /// showing. A refresh with another squad showing leaves it, as the real FMRTE does.
+    var cachedSquads: [String: String] {
+        get { state.withLock { $0.cachedSquads } }
+        set { state.withLock { $0.cachedSquads = newValue } }
+    }
+    /// By squad title, the player counts shown in place of the true one, one a reading, the last kept.
+    var playerCountsShown: [String: [Int]] {
+        get { state.withLock { $0.playerCountsShown } }
+        set { state.withLock { $0.playerCountsShown = newValue } }
     }
     /// False for a window whose player count cannot be read.
     var showsPlayerCount: Bool {
@@ -100,8 +105,6 @@ final class ScriptedFMRTE: FMRTEWindow, Sendable {
     /// Copies made with no refresh since their tab was selected, over the whole run; never reset.
     var copiesWithoutRefresh: Int { state.withLock { $0.copiesWithoutRefresh } }
     var totalCopies: Int { state.withLock { $0.totalCopies } }
-    /// How many times the run waited for a squad's list to finish filling.
-    var squadWaits: Int { state.withLock { $0.squadWaits } }
     /// Every `selectTab` index, in order.
     var tabSelections: [Int] { state.withLock { $0.tabSelections } }
     var refreshPresses: Int { state.withLock { $0.refreshPresses } }
@@ -175,13 +178,11 @@ final class ScriptedFMRTE: FMRTEWindow, Sendable {
             guard !state.windowGone else { return false }
             state.refreshPresses += 1
             state.refreshedSinceTabSelected = true
+            // The squad showing is the one read again.
+            if let row = state.selectedRow { state.cachedSquads[row] = nil }
             state.selectedRow = state.firstRow
             return true
         }
-    }
-
-    func waitForSquad() {
-        state.withLock { $0.squadWaits += 1 }
     }
 
     func playerCount() -> Int? {
@@ -189,7 +190,11 @@ final class ScriptedFMRTE: FMRTEWindow, Sendable {
             guard !state.windowGone, state.showsPlayerCount, state.tabs.indices.contains(state.selected),
                   state.tabs[state.selected].section == "Squads", let row = state.selectedRow,
                   let squad = state.tabs[state.selected].squads.first(where: { $0.title == row }) else { return nil }
-            return (try? ClipboardText.rows(squad.copy))?.count
+            if let shown = state.playerCountsShown[row], let first = shown.first {
+                if shown.count > 1 { state.playerCountsShown[row] = Array(shown.dropFirst()) }
+                return first
+            }
+            return (try? ClipboardText.rows(state.cachedSquads[row] ?? squad.copy))?.count
         }
     }
 
@@ -201,7 +206,7 @@ final class ScriptedFMRTE: FMRTEWindow, Sendable {
             var text: String?
             if tab.section == "Squads", let row = state.selectedRow,
                let squad = tab.squads.first(where: { $0.title == row }) {
-                key = squad.title; text = squad.copy
+                key = squad.title; text = state.cachedSquads[squad.title] ?? squad.copy
             } else if tab.section == "Information", let standings = tab.standings {
                 key = "standings"; text = standings
             }
@@ -215,11 +220,7 @@ final class ScriptedFMRTE: FMRTEWindow, Sendable {
                 state.closeTab = nil
             }
             guard let key, !state.copyNeverArrives.contains(key) else { return nil }
-            var copied = state.copyRepeatsPrevious.contains(key) ? state.lastCopy ?? text : text
-            if let left = state.copiesMissingRows[key], left > 0, let whole = copied {
-                state.copiesMissingRows[key] = left - 1
-                copied = whole.components(separatedBy: "\r\n").filter { !$0.isEmpty }.dropLast().joined(separator: "\r\n")
-            }
+            let copied = state.copyRepeatsPrevious.contains(key) ? state.lastCopy ?? text : text
             state.lastCopy = copied
             return copied
         }

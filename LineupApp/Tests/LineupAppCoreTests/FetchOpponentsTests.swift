@@ -283,6 +283,16 @@ import LineupEngine
         #expect(try fixture(ids[2], in: t) == beforeC)
     }
 
+    @Test func aPlayerCountThatDiffersIsAWarningForAClubReadIn() throws {
+        let (t, _, _) = try model()
+        let request = t.model.opponentsRequest(5, editing: nil)
+        let tabs = try tabs(opponents: ["Opponent A"])
+        var copies = OpponentCopies(texts: ["Opponent A": tabs[2].squads[0].copy])
+        copies.warnings = ["Opponent A": "The count's sentence.", "Opponent B": "Not read in."]
+        let report = t.model.applyOpponents(copies, request: request, config: try sampleConfig(), editing: nil)
+        #expect(report.warnings == ["The count's sentence."])
+    }
+
     @Test func confirmedOrRenamedDuringRunLeftAlone() throws {
         let (t, _, ids) = try model()
         let request = t.model.opponentsRequest(5, editing: nil)

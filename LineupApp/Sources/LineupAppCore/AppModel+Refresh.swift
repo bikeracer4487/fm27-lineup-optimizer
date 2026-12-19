@@ -149,6 +149,7 @@ extension AppModel {
                 squadImported = true
                 refreshOfDate = max(refreshOfDate, summary.snapshotOrder ?? 1)
                 fetched.append(RefreshText.fetchedSquad(part, players: summary.playerCount, onLoan: summary.onLoan.count))
+                if let warning = copies.warnings[part] { warnings.append(warning) }
                 for warning in summary.warnings where !warnings.contains(warning) { warnings.append(warning) }
             case .failed(_, let reason):
                 addNotFetched(RefreshText.notReadable(part, reason: reason))
@@ -176,7 +177,9 @@ extension AppModel {
 
         if case .fetch(let id, let club, _) = request.opponent, let text = copies.texts[.opponent] {
             switch readRefreshedOpponent(text, onto: id, club: club, config: config, editing: editing) {
-            case .success(let line): fetched.append(line)
+            case .success(let line):
+                fetched.append(line)
+                if let warning = copies.warnings[.opponent] { warnings.append(warning) }
             case .failure(let failure): addNotFetched(failure.reason)
             }
         } else {

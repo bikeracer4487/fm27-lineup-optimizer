@@ -1276,6 +1276,7 @@ func runFMRTEDryRun(_ dryRun: FMRTEDryRun) -> Int32 {
                 print("\(name): not tried, the first team's line says why")
             }
         }
+        for part in RefreshPart.allCases { if let warning = copies.warnings[part] { print(warning) } }
         if let tab = copies.foundLeagueTab { print("League found on the tab \"\(tab)\".") }
         print(copies.clipboardLeftAlone
               ? "Clipboard: left with a copy made during the run, not put back."
@@ -1321,6 +1322,7 @@ func runOpponentsDryRun(_ opponents: [String]) -> Int32 {
             } else {
                 print("\(club): \(copies.failures[club] ?? "not tried")")
             }
+            if let warning = copies.warnings[club] { print(warning) }
         }
         print(copies.clipboardLeftAlone
               ? "Clipboard: left with a copy made during the run, not put back."

@@ -358,6 +358,19 @@ import LineupEngine
         return player
     }
 
+    @Test func aPlayerCountThatDiffersIsAWarningBesideTheSquadsReadIn() throws {
+        let (t, _, _) = try model()
+        var copies = RefreshCopies(texts: [.u21: try Captures.u21])
+        copies.warnings = [.u21: "The count's sentence.", .u18: "Not read in."]
+        let report = t.model.applyRefresh(copies, request: RefreshRequest(club: club, leagueTab: nil,
+                                                                          opponent: .skip(reason: "none"),
+                                                                          leagueTeams: { _ in nil }),
+                                          config: try sampleConfig(), editing: nil)
+        #expect(report.fetched.count == 1)
+        #expect(report.warnings.contains("The count's sentence."))
+        #expect(!report.warnings.contains("Not read in."))
+    }
+
     @Test func aPlayerMovedDownInARefreshKeepsHisSettingAndHisSpentFocuses() throws {
         let (t, _, _) = try model()
         let player = try setU21Player(t)

@@ -50,6 +50,8 @@ public struct RefreshCopies: Sendable, Equatable {
     public var texts: [RefreshPart: String]
     /// The sentence for each part not copied.
     public var failures: [RefreshPart: String]
+    /// The sentence for each squad copied whose rows differ in number from the player count FMRTE shows.
+    public var warnings: [RefreshPart: String] = [:]
     /// The league's tab, set when the league was found by searching: the competition whose table has the most teams.
     public var foundLeagueTab: String?
     /// True when the owner copied something during the run, so the clipboard was left with their copy.
@@ -85,6 +87,8 @@ public enum OpponentsFetch: Sendable, Equatable {
 public struct OpponentCopies: Sendable, Equatable {
     public var texts: [String: String]
     public var failures: [String: String]
+    /// The sentence for each club whose rows differ in number from the player count FMRTE shows.
+    public var warnings: [String: String] = [:]
     /// True when the owner copied something during the run, so the clipboard was left with their copy.
     public var clipboardLeftAlone: Bool
 
@@ -102,8 +106,8 @@ public enum RefreshFetcher {
     static let informationSection = "Information"
     /// The section only a competition's tab has.
     static let competitionSection = "Stages / Fixtures"
-    /// How many times a squad is copied while the copy's rows differ in number from the players FMRTE shows.
-    static let squadCopyAttempts = 3
+    /// How many times a squad is refreshed and copied while the copy's rows differ in number from FMRTE's player count.
+    static let squadCopyAttempts = 2
 
     public static func fetch(_ request: RefreshRequest, from window: any FMRTEWindow,
                              progress: @Sendable (RefreshPart) -> Void) -> RefreshFetch {
@@ -144,8 +148,9 @@ public enum RefreshFetcher {
                 progress(offset + 1, opponent.club)
                 run.currentOpponent = opponent.club
                 do {
-                    let text = try run.copyOpponent(opponent.club, date: opponent.date)
+                    let (text, warning) = try run.copyOpponent(opponent.club, date: opponent.date)
                     copies.texts[opponent.club] = text
+                    if let warning { copies.warnings[opponent.club] = warning }
                     run.opponentCopies.append((opponent.club, text))
                 } catch {
                     copies.failures[opponent.club] = run.failureSentence(error.sentence)
@@ -159,12 +164,6 @@ public enum RefreshFetcher {
 /// A part that could not be copied, with its sentence.
 private struct PartFailed: Error {
     let sentence: String
-}
-
-/// A grid's copy, nil when none arrived, and for a squad still short after every try, the players shown and copied.
-private struct GridCopy {
-    var text: String?
-    var short: (shown: Int, copied: Int)?
 }
 
 /// One run's state: what was copied, and what to put back.
@@ -214,7 +213,11 @@ private struct Run {
                     copies.failures[part] = reason
                 case .fetch(_, let club, let date):
                     progress(part)
-                    do { copies.texts[part] = try copyOpponent(club, date: date) } catch { fail(part, error.sentence) }
+                    do {
+                        let (text, warning) = try copyOpponent(club, date: date)
+                        copies.texts[part] = text
+                        if let warning { copies.warnings[part] = warning }
+                    } catch { fail(part, error.sentence) }
                 }
             }
         }
@@ -250,7 +253,6 @@ private struct Run {
             if part == .firstTeam, error.sentence == noSection { otherSquadsSkipped = true }
             throw error
         }
-        try refresh(part)
         let rowName: String
         switch part {
         case .u21: rowName = "\(club) U21"
@@ -258,24 +260,25 @@ private struct Run {
         case .firstTeam, .leagueTable, .opponent: rowName = club
         }
         let key = PlayerID.normalise(rowName)
-        guard let row = window.squadRows().first(where: { PlayerID.normalise($0) == key }),
-              window.selectSquadRow(row) else {
-            throw PartFailed(sentence: RefreshText.noSquadRow(part, club: club))
+        let noRow = RefreshText.noSquadRow(part, club: club)
+        guard let row = window.squadRows().first(where: { PlayerID.normalise($0) == key }) else {
+            throw PartFailed(sentence: noRow)
         }
-        return try copy(part)
+        let (text, warning) = try copySquad(row: row, part: part, noRow: noRow)
+        if let warning { copies.warnings[part] = warning }
+        return text
     }
 
-    mutating func copyOpponent(_ club: String, date: Day) throws(PartFailed) -> String {
+    /// The club's copy, with the sentence for a player count that differs from its rows.
+    mutating func copyOpponent(_ club: String, date: Day) throws(PartFailed) -> (text: String, warning: String?) {
         let noTab = RefreshText.noOpponentTab(club, on: date)
         guard let (index, tabName) = firstTab(named: club) else { throw PartFailed(sentence: noTab) }
         try show(tabAt: index, section: RefreshFetcher.squadsSection,
                  noTab: noTab, noSection: RefreshText.noSection(RefreshFetcher.squadsSection, tab: tabName, part: .opponent, opponent: club))
-        try refresh(.opponent)
         // The first row is the club's main squad.
-        guard let row = window.squadRows().first, window.selectSquadRow(row) else {
-            throw PartFailed(sentence: RefreshText.noOpponentSquad(club))
-        }
-        return try copy(.opponent)
+        let noRow = RefreshText.noOpponentSquad(club)
+        guard let row = window.squadRows().first else { throw PartFailed(sentence: noRow) }
+        return try copySquad(row: row, part: .opponent, noRow: noRow)
     }
 
     private mutating func copyLeague(_ request: RefreshRequest) throws(PartFailed) -> String {
@@ -364,10 +367,9 @@ private struct Run {
 
     /// The grid's copy, unless it is the same text as an earlier part's: FMRTE's grid may still show the rows before
     /// (the live window waits only for its first texts to change), and every squad copies to one shape, so the importer
-    /// would take the first team's rows for the U21s. A squad's copy must also have as many rows as FMRTE shows players.
+    /// would take the first team's rows for the U21s.
     private func copy(_ part: RefreshPart) throws(PartFailed) -> String {
-        let grid = part == .leagueTable ? GridCopy(text: window.copyGrid()) : copyWholeSquad()
-        guard let text = grid.text else {
+        guard let text = window.copyGrid() else {
             throw PartFailed(sentence: RefreshText.copyNeverArrived(part, opponent: currentOpponent))
         }
         if let earlier = RefreshPart.allCases.first(where: { copies.texts[$0] == text }) {
@@ -376,28 +378,31 @@ private struct Run {
         if let earlier = opponentCopies.first(where: { $0.text == text }), let club = currentOpponent {
             throw PartFailed(sentence: RefreshText.sameRowsAsOpponent(club, sameAs: earlier.club))
         }
-        if let short = grid.short {
-            throw PartFailed(sentence: RefreshText.squadIncomplete(part, shown: short.shown, copied: short.copied,
-                                                                   opponent: currentOpponent))
-        }
         return text
     }
 
-    /// The squad showing, copied once its list has stopped changing, and again while the copy's rows differ in number
-    /// from the players FMRTE shows: Command-A takes only the rows there when it is sent, and a player FMRTE has not
-    /// shown before is added after the rest. `short` is set when the last copy still differed. A copy that is no grid is
-    /// the importer's to refuse, and with no player count shown the copy is taken as it is.
-    private func copyWholeSquad() -> GridCopy {
-        var last = GridCopy()
-        for _ in 0..<RefreshFetcher.squadCopyAttempts {
-            window.waitForSquad()
-            guard let text = window.copyGrid() else { return GridCopy() }
-            // Read after the copy, so that a player added while it was made is counted.
+    /// Shows the squad, has FMRTE refresh it, then copies it. The squad must be showing when refresh is pressed: FMRTE
+    /// reads again only the squad showing, and a squad switched to afterwards shows the older list it holds, without a
+    /// player signed or moved since (19 December 2026). The row is selected again in case the refresh moved off it.
+    ///
+    /// A copy with another number of rows than FMRTE's player count is refreshed and made again; if they still differ
+    /// the rows are used, with the sentence that says so, since the count can be the one out of date. With no count
+    /// shown, or a copy that is no grid (the importer's to refuse), there is nothing to compare.
+    private func copySquad(row: String, part: RefreshPart,
+                           noRow: String) throws(PartFailed) -> (text: String, warning: String?) {
+        var attempt = 1
+        while true {
+            guard window.selectSquadRow(row) else { throw PartFailed(sentence: noRow) }
+            try refresh(part)
+            guard window.selectSquadRow(row) else { throw PartFailed(sentence: noRow) }
+            let text = try copy(part)
             guard let shown = window.playerCount(), let copied = (try? ClipboardText.rows(text))?.count,
-                  copied != shown else { return GridCopy(text: text) }
-            last = GridCopy(text: text, short: (shown, copied))
+                  copied != shown else { return (text, nil) }
+            if attempt == RefreshFetcher.squadCopyAttempts {
+                return (text, RefreshText.playerCountDiffers(part, shown: shown, copied: copied, opponent: currentOpponent))
+            }
+            attempt += 1
         }
-        return last
     }
 
     // MARK: Tabs
