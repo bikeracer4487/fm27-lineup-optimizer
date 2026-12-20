@@ -95,25 +95,35 @@ extension AppModel {
                   let slot = sheet.selectedSlot, case .ready(let report) = retrainingOptions,
                   let reading = report.slots(for: id).first(where: { $0.slot == slot }),
                   let player = squad.book.allPlayers.first(where: { $0.id == id }) else { return }
-            let choice = RetrainingChoice(player: id, position: reading.position)
-            let today = settings.currentDate
             chosenTrainingPlayer = nil
             chosenTrainingSlot = nil
-            tellTraining(AdvisorText.chosenTraining(name: player.name, slot: slot))
-            changeTraining { state in
-                for replaced in state.accepted where replaced.player == id && replaced.position != choice.position {
-                    state.end(TrainingState.choice(replaced), on: today)
-                }
-                state.rejected.remove(choice)
-                state.names[id] = player.name
-                if let held = state.accepted.firstIndex(where: { TrainingState.choice($0) == choice }) {
-                    state.accepted[held].chosenSlot = slot
-                    return
-                }
-                state.accepted.append(Retraining(player: id, position: choice.position, acceptedOn: today, chosenSlot: slot))
-                if let familiarity = player.familiarity[choice.position] {
-                    state.record(familiarity, for: choice, on: today)
-                }
+            startRetraining(of: player, learning: reading.position, at: slot,
+                            notice: AdvisorText.chosenTraining(name: player.name, slot: slot))
+        }
+    }
+
+    /// Starts the retraining of `position` tied to `slot`, for the Retraining tab's own choice and the Squad plan's
+    /// Start. Another retraining of his ends today, kept as past when read on two days; one of the same position keeps
+    /// its date and readings and only takes the slot. A turning down of the position on the Retraining tab is cleared,
+    /// and `notice` says what was done. The caller runs it inside `trainingAction`.
+    func startRetraining(of player: Player, learning position: Position, at slot: SlotID, notice: String) {
+        let id = player.id
+        let choice = RetrainingChoice(player: id, position: position)
+        let today = settings.currentDate
+        tellTraining(notice)
+        changeTraining { state in
+            for replaced in state.accepted where replaced.player == id && replaced.position != choice.position {
+                state.end(TrainingState.choice(replaced), on: today)
+            }
+            state.rejected.remove(choice)
+            state.names[id] = player.name
+            if let held = state.accepted.firstIndex(where: { TrainingState.choice($0) == choice }) {
+                state.accepted[held].chosenSlot = slot
+                return
+            }
+            state.accepted.append(Retraining(player: id, position: choice.position, acceptedOn: today, chosenSlot: slot))
+            if let familiarity = player.familiarity[choice.position] {
+                state.record(familiarity, for: choice, on: today)
             }
         }
     }

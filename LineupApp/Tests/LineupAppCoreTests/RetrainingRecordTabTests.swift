@@ -191,9 +191,9 @@ import LineupEngine
     // MARK: The tab
 
     @Test func theRecordTabSitsBetweenRetrainingAndIndividual() {
-        #expect(Area.training.tabs == [.retraining, .record, .individual])
+        #expect(Area.training.tabs == [.retraining, .squadPlan, .record, .individual])
         #expect(AreaTab.record.title == "Record" && AreaTab.record.area == .training && AreaTab.record.screen == .training)
-        #expect(TrainingView.allCases == [.retraining, .record, .individual])
+        #expect(TrainingView.allCases == [.retraining, .squadPlan, .record, .individual])
         #expect(AreaTab.shown(screen: .training, elevensView: .first, trainingView: .record) == .record)
         let navigation = Navigation()
         navigation.show(AreaTab.record)

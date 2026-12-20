@@ -145,6 +145,7 @@ extension AppModel {
         guard action() else { return }
         adviceCache?.scoutingNeeds = [:]
         adviceCache?.candidates = [:]
+        adviceCache?.squadPlan = [:]
         lastContractsAction = environment.now()
     }
 

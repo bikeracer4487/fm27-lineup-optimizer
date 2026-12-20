@@ -346,6 +346,9 @@ public struct TrainingState: Equatable, Codable, Sendable {
     /// The paces of the owner's retrainings by age band, as the Record tab last worked them out from the kept imports;
     /// the Retraining tab's weeks use them.
     public var paces: RetrainingPaces
+    /// The players and slots the owner turned down on the Squad plan tab: the plan does not have him learn the slot,
+    /// or one the same to play. Its own list: a position turned down on the Retraining tab is not in it.
+    public var planTurnedDown: Set<SquadPlanChoice>
 
     /// `accepted` is kept in `order`, as decoding keeps it, so a state equals its own round trip.
     public init(accepted: [Retraining] = [], rejected: Set<RetrainingChoice> = [],
@@ -353,7 +356,8 @@ public struct TrainingState: Equatable, Codable, Sendable {
                 individualSet: [PlayerID: IndividualTrainingMark] = [:], individualPast: [PastIndividualTraining] = [],
                 individualFocusesMovedOn: [PlayerID: [SpentFocus]] = [:],
                 individualFocusesOfferedAgain: [PlayerID: [FocusOfferedAgain]] = [:],
-                past: [PastRetraining] = [], paces: RetrainingPaces = .none) {
+                past: [PastRetraining] = [], paces: RetrainingPaces = .none,
+                planTurnedDown: Set<SquadPlanChoice> = []) {
         self.accepted = accepted.sorted { Self.order(Self.choice($0), Self.choice($1)) }
         self.rejected = rejected; self.observations = observations; self.names = names
         self.individualSet = individualSet
@@ -361,6 +365,7 @@ public struct TrainingState: Equatable, Codable, Sendable {
         self.individualFocusesMovedOn = individualFocusesMovedOn
         self.individualFocusesOfferedAgain = individualFocusesOfferedAgain
         self.past = past; self.paces = paces
+        self.planTurnedDown = planTurnedDown
     }
 
     /// Takes a reading on `day` of each of `players` who is set, as `IndividualTrainingMark.record` does.
@@ -430,6 +435,7 @@ public struct TrainingState: Equatable, Codable, Sendable {
     /// Keeps a name only for a player in an accepted or rejected pair, or with a past retraining.
     mutating func forgetUnusedNames() {
         let held = Set(accepted.map(\.player)).union(rejected.map(\.player)).union(past.map(\.player))
+            .union(planTurnedDown.map(\.player))
         names = names.filter { held.contains($0.key) }
     }
 
@@ -441,7 +447,7 @@ public struct TrainingState: Equatable, Codable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case accepted, rejected, observations, names, individualSet, individualPast, individualFocusesMovedOn
-        case individualFocusesOfferedAgain, past, paces
+        case individualFocusesOfferedAgain, past, paces, planTurnedDown
     }
 
     public init(from decoder: any Decoder) throws {
@@ -460,6 +466,8 @@ public struct TrainingState: Equatable, Codable, Sendable {
         // Absent from a file saved before the retraining record (13 December 2026).
         past = try c.decodeIfPresent([PastRetraining].self, forKey: .past) ?? []
         paces = try c.decodeIfPresent(RetrainingPaces.self, forKey: .paces) ?? .none
+        // Absent from a file saved before the squad plan (20 December 2026).
+        planTurnedDown = Set(try c.decodeIfPresent([SquadPlanChoice].self, forKey: .planTurnedDown) ?? [])
     }
 
     /// Every list is written in `order`, because neither a set nor a dictionary keyed by pairs has a fixed order.
@@ -477,5 +485,12 @@ public struct TrainingState: Equatable, Codable, Sendable {
         try c.encode(individualFocusesOfferedAgain, forKey: .individualFocusesOfferedAgain)
         try c.encode(past, forKey: .past)
         try c.encode(paces, forKey: .paces)
+        try c.encode(planTurnedDown.sorted(by: Self.order), forKey: .planTurnedDown)
+    }
+
+    /// By the player's key, then by the slot's place on the pitch (`SlotID.allCases`).
+    static func order(_ a: SquadPlanChoice, _ b: SquadPlanChoice) -> Bool {
+        func place(_ slot: SlotID) -> Int { SlotID.allCases.firstIndex(of: slot) ?? SlotID.allCases.count }
+        return (a.player.key, place(a.slot)) < (b.player.key, place(b.slot))
     }
 }

@@ -37,6 +37,40 @@ import LineupEngine
 
     // MARK: The file
 
+    // MARK: The squad plan's turned-down list (20 December 2026)
+
+    @Test func aFileFromBeforeTheSquadPlanOpensWithNothingTurnedDown() throws {
+        let saved = try JSONEncoder().encode(TrainingState(rejected: [RetrainingChoice(player: alice, position: .striker)]))
+        var fields = try #require(try JSONSerialization.jsonObject(with: saved) as? [String: Any])
+        #expect(fields["planTurnedDown"] != nil)
+        fields["planTurnedDown"] = nil
+        let old = try JSONDecoder().decode(TrainingState.self, from: JSONSerialization.data(withJSONObject: fields))
+        #expect(old.planTurnedDown.isEmpty && old.rejected.count == 1)
+    }
+
+    @Test func theSquadPlansTurnedDownListRoundTripsInAFixedOrder() throws {
+        let choices: Set<SquadPlanChoice> = [SquadPlanChoice(player: bob, slot: .D_L), SquadPlanChoice(player: alice, slot: .ST_C),
+                                             SquadPlanChoice(player: alice, slot: .D_L)]
+        let state = TrainingState(planTurnedDown: choices)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let data = try encoder.encode(state)
+        #expect(try JSONDecoder().decode(TrainingState.self, from: data) == state)
+        // A set has no order of its own: the list is written by player, then by place on the pitch.
+        #expect(try encoder.encode(TrainingState(planTurnedDown: Set(choices.reversed()))) == data)
+        let text = try #require(String(data: data, encoding: .utf8))
+        let places = [try #require(text.range(of: "ST_C")), try #require(text.range(of: "D_L", options: .backwards))]
+        #expect(places[0].lowerBound < places[1].lowerBound)
+        #expect(choices.sorted(by: TrainingState.order).map(\.slot) == [.D_L, .ST_C, .D_L])
+    }
+
+    @Test func aPlayerTurnedDownInTheSquadPlanKeepsHisName() {
+        var state = TrainingState(names: [alice: "Alice", bob: "Bob"],
+                                  planTurnedDown: [SquadPlanChoice(player: alice, slot: .D_L)])
+        state.forgetUnusedNames()
+        #expect(state.names == [alice: "Alice"])
+    }
+
     @Test func theTrainingFileRoundTrips() throws {
         let state = TrainingState(
             accepted: [Retraining(player: alice, position: .defenderLeft, acceptedOn: today)],

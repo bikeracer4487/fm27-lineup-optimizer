@@ -48,6 +48,8 @@ public struct FixtureEditing: Identifiable, Equatable, Sendable {
     public var removalDisclosure = RemovalDisclosure()
     /// The Training screen's tab.
     public var trainingView: TrainingView = .retraining { didSet { remember() } }
+    /// How many seasons ahead the Squad plan tab looks. Two at every launch.
+    public private(set) var squadPlanSeasons = 2
     /// Whether the Individual tab lists the players hidden as set.
     public var individualHiddenListed = false
     /// The Scouting screen's tab, its tactic (nil: the primary), the candidates' rows opened to show their other
@@ -97,6 +99,7 @@ public struct FixtureEditing: Identifiable, Equatable, Sendable {
             if elevensView == .depth { elevensView = lastEleven }
         case .depth: elevensView = .depth
         case .retraining: trainingView = .retraining
+        case .squadPlan: trainingView = .squadPlan
         case .record: trainingView = .record
         case .individual: trainingView = .individual
         case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .scouting, .removal, .loans, .loanRecord,
@@ -104,6 +107,12 @@ public struct FixtureEditing: Identifiable, Equatable, Sendable {
             break
         }
         screen = tab.screen
+    }
+
+    /// Has the Squad plan tab look `seasons` seasons ahead; a number the plan does not offer changes nothing.
+    public func showSquadPlan(seasons: Int) {
+        guard SquadPlan.seasonsOffered.contains(seasons) else { return }
+        squadPlanSeasons = seasons
     }
 
     /// Opens the panel on the player, or closes it when it already shows him.
@@ -137,7 +146,7 @@ public struct FixtureEditing: Identifiable, Equatable, Sendable {
                 loanRecordOpen.insert(player)
                 loanRecordFocus = player
             }
-        case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .retraining, .record, .individual,
+        case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .retraining, .squadPlan, .record, .individual,
              .scouting, .removal, .loans, .contracts, .loanFit:
             break
         }

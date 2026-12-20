@@ -90,6 +90,7 @@ extension AppModel {
                 changeTraining(replanning: false) { $0.paces = report.paces }
                 adviceCache?.retrainingReview = nil
                 adviceCache?.retrainingOptions = nil
+                adviceCache?.squadPlan = [:]
             }
         } catch {
             retrainingRecordState = .failed(ErrorDescriptions.describe(error))

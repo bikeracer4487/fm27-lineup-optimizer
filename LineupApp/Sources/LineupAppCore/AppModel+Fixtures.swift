@@ -87,6 +87,7 @@ extension AppModel {
         if before.currentDate != settings.currentDate {
             adviceCache?.scoutingNeeds = [:]
             adviceCache?.candidates = [:]
+            adviceCache?.squadPlan = [:]
         }
         // The Loans advice, the Loan record and Loan fit read the leagues' reputations.
         if before.englishLeagueReputations != settings.englishLeagueReputations {

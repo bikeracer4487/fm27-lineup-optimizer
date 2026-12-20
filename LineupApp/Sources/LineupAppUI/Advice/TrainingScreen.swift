@@ -28,6 +28,7 @@ public struct TrainingScreen: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.l) {
                 switch navigation.trainingView {
                 case .retraining: RetrainingTab(model: model)
+                case .squadPlan: SquadPlanTab(model: model, navigation: navigation)
                 case .record: RetrainingRecordTab(model: model)
                 case .individual: IndividualTrainingTab(model: model, navigation: navigation)
                 }

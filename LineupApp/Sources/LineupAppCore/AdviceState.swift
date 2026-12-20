@@ -39,11 +39,12 @@ public enum ElevensView: CaseIterable, Hashable, Sendable {
 
 /// The Training screen's tabs.
 public enum TrainingView: CaseIterable, Hashable, Sendable {
-    case retraining, record, individual
+    case retraining, squadPlan, record, individual
 
     public var title: String {
         switch self {
         case .retraining: "Retraining"
+        case .squadPlan: SquadPlanPresentation.title
         case .record: RetrainingRecordPresentation.title
         case .individual: "Individual"
         }
@@ -57,6 +58,15 @@ public enum RetrainingOptionsState: Equatable, Sendable {
     /// The engine's sentences for why the squad's data cannot be used.
     case failed([String])
     case ready(RetrainingOptionsReport)
+}
+
+/// What the Squad plan tab can show of the elevens one or two seasons on, for the primary tactic.
+public enum SquadPlanState: Equatable, Sendable {
+    /// No squad, or no usable primary tactic, or the advice stopped: as the advice says.
+    case notReady(AdviceState)
+    /// The engine's sentences for why the squad's data cannot be used.
+    case failed([String])
+    case ready(SquadPlanReport)
 }
 
 /// What the Individual tab can show: which focus and roles to set for each player, for the primary tactic.
@@ -158,4 +168,6 @@ struct AdviceCache {
     var retrainingOptions: RetrainingOptionsState?
     /// What each retraining under way is worth, for the primary tactic.
     var retrainingReview: [RetrainingUnderWay]?
+    /// The squad plan for the primary tactic, by how many seasons ahead it looks.
+    var squadPlan: [Int: SquadPlanState] = [:]
 }
