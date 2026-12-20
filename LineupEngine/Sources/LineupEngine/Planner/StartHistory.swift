@@ -1,6 +1,6 @@
 /// Who started which slot in the confirmed lineups, read newest first. Holds one lineup per fixture,
 /// kept in date order (fixture id breaks ties), so answers never depend on the order lineups were given.
-public struct StartHistory: Sendable {
+public struct StartHistory: Equatable, Sendable {
     /// Oldest first.
     private let lineups: [ConfirmedLineup]
 

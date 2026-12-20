@@ -19,7 +19,7 @@ public struct LoanOutEntry: Equatable, Codable, Sendable {
 }
 
 /// What the Loans advice is handed beyond the squads.
-public struct LoanOutInputs: Sendable {
+public struct LoanOutInputs: Equatable, Sendable {
     public var entries: [PlayerID: LoanOutEntry]
     public var leagues: LoanLeagueCatalog
 
@@ -376,17 +376,17 @@ public enum LoanOut {
         }
         guard !loanees.isEmpty else { return [:] }
         let assignments = try tactic.assignments(catalog: catalog)
-        let without = try SquadTiers.compute(tactic: tactic, players: players, ownClub: ownClub, catalog: catalog,
-                                             profile: profile, parameters: parameters, ignoringInjuries: true)
+        // Everyone here is rated once; each loanee put back is rated alone and the elevens solved again.
+        let rated = try RatedSquad(tactic: tactic, players: players, ownClub: ownClub, catalog: catalog,
+                                   profile: profile, parameters: parameters, ignoringInjuries: true)
+        let without = rated.tiers()
         let byID = Dictionary(players.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let timing = recallTiming(on: asOf, rules: parameters.loanOutRules.value.recall.value)
         var found: [PlayerID: LoanRecall] = [:]
         for loanee in loanees {
             var back = loanee
             back.loanedTo = nil
-            let squad = players.map { $0.id == loanee.id ? back : $0 }
-            let with = try SquadTiers.compute(tactic: tactic, players: squad, ownClub: ownClub, catalog: catalog,
-                                              profile: profile, parameters: parameters, ignoringInjuries: true)
+            let with = try rated.adding(back).tiers()
             guard let (slot, tier) = with.slot(of: loanee.id) else { continue }
             if tier == 1 {
                 found[loanee.id] = LoanRecall(slot: slot, eleven: .first, incumbent: nil, timing: timing)

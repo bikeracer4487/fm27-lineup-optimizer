@@ -1,7 +1,7 @@
 import Foundation
 
-/// Everything the advisors need, in one place.
-public struct AdvisorsRequest: Sendable {
+/// Everything the advisors need, in one place. Two requests are equal when everything they hold is.
+public struct AdvisorsRequest: Equatable, Sendable {
     /// Elevens, Depth and Player Removal judge against it.
     public var primary: Tactic
     /// Every saved tactic, for Training's needs. The primary is considered whether or not it is listed.
@@ -75,6 +75,15 @@ public struct AdvisorsReport: Equatable, Sendable {
     public var leaving: Set<PlayerID> { removal.advisedToLeave.union(sold) }
 }
 
+/// The part of the advice the planner needs before the rest is read: the primary tactic's elevens and depth, those with
+/// the players marked to sell still in (nil when nobody is marked), and Player Removal's report, whose
+/// `advisedToLeave` the planner gives no development favour.
+public struct AdvisorsRemovalPart: Equatable, Sendable {
+    public let primary: SquadView
+    public let withSold: SquadView?
+    public let removal: RemovalReport
+}
+
 public enum Advisors {
     /// Every advisor at once, each giving what it gives when called alone. The squad's elevens are solved once for the
     /// primary tactic and once for each other saved tactic, and shared. Player Removal runs before Training, and Training
@@ -83,7 +92,13 @@ public enum Advisors {
     /// the history, the date and the accepted retrainings for the young players' outlooks and matches. Throws
     /// `PlanError.badParameters` when `FitnessModel.problems(in:)` finds problems, before anything else, and otherwise
     /// what the advisors throw.
-    public static func report(_ request: AdvisorsRequest, money: MoneyStyle, catalog: RoleCatalog, profile: RatingProfile,
+    ///
+    /// With `removalPart`, the elevens, the depth and Player Removal's report are taken from it and not worked out
+    /// again (19 December 2026). It must be `removalPart(_:money:catalog:profile:parameters:)` of this request with
+    /// the same money, catalogue, profile and parameters: the caller keeps the request beside the part and hands the
+    /// part in only for an equal one.
+    public static func report(_ request: AdvisorsRequest, removalPart: AdvisorsRemovalPart? = nil, money: MoneyStyle,
+                              catalog: RoleCatalog, profile: RatingProfile,
                               parameters: EngineParameters) throws -> AdvisorsReport {
         let problems = FitnessModel.problems(in: parameters)
         guard problems.isEmpty else { throw PlanError.badParameters(problems) }
@@ -94,28 +109,20 @@ public enum Advisors {
         let sold = SaleMark.sold(request.marks, among: players, ownClub: ownClub)
         let staying = sold.isEmpty ? players : players.filter { !sold.contains($0.id) }
 
-        func solve(_ tactic: Tactic, _ players: [Player]) throws -> SquadView {
-            try SquadView.solve(tactic: tactic, players: players, ownClub: ownClub, catalog: catalog, profile: profile,
-                                parameters: parameters)
-        }
-
         try DuplicatePlayerError.check(players)
-        let primary = try solve(request.primary, staying)
-        let withSold = sold.isEmpty ? nil : try solve(request.primary, players)
+        let primary: SquadView, withSold: SquadView?
+        if let removalPart {
+            (primary, withSold) = (removalPart.primary, removalPart.withSold)
+        } else {
+            (primary, withSold) = try views(request, staying: staying, sold: sold, catalog: catalog, profile: profile,
+                                            parameters: parameters)
+        }
         let rest = try Rest.advice(players: players, ownClub: ownClub, history: request.history, asOf: request.asOf,
                                    training: request.training, trends: request.trends,
                                    justPlayed: request.justPlayed, parameters: parameters)
-        let removal = try Removal.report(players: players, ownClub: ownClub, money: money, history: request.history,
-                                         readings: request.readings, asOf: request.asOf, retraining: request.accepted,
-                                         assignments: try request.primary.assignments(catalog: catalog),
-                                         elevens: primary.elevens, depth: primary.depth, parameters: parameters,
-                                         loans: request.loans, growth: request.growth, renewing: request.renewing,
-                                         sold: sold, withSold: withSold,
-                                         recalls: try LoanOut.recalls(tactic: request.primary, players: staying,
-                                                                      ownClub: ownClub, history: request.history,
-                                                                      readings: request.readings, asOf: request.asOf,
-                                                                      catalog: catalog, profile: profile,
-                                                                      parameters: parameters))
+        let removal = try removalPart?.removal
+            ?? self.removal(request, primary: primary, withSold: withSold, staying: staying, sold: sold, money: money,
+                            catalog: catalog, profile: profile, parameters: parameters)
 
         var tactics = [request.primary]
         for tactic in request.tactics where !tactics.contains(tactic) { tactics.append(tactic) }
@@ -123,11 +130,59 @@ public enum Advisors {
             tactics: tactics, players: players, ownClub: ownClub, accepted: request.accepted, rejected: request.rejected,
             leaving: removal.advisedToLeave.union(sold), catalog: catalog, profile: profile, parameters: parameters
         ) { tactic in
-            let view = tactic == request.primary ? primary : try solve(tactic, staying)
+            let view = tactic == request.primary ? primary : try SquadView.solve(
+                tactic: tactic, players: staying, ownClub: ownClub, catalog: catalog, profile: profile,
+                parameters: parameters)
             return (view.elevens, view.depth)
         }
 
         return AdvisorsReport(elevens: primary.elevens, depth: primary.depth, rest: rest, removal: removal,
                               training: training, trends: request.trends, sold: sold, withSold: withSold)
+    }
+
+    /// The elevens, the depth and Player Removal's report that `report` gives for `request`, without the rest of the
+    /// advice: what the planner needs to know whom Player Removal advises to leave. Throws
+    /// `PlanError.badParameters` when `FitnessModel.problems(in:)` finds problems, before anything else, and otherwise
+    /// what the elevens, the depth and Player Removal throw.
+    public static func removalPart(_ request: AdvisorsRequest, money: MoneyStyle, catalog: RoleCatalog,
+                                   profile: RatingProfile, parameters: EngineParameters) throws -> AdvisorsRemovalPart {
+        let problems = FitnessModel.problems(in: parameters)
+        guard problems.isEmpty else { throw PlanError.badParameters(problems) }
+        let sold = SaleMark.sold(request.marks, among: request.players, ownClub: request.ownClub)
+        let staying = sold.isEmpty ? request.players : request.players.filter { !sold.contains($0.id) }
+        try DuplicatePlayerError.check(request.players)
+        let (primary, withSold) = try views(request, staying: staying, sold: sold, catalog: catalog, profile: profile,
+                                            parameters: parameters)
+        return AdvisorsRemovalPart(primary: primary, withSold: withSold, removal: try removal(
+            request, primary: primary, withSold: withSold, staying: staying, sold: sold, money: money, catalog: catalog,
+            profile: profile, parameters: parameters))
+    }
+
+    /// The primary tactic's elevens and depth for the players staying, and for everyone when some are marked to sell.
+    private static func views(_ request: AdvisorsRequest, staying: [Player], sold: Set<PlayerID>, catalog: RoleCatalog,
+                              profile: RatingProfile,
+                              parameters: EngineParameters) throws -> (primary: SquadView, withSold: SquadView?) {
+        func solve(_ players: [Player]) throws -> SquadView {
+            try SquadView.solve(tactic: request.primary, players: players, ownClub: request.ownClub, catalog: catalog,
+                                profile: profile, parameters: parameters)
+        }
+        let primary = try solve(staying)
+        return (primary, sold.isEmpty ? nil : try solve(request.players))
+    }
+
+    /// Player Removal's report from the elevens and depth already solved.
+    private static func removal(_ request: AdvisorsRequest, primary: SquadView, withSold: SquadView?, staying: [Player],
+                                sold: Set<PlayerID>, money: MoneyStyle, catalog: RoleCatalog, profile: RatingProfile,
+                                parameters: EngineParameters) throws -> RemovalReport {
+        try Removal.report(players: request.players, ownClub: request.ownClub, money: money, history: request.history,
+                           readings: request.readings, asOf: request.asOf, retraining: request.accepted,
+                           assignments: try request.primary.assignments(catalog: catalog),
+                           elevens: primary.elevens, depth: primary.depth, parameters: parameters,
+                           loans: request.loans, growth: request.growth, renewing: request.renewing,
+                           sold: sold, withSold: withSold,
+                           recalls: try LoanOut.recalls(tactic: request.primary, players: staying,
+                                                        ownClub: request.ownClub, history: request.history,
+                                                        readings: request.readings, asOf: request.asOf,
+                                                        catalog: catalog, profile: profile, parameters: parameters))
     }
 }
