@@ -3,13 +3,28 @@ import Foundation
 /// The words of a player's worth against the first eleven's standard (`RenewalWorth`). Every figure comes from the
 /// worth; nothing is worked out here but the rounding, the percentages and the words for the seasons.
 extension AdvisorText {
-    /// Player Removal's line for a player in his last year under the first eleven's standard, sold before his contract
-    /// runs out (16 December 2026).
     /// Player Removal's line for a young player not worth developing, in neither eleven and needed nowhere: sold
     /// (16 December 2026).
     public static let sellNotWorthDeveloping =
         "Not worth developing here, in neither eleven and not needed as cover: sell him"
 
+    /// "On loan at Rotherham": under the name of a player out on loan on Player Removal.
+    public static func onLoanAt(_ club: String) -> String { club.isEmpty ? "On loan" : "On loan at \(club)" }
+
+    /// Player Removal's line for a player out on loan, in place of the elevens': "Out on loan at Rotherham and in neither
+    /// eleven", or the eleven the Loans advice would recall him to.
+    static func removalLoanLine(club: String, recall: LoanRecall?) -> String {
+        let away = club.isEmpty ? "Out on loan" : "Out on loan at \(club)"
+        guard let recall else { return "\(away) and in neither eleven" }
+        let eleven = switch recall.eleven {
+        case .first: "first"
+        case .second: "second"
+        }
+        return "\(away): back here he would make the \(eleven) eleven at \(PositionText.plain(recall.slot.position))"
+    }
+
+    /// Player Removal's line for a player in his last year under the first eleven's standard, sold before his contract
+    /// runs out (16 December 2026).
     public static let sellBeforeContractEnds =
         "Under the standard of your first eleven with his contract ending: sell him before he leaves for nothing"
 

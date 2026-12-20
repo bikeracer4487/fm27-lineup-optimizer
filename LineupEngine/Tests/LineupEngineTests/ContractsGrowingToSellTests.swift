@@ -51,7 +51,7 @@ extension ContractsTests {
 
     /// One who can play no slot of the tactic has no worth: growing to sell, he is recommended all the same.
     @Test func aPlayerGrowingToSellWithNoSlotIsRecommended() throws {
-        let lad = player("No Slot", age: 19, familiarity: 1)
+        let lad = player("No Slot", age: 24, familiarity: 1)
         let players = try squad([lad])
         let before = try #require(notRecommended(lad.id, in: try report(players)))
         #expect(before.reasons.contains(.noSlot))
@@ -60,13 +60,41 @@ extension ContractsTests {
         #expect(after.growingToSell == 9.47)
     }
 
+    // MARK: Being developed for the team (the owner, 20 December 2026)
+
+    /// Player Removal keeps him to develop, so he is recommended though he can play no slot of the tactic yet.
+    @Test func aPlayerBeingDevelopedWithNoSlotIsRecommended() throws {
+        let lad = player("No Slot", age: 19, familiarity: 1, currentAbility: 90, potentialAbility: 180)
+        let players = try squad([lad])
+        let removal = try removal(players)
+        let advice = try #require(removal.advice.first { $0.player == lad.id })
+        try #require(advice.isDevelopedForTeam && advice.growingToSell == nil && advice.worth == nil)
+        let r = try report(players, removal: removal)
+        let e = try #require(entry(lad.id, in: r))
+        #expect(e.reasons.isEmpty && e.developedForTeam && e.growingToSell == nil)
+        #expect(!r.notBeingRenewed.contains(lad.id))
+        #expect(AdvisorText.contractDevelopedLine(e)
+                == "Player Removal is keeping him to develop for your team: renew so he does not leave before he has grown.")
+        // The owner's mark to sell still wins.
+        let marked = try #require(notRecommended(lad.id, in: try report(players, marks: [lad.id: .toSell], removal: removal)))
+        #expect(marked.reasons == [.markedToSell])
+    }
+
+    /// Out on loan and under the standard, he is kept under contract the same way.
+    @Test func aPlayerOutOnLoanBeingDevelopedIsRecommended() throws {
+        let away = loanedOut(all: 11) { $0.age = 19; $0.potentialAbility = 140 }
+        let players = try squad([away])
+        try #require(try worth(away.id, in: players)?.meetsStandard == false)
+        let e = try #require(entry(away.id, in: try report(players, keepingAll: false)))
+        #expect(e.reasons.isEmpty && e.developedForTeam && e.growingToSell == nil && e.action == .develop)
+    }
+
     // MARK: Out on loan (the owner's follow-up of 15 December 2026)
 
-    /// A player out on loan has no outlook, so whether he would make the team is not read: one of `considerToAge` (23)
-    /// or under, under the standard (or with no slot) and growing 5 or more over the next season by his reach estimate
-    /// is recommended, with the sale-value line.
+    /// A player out on loan is growing to sell by Player Removal's own advice on him (since 20 December 2026): not worth
+    /// developing here and growing 5 or more over the next season, he is recommended with the sale-value line.
     @Test func aPlayerOutOnLoanGrowingToSellIsRecommended() throws {
-        let away = loanedOut(all: 11) { $0.age = 19; $0.potentialAbility = 140 }
+        let away = loanedOut(all: 8) { $0.age = 19; $0.potentialAbility = 140 }
         let players = try squad([away])
         try #require(try worth(away.id, in: players)?.meetsStandard == false)
         let growth = try Reach.estimate(for: away, parameters: parameters, growth: .unknown).nextSeasonGrowth

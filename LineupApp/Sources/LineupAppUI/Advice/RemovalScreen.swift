@@ -218,6 +218,12 @@ private struct RemovalRowView: View {
                     .foregroundStyle(Theme.Colour.ink)
                     .lineLimit(Theme.Removal.nameLines)
                     .fixedSize(horizontal: false, vertical: true)
+                if let loan = row.loanText {
+                    Text(loan)
+                        .font(Theme.Typeface.text(Theme.TypeSize.small))
+                        .foregroundStyle(Theme.Colour.mutedInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if !wide, let facts = row.facts {
                     Text(facts.line)
                         .font(Theme.Typeface.text(Theme.TypeSize.small))

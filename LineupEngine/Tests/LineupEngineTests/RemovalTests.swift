@@ -2273,14 +2273,78 @@ import Testing
 
     // MARK: Who is assessed
 
-    @Test func playersOutOnLoanAreNotAssessed() throws {
-        var away = target("Away", currentAbility: 0) { $0.loanedTo = "Other FC" }
+    /// The owner, 20 December 2026: "Even if a player's on loan, I still want to know if they become recommended to be
+    /// sold". He moves no figure or advice of the players here.
+    @Test func playersOutOnLoanAreAssessed() throws {
+        let away = target("Away", age: 26, currentAbility: 60) { $0.loanedTo = "Other FC" }
+        let r = try report(try squad([away])), without = try report(try squad())
+        let a = try #require(r.advice.first { $0.player == away.id })
+        #expect(a.loanedTo == "Other FC" && a.tier == nil && a.neededAt == nil && a.matchesHere == nil)
+        #expect(a.reasons.contains(RemovalReason(text: "Out on loan at Other FC and in neither eleven", points: 15)))
+        #expect(a.reasons.contains { $0.text.hasPrefix("Among the weakest") && $0.points == 30 })
+        #expect(a.action == .sell && r.advisedToLeave.contains(away.id))
+        #expect(r.advice.filter { $0.player != away.id } == without.advice)
+        #expect(r.advice.count == 23 && r.loans.isEmpty)
+        #expect(r.squadAverageAbility == without.squadAverageAbility)
+    }
+
+    @Test func aPlayerOutOnLoanWithAMissingAttributeIsNamed() throws {
+        var away = target("Away") { $0.loanedTo = "Other FC" }
         away.attributes[.consistency] = nil
-        let r = try report(try squad([away]))
-        #expect(!r.advice.contains { $0.player == away.id })
-        #expect(r.loans.isEmpty)
-        #expect(r.advice.count == 22)
-        #expect(r.squadAverageAbility == 100)
+        #expect(throws: RatingError.missingAttribute(player: "Away", attribute: .consistency)) {
+            try report(try squad([away]))
+        }
+    }
+
+    /// Where one here would be terminated, his contract nearly over, one out on loan is to be sold.
+    @Test func aPlayerOutOnLoanIsSoldNotTerminated() throws {
+        func lad(_ loanedTo: String?) -> Player {
+            target("Lad", age: 26, attributes: [.professionalism: 5, .temperament: 5], currentAbility: 50) {
+                $0.loanedTo = loanedTo; $0.monthsLeft = 1; $0.askingPrice = nil
+            }
+        }
+        let here = try advice(lad(nil)), away = try advice(lad("Other FC"))
+        try #require(here.level == .critical && away.level == .critical)
+        #expect(here.action == .terminate)
+        #expect(away.action == .sell)
+    }
+
+    @Test func aYoungPlayerOutOnLoanIsKeptWhileHeIsWorthDeveloping() throws {
+        let prospect = youngster(potentialAbility: 190) { $0.loanedTo = "Other FC"; $0.monthsLeft = 24 }
+        let kept = try advice(prospect)
+        try #require(kept.outlook.map(Removal.isWorthDeveloping) == true)
+        #expect(kept.action == .develop && kept.keepReason == .onLoan && kept.isDevelopedForTeam)
+        #expect(AdvisorText.why(kept.action, for: kept)
+                == "He is worth developing and is out on loan: see Loans for how his loan is going.")
+        // With no growth left he is no more than cover, or less: sold.
+        let spent = youngster(potentialAbility: 80) { $0.loanedTo = "Other FC"; $0.monthsLeft = 24 }
+        let sold = try advice(spent)
+        try #require(sold.outlook.map(Removal.isWorthDeveloping) == false && sold.growingToSell == nil)
+        #expect(sold.action == .sell && !sold.isDevelopedForTeam)
+    }
+
+    /// One the Loans advice would recall to an eleven counts as in it.
+    @Test func aPlayerTheLoansAdviceWouldRecallCountsAsInThatEleven() throws {
+        let star = youngster("Star", age: 26, all: 20, familiarity: 20, potentialAbility: 150) { p in
+            p.currentAbility = 150; p.monthsLeft = 24; p.loanedTo = "Other FC"
+        }
+        let r = try report(try squad([star]))
+        let recall = try #require(r.loanOut.outOnLoan.first { $0.player == star.id }?.recallToSquad)
+        try #require(recall.eleven == .first)
+        let a = try #require(r.advice.first { $0.player == star.id })
+        #expect(a.reasons.first?.points == -40)
+        #expect(a.reasons.first?.text == "Out on loan at Other FC: back here he would make the first eleven at "
+                + PositionText.plain(recall.slot.position))
+        #expect(a.action == .keep)
+    }
+
+    /// In his last year and under the standard, one being developed for the team is kept (the owner, 20 December 2026).
+    @Test func aPlayerBeingDevelopedIsNotSoldBeforeHisContractEnds() throws {
+        let lad = youngster(potentialAbility: 130) { $0.monthsLeft = 10 }
+        let a = try advice(lad)
+        try #require(a.worth?.meetsStandard == false && a.outlook.map(Removal.isWorthDeveloping) == true)
+        #expect(!a.reasons.contains { $0.text == AdvisorText.sellBeforeContractEnds })
+        #expect(a.action != .sell && a.isDevelopedForTeam)
     }
 
     @Test func anInjuredFirstChoiceKeepsHisTier() throws {

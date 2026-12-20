@@ -33,6 +33,8 @@ public enum KeepReason: String, CaseIterable, Sendable {
     case youthContract
     /// `loanForMatchesMonthsAbove` months or fewer left, or unknown: renew the contract before a loan.
     case shortContract
+    /// He is out on loan already: the Loans advice says how his loan is going.
+    case onLoan
 }
 
 /// How a player is needed at a slot, the first that holds: he is first choice where cover is thin, he counts as cover
@@ -107,6 +109,17 @@ public struct RemovalAdvice: Equatable, Sendable {
     /// His growth over the next season when he is growing to sell (`Removal.isGrowingToSell`), else nil: his reach is
     /// not counted against him, and his advice is said as a sale's.
     public var growingToSell: Double? = nil
+    /// The club he is out on loan at; nil for a player here. He is judged as a player here is (20 December 2026, the
+    /// owner: "Even if a player's on loan, I still want to know if they become recommended to be sold"), except that
+    /// he is needed nowhere here, is not judged on matches here, and is sold where one here would be terminated or
+    /// released on a youth contract.
+    public var loanedTo: String? = nil
+
+    /// Being developed for the team: a young player worth developing here whom the advice does not move on. He is kept
+    /// under contract (Contracts), whatever he would rate over a new one.
+    public var isDevelopedForTeam: Bool {
+        !Removal.advisesLeaving(level, action) && (outlook.map(Removal.isWorthDeveloping) ?? false)
+    }
 
     /// `neededAt` when he is advised to go (critical or high, to be released, terminated or sold), else nil: what the
     /// row shows, as a replacement to sign first.
@@ -178,8 +191,9 @@ public enum Removal {
         return isOnYouthContract(player) && player.age < fromAge ? fromAge : nil
     }
 
-    /// Advice for every player of the club's own and a review of every player on loan at the club; players out on loan
-    /// get neither, and injured players are assessed. The squad average ability and the median wage are over the club's
+    /// Advice for every player of the club's own, here or out on loan, and a review of every player on loan at the club;
+    /// injured players are assessed. A player out on loan is in no eleven: he counts as in the one the Loans advice would
+    /// recall him to (`recalls`), else in neither. The squad average ability and the median wage are over the club's
     /// own first-team players, so a large youth squad on low wages does not move them; with no first-team player, the
     /// rules that need them do not apply. Money is written in `money`, the style of the squads the players came from.
     /// A player with an outlook (`Development.outlooks`, from `retraining` and the elevens with injured players kept in)
@@ -235,9 +249,7 @@ public enum Removal {
             switch LoanStatus.of(player, ownClub: ownClub) {
             case .own: own.append(player)
             case .loanedIn: loanedIn.append(player)
-            case .loanedOut:
-                loanedOut.append(player)
-                continue
+            case .loanedOut: loanedOut.append(player)
             }
             traits[player.id] = try Traits(player)
         }
@@ -245,25 +257,30 @@ public enum Removal {
         let average = Development.averageAbility(of: players, ownClub: ownClub)
         let wage = median(firstTeam.map(\.wagePerWeek))
         /// What the players judged by one solve of the elevens are judged with.
-        func judging(_ view: SquadView, pool: [Player])
+        func judging(_ view: SquadView, pool: [Player], onLoan: [Player])
             throws -> (outlooks: [PlayerID: Outlook], worths: [PlayerID: RenewalWorth], squad: SquadFacts) {
             let tiers = view.elevens.tiers
             let outlooks = try Development.outlooks(players: players, ownClub: ownClub, assignments: assignments,
                                                     tiers: tiers, retraining: retraining, parameters: parameters,
                                                     growth: growth)
-            // Only the players assessed here: one out on loan, who is given no advice, cannot stop the report. Those on
-            // loan here get no worth, but they are handed in so a first choice among them still counts in the standard.
-            let worths = try Renewal.worths(players: pool, ownClub: ownClub, elevens: view.elevens, depth: view.depth,
+                .merging(try Development.outlooksOnLoan(players: players, ownClub: ownClub, assignments: assignments,
+                                                        tiers: tiers, depth: view.depth.slots, retraining: retraining,
+                                                        parameters: parameters, growth: growth)) { here, _ in here }
+            // Those on loan here get no worth, but they are handed in so a first choice among them still counts in the
+            // standard.
+            let worths = try Renewal.worths(players: pool + onLoan, ownClub: ownClub, elevens: view.elevens, depth: view.depth,
                                             parameters: parameters, growth: growth)
             return (outlooks, worths, SquadFacts(
                 averageAbility: average, medianWage: wage,
-                weakest: weakest(pool, tiers: tiers, share: parameters.removalRules.value.weakestShare),
+                weakest: weakest(pool, onLoan: onLoan, tiers: tiers, depth: view.depth.slots,
+                                 share: parameters.removalRules.value.weakestShare),
                 tiers: tiers, depth: view.depth.slots, thinBelow: parameters.depthThinBelow.value))
         }
         let everyone = own + loanedIn
         let staying = try judging(SquadView(elevens: elevens, depth: depthReport),
-                                  pool: sold.isEmpty ? everyone : everyone.filter { !sold.contains($0.id) })
-        let going = try withSold.map { try judging($0, pool: everyone) }
+                                  pool: sold.isEmpty ? everyone : everyone.filter { !sold.contains($0.id) },
+                                  onLoan: sold.isEmpty ? loanedOut : loanedOut.filter { !sold.contains($0.id) })
+        let going = try withSold.map { try judging($0, pool: everyone, onLoan: loanedOut) }
         let squad = staying.squad
 
         var advice: [RemovalAdvice] = []
@@ -272,6 +289,10 @@ public enum Removal {
         var loanOut: [LoanOutAdvice] = []
         var betterStaying: [LoanOutAdvice] = []
         var notConsidered: [NotConsidered] = []
+        func isContractRunningOut(_ player: Player) -> Bool {
+            let part = Contracts.part(of: player, today: asOf, parameters: parameters)
+            return (part == .lastYear || part == .approachable) && !renewing.contains(player.id)
+        }
         for player in own {
             let (outlooks, worths, squad) = sold.contains(player.id) ? going ?? staying : staying
             let tiers = squad.tiers
@@ -298,11 +319,9 @@ public enum Removal {
             }
             // In the last year of his contract and not kept with "Renew anyway": under the standard, he is sold before
             // he leaves for nothing (16 December 2026).
-            let part = Contracts.part(of: player, today: asOf, parameters: parameters)
-            let contractRunningOut = (part == .lastYear || part == .approachable) && !renewing.contains(player.id)
             let one = Self.advice(for: player, traits: traits[player.id]!, outlook: outlook, matchesHere: matchesHere,
                                   worth: worths[player.id], loan: loan, isNextWhereThin: isNextWhereThin, squad: squad,
-                                  contractRunningOut: contractRunningOut, money: money, parameters: parameters)
+                                  contractRunningOut: isContractRunningOut(player), money: money, parameters: parameters)
             if advisesLeaving(one.level, one.action) {
                 leaving.insert(player.id)
                 wagesAtStake += player.wagePerWeek
@@ -311,6 +330,19 @@ public enum Removal {
                 if loan.loanHimOut { loanOut.append(loan) } else { betterStaying.append(loan) }
             } else if case .notConsidered(let reason) = placement {
                 notConsidered.append(NotConsidered(player: player.id, name: player.name, reason: reason))
+            }
+            advice.append(one)
+        }
+        // Players out on loan: no placement, since the Loans advice checks the loan each is on (`outOnLoan` below).
+        for player in loanedOut {
+            let (outlooks, worths, squad) = sold.contains(player.id) ? going ?? staying : staying
+            let one = Self.advice(for: player, traits: traits[player.id]!, outlook: outlooks[player.id], matchesHere: nil,
+                                  worth: worths[player.id], loan: nil, isNextWhereThin: false, squad: squad,
+                                  contractRunningOut: isContractRunningOut(player), loanedTo: player.loanedTo ?? "",
+                                  recall: recalls[player.id], money: money, parameters: parameters)
+            if advisesLeaving(one.level, one.action) {
+                leaving.insert(player.id)
+                wagesAtStake += player.wagePerWeek
             }
             advice.append(one)
         }
@@ -371,7 +403,8 @@ public enum Removal {
     /// as cover here too.
     private static func advice(for player: Player, traits: Traits, outlook: Outlook?, matchesHere: MatchesHere?,
                                worth: RenewalWorth?, loan: LoanOutAdvice?, isNextWhereThin: Bool, squad: SquadFacts,
-                               contractRunningOut: Bool = false, money: MoneyStyle,
+                               contractRunningOut: Bool = false, loanedTo: String? = nil, recall: LoanRecall? = nil,
+                               money: MoneyStyle,
                                parameters: EngineParameters) -> RemovalAdvice {
         let rules = parameters.removalRules.value
         var reasons = Reasons()
@@ -414,8 +447,9 @@ public enum Removal {
         }
 
         let tier = squad.tiers.tier(of: player.id)
-        let place = tierLine(tier, first: rules.firstElevenPoints, second: rules.secondElevenPoints,
-                             neither: rules.neitherElevenPoints)
+        let place = loanedTo.map { loanLine(at: $0, recall: recall, rules) }
+            ?? tierLine(tier, first: rules.firstElevenPoints, second: rules.secondElevenPoints,
+                        neither: rules.neitherElevenPoints)
         let inEither = place.inEither
         // A young player who will not make the team but grows `developingGrowthFrom` or more a season is kept to grow
         // for a sale: his reach is not counted against him (the owner's decision of 15 December 2026).
@@ -568,14 +602,21 @@ public enum Removal {
                 action = .release
             } else if outlook != nil && isFalseProspect {
                 action = .sell
-            } else if level == .critical, let months = player.monthsLeft, months <= rules.terminateWithinMonths,
+            } else if loanedTo == nil, level == .critical, let months = player.monthsLeft, months <= rules.terminateWithinMonths,
                       let mutualCost, player.askingPrice.map({ $0 < mutualCost }) ?? true {
                 action = onYouthContract ? .release : .terminate
             } else {
                 action = .sell
             }
         case .medium, .keep:
-            if let outlook, let matchesHere {
+            if loanedTo != nil, let outlook {
+                // Out on loan already: kept growing there when he is worth developing or growing to sell, else watched.
+                if isWorthDeveloping(outlook) || growingToSell != nil {
+                    (action, keepReason) = (.develop, .onLoan)
+                } else {
+                    (action, watchReason) = (.monitor, .notWorthDeveloping)
+                }
+            } else if let outlook, let matchesHere {
                 let young = youngAction(player, outlook: outlook, matchesHere: matchesHere, inEither: inEither,
                                         growingToSell: growingToSell != nil,
                                         thinCover: neededAt != nil || isNextWhereThin,
@@ -598,10 +639,12 @@ public enum Removal {
             (level, action, watchReason) = (.high, .sell, nil)
         }
 
-        // In his last year, under the standard (a worth he does not meet), not growing to sell and not kept with "Renew
-        // anyway": sold before he leaves for nothing, at the high level when his points would keep him (the owner's
+        // In his last year, under the standard (a worth he does not meet), not growing to sell, not being developed for
+        // the team (the owner, 20 December 2026: a player being developed, for either eleven or to sell, is kept under
+        // contract) and not kept with "Renew anyway": sold before he leaves for nothing, at the high level when his points would keep him (the owner's
         // request of 16 December 2026). Advice already at high or critical stands.
-        if contractRunningOut, let worth, !worth.meetsStandard, growingToSell == nil {
+        if contractRunningOut, let worth, !worth.meetsStandard, growingToSell == nil,
+           !(outlook.map(isWorthDeveloping) ?? false) {
             reasons.add(0, AdvisorText.sellBeforeContractEnds)
             evidence.append(worth.basis)
             switch level {
@@ -633,6 +676,7 @@ public enum Removal {
                              isMentor: isMentor, releaseCost: releaseCost, mutualCost: mutualCost,
                              basis: Evidence.weakest(evidence)!)
         advice.growingToSell = growingToSell
+        advice.loanedTo = loanedTo
         return advice
     }
 
@@ -732,6 +776,18 @@ public enum Removal {
         case .backup?, nil:
             (RemovalReason(text: "In neither eleven", points: neither), false)
         }
+    }
+
+    /// The line in place of the elevens' for a player out on loan, and whether he counts as in either eleven: he does when
+    /// the Loans advice would recall him to it.
+    private static func loanLine(at club: String, recall: LoanRecall?,
+                                 _ rules: RemovalRules) -> (reason: RemovalReason, inEither: Bool) {
+        let points = switch recall?.eleven {
+        case .first?: rules.firstElevenPoints
+        case .second?: rules.secondElevenPoints
+        case nil: rules.neitherElevenPoints
+        }
+        return (RemovalReason(text: AdvisorText.removalLoanLine(club: club, recall: recall), points: points), recall != nil)
     }
 
     /// The points for his reach at `level`, from the rules for the elevens, the weakest and far below the average.
@@ -854,7 +910,10 @@ public enum Removal {
     /// share is the highest, over the tactic's slots, of his rating there over the slot's first choice's: a slot with no
     /// first choice, or one rated 0 or less, is skipped, and a player with no share at all ranks lowest. Measuring against
     /// the first choice keeps a goalkeeper, whose ratings are on a lower scale than outfield players', comparable.
-    private static func weakest(_ pool: [Player], tiers: SquadTiers, share: Double) -> Set<PlayerID> {
+    /// Each of `onLoan`, out on loan, is among them when his best share, by the ratings `depth` lists him with, is no
+    /// higher than the strongest of theirs: he takes nobody's place, so the advice on a player here does not move.
+    private static func weakest(_ pool: [Player], onLoan: [Player], tiers: SquadTiers, depth: [SlotDepth],
+                                share: Double) -> Set<PlayerID> {
         var firstRatings: [(slot: SlotID, rating: Double)] = []
         for slot in SlotID.allCases {
             guard let first = tiers.first[slot], let rating = tiers.ratings[first]?[slot], rating > 0 else { continue }
@@ -876,7 +935,16 @@ public enum Removal {
             }
         }
         let count = Int((share * Double(pool.count) + roundingNoise).rounded(.down))
-        return Set(ordered.prefix(count))
+        var found = Set(ordered.prefix(count))
+        guard let strongest = ordered.prefix(count).last else { return found }
+        let line = best[strongest] ?? -.infinity
+        for player in onLoan {
+            let shares = firstRatings.compactMap { slot, firstRating in
+                depth.first { $0.slot == slot }?.onLoan.first { $0.player == player.id }.map { $0.rating / firstRating }
+            }
+            if shares.max() ?? -.infinity <= line { found.insert(player.id) }
+        }
+        return found
     }
 
     /// The middle wage, or the mean of the middle two for an even count; nil for none.

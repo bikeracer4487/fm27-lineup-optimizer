@@ -443,9 +443,27 @@ import Testing
 
     @Test func eachFilterIsNamedWithItsCount() {
         let sheet = RemovalPresentation.sheet(report(everyLevel), squads: [:], ages: [:])
-        #expect(RemovalFilter.allCases == [.all, .criticalAndHigh, .medium, .keep])
+        #expect(RemovalFilter.allCases == [.all, .criticalAndHigh, .medium, .keep, .outOnLoan])
         #expect(RemovalFilter.allCases.map(sheet.filterTitle)
-                == ["All (5)", "Critical and high (2)", "Medium (1)", "Keep (2)"])
+                == ["All (5)", "Critical and high (2)", "Medium (1)", "Keep (2)", "Out on loan (0)"])
+    }
+
+    /// A player out on loan is in the table like anyone, says where he is, has a filter of his own, and is not offered
+    /// the mark to loan out unless he has it.
+    @Test func aPlayerOutOnLoanIsARowOfTheTable() throws {
+        var away = advice("a", name: "Away", level: .high, action: .sell, score: 70)
+        away.loanedTo = "Rotherham"
+        let sheet = RemovalPresentation.sheet(report([away] + everyLevel), squads: [:], ages: [:])
+        #expect(sheet.rows(.outOnLoan).map(\.name) == ["Away"])
+        #expect(sheet.rows(.criticalAndHigh).map(\.name) == ["Away", "Critical One", "High One"])
+        let row = try #require(sheet.rows.first)
+        #expect(row.loanText == "On loan at Rotherham" && row.spokenText.contains("Away, On loan at Rotherham"))
+        #expect(row.markChoices.map(\.mark) == [nil, .toSell])
+        #expect(sheet.rows[1].loanText == nil && sheet.rows[1].markChoices.count == 3)
+        let marked = RemovalPresentation.sheet(report([away]), squads: [:], ages: [:], marks: [away.player: .toLoanOut])
+        #expect(marked.rows[0].markChoices.count == 3)
+        #expect(RemovalPresentation.sheet(report(everyLevel), squads: [:], ages: [:]).filteredEmptyText(.outOnLoan)
+                == "Nobody is out on loan.")
     }
 
     @Test func aFilterWithNobodySaysSo() {

@@ -400,16 +400,18 @@ import Testing
         // A mark to sell takes a player out of the list and puts him among those not recommended, saying so first.
         let marked = try #require(sheet.rows.first { $0.name == SampleData.contractsFigureName })
         model.setMark(.toSell, for: marked.id)
-        #expect(model.contractsCount == sheet.rows.count - 1)
+        // Without him a youngster behind him may be developed for the team, and so join the list (20 December 2026):
+        // the count is that of the list as it now stands.
         let after = try ContractsSample.sheet(model)
+        #expect(model.contractsCount == after.rows.count)
         #expect(!after.rows.contains { $0.id == marked.id })
         #expect(after.notRecommended.first { $0.id == marked.id }?.reasonLines.first == "You have marked him to sell.")
-        #expect(after.notRecommendedLine == AdvisorText.notRecommendedLine(sheet.notRecommended.count + 1))
+        #expect(after.notRecommendedLine == AdvisorText.notRecommendedLine(after.notRecommended.count))
         // "Renew anyway" puts one back in the count, and "Follow the advice" takes him out again.
         model.renewAnyway(marked.id)
-        #expect(model.contractsCount == sheet.rows.count)
+        #expect(model.contractsCount == after.rows.count + 1)
         model.followAdvice(marked.id)
-        #expect(model.contractsCount == sheet.rows.count - 1)
+        #expect(model.contractsCount == after.rows.count)
     }
 
     @Test func theCountIsTheSheetsRowsAfterEachAction() throws {

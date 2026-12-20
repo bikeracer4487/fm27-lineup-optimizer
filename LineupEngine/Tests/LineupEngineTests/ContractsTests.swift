@@ -640,7 +640,8 @@ import Testing
         try #require(!w.meetsStandard)
         let e = try #require(notRecommended(away.id, in: try report(players)))
         #expect(e.standing == .outOnLoan(to: "Wallingford", level: .wouldCountAsCover, slot: .D_L))
-        #expect(e.reasons == [.underStandard(w)] && e.action == nil)
+        // His own advice from Player Removal is kept on the entry (20 December 2026).
+        #expect(e.reasons == [.underStandard(w)] && e.action == .sell)
     }
 
     @Test func aYouthContractPlayerIsJudgedOnHisWorthAlone() throws {
@@ -781,7 +782,7 @@ import Testing
         let away = loanedOut(all: 18)
         let e = try #require(entry(away.id, in: try report(try squad([away]))))
         #expect(e.standing == .outOnLoan(to: "Wallingford", level: .wouldStart, slot: .D_L))
-        #expect(e.tier == .firstEleven && e.slot == .D_L && e.action == nil && e.part == .lastYear)
+        #expect(e.tier == .firstEleven && e.slot == .D_L && e.action != nil && e.part == .lastYear)
         #expect(e.worth?.meetsStandard == true)
     }
 
@@ -789,7 +790,7 @@ import Testing
         let away = player("Away") { p in p.loanedTo = "Wallingford" }
         let e = try #require(notRecommended(away.id, in: try report(try squad([away]))))
         #expect(e.standing == .outOnLoan(to: "Wallingford", level: nil, slot: nil))
-        #expect(e.tier == .neither && e.slot == nil && e.action == nil && e.reasons == [.noSlot])
+        #expect(e.tier == .neither && e.slot == nil && e.reasons == [.noSlot])
     }
 
     @Test func aPlayerOutOnLoanOnAYouthContractOrWithNoneIsJudgedOnHisWorth() throws {

@@ -80,7 +80,7 @@ import Testing
         #expect(check.needed == 3)
         #expect(!report.loanOut.betterStaying.map(\.player).contains(away.id))
         #expect(!report.loanOut.loanOut.map(\.player).contains(away.id))
-        #expect(!report.advice.contains { $0.player == away.id })
+        #expect(try advice(away.id, in: report).loanedTo == "Barnet")
     }
 
     /// A loan does not raise a player's value (the owner's decision of 13 December 2026), so one not worth developing
@@ -146,7 +146,9 @@ import Testing
         let away = young("Away", age: 19, loanedTo: "Barnet")
         let report = try report([away])
         #expect(report.loanOut.outOnLoan.map(\.player) == [away.id])
-        #expect(!report.advice.contains { $0.player == away.id })
+        // Player Removal assesses him too (20 December 2026), and the Loans advice does not list him twice.
+        #expect(try advice(away.id, in: report).action == .develop)
+        #expect(!report.loanOut.notConsidered.contains { $0.player == away.id })
     }
 
     @Test func aStalledYoungPlayerIsStillLoanedOut() throws {

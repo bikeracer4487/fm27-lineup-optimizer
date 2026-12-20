@@ -55,7 +55,7 @@ public struct ContractEntry: Equatable, Sendable {
     /// Six months (`approachMonths`) before `ends`, when other clubs may approach him: `lastYear` with an end day only.
     public let approachableFrom: Day?
     public let standing: ContractStanding
-    /// Player Removal's action; nil when out on loan, or when Player Removal gave him no advice.
+    /// Player Removal's action, here or out on loan; nil when Player Removal gave him no advice.
     public let action: RemovalAction?
     public let tier: WageTier
     /// The slot his tier is read at; nil for neither eleven, or out on loan at no slot.
@@ -78,9 +78,14 @@ public struct ContractEntry: Equatable, Sendable {
     /// player with no `tierRoll`.
     public let canGainFromCaptaincy: Bool
     /// His growth over the next season when he is growing to sell: Player Removal's finding (`RemovalAdvice.growingToSell`)
-    /// for a player here, `outOnLoanGrowingToSell` for one out on loan. He is recommended though under the standard or
+    /// here or out on loan. He is recommended though under the standard or
     /// with no slot, to keep his sale value up; nil otherwise.
     public var growingToSell: Double? = nil
+    /// Player Removal is developing him for the team (`RemovalAdvice.isDevelopedForTeam`) and he is under the standard
+    /// or has no slot: he is recommended all the same, so he does not leave before he has grown (20 December 2026, the
+    /// owner: "If a player is being developed, whether that's to play in the First or Second XI, or to sell, I need to
+    /// keep them under contract").
+    public var developedForTeam = false
 }
 
 public struct ContractsReport: Equatable, Sendable {
@@ -101,7 +106,8 @@ public struct ContractsReport: Equatable, Sendable {
 }
 
 /// Who is worth renewing: every player of the club's own, here or out on loan, in his last year or with no contract, is
-/// recommended when his worth meets the first eleven's standard, he is not marked to sell and Player Removal does not
+/// recommended when his worth meets the first eleven's standard, or Player Removal is developing him for the team or to
+/// sell, and he is not marked to sell and Player Removal does not
 /// advise moving him on; every other is not recommended, with the reasons. A function of the data it is handed.
 public enum Contracts {
     /// The first that holds: no contract to run down (out of contract, or months left below zero); with an end day,
@@ -175,7 +181,9 @@ public enum Contracts {
             let elevens = isSold ? withSold!.elevens : elevens, depth = isSold ? withSold!.depth : depth
             let worths = isSold ? worthsWithSold! : worths
             let standing: ContractStanding, tier: WageTier, slot: SlotID?, action: RemovalAction?
-            let advice: RemovalAdvice?
+            let advice = adviceByID[player.id]
+            if let advice { evidence.append(advice.basis) }
+            action = advice?.action
             if let club {
                 var rated: [(slot: SlotID, level: CandidateLevel, margin: Double?)] = []
                 for playable in try Scouting.playableSlots(for: player, assignments: assignments, engine: engine,
@@ -192,11 +200,7 @@ public enum Contracts {
                 standing = .outOnLoan(to: club, level: best?.level, slot: best?.slot)
                 tier = best.map { WageRange.tier(of: $0.level) } ?? .neither
                 slot = best?.slot
-                action = nil
-                advice = nil
             } else {
-                advice = adviceByID[player.id]
-                if let advice { evidence.append(advice.basis) }
                 let found = WageRange.tier(of: player.id, in: elevens.tiers)
                 tier = found?.tier ?? .neither
                 slot = found?.slot
@@ -205,7 +209,6 @@ public enum Contracts {
                 case (.secondEleven, let at?)?: standing = .second(at)
                 case (.firstEleven, nil)?, (.secondEleven, nil)?, (.neither, _)?, nil: standing = .neither
                 }
-                action = advice?.action
             }
 
             let worth = worths[player.id]
@@ -214,14 +217,14 @@ public enum Contracts {
                 try resultsComparison(of: player, worth: $0, players: players, assignments: assignments, depth: depth,
                                       elevens: elevens, parameters: parameters)
             }
-            let growingToSell = club == nil ? advice?.growingToSell
-                : try outOnLoanGrowingToSell(player, worth: worth, parameters: parameters, growth: growth)
+            let growingToSell = advice?.growingToSell
+            let developed = advice?.isDevelopedForTeam ?? false
             if growingToSell != nil { evidence.append(parameters.loanOutRules.value.developingGrowthFrom.evidence) }
             let reasons = reasons(marked: marks[player.id] == .toSell,
                                   // Advised to go only by Player Removal's own advice on him.
                                   advisedTo: removal.advisedToLeave.contains(player.id) ? advice?.action : nil,
                                   worth: worth, hasStandard: hasStandard, standing: standing, need: advice?.neededAt,
-                                  growingToSell: growingToSell != nil)
+                                  isDeveloped: developed || growingToSell != nil)
             var tierRoll: GrowthTrend?
             var canGainFromCaptaincy = false
             if player.age <= growthRules.stallUpToAge {
@@ -239,6 +242,7 @@ public enum Contracts {
                 worth: worth, results: results, reasons: reasons, isWanted: !reasons.isEmpty && wanted.contains(player.id),
                 tierRoll: tierRoll, canGainFromCaptaincy: canGainFromCaptaincy)
             entry.growingToSell = growingToSell
+            entry.developedForTeam = developed && hasStandard && !(worth?.meetsStandard ?? false)
             kept.append((entry, player.monthsLeft, index))
         }
 
@@ -299,37 +303,23 @@ public enum Contracts {
             againstIsNextBest: isFirstChoice)
     }
 
-    /// The growth over the next season of a player out on loan who is growing to sell, else nil. He has no outlook, so
-    /// whether he would make the team is not read (the owner's follow-up of 15 December 2026, knowing it also covers a
-    /// prospect he may want back): he is growing to sell when he is `considerToAge` or younger, under the first eleven's
-    /// standard or with no slot, and growing `developingGrowthFrom` or more by his reach estimate, as his running loan's
-    /// check reads it. Throws what `Reach.estimate` throws.
-    static func outOnLoanGrowingToSell(_ player: Player, worth: RenewalWorth?, parameters: EngineParameters,
-                                       growth: GrowthContext) throws -> Double? {
-        let rules = parameters.loanOutRules.value
-        guard player.age <= rules.considerToAge.value else { return nil }
-        let next = try Reach.estimate(for: player, parameters: parameters, growth: growth).nextSeasonGrowth
-        return Removal.isGrowingToSell(worthDeveloping: worth?.meetsStandard ?? false, growth: next, rules: rules)
-            ? next : nil
-    }
-
     /// Every reason that applies, in order: marked to sell; advised to go by Player Removal; under the standard, or no
     /// slot he can play, or no standard at all; and last, only with another, where he is needed until he is replaced:
     /// first or second choice by his standing, else Player Removal's need for him as cover or a stand-in (a player out
     /// on loan has none).
     static func reasons(marked: Bool, advisedTo action: RemovalAction?, worth: RenewalWorth?, hasStandard: Bool,
-                        standing: ContractStanding, need: RemovalNeed?, growingToSell: Bool) -> [ContractReason] {
+                        standing: ContractStanding, need: RemovalNeed?, isDeveloped: Bool) -> [ContractReason] {
         var reasons: [ContractReason] = []
         if marked { reasons.append(.markedToSell) }
         if let action { reasons.append(.advisedToLeave(action)) }
         if !hasStandard {
             reasons.append(.noStandard)
         } else if let worth {
-            // A player growing to sell is renewed to keep his sale value up, whatever his worth to the team (the
-            // owner's choice of 15 December 2026).
-            if !worth.meetsStandard && !growingToSell { reasons.append(.underStandard(worth)) }
-        } else if !growingToSell {
-            // Growing to sell, he is renewed for his sale value though he can play no slot of the tactic.
+            // A player being developed is renewed whatever he would rate over a new contract: to sell, to keep his sale
+            // value up (the owner's choice of 15 December 2026), or for the team (20 December 2026).
+            if !worth.meetsStandard && !isDeveloped { reasons.append(.underStandard(worth)) }
+        } else if !isDeveloped {
+            // Being developed, he is renewed though he can play no slot of the tactic yet.
             reasons.append(.noSlot)
         }
         guard !reasons.isEmpty else { return [] }

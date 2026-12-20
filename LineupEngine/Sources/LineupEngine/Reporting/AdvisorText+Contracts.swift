@@ -110,6 +110,14 @@ extension AdvisorText {
             + "with under 450 days left cuts his value."
     }
 
+    /// Why a player under the standard, or with no slot yet, is recommended because he is being developed: for the team,
+    /// or to sell (`contractSaleValueLine`). Nil for any other player.
+    public static func contractDevelopedLine(_ entry: ContractEntry) -> String? {
+        entry.developedForTeam
+            ? "Player Removal is keeping him to develop for your team: renew so he does not leave before he has grown."
+            : contractSaleValueLine(entry)
+    }
+
     /// What a new contract does to a young player's growth tier; empty for a player with no roll. Opens "A new contract
     /// rolls his growth tier again on the day it starts (carried over from FM24).", says what that holds for him by his
     /// trend (a chance of a higher ceiling when he has stalled, a risk when he is growing, neither claim when his readings

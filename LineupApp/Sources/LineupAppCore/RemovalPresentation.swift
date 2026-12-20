@@ -98,9 +98,9 @@ public enum RemovalColumn: CaseIterable, Hashable, Sendable {
     }
 }
 
-/// Which levels the removal table shows.
+/// Which players the removal table shows: those at some levels, or those out on loan.
 public enum RemovalFilter: CaseIterable, Hashable, Sendable {
-    case all, criticalAndHigh, medium, keep
+    case all, criticalAndHigh, medium, keep, outOnLoan
 
     public var title: String {
         switch self {
@@ -108,11 +108,13 @@ public enum RemovalFilter: CaseIterable, Hashable, Sendable {
         case .criticalAndHigh: "Critical and high"
         case .medium: "Medium"
         case .keep: "Keep"
+        case .outOnLoan: "Out on loan"
         }
     }
 
-    public func includes(_ level: RemovalLevel) -> Bool {
-        switch (self, level) {
+    public func includes(_ row: RemovalRow) -> Bool {
+        switch (self, row.level) {
+        case (.outOnLoan, _): row.loanText != nil
         case (.all, _), (.criticalAndHigh, .critical), (.criticalAndHigh, .high), (.medium, .medium), (.keep, .keep): true
         case (.criticalAndHigh, .medium), (.criticalAndHigh, .keep), (.medium, .critical), (.medium, .high),
              (.medium, .keep), (.keep, .critical), (.keep, .high), (.keep, .medium): false
@@ -146,7 +148,7 @@ public struct RemovalRow: Identifiable, Equatable, Sendable {
     /// The mark in the engine's words: "To sell"; nil when he has none.
     public let markText: String?
     /// The mark control's choices: "No mark" and the mark to sell for a player whose youth contract bars a loan as his
-    /// advice reads it (under 17); "No mark" and both marks for anyone else.
+    /// advice reads it (under 17), or one out on loan already; "No mark" and both marks for anyone else.
     public let markChoices: [MarkChoice]
     /// The engine's sentence shown under the mark control, saying a player on a youth contract can be loaned out only
     /// from 17, for one younger; nil for anyone else.
@@ -156,6 +158,8 @@ public struct RemovalRow: Identifiable, Equatable, Sendable {
     /// The engine's caution to sign a replacement before he goes (`AdvisorText.replaceFirst`), for a player advised to
     /// go who is needed at a slot; nil for anyone else.
     public let replaceFirstText: String?
+    /// "On loan at Rotherham", under his name; nil for a player here.
+    public let loanText: String?
 
     /// Critical and high rows are open until the owner closes them; medium and keep rows closed until opened.
     public var opensByDefault: Bool {
@@ -167,7 +171,7 @@ public struct RemovalRow: Identifiable, Equatable, Sendable {
 
     /// The row as said to assistive technology.
     public var spokenText: String {
-        let parts: [String?] = [stamp.text, actionText, markText, name, squadText, ageText.map { "Age \($0)" },
+        let parts: [String?] = [stamp.text, actionText, markText, name, loanText, squadText, ageText.map { "Age \($0)" },
                                 facts?.spokenText, "\(RemovalPresentation.scoreLabel) \(scoreText)", costsText,
                                 replaceFirstText]
         return parts.compactMap { $0 }.joined(separator: ", ")
@@ -189,8 +193,11 @@ public struct RemovalRow: Identifiable, Equatable, Sendable {
         noteText = AdvisorText.note(for: advice.basis).map { "(\($0))" }
         self.mark = mark
         markText = mark.map(AdvisorText.name)
-        markChoices = advice.youthContractLoanFromAge != nil
-            ? RemovalPresentation.markChoices.filter { $0.mark != .toLoanOut } : RemovalPresentation.markChoices
+        loanText = advice.loanedTo.map(AdvisorText.onLoanAt)
+        // A player out on loan already is not offered the mark to loan out, unless he has it.
+        let canMarkToLoanOut = advice.youthContractLoanFromAge == nil && (advice.loanedTo == nil || mark == .toLoanOut)
+        markChoices = canMarkToLoanOut
+            ? RemovalPresentation.markChoices : RemovalPresentation.markChoices.filter { $0.mark != .toLoanOut }
         markNote = advice.youthContractLoanFromAge.map(AdvisorText.youthContractNotLoaned(fromAge:))
         replaceFirstText = advice.replaceBeforeGoing.map(AdvisorText.replaceFirst)
     }
@@ -347,7 +354,7 @@ public struct RemovalSheet: Equatable, Sendable {
     public let young: [YoungRow]
 
     public func rows(_ filter: RemovalFilter) -> [RemovalRow] {
-        rows.filter { filter.includes($0.level) }
+        rows.filter(filter.includes)
     }
 
     /// "Critical and high (2)".
@@ -362,7 +369,8 @@ public struct RemovalSheet: Equatable, Sendable {
 
     /// The line in place of the table when the filter leaves nobody but there are rows; nil otherwise.
     public func filteredEmptyText(_ filter: RemovalFilter) -> String? {
-        !rows.isEmpty && rows(filter).isEmpty ? RemovalPresentation.nobodyAtLevel : nil
+        guard !rows.isEmpty, rows(filter).isEmpty else { return nil }
+        return filter == .outOnLoan ? RemovalPresentation.nobodyOutOnLoan : RemovalPresentation.nobodyAtLevel
     }
 
     /// "Nobody is on loan here." when there are no loans to the club; nil otherwise.
@@ -380,6 +388,7 @@ public enum RemovalPresentation {
     public static let explanation = "The advice judges players against the primary tactic."
     public static let nobody = "There is nobody to assess."
     public static let nobodyAtLevel = "No player is at this level."
+    public static let nobodyOutOnLoan = "Nobody is out on loan."
     public static let noLoans = "Nobody is on loan here."
     public static let loansHeading = "Loans to the club"
     public static let scoreLabel = "Score"
@@ -395,7 +404,7 @@ public enum RemovalPresentation {
     public static let youngHeading = "Young players"
     /// Who the Young players part lists, and how far to trust its figures, in one line: the age is the engine's.
     public static var youngExplanation: String {
-        "Every player of the club's own aged \(youngUpToAge) or under, except those out on loan. How far each could "
+        "Every player of the club's own aged \(youngUpToAge) or under, those out on loan among them. How far each could "
             + "grow is \(AdvisorText.note(for: .derived) ?? "")."   // a derived figure always has its note
     }
     /// The line in place of the Young players part when it lists nobody.

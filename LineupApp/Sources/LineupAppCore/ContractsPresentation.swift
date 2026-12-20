@@ -39,8 +39,8 @@ public struct ContractRow: Equatable, Identifiable, Sendable {
     /// The engine's lines on what a new contract does to a young player's growth tier (`AdvisorText.tierRollLines`),
     /// in all three lists; empty for a player of 25 or over.
     public let tierRollLines: [String]
-    /// The engine's sentence on renewing a player growing to sell to keep his sale value up
-    /// (`AdvisorText.contractSaleValueLine`), for a player in the list; nil for anyone else.
+    /// The engine's sentence on renewing a player being developed, for the team or to sell
+    /// (`AdvisorText.contractDevelopedLine`), for a player in the list; nil for anyone else.
     public let saleValueText: String?
     /// The engine's sentence for each reason the tool does not recommend renewing him, in its order, the one that says
     /// to sign a replacement first left out; empty for a player it recommends and for one not being renewed.
@@ -212,7 +212,7 @@ public enum ContractsPresentation {
                 timingIsCaution: timingIsCaution, worthLine: worthLine(entry),
                 resultsLine: entry.results.map(AdvisorText.resultsLine),
                 tierRollLines: AdvisorText.tierRollLines(entry),
-                saleValueText: AdvisorText.contractSaleValueLine(entry),
+                saleValueText: AdvisorText.contractDevelopedLine(entry),
                 // Renewed at his choice, he is not going: no replacement to sign first.
                 reasonLines: reasons.lines, replaceFirstText: entry.isWanted ? nil : reasons.replaceFirst,
                 wantedLine: entry.isWanted ? AdvisorText.listedAtYourChoice : nil,

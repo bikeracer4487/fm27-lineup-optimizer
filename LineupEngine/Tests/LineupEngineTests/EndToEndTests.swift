@@ -412,8 +412,9 @@ import Testing
             }
         }
 
-        // Player Removal: nobody out on loan; every piece of advice has a reason, and its score is their sum.
-        #expect(onLoan.isDisjoint(with: removal.advice.map(\.player) + removal.loans.map(\.player)))
+        // Player Removal: everyone out on loan is advised on, as out on loan (20 December 2026); every piece of advice has a reason, and its score is their sum.
+        #expect(onLoan == Set(removal.advice.filter { $0.loanedTo != nil }.map(\.player)))
+        #expect(onLoan.isDisjoint(with: removal.loans.map(\.player)))
         for advice in removal.advice {
             #expect(!advice.reasons.isEmpty, "\(advice.name)")
             #expect(advice.score == advice.reasons.map(\.points).reduce(0, +), "\(advice.name)")
@@ -883,7 +884,7 @@ import Testing
         }
         let considered = Set(report.loanOut.map(\.player) + report.betterStaying.map(\.player)
                              + report.notConsidered.map(\.player))
-        #expect(considered == Set(removal.advice.map(\.player)))
+        #expect(considered == Set(removal.advice.filter { $0.loanedTo == nil }.map(\.player)))
     }
 
 }

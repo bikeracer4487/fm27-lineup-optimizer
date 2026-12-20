@@ -188,6 +188,43 @@ public enum Development {
         return found
     }
 
+    /// An outlook for each player of the club's own out on loan, aged `developingUpToAge` or under, with a current ability
+    /// above 0: how he would stand here, for Player Removal (20 December 2026). He is in no eleven, so his ratings are
+    /// those `depth` lists him with (`SlotDepth.onLoan`), and he is compared with the first and second choice of `tiers`
+    /// at each slot he can play, as `outlooks` compares a player here. Throws as `outlooks` does.
+    static func outlooksOnLoan(players: [Player], ownClub: String?, assignments: [SlotAssignment], tiers: SquadTiers,
+                               depth: [SlotDepth], retraining: [Retraining], parameters: EngineParameters,
+                               growth: GrowthContext = .unknown) throws -> [PlayerID: Outlook] {
+        let loanees = players.sorted { $0.id.key < $1.id.key }.filter { player in
+            guard player.age <= parameters.developingUpToAge.value, player.currentAbility > 0 else { return false }
+            if case .loanedOut = LoanStatus.of(player, ownClub: ownClub) { return true }
+            return false
+        }
+        guard !loanees.isEmpty else { return [:] }
+        let average = averageAbility(of: players, ownClub: ownClub)
+        var places: [(assignment: SlotAssignment, rivals: Rivals, ratings: [PlayerID: Double])] = []
+        for assignment in assignments {
+            guard let listed = depth.first(where: { $0.slot == assignment.slot }) else { continue }
+            places.append((assignment,
+                           try rivals(at: assignment.slot, tiers: tiers, squad: players, ownClub: ownClub,
+                                      parameters: parameters, growth: growth),
+                           Dictionary(listed.onLoan.map { ($0.player, $0.rating) }, uniquingKeysWith: { first, _ in first })))
+        }
+        var found: [PlayerID: Outlook] = [:]
+        for player in loanees {
+            let estimate = try Reach.estimate(for: player, parameters: parameters, growth: growth)
+            var slots: [SlotOutlook] = []
+            for place in places {
+                guard try canPlay(player, place.assignment, retraining: retraining, parameters: parameters),
+                      let rating = place.ratings[player.id] else { continue }
+                slots.append(slotOutlook(for: player, estimate: estimate, rating: rating, at: place.assignment.slot,
+                                         rivals: place.rivals, parameters: parameters))
+            }
+            found[player.id] = outlook(player, estimate, slots, average: average, parameters: parameters)
+        }
+        return found
+    }
+
     /// The first and second choice at `slot` by `tiers`, as the outlooks name them (a rival who is developing is
     /// compared at his own reach), and the estimate of each who is developing. `squad` are the players the tiers were
     /// worked out from; a choice who is not among them, or not rated there, is nil.

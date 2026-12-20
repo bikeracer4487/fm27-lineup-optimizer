@@ -293,6 +293,7 @@ extension AdvisorText {
             return uncounted
                 ? "He has no solid place in the first or second eleven: renew his contract before a loan. " + tooFewToCount
                 : "He is not getting matches here: renew his contract before a loan."
+        case .onLoan?: return "He is worth developing and is out on loan: see Loans for how his loan is going."
         // Player Removal gives every advice to develop a reason; one built without is said plainly.
         case nil: return "He is worth developing here."
         }
@@ -319,6 +320,7 @@ extension AdvisorText {
             case .youthContract?: return opening + keep + "He is too young to be loaned out on a youth contract."
             case .stayingBetter?: return opening + keep + "Staying is better for his growth: see Loans."
             case .shortContract?: return opening + keep + "Renew his contract before a loan."
+            case .onLoan?: return opening + keep + "He is out on loan: see Loans for how his loan is going."
             case nil: return nil
             }
         case .loanForMatches:

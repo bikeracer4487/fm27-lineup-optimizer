@@ -128,11 +128,12 @@ import LineupEngine
         // Nobody in the sample is not worth developing and growing under 5, so that group is left out: Tyrae Njogu,
         // there from 13 to 15 December 2026, is grown to sell and loaned out.
         // Every sample contract has 10 months left, so those under the standard are advised to sell before it runs out
-        // (16 December 2026): the groups for the next in line and for getting his matches empty into the last one.
+        // (16 December 2026), except the two young players being developed for the team (20 December 2026).
         #expect(rows.map(\.title) == ["24 or over (8)", "First choice at a slot (3)", "Needed as cover (1)",
-                                      "Player Removal advises moving him on (9)"])
-        #expect(rows[3].lines == ["Alfie Potter, Aydin Ulas, Brayden Daniel, Caleb Moir, Jonny Maxted, Josh Ashby, "
-                                  + "Kauan Bitencourt de Oliveira, Matty Taylor, Scott Pollock"])
+                                      "Next in line where cover is thin (1)", "Getting his matches here (1)",
+                                      "Player Removal advises moving him on (7)"])
+        #expect(rows[5].lines == ["Alfie Potter, Aydin Ulas, Caleb Moir, Jonny Maxted, Josh Ashby, Matty Taylor, "
+                                  + "Scott Pollock"])
         #expect(rows[2].lines == ["Keegan Bloom"])
         #expect(rows.first?.lines.first?.hasPrefix("Canice Carroll, Darnell Johnson") == true)
 
