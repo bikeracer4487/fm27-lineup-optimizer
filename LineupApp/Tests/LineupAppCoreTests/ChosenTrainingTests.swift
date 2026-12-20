@@ -166,4 +166,18 @@ import LineupEngine
         guard case .ready(let individual) = model.individualTraining else { Issue.record("no individual training"); return }
         #expect(individual.advice.first { $0.player == player }?.slot == reading.slot)
     }
+
+    /// A place the tactic no longer has, or uses otherwise, is not claimed: his training is judged by the position.
+    @Test func aPlaceTheTacticDroppedIsNotNamedOnHisRow() throws {
+        let t = try TestModel(), model = try squad(t)
+        let (player, _) = try learner(model)
+        for (position, slot) in [(Position.wingBackLeft, SlotID.WB_L), (.defenderLeft, .ST_C)] {
+            model.changeTraining {
+                $0.accepted = [Retraining(player: player, position: position, acceptedOn: model.settings.currentDate,
+                                          chosenSlot: slot)]
+            }
+            guard case .underWay(let rows) = model.trainingParts[1] else { Issue.record("no rows under way"); return }
+            #expect(rows.first?.positionText == AdvisorText.learning(position))
+        }
+    }
 }

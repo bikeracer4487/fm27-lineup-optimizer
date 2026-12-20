@@ -245,12 +245,14 @@ public enum TrainingPresentation {
     /// thin slot needs, has the engine's sentence saying so while he is in a squad. A retraining `review` has an entry
     /// for carries the engine's lines on whether to go on, what he would add and where he stands, while he is in a
     /// squad. With `paces`, what a retraining was expected to take comes from the owner's own retrainings where the
-    /// player's age band has a measured pace.
+    /// player's age band has a measured pace. `assignments` are the primary tactic's: a slot the owner chose is named
+    /// while the tactic has it and it uses the position, and the position alone otherwise.
     public static func underWay(_ state: TrainingState, inSquads names: [PlayerID: String], players: [PlayerID: Player] = [:],
                                 parameters: EngineParameters, advisedToLeave: Set<PlayerID> = [],
                                 sold: Set<PlayerID> = [],
                                 notNeeded: Set<RetrainingChoice> = [], review: [RetrainingUnderWay] = [],
-                                paces: RetrainingPaces = .none) -> [RetrainingRow] {
+                                paces: RetrainingPaces = .none,
+                                assignments: [SlotAssignment] = []) -> [RetrainingRow] {
         let reviewed = Dictionary(review.map { ($0.choice, $0) }, uniquingKeysWith: { first, _ in first })
         return state.accepted.map { retraining in
             let choice = TrainingState.choice(retraining)
@@ -262,8 +264,11 @@ public enum TrainingPresentation {
             } ?? RetrainingTracker.progress(of: retraining, observations: observations, parameters: parameters)
             let shownName = name(of: retraining.player, inSquads: names, saved: state.names)
             let lines = inSquad ? reviewed[choice].map(AdvisorText.underWayLines) : nil
-            // The slot the owner chose, unless the review read him at another: the tactic no longer has it so.
-            let chosenSlot = reviewed[choice].map { $0.slot == retraining.chosenSlot } ?? true ? retraining.chosenSlot : nil
+            // The slot the owner chose, while the tactic has it and it uses the position.
+            let chosenSlot = assignments.first {
+                $0.slot == retraining.chosenSlot
+                    && ($0.ipPosition == retraining.position || $0.oopPosition == retraining.position)
+            }?.slot
             return RetrainingRow(
                 choice: choice, name: shownName,
                 positionText: chosenSlot.map(AdvisorText.trainingFor) ?? AdvisorText.learning(retraining.position),
@@ -350,7 +355,8 @@ extension AppModel {
             underWay: TrainingPresentation.underWay(training, inSquads: names, players: players, parameters: planParameters,
                                                     advisedToLeave: report?.removal.advisedToLeave ?? [],
                                                     sold: report?.sold ?? [],
-                                                    review: retrainingReview, paces: training.paces),
+                                                    review: retrainingReview, paces: training.paces,
+                                                    assignments: (try? primaryTactic?.tactic.assignments(catalog: catalog)) ?? []),
             turnedDown: TrainingPresentation.turnedDown(training, inSquads: names))
     }
 }

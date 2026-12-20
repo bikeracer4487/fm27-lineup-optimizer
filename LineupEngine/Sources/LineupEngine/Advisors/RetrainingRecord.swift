@@ -284,6 +284,9 @@ public enum RetrainingRecord {
         // The owner's retrainings, from the first reading to the last.
         let solid = parameters.depthSolidFamiliarity.value
         var runs: [RetrainingRun] = []
+        // What each run adds to its age band: its pace as far as solid, since the bands' paces give the weeks to solid.
+        // A run that started there adds nothing.
+        var toSolid: [(age: Int, pace: Double, estimated: Double?)] = []
         for retraining in retrainings {
             var byDay: [Day: Int] = [:]
             for seen in retraining.observations where seen.day >= retraining.acceptedOn { byDay[seen.day] = seen.familiarity }
@@ -301,6 +304,11 @@ public enum RetrainingRecord {
                let whole = try? Training.estimatedWeeks(for: player, learning: retraining.position, from: from,
                                                         parameters: parameters), whole > 0 {
                 estimated = Double(solid - from) / Double(whole)
+            }
+            if from < solid, let age = read?.age ?? held[retraining.player]?.age {
+                let end = days.first { (byDay[$0] ?? 0) >= solid } ?? last
+                let gained = Double((byDay[end] ?? to) - from)
+                toSolid.append((age, max(0, gained) / (Double(first.days(to: end)) / 7), estimated))
             }
             runs.append(RetrainingRun(
                 player: retraining.player,
@@ -331,7 +339,7 @@ public enum RetrainingRecord {
                                 estimatedPointsPerWeek: median(own.compactMap(\.estimated)))
             }
         }
-        let runBands = paced(runs.compactMap { run in run.age.map { ($0, run.pointsPerWeek, run.estimatedPointsPerWeek) } })
+        let runBands = paced(toSolid)
         let spellBands = paced(spells.map { ($0.age, $0.pointsPerWeek, nil) })
         return RetrainingRecordReport(runs: runs, runBands: runBands, spells: spells, spellBands: spellBands,
                                       paces: RetrainingPaces(bands: runBands), imports: imports)

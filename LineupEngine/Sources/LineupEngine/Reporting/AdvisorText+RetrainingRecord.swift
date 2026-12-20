@@ -17,7 +17,7 @@ extension AdvisorText {
     public static func retrainingRecordIntro(_ rules: RetrainingRecordRules) -> [String] {
         [
             "How long learning a position has taken in your save, read from the imports the app has kept.",
-            "Your retrainings are those you accepted here that have run \(rules.retrainingMinimumDays / 7) weeks or more, the slow and the stalled among them. Once an age band has \(rules.bandMinimum), its middle pace sets the weeks the Retraining tab gives for players of that age; until then the estimate from earlier versions of the game stands.",
+            "Your retrainings are those you accepted here that have run \(rules.retrainingMinimumDays / 7) weeks or more, the slow and the stalled among them. Once an age band has \(rules.bandMinimum), its middle pace to solid sets the weeks the Retraining tab gives for players of that age; until then the estimate from earlier versions of the game stands.",
             "Learnt by playing lists every run of rises of \(rules.spellMinimumPoints) points or more in any player's rating at any position. These are the fast cases only, mostly players who were playing the position, so they set no estimate (this tool's reading).",
         ]
     }

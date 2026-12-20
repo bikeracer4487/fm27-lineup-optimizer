@@ -313,4 +313,17 @@ import Testing
         let found = try #require(try report([], retrainings: [kept.0], players: [kept.1]).runs.first)
         #expect(found.from == 10 && found.to == 20 && found.end == day(70) && abs(found.pointsPerWeek - 1) < 1e-12)
     }
+
+    /// The bands' paces give the weeks to solid, so only the way to solid counts in them: a place chosen for a player is
+    /// kept after that. The runs themselves are listed as they went.
+    @Test func aBandsPaceIsCountedOnlyAsFarAsSolid() throws {
+        // 8 to solid (12) in ten weeks, then a long stay at 16: 0.4 points a week to the first reading at solid.
+        let kept = run([(0, 8), (70, 12), (140, 16), (350, 16)])
+        // Started past solid: listed, and in no band.
+        let past = run([(0, 15), (70, 15)], name: "Beth")
+        let r = try report([], retrainings: [kept.0, past.0], players: [kept.1, past.1])
+        #expect(r.runs.count == 2)
+        let young = try #require(r.runBands.first)
+        #expect(young.count == 1 && abs(young.pointsPerWeek - 0.4) < 1e-12)
+    }
 }
