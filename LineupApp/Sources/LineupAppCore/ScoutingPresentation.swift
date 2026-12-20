@@ -194,6 +194,67 @@ public struct CandidatesSheet: Equatable, Sendable {
     public var groupIDs: [String] { groups.map(\.id) }
 }
 
+/// What a long list says where it stops, and the buttons that show more of it.
+public struct ScoutingMore: Equatable, Sendable {
+    /// "59 more players are not shown yet."
+    public let line: String
+    /// "Show 50 more", or "Show 9 more" when no more than that are left.
+    public let moreButton: String
+    /// "Show all"; nil when the other button already shows them all.
+    public let allButton: String?
+}
+
+/// A position group as a list shows it: closed, open with all its rows, or open with the first of them where the list
+/// stops.
+public struct ShownCandidateGroup: Identifiable, Equatable, Sendable {
+    public var id: String { group.id }
+    public let group: CandidateGroupRows
+    public let isOpen: Bool
+    /// The rows built: none while closed.
+    public let rows: [ScoutingCandidateRow]
+}
+
+extension CandidatesSheet {
+    /// The list as far as `limit` rows, counted over the open groups in order (`isOpen`, by group id). A closed group
+    /// builds no row and counts for nothing. Where the limit falls, the group it falls in shows its first rows and the
+    /// groups after it are left out, headings and all, until more are shown; `more` says how many rows wait, nil when
+    /// none does.
+    public func shown(limit: Int, isOpen: (String) -> Bool) -> (groups: [ShownCandidateGroup], more: ScoutingMore?) {
+        var shown: [ShownCandidateGroup] = []
+        var left = limit
+        var waiting = 0
+        var isCut = false
+        for group in groups {
+            let open = isOpen(group.id)
+            if isCut {
+                if open { waiting += group.rows.count }
+                continue
+            }
+            guard open else {
+                shown.append(ShownCandidateGroup(group: group, isOpen: false, rows: []))
+                continue
+            }
+            let take = min(group.rows.count, left)
+            if take < group.rows.count {
+                isCut = true
+                waiting += group.rows.count - take
+                if take == 0 { continue }
+            }
+            left -= take
+            shown.append(ShownCandidateGroup(group: group, isOpen: true, rows: Array(group.rows.prefix(take))))
+        }
+        return (shown, ScoutingPresentation.more(waiting: waiting))
+    }
+}
+
+extension AllCandidatesSheet {
+    /// The list's first `limit` rows, and what it says of the rest; nil when every row is shown.
+    public func shown(limit: Int) -> (rows: [ScoutingCandidateRow], more: ScoutingMore?) {
+        guard rows.count > limit else { return (rows, nil) }
+        return (Array(rows.prefix(limit)), ScoutingPresentation.more(waiting: rows.count - limit))
+    }
+}
+
 /// Everything the All tab shows for the held players: every candidate in one list, in the order chosen.
 public struct AllCandidatesSheet: Equatable, Sendable {
     /// "6 players read."
@@ -245,6 +306,19 @@ public struct CandidateWageBasis: Sendable {
 
 /// What the Scouting screen shows, in the engine's words; Core holds only the labels.
 public enum ScoutingPresentation {
+    /// How many rows a list builds at first, and how many more each "Show … more" adds. Every row of a list is built
+    /// whether or not it is in sight (a lazy stack is not used: see the app's rules), and 500 of them took over three
+    /// seconds to draw; fifty take about a quarter of one.
+    public static let rowsShownAtFirst = 50
+
+    /// What a list says where it stops with `waiting` rows not built; nil for none.
+    static func more(waiting: Int) -> ScoutingMore? {
+        guard waiting > 0 else { return nil }
+        return ScoutingMore(line: "\(waiting) more \(waiting == 1 ? "player is" : "players are") not shown yet.",
+                            moreButton: "Show \(min(waiting, rowsShownAtFirst)) more",
+                            allButton: waiting > rowsShownAtFirst ? "Show all" : nil)
+    }
+
     public static let pasteButton = "Paste players"
     public static let clearButton = "Clear"
     /// On a candidate's row, and on a hidden player's.

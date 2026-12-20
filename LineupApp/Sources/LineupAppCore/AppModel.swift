@@ -211,6 +211,11 @@ public struct AppEnvironment: Sendable {
     @ObservationIgnored var timesPlanned = 0
     /// How many times the plan has worked out whom Player Removal advises to leave (`advisedToLeaveForPlan`).
     @ObservationIgnored var timesAdvisedToLeaveWorkedOut = 0
+    /// What the last plan worked out of the advice, with what it was worked out for; nil before the first plan, with the
+    /// Development setting at 0 and when it could not be worked out. The advice uses it only for an equal request.
+    @ObservationIgnored var planRemoval: PlanRemoval?
+    /// How many times the advice has used `planRemoval` and not worked the elevens and Player Removal out again.
+    @ObservationIgnored var timesAdviceUsedThePlansRemoval = 0
     /// How many times the advice, and the elevens of a tactic other than the primary, have been worked out.
     @ObservationIgnored var timesAdvised = 0
     @ObservationIgnored var timesElevensWorkedOut = 0
@@ -376,6 +381,7 @@ public struct AppEnvironment: Sendable {
     /// retrainings calls this after saving.
     func replan() {
         timesPlanned += 1
+        planRemoval = nil   // the plan sets it again when it works Player Removal out
         planState = rememberingElevens(workedOutPlan())
         adviceCache = nil
         adviceGeneration &+= 1

@@ -186,7 +186,9 @@
 //                                              ("scouting-all-hiding-…"); First XI, Second XI and Future Starter
 //                                              ("scouting-first-…", "scouting-second-…", "scouting-future-…"),
 //                                              First XI with every position group closed
-//                                              ("scouting-first-closed-…") and in the smallest window
+//                                              ("scouting-first-closed-…"), the All tab and First XI scrolled
+//                                              to where the list stops after fifty rows ("scouting-all-more-…",
+//                                              "scouting-first-more-…") and in the smallest window
 //                                              ("scouting-first-small-…"); holding the sample candidates, one of
 //                                              them the sample's own U21 and left out, Others
 //                                              ("scouting-others-…"), First XI with every row open
@@ -849,6 +851,11 @@ let narrowWindow = CGSize(width: 800, height: 700)
                              scoutingStart: ScoutingStart(view: .all))
     try ScreenPictures.write(model: searched, to: directory, size: size, variant: "first-closed", screens: [.scouting],
                              scoutingStart: ScoutingStart(view: .firstEleven, groupsClosed: true))
+    // Scrolled to where a long list stops, after its fiftieth row: how many wait, and the buttons that show them.
+    try ScreenPictures.write(model: searched, to: directory, size: size, variant: "all-more", screens: [.scouting],
+                             scoutingStart: ScoutingStart(view: .all), scrolledTo: .greatestFiniteMagnitude)
+    try ScreenPictures.write(model: searched, to: directory, size: size, variant: "first-more", screens: [.scouting],
+                             scoutingStart: firstEleven, scrolledTo: .greatestFiniteMagnitude)
     try ScreenPictures.write(model: searched, to: directory, size: small, variant: "first-small", screens: [.scouting],
                              scoutingStart: firstEleven)
     // The sample candidates: Others, whose closed rows are brief, then First XI with every row open, each with its

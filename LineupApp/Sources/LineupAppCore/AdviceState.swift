@@ -129,6 +129,16 @@ public struct ScoutingPaste: Equatable, Sendable {
     public let money: MoneyStyle
 }
 
+/// The part of the advice the plan works out to know whom Player Removal advises to leave, with everything it was
+/// worked out for: the request, the squads' money style and the owner's condition floor, which the engine's
+/// parameters are made from.
+struct PlanRemoval {
+    let request: AdvisorsRequest
+    let money: MoneyStyle
+    let conditionFloor: Double?
+    let part: AdvisorsRemovalPart
+}
+
 /// The advice worked out since the last change, and what has been worked out from it so far. Each part is worked out
 /// when first read.
 struct AdviceCache {

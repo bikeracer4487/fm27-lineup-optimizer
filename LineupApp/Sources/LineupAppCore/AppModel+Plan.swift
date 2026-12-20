@@ -297,11 +297,13 @@ extension AppModel {
         if let clash = Self.sameDayProblem(toPlan) { return .failed([clash], fix: .fixtures) }
 
         let parameters = planParameters
+        // Kept for the advice, which is made from the same request until something changes.
+        planRemoval = removalForPlan()
         let request = PlanRequest(
             fixtures: withinReach.compactMap(fixtureForPlanner),   // every one has a tactic: checked above
             players: players, ownClub: ownClub, asOf: asOf, confirmed: history.map(\.lineup),
             played: countedSinceImport(players).map(\.lineup), retraining: retrainingForPlan, marks: marks,
-            advisedToLeave: advisedToLeaveForPlan, rates: fitnessTrends.pairs, justPlayed: justPlayed, settings: settings.plan,
+            advisedToLeave: planRemoval?.part.removal.advisedToLeave ?? [], rates: fitnessTrends.pairs, justPlayed: justPlayed, settings: settings.plan,
             growth: growthContext)
         let plan: Plan
         do {
@@ -346,21 +348,23 @@ extension AppModel {
     /// is then given. Empty when it cannot be worked out (no squad, no usable primary tactic, or a failure in the
     /// engine): the plan is still made, with nobody left out, and the advice screens show their own failure.
     var advisedToLeaveForPlan: Set<PlayerID> {
-        guard settings.plan.development > 0 else { return [] }
-        let players = squad.book.allPlayers
-        guard !players.isEmpty, let asOf = planStartDay, let primary = primaryTactic,
-              unusableSentence(primary.tactic) == nil else { return [] }
+        removalForPlan()?.part.removal.advisedToLeave ?? []
+    }
+
+    /// The elevens, the depth and Player Removal's report for the saved state, with the request, the money style and
+    /// the condition floor they were worked out for, so the advice can use them when it is made from the same
+    /// (`workedOutAdvice`). Nil, and not worked out, with the Development setting at 0; nil when it cannot be worked
+    /// out.
+    func removalForPlan() -> PlanRemoval? {
+        guard settings.plan.development > 0, let request = advisorsRequest() else { return nil }
         timesAdvisedToLeaveWorkedOut += 1
+        let money = squad.book.moneyStyle
         do {
-            return try Removal.report(
-                tactic: primary.tactic, players: players, ownClub: ownClub, money: squad.book.moneyStyle,
-                history: StartHistory(history.map(\.lineup)), readings: fitness.readings, asOf: asOf,
-                retraining: retrainingForPlan,
-                catalog: catalog, profile: profile, parameters: planParameters, loans: loanInputs,
-                growth: growthContext, renewing: Set(contracts.wanted.keys),
-                sold: SaleMark.sold(marks, among: players, ownClub: ownClub)).advisedToLeave
+            return PlanRemoval(request: request, money: money, conditionFloor: settings.conditionFloor,
+                               part: try Advisors.removalPart(request, money: money, catalog: catalog, profile: profile,
+                                                              parameters: planParameters))
         } catch {
-            return []   // the advice says why; the plan leaves nobody out
+            return nil   // the advice says why; the plan leaves nobody out
         }
     }
 

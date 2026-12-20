@@ -130,4 +130,56 @@ import Testing
         #expect(model.advisedToLeaveForPlan.isEmpty)
         #expect(!picks(model).contains(where: isFavoured))
     }
+
+    // MARK: The advice uses what the plan worked out (19 December 2026)
+
+    /// The advice as the engine gives it with nothing handed in, from the model's state now.
+    private func fresh(_ model: AppModel) throws -> AdvisorsReport {
+        try Advisors.report(try #require(model.advisorsRequest()), money: model.squad.book.moneyStyle,
+                            catalog: model.catalog, profile: model.profile, parameters: model.planParameters)
+    }
+
+    @Test func theAdviceUsesThePlansElevensAndRemoval() throws {
+        let model = try sample()
+        model.replan()
+        let used = model.timesAdviceUsedThePlansRemoval
+        let advice = try #require(report(model))
+        #expect(model.timesAdviceUsedThePlansRemoval == used + 1)
+        #expect(advice == (try fresh(model)))
+    }
+
+    /// A change made without replanning, as the tests make one: the plan's work is for the state it planned, so the
+    /// advice works everything out from the state as it is.
+    @Test func aChangeThePlanDidNotSeeIsJudgedAfresh() throws {
+        let model = try sample()
+        model.replan()
+        let player = try #require(model.squad.book.allPlayers.first { $0.squad == .firstTeam })
+        model.marks[player.id] = .toSell
+        let used = model.timesAdviceUsedThePlansRemoval
+        let advice = try #require(report(model))
+        #expect(model.timesAdviceUsedThePlansRemoval == used)
+        #expect(advice.sold == [player.id])
+        #expect(advice == (try fresh(model)))
+    }
+
+    @Test func aChangedConditionFloorIsJudgedAfresh() throws {
+        let model = try sample()
+        model.replan()
+        model.settings.conditionFloor = 0.91
+        let used = model.timesAdviceUsedThePlansRemoval
+        let advice = try #require(report(model))
+        #expect(model.timesAdviceUsedThePlansRemoval == used)
+        #expect(advice == (try fresh(model)))
+    }
+
+    @Test func withDevelopmentAtZeroTheAdviceWorksEverythingOut() throws {
+        let model = try sample()
+        var settings = model.settings
+        settings.plan.development = 0
+        model.update(settings)
+        let used = model.timesAdviceUsedThePlansRemoval
+        let advice = try #require(report(model))
+        #expect(model.timesAdviceUsedThePlansRemoval == used)
+        #expect(advice == (try fresh(model)))
+    }
 }

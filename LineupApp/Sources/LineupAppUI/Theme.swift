@@ -3,6 +3,7 @@ import CoreText
 import LineupAppCore
 import LineupEngine
 import SwiftUI
+import Synchronization
 
 /// Every colour, typeface and measure the app draws with: the Tactics board of the visual direction
 /// (docs/superpowers/specs/2026-11-13-fm27-app-visual-direction.md). Views take their look from here and nowhere
@@ -195,13 +196,32 @@ public enum Theme {
             font(.text, size: size, weight: weight)
         }
 
-        /// The face at the size and weight, or the system typeface at that weight when the face is not loaded.
+        /// The face at the size and weight, or the system typeface at that weight when the face is not loaded. Each
+        /// one is made once and kept: every text on a screen asks for its font each time the screen is drawn, and
+        /// making the Core Text font afresh for each took an eighth of the time a long list took to draw
+        /// (19 December 2026).
         public static func font(_ face: Face, size: CGFloat, weight: Weight) -> Font {
             guard isLoaded(face) else {
                 return .system(size: size, weight: systemWeight(weight)).monospacedDigit()
             }
-            return Font(ctFont(face, size: size, weight: weight))
+            let key = FontKey(face: face, size: size, weight: weight)
+            return made.withLock { made in
+                if let font = made[key] { return font }
+                let font = Font(ctFont(face, size: size, weight: weight))
+                made[key] = font
+                return font
+            }
         }
+
+        /// What tells one of the faces' fonts from another.
+        private struct FontKey: Hashable {
+            let face: Face
+            let size: CGFloat
+            let weight: Weight
+        }
+
+        /// The fonts made so far. A lock, since a font may be asked for off the main thread.
+        private static let made = Mutex<[FontKey: Font]>([:])
 
         /// The face as a Core Text font: the weight axis set to `weight`; for Bricolage Grotesque the optical size
         /// axis set to the size, within its range, as a browser sets it; for Figtree, tabular digits.

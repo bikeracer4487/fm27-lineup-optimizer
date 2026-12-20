@@ -65,14 +65,39 @@ extension AppModel {
 
     // MARK: Working it out
 
-    /// Missing things first, in the order the plan asks for them: a squad, then a usable primary tactic.
+    /// Missing things first, in the order the plan asks for them: a squad, then a usable primary tactic. Where the last
+    /// plan worked out the elevens, the depth and Player Removal's report for the very request the advice is now made
+    /// from (`planRemoval`), they are handed to the engine and not worked out a second time.
     func workedOutAdvice() -> AdviceState {
         timesAdvised += 1
-        let players = squad.book.allPlayers
-        guard !players.isEmpty, let asOf = planStartDay else { return .needsSquad }
+        guard !squad.book.allPlayers.isEmpty, planStartDay != nil else { return .needsSquad }
         if tactics.isEmpty { return .needsTactic([]) }
         guard let primary = primaryTactic else { return .needsTactic([Self.noPrimaryTactic]) }
         if let sentence = unusableSentence(primary.tactic) { return .needsTactic([sentence]) }
+        guard let request = advisorsRequest() else { return .needsSquad }   // never: each thing it needs is checked above
+        let money = squad.book.moneyStyle
+        var part: AdvisorsRemovalPart?
+        if let kept = planRemoval, kept.request == request, kept.money == money,
+           kept.conditionFloor == settings.conditionFloor {
+            part = kept.part
+            timesAdviceUsedThePlansRemoval += 1
+        }
+        do {
+            return .ready(try Advisors.report(request, removalPart: part, money: money, catalog: catalog,
+                                              profile: profile, parameters: planParameters))
+        } catch {
+            return Self.failedAdvice(error)
+        }
+    }
+
+    /// What the advisors are asked for the saved state: the plan's players, club, starting day, history and the plan
+    /// settings' training table, the retrainings handed to the planner and those turned down, with the primary tactic
+    /// and every saved tactic the engine accepts. Nil without a squad, a starting day or a primary tactic the engine
+    /// accepts.
+    func advisorsRequest() -> AdvisorsRequest? {
+        let players = squad.book.allPlayers
+        guard !players.isEmpty, let asOf = planStartDay, let primary = primaryTactic,
+              unusableSentence(primary.tactic) == nil else { return nil }
         var request = AdvisorsRequest(
             primary: primary.tactic, tactics: tactics.map(\.tactic).filter { unusableSentence($0) == nil },
             players: players, ownClub: ownClub, history: StartHistory(history.map(\.lineup)), asOf: asOf,
@@ -80,12 +105,7 @@ extension AppModel {
             trends: fitnessTrends, justPlayed: justPlayed, growth: growthContext, loans: loanInputs,
             readings: fitness.readings, renewing: Set(contracts.wanted.keys))
         request.marks = marks
-        do {
-            return .ready(try Advisors.report(request, money: squad.book.moneyStyle, catalog: catalog, profile: profile,
-                                              parameters: planParameters))
-        } catch {
-            return Self.failedAdvice(error)
-        }
+        return request
     }
 
     /// The engine's sentence for the failure, and the screen that puts it right: a player's data is put right by

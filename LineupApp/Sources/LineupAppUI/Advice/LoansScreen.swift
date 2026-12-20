@@ -76,8 +76,9 @@ private struct LoansRowView: View {
     }
 }
 
-/// A menu of leagues; the Loan record's club leagues use it too.
-struct LeagueMenu: View {
+/// One menu of leagues on a screen, as the system draws a menu: Loan fit's, beside its other menus. A list of rows
+/// uses `LeagueMenu`.
+struct LeaguePicker: View {
     let label: String
     let menu: LoansMenu
     let choose: @MainActor (String) -> Void
@@ -89,5 +90,43 @@ struct LeagueMenu: View {
         .labelsHidden()
         .font(Theme.Typeface.text())
         .frame(width: Theme.Loans.menuWidth, alignment: .leading)
+    }
+}
+
+/// A row's menu of leagues, on Loans and on the Loan record. Drawn as a field showing the league chosen, which opens
+/// the system's menu when clicked: a system pop-up button for each row built its whole menu when the screen was
+/// drawn, and with 138 of them the Loan record took three and a half seconds to open (19 December 2026).
+struct LeagueMenu: View {
+    let label: String
+    let menu: LoansMenu
+    let choose: @MainActor (String) -> Void
+
+    var body: some View {
+        Button {
+            ChoiceMenu.show(menu.choices, selected: menu.selected, choose: choose)
+        } label: {
+            HStack(alignment: .center, spacing: Theme.Spacing.s) {
+                Text(menu.selected)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(Theme.Typeface.text(Theme.TypeSize.small, weight: .bold))
+                    .accessibilityHidden(true)
+            }
+            .font(Theme.Typeface.text())
+            .foregroundStyle(Theme.Colour.ink)
+            .padding(.horizontal, Theme.Field.horizontalPadding)
+            .frame(width: Theme.Loans.menuWidth, height: Theme.Field.height, alignment: .leading)
+            .background(Theme.Colour.field, in: RoundedRectangle(cornerRadius: Theme.Field.cornerRadius))
+            .overlay {
+                RoundedRectangle(cornerRadius: Theme.Field.cornerRadius)
+                    .strokeBorder(Theme.Colour.ink, lineWidth: Theme.Field.lineWidth)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: Theme.Field.cornerRadius))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityValue(menu.selected)
     }
 }

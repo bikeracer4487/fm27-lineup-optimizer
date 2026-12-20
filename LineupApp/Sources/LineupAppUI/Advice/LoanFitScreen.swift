@@ -90,7 +90,7 @@ private struct LoanFitControls: View {
                     .disabled(!sheet.canClear)
             }
             labelled(LoanFitPresentation.leagueLabel) {
-                LeagueMenu(label: LoanFitPresentation.leagueLabel, menu: sheet.leagueMenu) {
+                LeaguePicker(label: LoanFitPresentation.leagueLabel, menu: sheet.leagueMenu) {
                     model.chooseLoanFitLeague($0)
                 }
             }

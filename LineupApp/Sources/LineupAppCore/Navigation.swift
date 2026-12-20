@@ -57,6 +57,9 @@ public struct FixtureEditing: Identifiable, Equatable, Sendable {
     public var scoutingView: ScoutingView = .needs
     public var scoutingTacticID: UUID?
     public var scoutingOpen: Set<PlayerID> = []
+    /// How many rows each list builds, where the owner has asked for more than it starts with; the All tab is the list
+    /// with no name. Read through `scoutingLimit(on:)`.
+    public private(set) var scoutingLimits: [CandidateList?: Int] = [:]
     public var scoutingClosed: [CandidateList: Set<String>] = [:]
     /// The order of the All tab's one list, and whether it hides the players who would make neither eleven. League
     /// points and everyone shown at every launch.
@@ -160,6 +163,27 @@ public struct FixtureEditing: Identifiable, Equatable, Sendable {
     /// Opens the candidate's row, or closes it when open.
     public func toggleScoutingRow(_ id: PlayerID) {
         if scoutingOpen.contains(id) { scoutingOpen.remove(id) } else { scoutingOpen.insert(id) }
+    }
+
+    /// How many rows `list` builds (nil: the All tab): `ScoutingPresentation.rowsShownAtFirst` until more are asked for.
+    public func scoutingLimit(on list: CandidateList?) -> Int {
+        scoutingLimits[list] ?? ScoutingPresentation.rowsShownAtFirst
+    }
+
+    /// Builds as many rows again on `list` as it started with.
+    public func showMoreScoutingRows(on list: CandidateList?) {
+        let (more, overflowed) = scoutingLimit(on: list).addingReportingOverflow(ScoutingPresentation.rowsShownAtFirst)
+        scoutingLimits[list] = overflowed ? Int.max : more
+    }
+
+    /// Builds every row of `list`.
+    public func showAllScoutingRows(on list: CandidateList?) {
+        scoutingLimits[list] = Int.max
+    }
+
+    /// Every list back to the rows it starts with: for a new paste, and when the players are cleared.
+    public func resetScoutingLimits() {
+        scoutingLimits = [:]
     }
 
     /// Whether the position group shows its players on `list`.

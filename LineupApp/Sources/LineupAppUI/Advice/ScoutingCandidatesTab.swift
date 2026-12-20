@@ -42,7 +42,13 @@ struct ScoutingCandidatesTab: View {
                     if let empty = sheet.emptyLine {
                         EmptyState(empty)
                     } else {
-                        CandidateGroups(sheet: sheet, model: model, navigation: navigation)
+                        let shown = sheet.shown(limit: navigation.scoutingLimit(on: list)) {
+                            navigation.isScoutingGroupOpen($0, on: list)
+                        }
+                        CandidateGroups(sheet: sheet, groups: shown.groups, model: model, navigation: navigation)
+                        if let more = shown.more {
+                            MoreCandidates(more: more, list: list, navigation: navigation)
+                        }
                     }
                     HiddenCandidates(hidden: sheet.hidden, line: sheet.hiddenLine, model: model, navigation: navigation)
                     EvidenceLines(lines: sheet.evidenceLines)
@@ -56,11 +62,17 @@ struct ScoutingCandidatesTab: View {
     private func pasteRow(groups: [String]?) -> some View {
         WrappingRow(alignment: .center, spacing: Theme.Spacing.xl, pushesTrailing: false) {
             HStack(alignment: .center, spacing: Theme.Spacing.m) {
-                Button(ScoutingPresentation.pasteButton) { model.pasteCandidates() }
+                Button(ScoutingPresentation.pasteButton) {
+                    model.pasteCandidates()
+                    navigation.resetScoutingLimits()
+                }
                     .buttonStyle(.main)
                     .fixedSize()
                     .disabled(model.isRefreshing)
-                Button(ScoutingPresentation.clearButton) { model.clearCandidates() }
+                Button(ScoutingPresentation.clearButton) {
+                    model.clearCandidates()
+                    navigation.resetScoutingLimits()
+                }
                     .buttonStyle(.secondary)
                     .fixedSize()
                     .disabled(!model.canClearCandidates)
@@ -137,9 +149,11 @@ struct ScoutingAllTab: View {
                     if let empty = sheet.emptyLine {
                         EmptyState(empty)
                     } else {
-                        // A plain stack, so its length is exact: a lazy stack estimates it (see `ScrollCheck`).
+                        let shown = sheet.shown(limit: navigation.scoutingLimit(on: nil))
+                        // A plain stack, so its length is exact: a lazy stack estimates it (see `ScrollCheck`). It
+                        // builds every row it holds, so a long list holds its first rows until more are asked for.
                         VStack(alignment: .leading, spacing: 0) {
-                            ForEach(sheet.rows) { row in
+                            ForEach(shown.rows) { row in
                                 FaintRule()
                                 ScoutingCandidateRowView(row: row, isBrief: sheet.isBrief,
                                                          isOpen: navigation.scoutingOpen.contains(row.id)) {
@@ -148,6 +162,9 @@ struct ScoutingAllTab: View {
                                     model.hideCandidate(row.id, for: navigation.scoutingTacticID)
                                 }
                             }
+                        }
+                        if let more = shown.more {
+                            MoreCandidates(more: more, list: nil, navigation: navigation)
                         }
                     }
                     HiddenCandidates(hidden: sheet.hidden, line: sheet.hiddenLine, model: model, navigation: navigation)
@@ -161,11 +178,17 @@ struct ScoutingAllTab: View {
     private func pasteRow(ordered: Bool) -> some View {
         WrappingRow(alignment: .center, spacing: Theme.Spacing.xl, pushesTrailing: false) {
             HStack(alignment: .center, spacing: Theme.Spacing.m) {
-                Button(ScoutingPresentation.pasteButton) { model.pasteCandidates() }
+                Button(ScoutingPresentation.pasteButton) {
+                    model.pasteCandidates()
+                    navigation.resetScoutingLimits()
+                }
                     .buttonStyle(.main)
                     .fixedSize()
                     .disabled(model.isRefreshing)
-                Button(ScoutingPresentation.clearButton) { model.clearCandidates() }
+                Button(ScoutingPresentation.clearButton) {
+                    model.clearCandidates()
+                    navigation.resetScoutingLimits()
+                }
                     .buttonStyle(.secondary)
                     .fixedSize()
                     .disabled(!model.canClearCandidates)
@@ -201,23 +224,23 @@ struct ScoutingAllTab: View {
     }
 }
 
-/// The list's position groups in the engine's order: each a heading that opens and closes, with how many players it
-/// holds, over those players while it is open.
+/// The list's position groups in the engine's order, as far as the list is shown: each a heading that opens and
+/// closes, with how many players it holds, over the players built for it while it is open.
 private struct CandidateGroups: View {
     let sheet: CandidatesSheet
+    let groups: [ShownCandidateGroup]
     let model: AppModel
     @Bindable var navigation: Navigation
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
-            ForEach(sheet.groups) { group in
-                let isOpen = navigation.isScoutingGroupOpen(group.id, on: sheet.list)
+            ForEach(groups) { shown in
                 VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-                    GroupHeading(group: group, isOpen: isOpen) {
-                        navigation.toggleScoutingGroup(group.id, on: sheet.list)
+                    GroupHeading(group: shown.group, isOpen: shown.isOpen) {
+                        navigation.toggleScoutingGroup(shown.id, on: sheet.list)
                     }
-                    if isOpen {
-                        rows(group.rows)
+                    if shown.isOpen {
+                        rows(shown.rows)
                     }
                 }
             }
@@ -236,6 +259,32 @@ private struct CandidateGroups: View {
                 }
             }
         }
+    }
+}
+
+/// Where a long list stops: how many players are not shown yet, and the buttons that show fifty more of them or all.
+/// `list` is the tab's list, nil on the All tab.
+private struct MoreCandidates: View {
+    let more: ScoutingMore
+    let list: CandidateList?
+    let navigation: Navigation
+
+    var body: some View {
+        WrappingRow(alignment: .center, spacing: Theme.Spacing.l, pushesTrailing: false) {
+            ScoutingMutedLine(text: more.line)
+        } trailing: {
+            HStack(alignment: .center, spacing: Theme.Spacing.m) {
+                Button(more.moreButton) { navigation.showMoreScoutingRows(on: list) }
+                    .buttonStyle(.secondary)
+                    .fixedSize()
+                if let all = more.allButton {
+                    Button(all) { navigation.showAllScoutingRows(on: list) }
+                        .buttonStyle(.secondary)
+                        .fixedSize()
+                }
+            }
+        }
+        .padding(.leading, Theme.Scouting.disclosureColumn)
     }
 }
 
