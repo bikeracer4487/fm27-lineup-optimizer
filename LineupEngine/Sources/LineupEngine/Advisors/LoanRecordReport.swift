@@ -171,8 +171,8 @@ extension LoanRecord {
     /// playing-time band. A row holding stalled months (`stallDays`, the app's measure of a stall) carries its figures
     /// without them too. Sums run by player key, then month.
     public static func report(readings: [LoanRecordReading], imports: Int, clubLeagues: [ClubSeason: String],
-                              leagues: LoanLeagueCatalog, rules: LoanRecordRules, stallDays: Int) -> LoanRecordReport {
-        let months = months(from: readings, stallDays: stallDays)
+                              leagues: LoanLeagueCatalog, rules: LoanRecordRules, growth: GrowthRules) -> LoanRecordReport {
+        let months = months(from: readings, growth: growth)
 
         var sums: [Group: (months: Int, ability: Int, attributes: Int)] = [:]
         for month in months {

@@ -27,8 +27,8 @@ public struct LastLoan: Equatable, Sendable {
     /// be growing to sell were the stall lifted (`Removal.isGrowingToSell`'s line, so his potential leaves him room),
     /// and his contract covers the season of the loan and the one after, so that he can still be sold when it fails.
     ///
-    /// The loan is this season's until 1 January, and the rest of the season only a player who grew in it, by his
-    /// `readings`, has one left: next season's. The season turns on 1 July, when the game's loans end. The readings go
+    /// The loan is this season's until 1 January. From then only a player who had not been called stalled before that day,
+    /// by his `readings`, has one left: next season's. The season turns on 1 July, when the game's loans end. The readings go
     /// back little over a year, so a loan of an earlier season is not known: one still young enough the next July is
     /// given another.
     static func of(_ player: Player, outlook: Outlook?, readings: [FitnessReading], entry: LoanOutEntry?, asOf: Day,
@@ -44,8 +44,9 @@ public struct LastLoan: Equatable, Sendable {
         let opened = Day(year: year, month: 7, day: 1)!
         func deadline(_ startYear: Int) -> Day { Day(year: startYear + 1, month: rules.decideMonth, day: 1)! }
         if asOf >= deadline(year) {
+            let called = parameters.growthRules.value.stallCutoff(before: deadline(year))
             let known = readings.filter { $0.day <= asOf && $0.currentAbility != nil }.sorted { $0.day < $1.day }
-            let start = known.last { $0.day <= opened } ?? known.first
+            let start = known.last { $0.day <= called } ?? known.first
             guard let ability = start?.currentAbility, player.currentAbility > ability else { return nil }
             year += 1
         }

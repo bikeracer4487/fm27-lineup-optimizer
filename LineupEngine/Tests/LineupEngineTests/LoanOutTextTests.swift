@@ -197,7 +197,7 @@ import Testing
     let fewStarts = "In your save a player of 17 or under with fewer than 3 starts a month grew less on loan than at home."
     let firstTeamStarts = "In your save one or two first-team starts a month here grew a player of his age as much as a "
         + "loan with regular starts."
-    let stalled = "His growth has stalled: in your save a new loan club restarted 5 of 15 such players."
+    let stalled = "His growth has stalled: in your save a new loan club restarted none of 7 such players."
 
     /// At 17 or under (P53, 15 December 2026): at 18 a loan with 1 or 2 starts a month grew as the U21s did (D2,
     /// section 6), so the sentence is not said there.

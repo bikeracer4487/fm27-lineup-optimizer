@@ -134,13 +134,18 @@ import Testing
         // With Finishing a straight line from 8 to 20 (Study 50, 14 December 2026) the same elevens total a little more.
         // Since 17 December 2026 goal is left to the placeholder when no goalkeeper can play, so each total is of ten
         // players and Brayden Daniel is no longer in goal.
-        #expect(abs(strength[0] - 1088.699) < 0.001 && abs(strength[high] - 1091.694) < 0.001, "\(strength[0]) and \(strength[high])")
-        #expect(abs(strength[strength.count - 1] - 1091.694) < 0.001, "\(strength)")
+        // Since the first eleven is got sharp before the second (20 December 2026), Ewan Clark, in the second eleven,
+        // no longer takes left attacking midfield in the low fixture: De Silva starts there with Ellis Brown on the
+        // right, and in the high fixture Brown is on the left and De Silva on the right; Clark starts the sharpness
+        // fixture. The last fixture now has Bloom at right back, Nelson at left back, Francillette at centre back and
+        // Carroll moved to defensive midfield in place of Ashby, so it totals less than the high fixture's.
+        #expect(abs(strength[0] - 1090.217) < 0.001 && abs(strength[high] - 1092.161) < 0.001, "\(strength[0]) and \(strength[high])")
+        #expect(abs(strength[strength.count - 1] - 1088.552) < 0.001, "\(strength)")
         for (index, total) in strength.enumerated() where index > 0 && index < strength.count - 1 {
             #expect(strength[high] >= total, "\(ordered[index].id.raw) totals \(total), more than the high fixture's \(strength[high])")
         }
-        #expect(high > 0 && plan.fixtures[0].lineup.picks.contains { $0.slot == .AM_L && $0.name == "Ewan Clark" }
-                    && plan.fixtures[high].lineup.picks.contains { $0.slot == .AM_L && $0.name == "Ewan Clark" })
+        #expect(high > 0 && plan.fixtures[0].lineup.picks.contains { $0.slot == .AM_L && $0.name == "Dillon De Silva" }
+                    && plan.fixtures[high].lineup.picks.contains { $0.slot == .AM_L && $0.name == "Ellis Brown" })
         #expect(plan.fixtures[high].lineup.picks.first { $0.slot == .AM_R }?.name == "Dillon De Silva")
         #expect(plan.fixtures[high].lineup.picks.first { $0.slot == .D_L }?.name == "Evan Humphries")
         #expect(plan.fixtures[high].lineup.picks.first { $0.slot == .D_R }?.name == "Deago Nelson")

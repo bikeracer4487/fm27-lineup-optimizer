@@ -98,6 +98,21 @@ extension LoanOutRemovalTests {
         #expect(try advice(short.id, in: try lastLoanReport(short, on: april, readings: readings)).action == .sell)
     }
 
+    /// Grown in May and flat since, he is first called stalled in the new year, June and July not counting: he has had no
+    /// last loan, so it is next season's, where one flat from April is sold.
+    @Test func oneFirstCalledStalledInTheNewYearStillGetsHisLoan() throws {
+        let february = Day(year: 2034, month: 2, day: 1)!
+        let lad = stalledLad(ends: Day(year: 2036, month: 6, day: 30)!)
+        func result(grewBy day: Day) throws -> RemovalAdvice {
+            let readings = [reading(Day(year: 2033, month: 3, day: 1)!, 100), reading(day, 106), reading(february, 106)]
+            return try advice(lad.id, in: try lastLoanReport(lad, on: february, readings: readings))
+        }
+        let late = try result(grewBy: Day(year: 2033, month: 5, day: 20)!)
+        try #require(late.outlook?.estimate.stall != nil)
+        #expect(late.lastLoan?.decideBy == Day(year: 2035, month: 1, day: 1)!)
+        #expect(try result(grewBy: Day(year: 2033, month: 4, day: 20)!).action == .sell)
+    }
+
     @Test func onceHeGrowsHeIsGrowingToSell() throws {
         let october = Day(year: 2033, month: 10, day: 10)!
         let lad = stalledLad(loanedTo: "Barnet")

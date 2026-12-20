@@ -104,7 +104,7 @@ extension AppModel {
     func loanRecordReport(_ held: LoanRecordReadings) -> LoanRecordReport {
         LoanRecord.report(readings: held.readings, imports: held.imports, clubLeagues: loans.clubLeagues,
                           leagues: loanLeagues, rules: planParameters.loanOutRules.value.record.value,
-                          stallDays: planParameters.growthRules.value.stallDays)
+                          growth: planParameters.growthRules.value)
     }
 
     /// After a change of the club leagues: the record, when it is showing, made again from what was read.

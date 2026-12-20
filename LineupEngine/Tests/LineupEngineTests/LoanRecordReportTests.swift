@@ -43,7 +43,7 @@ import Testing
                 clubLeagues: [ClubSeason: String]? = nil) -> LoanRecordReport {
         LoanRecord.report(readings: readings, imports: imports,
                           clubLeagues: clubLeagues ?? [ClubSeason(club: "Barnet", season: season): "Sky Bet League One"],
-                          leagues: leagues, rules: rules, stallDays: 183)
+                          leagues: leagues, rules: rules, growth: EngineParameters.fm27.growthRules.value)
     }
 
     @Test func aGroupUnderTheMinimumGivesNoBaseline() throws {

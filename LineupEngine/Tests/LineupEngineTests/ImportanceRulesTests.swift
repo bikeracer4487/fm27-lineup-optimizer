@@ -179,7 +179,10 @@ import Testing
     @Test func aLowFixtureFavoursOnlyTheElevensWhoNeedMinutes() {
         let p = Player.fixture(sharpness: 0.705)
         #expect(abs((every(run(p, .low, tiers: tiers(p, tier: 1)), .needsSharpness)?.factor ?? 0) - 1.25) < 1e-9)
-        #expect(abs((every(run(p, .low, tiers: tiers(p, tier: 2)), .needsSharpness)?.factor ?? 0) - 1.25) < 1e-9)
+        // The second eleven's need counts at a third (the owner's decision of 20 December 2026: the first eleven first).
+        let second = every(run(p, .low, tiers: tiers(p, tier: 2)), .needsSharpness)
+        #expect(abs((second?.factor ?? 0) - (1 + 0.25 / 3)) < 1e-9)
+        #expect(second?.reason == "Needs minutes, after the first eleven: sharpness 70% (×1.08)")
         #expect(every(run(p, .low), .needsSharpness) == nil)
         #expect(every(run(Player.fixture(sharpness: 0.46), .low), .needsSharpness) == nil)
         // Another player's place in the elevens is not his.
@@ -193,8 +196,9 @@ import Testing
                                      sharpness: 0.705)
         let need = every(run(unsharp, .low, outlooks: outlooks(unsharp, .couldPassFirst, slots: [at(.D_L, .onCourse)])),
                          .needsSharpness)
-        #expect(abs((need?.factor ?? 0) - 1.25) < 1e-9)
-        #expect(need?.reason == "Needs minutes: sharpness 70% (×1.25)")
+        // He is not in the first eleven, so his need counts as the second eleven's does.
+        #expect(abs((need?.factor ?? 0) - (1 + 0.25 / 3)) < 1e-9)
+        #expect(need?.reason == "Needs minutes, after the first eleven: sharpness 70% (×1.08)")
         // No successor and in neither eleven: nothing.
         #expect(every(run(unsharp, .low, outlooks: outlooks(unsharp, .couldMakeSecond, slots: [at(.D_L, .possible)])),
                       .needsSharpness) == nil)
@@ -214,8 +218,28 @@ import Testing
     @Test func aSharpnessFixtureFavoursOnlyTheElevensWhoNeedIt() {
         let p = Player.fixture(sharpness: 0.705)
         #expect(abs((every(run(p, .sharpness, tiers: tiers(p, tier: 1)), .needsSharpness)?.factor ?? 0) - 1.50) < 1e-9)
-        #expect(abs((every(run(p, .sharpness, tiers: tiers(p, tier: 2)), .needsSharpness)?.factor ?? 0) - 1.50) < 1e-9)
+        #expect(abs((every(run(p, .sharpness, tiers: tiers(p, tier: 2)), .needsSharpness)?.factor ?? 0) - (1 + 0.5 / 3)) < 1e-9)
         #expect(every(run(p, .sharpness), .needsSharpness) == nil)
+    }
+
+    /// The first eleven is got sharp first (the owner's decision of 20 December 2026): a second-eleven player's need
+    /// counts at `sharpnessNeedShareOutsideFirstEleven`, so at 53% he is favoured less than a regular at 77%, where
+    /// until then the more unsharp always had the larger favour. A share of 1 puts it back as it was.
+    @Test func theFirstElevenIsGotSharpBeforeTheSecond() {
+        let regular = Player.fixture(sharpness: 0.77)
+        let cover = Player.fixture(sharpness: 0.53)
+        for importance in [Importance.low, .sharpness] {
+            let first = every(run(regular, importance, tiers: tiers(regular, tier: 1)), .needsSharpness)?.factor ?? 1
+            let second = every(run(cover, importance, tiers: tiers(cover, tier: 2)), .needsSharpness)?.factor ?? 1
+            #expect(first > second, "\(importance)")
+            var asBefore = EngineParameters.fm27
+            asBefore.sharpnessNeedShareOutsideFirstEleven = Parameter(1, .derived, source: "test")
+            let secondAsBefore = every(run(cover, importance, tiers: tiers(cover, tier: 2), parameters: asBefore),
+                                       .needsSharpness)?.factor ?? 1
+            #expect(secondAsBefore > first, "\(importance)")
+            let reason = every(run(cover, importance, tiers: tiers(cover, tier: 2), parameters: asBefore), .needsSharpness)?.reason
+            #expect(reason?.hasPrefix("Needs minutes: sharpness 53%") == true)
+        }
     }
 
     @Test func aSharpPlayerInTheElevensIsHeldBackInASharpnessFixture() {
@@ -751,10 +775,10 @@ import Testing
         let unsharp = Player.fixture(age: 19, attributes: [.professionalism: 15], currentAbility: 100, potentialAbility: 130,
                                      sharpness: 0.705)
         let asSuccessor = outlooks(unsharp, .couldPassFirst, slots: [at(.D_L, .onCourse)])
-        // In neither eleven, but a successor: favoured to get sharp.
+        // In neither eleven, but a successor: favoured to get sharp, after the first eleven.
         let need = every(run(unsharp, .sharpness, outlooks: asSuccessor), .needsSharpness)
-        #expect(abs((need?.factor ?? 0) - 1.50) < 1e-9)
-        #expect(need?.reason == "Needs minutes: sharpness 70% (×1.50)")
+        #expect(abs((need?.factor ?? 0) - (1 + 0.5 / 3)) < 1e-9)
+        #expect(need?.reason == "Needs minutes, after the first eleven: sharpness 70% (×1.17)")
         // Not a successor and in neither eleven: nothing, as before.
         #expect(every(run(unsharp, .sharpness, outlooks: outlooks(unsharp, .couldPassFirst)), .needsSharpness) == nil)
         #expect(every(run(unsharp, .sharpness, outlooks: outlooks(unsharp, .couldMakeSecond, slots: [at(.D_L, .possible)])),

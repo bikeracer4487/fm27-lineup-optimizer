@@ -142,10 +142,10 @@ public enum LoanRecord {
     /// counted only when both months have a reading and every reading from the start to the end is in one situation.
     /// Age and room are the start's; the changes are the end's less the start's. Starts and minutes are the end's less
     /// the start's when both are present, both ends are in one season and no reading between them is lower than the
-    /// one before it; nil otherwise. A month is stalled when, at its start, he is below his potential and `stallDays` or
-    /// more have passed since the first reading after the last that shows him at a lower ability (since his first
+    /// one before it; nil otherwise. A month is stalled when, at its start, he is below his potential and `GrowthRules.stallDays` or
+    /// more, the close season's not counted, have passed since the first reading after the last that shows him at a lower ability (since his first
     /// reading, when none does). Sorted by player key, then year and month.
-    public static func months(from readings: [LoanRecordReading], stallDays: Int) -> [LoanRecordMonth] {
+    public static func months(from readings: [LoanRecordReading], growth rules: GrowthRules) -> [LoanRecordMonth] {
         var byPlayer: [PlayerID: [LoanRecordReading]] = [:]
         for reading in readings { byPlayer[reading.player, default: []].append(reading) }
 
@@ -176,7 +176,7 @@ public enum LoanRecord {
                 // with a gap between readings a stall is called late and never early.
                 let lower = own[...before.index].lastIndex { $0.ability < start.ability }
                 let since = own[lower.map { $0 + 1 } ?? 0].day
-                let isStalled = start.potential > start.ability && since.days(to: start.day) >= stallDays
+                let isStalled = start.potential > start.ability && rules.stallDaysCounted(from: since, to: start.day) >= rules.stallDays
                 months.append(LoanRecordMonth(
                     player: player, name: end.name, year: after.year, month: after.month, situation: situation,
                     age: start.age, room: start.potential - start.ability,

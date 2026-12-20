@@ -696,6 +696,9 @@ public struct EngineParameters: Sendable {
     public var sharpnessNeedStrengthLow: Parameter<Double>
     /// The most a sharpness fixture favours an unsharp first or second eleven player, as a fraction of his value.
     public var sharpnessNeedStrengthBuild: Parameter<Double>
+    /// The part of his need for sharpness that counts for a player outside the first eleven (a second-eleven player, or
+    /// a successor the fixture favours), 0 to 1, so the first eleven is got sharp first.
+    public var sharpnessNeedShareOutsideFirstEleven: Parameter<Double>
     /// Factor on a first or second eleven player who is already fully sharp in a sharpness fixture.
     public var fullySharpFactor: Parameter<Double>
     /// A prospect's potential ability is at least this multiple of his current ability.
@@ -1194,6 +1197,14 @@ public struct EngineParameters: Sendable {
                 source: "the owner's decision of 13 November 2026 that an unsharp regular should get the low fixtures: at 50% sharpness a player is worth about a sixth more than a fully sharp one of the same rating once his sharpness factor (×0.78 on the captured squad's scale) is counted. The branch boosted by ×1.2 to ×1.4 (\(matchSelectorSource))"),
             sharpnessNeedStrengthBuild: Parameter(
                 1.0, .derived, source: "a sharpness fixture exists to build sharpness, so need counts fully; this design's choice"),
+            sharpnessNeedShareOutsideFirstEleven: Parameter(
+                1.0 / 3, .derived,
+                source: "the owner's decision of 20 December 2026 that the first eleven is got sharp before the second: with the "
+                    + "need in full for everyone, second-eleven players near 50% took the pre-season sharpness fixtures from "
+                    + "first choices at 75% to 85%, who reached the season's first match at 79% to 88%. On the owner's squad on "
+                    + "20 December 2026, a third started 9 of the first eleven in the first of three sharpness fixtures, "
+                    + "where a half still started four second-eleven players near 50% in place of first choices at 76% to "
+                    + "86%; the share is this tool's choice, and no test measures it"),
             fullySharpFactor: Parameter(0.60, .carriedOverFM26, source: matchSelectorSource),
             prospectHeadroom: Parameter(1.15, .carriedOverFM26, source: "ui/api/api_player_removal.py (branch customizable-tactics)"),
             developmentFactors: Parameter(
@@ -1587,13 +1598,15 @@ public struct EngineParameters: Sendable {
                     + "as steady), keptDays (how long readings are kept) and passDateWithinDays (how far ahead a date is given)"),
             growthRules: Parameter(
                 GrowthRules(caps: [0.70, 0.75, 0.85, 0.95, 1.00], tierChances: GrowthRules.tierTable,
-                            neutralFacilities: 10, stallDays: 183, stallWithinPoints: 2, stallUpToAge: 24,
+                            neutralFacilities: 10, stallDays: 183, stallOffMonths: [6, 7], stallWithinPoints: 2, stallUpToAge: 24,
                             abilityKeptDays: 400, captaincyLeadership: 9),
                 .derived,
                 source: "the caps are FM27, read from save files by caiograco; the tier table and the score it is rolled "
                     + "on are carried over from FM24 and a video (docs/Research/fm27-progression-tier-ca-cap.md, "
                     + "section 2, which also gives captaincyLeadership, the Leadership of 9 from which captaincy adds to the roll's score, "
-                    + "carried over from FM24); the stall's six months (183 days), two points and age of 24, the neutral level of "
+                    + "carried over from FM24); the stall's six months (183 days, June and July not counted: "
+                    + "the owner's choice of 20 December 2026, after 36 of 102 stalls called in July to September in the "
+                    + "owner's save were followed by 3 or more points of growth), two points and age of 24, the neutral level of "
                     + "facilities and the 400 days a reading is kept are this tool's estimate, with no test behind them"),
             wageRangeRules: Parameter(
                 WageRangeRules(lastYearMonths: 12, approachMonths: 6, keyPlayerShare: 0.075, starterShare: 0.043,

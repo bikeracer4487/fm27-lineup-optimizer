@@ -61,14 +61,14 @@ public enum Growth {
     /// Whether a player has stalled, is growing or cannot be told, from the readings that hold both abilities and are
     /// dated on or before `asOf`. The six months are counted back from the day of the latest of those readings (his own
     /// data's day, which is when his squad was last imported), not from `asOf`, so a squad imported earlier than another
-    /// is not judged on less than six months. The baseline is the latest of them at or before that day minus
-    /// `stallDays`, else the earliest. Labelled FM27 read from save files for the caps, this tool's estimate for the
+    /// is not judged on less than six months, and June and July do not count towards them (`GrowthRules.stallOffMonths`).
+    /// The baseline is the latest of them at or before that day's `stallCutoff`, else the earliest. Labelled FM27 read from save files for the caps, this tool's estimate for the
     /// six months.
     public static func trend(of player: Player, readings: [FitnessReading], asOf: Day,
                              parameters: EngineParameters) -> GrowthTrend {
         let rules = parameters.growthRules.value
         let potential = player.potentialAbility, ability = player.currentAbility
-        guard potential > 0, let window = Window(readings, asOf: asOf, stallDays: rules.stallDays) else { return .unknown }
+        guard potential > 0, let window = Window(readings, asOf: asOf, rules: rules) else { return .unknown }
         let known = window.known, baseline = window.baseline, cutoff = window.cutoff
         // `known` holds only readings with both abilities.
         let baselineAbility = baseline.currentAbility ?? 0
@@ -86,19 +86,19 @@ public enum Growth {
     }
 
     /// The readings `trend` and `abilityRecord` judge, and the baseline both count from: those holding both abilities,
-    /// dated on or before `asOf`, in day order; the latest at or before the latest one's day minus `stallDays`, else
+    /// dated on or before `asOf`, in day order; the latest at or before the latest one's day's `stallCutoff`, else
     /// the earliest. Nil with no such reading.
     private struct Window {
         let known: [FitnessReading]
         let baseline: FitnessReading
         let cutoff: Day
 
-        init?(_ readings: [FitnessReading], asOf: Day, stallDays: Int) {
+        init?(_ readings: [FitnessReading], asOf: Day, rules: GrowthRules) {
             let known = readings
                 .filter { $0.day <= asOf && $0.currentAbility != nil && $0.potentialAbility != nil }
                 .sorted { $0.day < $1.day }
             guard let earliest = known.first, let latest = known.last else { return nil }
-            let cutoff = latest.day.adding(days: -stallDays)
+            let cutoff = rules.stallCutoff(before: latest.day)
             self.known = known; self.cutoff = cutoff
             baseline = known.last { $0.day <= cutoff } ?? earliest
         }
@@ -115,7 +115,7 @@ public enum Growth {
                                      parameters: EngineParameters) -> AbilityRecord {
         let rules = parameters.growthRules.value
         let ability = player.currentAbility
-        guard let window = Window(readings, asOf: asOf, stallDays: rules.stallDays),
+        guard let window = Window(readings, asOf: asOf, rules: rules),
               let latest = window.known.last else { return .unknown }
         if player.potentialAbility > 0, ability >= player.potentialAbility { return .atPotential(ability: ability) }
         // `known` holds only readings with both abilities; today's ability replaces the latest reading's.
@@ -127,7 +127,7 @@ public enum Growth {
                 .map { sequence[$0].day } ?? latest.day
             return .rising(points: ability - baselineAbility, since: baseline.day, lastRise: lastRise)
         }
-        if baseline.day.days(to: latest.day) < rules.stallDays {
+        if baseline.day > window.cutoff {
             return .tooShort(days: window.known[0].day.days(to: latest.day))
         }
         let since = sequence.filter { $0.day >= baseline.day }

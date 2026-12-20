@@ -171,6 +171,8 @@ public enum ImportanceRules {
     /// sharpness fixture marks down a player in the elevens who is already sharp, and not such a successor. (Until
     /// 22 November 2026 a low fixture favoured every unsharp player, and at 46% sharpness a fringe player was worth more
     /// unsharp than sharp.)
+    /// The first eleven's need counts in full and anyone else's at `sharpnessNeedShareOutsideFirstEleven` (the owner's
+    /// decision of 20 December 2026), so a regular short of sharpness gets the minutes before a cover shorter still.
     private static func needsSharpness(_ player: Player, _ context: RuleContext, _ parameters: EngineParameters,
                                        isFavouredSuccessor: Bool) -> [Adjustment] {
         let full = parameters.sharpnessNeedFull.value
@@ -182,8 +184,8 @@ public enum ImportanceRules {
         case .low: buildsSharpness = false
         case .sharpness: buildsSharpness = true
         }
-        let inElevens = context.tiers.slot(of: player.id) != nil
-        guard inElevens || (isFavouredSuccessor && player.sharpness < full) else { return [] }
+        let place = context.tiers.slot(of: player.id)
+        guard place != nil || (isFavouredSuccessor && player.sharpness < full) else { return [] }
         if buildsSharpness, player.sharpness >= full {
             let factor = parameters.fullySharpFactor.value
             guard factor != 1 else { return [] }
@@ -191,10 +193,15 @@ public enum ImportanceRules {
                                reason: "Already sharp: others need the minutes more (×\(Display.twoDecimals(factor)))")]
         }
         let strength = buildsSharpness ? parameters.sharpnessNeedStrengthBuild.value : parameters.sharpnessNeedStrengthLow.value
-        let factor = 1 + strength * need
+        // The first eleven is got sharp first (the owner's decision of 20 December 2026): anyone else's need counts at
+        // a share, so a regular short of sharpness is not passed over for a cover who is shorter still.
+        let share = parameters.sharpnessNeedShareOutsideFirstEleven.value
+        let afterTheFirst = place?.tier != 1 && share != 1
+        let factor = 1 + strength * need * (place?.tier == 1 ? 1 : share)
         guard factor != 1 else { return [] }
+        let label = afterTheFirst ? "Needs minutes, after the first eleven" : "Needs minutes"
         return [Adjustment(kind: .needsSharpness, factor: factor,
-                           reason: "Needs minutes: sharpness \(Display.percent(player.sharpness)) (×\(Display.twoDecimals(factor)))")]
+                           reason: "\(label): sharpness \(Display.percent(player.sharpness)) (×\(Display.twoDecimals(factor)))")]
     }
 
     /// The floor every developing prospect gets in a low or sharpness fixture, at each slot his outlook says he can play:

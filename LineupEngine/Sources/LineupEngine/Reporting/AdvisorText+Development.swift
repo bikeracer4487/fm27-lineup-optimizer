@@ -444,7 +444,9 @@ extension AdvisorText {
         case .tooShort(let days):
             let months = days / 30
             let span = months == 0 ? "less than a month" : "only \(months) month\(months == 1 ? "" : "s")"
-            return "His readings cover \(span), too short to say whether he is still improving."
+            // Six months or more are too short only for the close season in them.
+            let uncounted = months >= 6 ? " once June and July are left out" : ""
+            return "His readings cover \(span), too short\(uncounted) to say whether he is still improving."
         case .falling(let best, let bestDay, let below):
             return "His ability is \(below) below his best, \(best) on \(fullDay(bestDay))."
         case .flat(let ability, let was, let since):

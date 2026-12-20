@@ -310,8 +310,8 @@ public struct LoanOutRules: Sendable {
             LastLoanRules(upToAge: 19, decideMonth: 1), .derived,
             source: "the owner's decision of 20 December 2026: a stalled player of 19 or under is loaned once more, and sold "
                 + "if he has not grown by January. A loan rolls the growth cap again (carried over from FM24, "
-                + "docs/Research/fm27-progression-tier-ca-cap.md); 5 of 15 stalled players grew 3 or more after one in the "
-                + "owner's save (\(byLeague), section 7)"),
+                + "docs/Research/fm27-progression-tier-ca-cap.md); in the owner's save none of 7 stalled players grew 3 or "
+                + "more after one (\(byLeague), section 7)"),
         record: Parameter(
             LoanRecordRules(someStartsFrom: 1, regularStartsFrom: 3, ageBandsUpTo: [18, 20, 23, 25],
                             roomBandsFrom: [0, 10, 30], offSeasonMonths: [6, 7], minimumHomeMonths: 10),

@@ -7,8 +7,11 @@ public struct GrowthRules: Equatable, Sendable {
     public var tierChances: [[Int]]
     /// The training facilities level that adds nothing to the score.
     public var neutralFacilities: Int
-    /// Days between two readings that a stall is judged over.
+    /// Days between two readings that a stall is judged over, those of `stallOffMonths` not counted.
     public var stallDays: Int
+    /// The calendar months (1 to 12) whose days are not counted towards `stallDays`: the close season, when hardly
+    /// anybody plays or grows.
+    public var stallOffMonths: [Int]
     /// A current ability that rose by no more than this many points over `stallDays` has stalled.
     public var stallWithinPoints: Int
     /// A stall is judged only up to this age.
@@ -19,11 +22,37 @@ public struct GrowthRules: Equatable, Sendable {
     /// rolls his growth tier.
     public var captaincyLeadership: Int
 
-    public init(caps: [Double], tierChances: [[Int]], neutralFacilities: Int, stallDays: Int, stallWithinPoints: Int,
+    public init(caps: [Double], tierChances: [[Int]], neutralFacilities: Int, stallDays: Int, stallOffMonths: [Int],
+                stallWithinPoints: Int,
                 stallUpToAge: Int, abilityKeptDays: Int, captaincyLeadership: Int) {
         self.caps = caps; self.tierChances = tierChances; self.neutralFacilities = neutralFacilities
-        self.stallDays = stallDays; self.stallWithinPoints = stallWithinPoints; self.stallUpToAge = stallUpToAge
+        self.stallDays = stallDays; self.stallOffMonths = stallOffMonths
+        self.stallWithinPoints = stallWithinPoints; self.stallUpToAge = stallUpToAge
         self.abilityKeptDays = abilityKeptDays; self.captaincyLeadership = captaincyLeadership
+    }
+
+    /// The days from `start` up to but not including `end` that count towards a stall: all but `stallOffMonths`'s.
+    public func stallDaysCounted(from start: Day, to end: Day) -> Int {
+        guard start < end else { return 0 }
+        var off = 0
+        for year in start.year...end.year {
+            for month in stallOffMonths {
+                let first = Day(year: year, month: month, day: 1)!
+                let opens = max(first, start), closes = min(first.adding(months: 1), end)
+                if opens < closes { off += opens.days(to: closes) }
+            }
+        }
+        return start.days(to: end) - off
+    }
+
+    /// The latest day from which `stallDays` count up to `day`.
+    public func stallCutoff(before day: Day) -> Day {
+        var cutoff = day.adding(days: -stallDays)
+        while true {
+            let short = stallDays - stallDaysCounted(from: cutoff, to: day)
+            if short <= 0 { return cutoff }
+            cutoff = cutoff.adding(days: -short)
+        }
     }
 
     /// Sentences for rules that cannot be used: caps that do not rise to 1, a row that is not five numbers of 0 or more
@@ -46,6 +75,11 @@ public struct GrowthRules: Equatable, Sendable {
                               ("stallWithinPoints", rules.stallWithinPoints), ("stallUpToAge", rules.stallUpToAge),
                               ("abilityKeptDays", rules.abilityKeptDays)] where value < 1 {
             found.append("growthRules \(name) is \(value), not 1 or more")
+        }
+        // With every month left out no day would count, and the cutoff would never be reached.
+        if rules.stallOffMonths.contains(where: { !(1...12).contains($0) }) || Set(rules.stallOffMonths).count != rules.stallOffMonths.count
+            || rules.stallOffMonths.count > 11 {
+            found.append("growthRules stallOffMonths is \(rules.stallOffMonths), not different months from 1 to 12, at most 11")
         }
         if !(1...20).contains(rules.captaincyLeadership) {
             found.append("growthRules captaincyLeadership is \(rules.captaincyLeadership), not from 1 to 20")

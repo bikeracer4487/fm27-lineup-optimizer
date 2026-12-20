@@ -26,9 +26,17 @@ import Testing
         return player
     }
 
+    /// Every month counted, so a stall's days are the calendar's; `StallCloseSeasonTests` has the close season left out.
+    func growth(stallDays: Int = 183) -> GrowthRules {
+        var rules = EngineParameters.fm27.growthRules.value
+        rules.stallOffMonths = []
+        rules.stallDays = stallDays
+        return rules
+    }
+
     func months(_ snapshots: [SquadSnapshot], stallDays: Int = 183) throws -> [LoanRecordMonth] {
         LoanRecord.months(from: try LoanRecord.readings(from: snapshots, ownClub: ownClub, parameters: parameters),
-                          stallDays: stallDays)
+                          growth: growth(stallDays: stallDays))
     }
 
     /// A reading on the 28th of each month from January 2030, with these abilities in turn.
@@ -201,7 +209,7 @@ import Testing
         let readings = try LoanRecord.readings(from: snapshots, ownClub: ownClub, parameters: parameters)
         #expect(readings.map(\.name) == ["Ade Bola", "Ade Bola", "Ade Bola", "Zed Ay", "Zed Ay", "Zed Ay"])
         #expect(readings.map(\.day.month) == [9, 10, 11, 9, 10, 11])
-        let found = LoanRecord.months(from: readings.reversed(), stallDays: 183)
+        let found = LoanRecord.months(from: readings.reversed(), growth: growth())
         #expect(found.map(\.name) == ["Ade Bola", "Ade Bola", "Zed Ay", "Zed Ay"])
         #expect(found.map(\.month) == [10, 11, 10, 11])
     }

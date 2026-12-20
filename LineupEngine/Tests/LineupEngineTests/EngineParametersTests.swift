@@ -257,7 +257,7 @@ import Testing
     @Test func theImportanceRuleParametersAreListedWithEvidenceAndSource() {
         let listed = Dictionary(uniqueKeysWithValues: EngineParameters.fm27.all.map { ($0.name, $0) })
         let names = ["loanedInFactor", "consecutiveStartSteps", "sharpnessNeedFull", "sharpnessNeedMost", "sharpnessNeedStrengthLow",
-                     "sharpnessNeedStrengthBuild", "fullySharpFactor", "prospectHeadroom", "developmentFactors",
+                     "sharpnessNeedStrengthBuild", "sharpnessNeedShareOutsideFirstEleven", "fullySharpFactor", "prospectHeadroom", "developmentFactors",
                      "developmentFactorLowProfessionalism", "developmentLowProfessionalismUpTo",
                      "developmentLowProfessionalismUpToAge", "developmentStartsPerMonth", "developmentMonthDays",
                      "successorFactorLow", "successorFactorMedium", "successorsFavouredAtMedium", "successorCloseOnlyUpToAge",

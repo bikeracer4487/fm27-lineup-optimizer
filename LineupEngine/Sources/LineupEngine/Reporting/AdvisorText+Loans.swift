@@ -169,10 +169,10 @@ extension AdvisorText {
         "In your save one or two first-team starts a month here grew a player of his age as much as a loan with regular "
             + "starts."
 
-    /// Said on a stalled player's loan-out advice: 15 players went to a new loan club while this tool called them stalled,
-    /// up to 1 July 2033, and 5 then grew 3 or more (docs/Research/fm27-loans-by-league-in-the-save.md, section 7).
+    /// Said on a stalled player's loan-out advice: 7 players went to a new loan club while this tool called them stalled,
+    /// up to 1 July 2033, and none then grew 3 or more (docs/Research/fm27-loans-by-league-in-the-save.md, section 7).
     public static let loanStalled =
-        "His growth has stalled: in your save a new loan club restarted 5 of 15 such players."
+        "His growth has stalled: in your save a new loan club restarted none of 7 such players."
 
     /// Said on a stalled player's last loan (`LoanOutAdvice.lastLoanBy`).
     static func loanLastLine(_ decideBy: Day) -> String {

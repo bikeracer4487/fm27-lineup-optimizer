@@ -211,6 +211,10 @@ public enum FitnessModel {
         if !(full > most) {
             found.append("sharpnessNeedFull (\(full)) is not greater than sharpnessNeedMost (\(most))")
         }
+        let needShare = parameters.sharpnessNeedShareOutsideFirstEleven.value
+        if !(0...1).contains(needShare) {
+            found.append("sharpnessNeedShareOutsideFirstEleven is \(needShare), not between 0 and 1")
+        }
         // Each of these becomes an adjustment's factor, or 1 plus a multiple of it; an adjustment's factor must be
         // finite and not negative.
         func usable(_ x: Double) -> Bool { x.isFinite && x >= 0 }

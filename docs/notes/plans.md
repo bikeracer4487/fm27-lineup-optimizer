@@ -83,3 +83,4 @@ Moved word for word from `CLAUDE.md` on 5 December 2026, so it is read when need
 - The app made quicker after an audit: the loan recall rule rates the squad once, the advice uses the plan's Player Removal, a Scouting list builds fifty rows at a time, a row's league menu is built when clicked, and fonts are made once (19 December 2026; no plan or design, the owner chose all four fixes: `docs/notes/history.md`).
 - Contracts recommends renewing a player being developed for the team, and Player Removal advises on players out on loan (20 December 2026; no plan or design: `docs/notes/history.md`).
 - Player Removal loans a stalled player of 19 or under once more before selling him (20 December 2026; no plan or design: `docs/notes/history.md`).
+- June and July left out of a growth stall's six months (20 December 2026; no plan or design: `docs/notes/history.md`).

@@ -302,6 +302,19 @@ extension EngineParameters {
         #expect(FitnessModel.problems(in: zero).isEmpty)
     }
 
+    @Test func aShareOfTheNeedOutsideZeroToOneIsReported() {
+        for bad in [-0.1, 1.1, Double.nan] {
+            var parameters = EngineParameters.fm27
+            parameters.sharpnessNeedShareOutsideFirstEleven = Parameter(bad, .derived, source: "test")
+            #expect(FitnessModel.problems(in: parameters) == ["sharpnessNeedShareOutsideFirstEleven is \(bad), not between 0 and 1"])
+        }
+        for good in [0.0, 1.0] {
+            var parameters = EngineParameters.fm27
+            parameters.sharpnessNeedShareOutsideFirstEleven = Parameter(good, .derived, source: "test")
+            #expect(FitnessModel.problems(in: parameters).isEmpty)
+        }
+    }
+
     @Test func unsortedPointsAreSortedBeforeEvaluation() {
         var parameters = EngineParameters.fm27
         parameters.conditionCost = Parameter([CostPoint(x: 1, points: 0), CostPoint(x: 0, points: 4)], .derived, source: "test")

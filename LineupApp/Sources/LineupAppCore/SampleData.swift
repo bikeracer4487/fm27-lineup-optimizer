@@ -879,7 +879,7 @@ public enum SampleData {
                 throw SampleDataError(description: "The contracts sample has no reading of \(name) from its import.")
             }
             let earlier = FitnessReading(
-                day: today.adding(days: -190), jadedness: last.jadedness, condition: last.condition,
+                day: today.adding(days: -251), jadedness: last.jadedness, condition: last.condition,
                 sharpness: last.sharpness, isInjured: last.isInjured, includes: [],
                 currentAbility: player.currentAbility - lower, potentialAbility: player.potentialAbility)
             readings[player.id] = [earlier] + (readings[player.id] ?? [])
@@ -1418,8 +1418,8 @@ public enum SampleData {
             }
         }
         // One more young player whose growth has stopped, as his readings show: Caleb Moir (19, ability 25, potential
-        // lowered from 41 to 36) sits within 2 points of 70% of his potential, and a reading from six months and a week
-        // before the import shows the same. And the club's training facilities typed, so the others' ceilings are read
+        // lowered from 41 to 36) sits within 2 points of 70% of his potential, and a reading from eight months and a week
+        // before the import, June and July not counting towards the stall's six, shows the same. And the club's training facilities typed, so the others' ceilings are read
         // at 14.
         guard let id = model.players.first(where: { $0.name == youngStalledName })?.id else {
             throw SampleDataError(description: "The sample has no \(youngStalledName).")
@@ -1434,7 +1434,7 @@ public enum SampleData {
                            isInjured: last.isInjured, includes: [], currentAbility: current.currentAbility,
                            potentialAbility: current.potentialAbility)
         }
-        readings = [reading(today.adding(days: -190)), reading(today)]
+        readings = [reading(today.adding(days: -251)), reading(today)]
         model.fitness.readings[id] = readings
         model.save(.fitness)
         model.setTrainingFacilities(String(youngTrainingFacilities))

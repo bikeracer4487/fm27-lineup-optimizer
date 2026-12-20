@@ -369,7 +369,7 @@ import LineupEngine
                            currentAbility: 85, potentialAbility: 100)
         }
         var state = FitnessState()
-        state.readings = [young.id: [reading(today.adding(days: -200)), reading(today)]]
+        state.readings = [young.id: [reading(today.adding(days: -261)), reading(today)]]
         model.fitness = state
         model.setTrainingFacilities("16")
 
@@ -380,7 +380,7 @@ import LineupEngine
             Issue.record("expected \(young.name) to be stalled, got \(String(describing: context.trends[young.id]))")
             return
         }
-        #expect(stall.capShare == 0.85 && stall.isAtCap && stall.since == today.adding(days: -200))
+        #expect(stall.capShare == 0.85 && stall.isAtCap && stall.since == today.adding(days: -261))
         // Everyone else has no reading with abilities to tell by.
         #expect(context.trends.filter { $0.key != young.id }.values.allSatisfy { $0 == .unknown })
     }
@@ -399,7 +399,7 @@ import LineupEngine
                            currentAbility: 85, potentialAbility: 100)
         }
         var state = FitnessState()
-        state.readings = [young.id: [reading(today.adding(days: -200)), reading(today)]]
+        state.readings = [young.id: [reading(today.adding(days: -261)), reading(today)]]
         model.fitness = state
         model.replan()
         let context = model.growthContext
@@ -443,17 +443,17 @@ import LineupEngine
         try #require(model.planStartDay == today)
         let ownDay = today.adding(days: -30)
         var state = FitnessState()
-        // 183 days back from the advice's day, but only 153 from his own squad's import.
-        state.readings = [young.id: [reading(today.adding(days: -183)), reading(ownDay)]]
+        // 183 days back from the advice's day, June and July left out, but only 153 from his own squad's import.
+        state.readings = [young.id: [reading(today.adding(days: -244)), reading(ownDay)]]
         model.fitness = state
         #expect(model.growthContext.trends[young.id] == .unknown)
         // 183 days from his own import is a stall.
-        state.readings = [young.id: [reading(ownDay.adding(days: -183)), reading(ownDay)]]
+        state.readings = [young.id: [reading(ownDay.adding(days: -244)), reading(ownDay)]]
         model.fitness = state
         guard case .stalled(let stall)? = model.growthContext.trends[young.id] else {
             Issue.record("expected \(young.name) to be stalled, got \(String(describing: model.growthContext.trends[young.id]))")
             return
         }
-        #expect(stall.since == ownDay.adding(days: -183))
+        #expect(stall.since == ownDay.adding(days: -244))
     }
 }

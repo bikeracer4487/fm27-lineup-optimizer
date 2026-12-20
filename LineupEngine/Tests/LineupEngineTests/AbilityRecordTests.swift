@@ -3,7 +3,8 @@ import Testing
 
 /// What a player's kept readings show of his ability, at any age, on the same baseline as `Growth.trend`.
 @Suite struct AbilityRecordTests {
-    let parameters = EngineParameters.fm27
+    /// Every month counted, so the six months are the calendar's; `StallCloseSeasonTests` has the close season left out.
+    let parameters = EngineParameters.fm27CountingEveryMonth
     let today = Day(year: 2026, month: 12, day: 1)!
 
     func day(_ y: Int, _ m: Int, _ d: Int) -> Day { Day(year: y, month: m, day: d)! }

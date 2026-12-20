@@ -190,7 +190,10 @@ In-season months, May included. Against the reference named, allowing for age, r
 - **Counted as D1 counted them, a new loan club restarted one of seven players:** Lewis, Bagan, Parker, Jayson Sheminant, Dreher, Owen and Gillies. The app's sentence says one of six.
 - **The one who restarted, Owen, was between caps (79%).** None of those at or near a cap restarted: Lewis, Bagan and Parker at 86%, and Dreher at 75%.
 
-**Counted again on 20 December 2026, up to 1 July 2033, by the app's own stall rule** (no growth in six months, 24 or under, below potential): 15 players went to a new loan club while stalled, and 5 gained 3 or more within the next 120 to 300 days: Warren Johnston +13, Ellis Errington +10, Aimar Govea, Fuad Smith and Rhys Morrish +3 each. The other ten gained 0 or 1. This takes the shorter stalls the counts above leave out, so the two are not one series. The app's sentence says 5 of 15.
+**Counted again on 20 December 2026, up to 1 July 2033, by the app's own stall rule** (no growth in six months, 24 or under, below potential), taking the ability 120 to 300 days after the move:
+
+- **With June and July left out of the six months, as the app counts since that day: none of 7** gained 3 or more: Kasujja, Gillies, Dreher, Torres, Jayson Sheminant and Jensen 0, Fuad Smith +2. The app's sentence says this.
+- **With every month counted: 5 of 15:** Warren Johnston +13, Ellis Errington +10, Aimar Govea, Fuad Smith and Rhys Morrish +3 each. All five moved in July to September, shown flat for less than six months once the close season is left out, so they may not have been stalled at all. For Govea, Smith and Morrish, who moved in 2030, the readings begin on 26 January 2030, so they may have been flat for longer than is shown.
 
 ## 8. Loans abroad
 

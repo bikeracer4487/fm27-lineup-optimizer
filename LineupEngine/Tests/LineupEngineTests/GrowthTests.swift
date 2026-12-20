@@ -2,7 +2,8 @@ import Testing
 @testable import LineupEngine
 
 @Suite struct GrowthTests {
-    let parameters = EngineParameters.fm27
+    /// Every month counted, so the six months are the calendar's; `StallCloseSeasonTests` has the close season left out.
+    let parameters = EngineParameters.fm27CountingEveryMonth
     let today = Day(year: 2026, month: 12, day: 1)!
 
     func day(_ y: Int, _ m: Int, _ d: Int) -> Day { Day(year: y, month: m, day: d)! }
