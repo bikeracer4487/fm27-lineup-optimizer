@@ -28,6 +28,8 @@ public struct RetrainingCell: Equatable, Sendable {
     /// The position choosing this cell has him learn: the slot's In Possession position while he is under 20 there,
     /// then its Out of Possession position; nil when he is natural at both.
     public let learns: Position?
+    /// His rating at `learns`; 20 when he is natural at both.
+    public let learnsFamiliarity: Int
     /// He is learning one of the slot's positions now.
     public let isBeingLearnt: Bool
 }
@@ -41,6 +43,11 @@ public struct RetrainingOptionsRow: Equatable, Sendable {
     public let cells: [RetrainingCell?]
     /// The position of his accepted retraining; nil with none.
     public let learning: Position?
+
+    public init(player: PlayerID, name: String, age: Int, squad: Squad, cells: [RetrainingCell?], learning: Position?) {
+        self.player = player; self.name = name; self.age = age; self.squad = squad
+        self.cells = cells; self.learning = learning
+    }
 }
 
 /// One of the retrainings that would raise the squad's two best elevens most.
@@ -202,6 +209,7 @@ public enum RetrainingOptions {
                 let position = learning[player.id]
                 cells.append(RetrainingCell(
                     ratingNow: now, ratingIfNatural: ifNatural, familiarity: min(ip, oop), learns: learns,
+                    learnsFamiliarity: ip < natural ? ip : oop,
                     isBeingLearnt: position != nil && (position == assignment.ipPosition || position == assignment.oopPosition)))
             }
             rows.append(RetrainingOptionsRow(player: player.id, name: player.name, age: player.age, squad: player.squad,

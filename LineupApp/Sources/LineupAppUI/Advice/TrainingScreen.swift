@@ -62,6 +62,10 @@ private struct RetrainingTab: View {
                 }
             }
             .frame(maxWidth: Theme.Training.columnMaximumWidth, alignment: .leading)
+            if let sheet = model.chosenTrainingSheet {
+                ChosenTrainingPart(sheet: sheet, model: model)
+                    .frame(maxWidth: Theme.Training.columnMaximumWidth, alignment: .leading)
+            }
             ForEach(model.trainingParts) { part in
                 TrainingPartView(part: part, model: model)
                     .frame(maxWidth: Theme.Training.columnMaximumWidth, alignment: .leading)

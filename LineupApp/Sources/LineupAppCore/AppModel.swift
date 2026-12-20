@@ -171,6 +171,9 @@ public struct AppEnvironment: Sendable {
     /// Each loan club's formation, positions and league on the Loan fit tab. Changed only through
     /// `AppModel+LoanFit.swift`, which saves it and plans nothing.
     public internal(set) var loanFit: LoanFitState
+    /// The player and the slot chosen in the Retraining tab's two menus, until the button is pressed; not saved.
+    public internal(set) var chosenTrainingPlayer: PlayerID?
+    public internal(set) var chosenTrainingSlot: SlotID?
     /// The player chosen on the Loan fit tab, the club's name as typed, the squad last pasted for it (held in memory
     /// only) and why the last paste was refused, in the engine's sentence.
     public internal(set) var loanFitPlayer: PlayerID?

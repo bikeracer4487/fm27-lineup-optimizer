@@ -641,6 +641,8 @@ public enum Theme {
         public static let partGap: CGFloat = 32
         /// The parts are no wider than this, so each card's and row's buttons stay near its words on a wide window.
         public static let columnMaximumWidth: CGFloat = 940
+        /// Between the controls for choosing a player and a slot.
+        public static let chosenControlGap: CGFloat = 20
         /// The name's column in a row under way or turned down; a longer name wraps to a second line.
         public static let nameWidth: CGFloat = 250
         /// The most lines a name wraps to.

@@ -678,6 +678,22 @@ let narrowWindow = CGSize(width: 800, height: 700)
     try ScreenPictures.write(model: sampleModel(root, .retrainingUnderWay), to: directory,
                              size: CGSize(width: size.width, height: size.height * 3.5), variant: "accepted",
                              screens: [.training])
+    // The youngest outfield player chosen for a place ("training-chosen-…"): one at work, and another in the menus.
+    let chosen = sampleModel(root, .beforeRetraining)
+    let outfield = chosen.players.filter { ($0.familiarity[.goalkeeper] ?? 0) < 10 }
+        .sorted { ($0.age, $0.name) < ($1.age, $1.name) }
+    if outfield.count > 1 {
+        chosen.chooseTrainingPlayer(outfield[0].id)
+        chosen.chooseTrainingSlot(.AM_L)
+        Thread.sleep(forTimeInterval: AppModel.trainingActionInterval * 1.2)   // after the stop that made the sample
+        chosen.trainAtChosenSlot()
+        chosen.chooseTrainingPlayer(outfield[1].id)
+        chosen.chooseTrainingSlot(.D_CR)
+    }
+    try ScreenPictures.write(model: chosen, to: directory, size: tall, variant: "chosen", screens: [.training])
+    try ScreenPictures.write(model: chosen, to: directory, size: smallTall, variant: "chosen-small", screens: [.training])
+    try ScreenPictures.write(model: chosen, to: directory, size: tall, variant: "chosen-individual", screens: [.training],
+                             trainingStart: TrainingStart(view: .individual))
     // A retraining well behind its estimate, and one no thin slot needs.
     try ScreenPictures.write(model: sampleModel(root, .retrainingBehind), to: directory,
                              size: CGSize(width: size.width, height: size.height * 3), variant: "behind",

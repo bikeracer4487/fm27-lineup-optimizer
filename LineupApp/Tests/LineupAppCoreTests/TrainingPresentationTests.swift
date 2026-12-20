@@ -409,7 +409,7 @@ import Testing
 
     @Test func theScreensOwnWords() {
         #expect(TrainingPresentation.explanation
-                == "Accepting a retraining, or choosing one under Every player, records it and reads his familiarity there "
+                == "Accepting a retraining, or choosing one yourself, records it and reads his familiarity there "
                 + "at each import. Set it up in the game as well.")
         #expect(TrainingPresentation.familiarityLabel == "Familiarity now")
         #expect(TrainingPresentation.acceptTitle == "Accept")

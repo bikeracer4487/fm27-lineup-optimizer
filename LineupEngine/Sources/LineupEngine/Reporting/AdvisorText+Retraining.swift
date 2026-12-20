@@ -147,4 +147,33 @@ extension AdvisorText {
     public static func alreadyLearning(name: String, position: Position) -> String {
         "\(name) is learning \(PositionText.plain(position)). Stop that before choosing another position for him."
     }
+
+    /// The line over the two menus for choosing a player and a slot (19 December 2026).
+    public static let chosenRetrainingIntro = "For a player you expect to grow into a place. The suggestions below judge him on today's attributes, so they can miss one with room to develop. The Individual tab then works out his focus and roles for that place until you stop it."
+
+    /// What choosing the slot would have him learn and how he rates there, and, with another retraining under way
+    /// (`learning`), that this replaces it. Today's attributes only: nothing here forecasts his growth.
+    public static func chosenSlotLines(_ reading: ChosenSlotReading, learning: Position?) -> [String] {
+        func figure(_ value: Double) -> String { String(format: "%.1f", value) }
+        let place = PositionText.plain(reading.slot)
+        var lines = [reading.isNatural
+            ? "He is natural at \(place), where he rates \(figure(reading.ratingNow)): his training is worked out for that place."
+            : "At \(place) he would learn \(PositionText.plain(reading.position)), where he is \(reading.familiarity) now. "
+                + "With today's attributes he rates \(figure(reading.ratingNow)) in that place, and \(figure(reading.ratingIfNatural)) as a natural."]
+        if let learning, learning != reading.position {
+            lines.append("He is learning \(PositionText.plain(learning)): this replaces it.")
+        }
+        return lines
+    }
+
+    /// Under the lines of a slot he is set to already.
+    public static let alreadyTrainingThere = "He is already training for that place."
+
+    /// What choosing a player for a slot did.
+    public static func chosenTraining(name: String, slot: SlotID) -> String {
+        "\(name) is now training for \(PositionText.plain(slot)), your choice. Set it up in the game as well: the Individual tab has the focus and roles."
+    }
+
+    /// What a player chosen for a slot is doing, on his row: "Training for left back, your choice".
+    public static func trainingFor(_ slot: SlotID) -> String { "Training for \(PositionText.plain(slot)), your choice" }
 }

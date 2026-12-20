@@ -122,7 +122,7 @@ public struct RetrainingRow: Identifiable, Equatable, Sendable {
     public var id: RetrainingChoice { choice }
     public let choice: RetrainingChoice
     public let name: String
-    /// The engine's words: "Learning left back".
+    /// The engine's words: "Learning left back", or "Training for left back, your choice" for a slot the owner chose.
     public let positionText: String
     /// "Accepted on 13 Nov".
     public let acceptedText: String
@@ -222,7 +222,7 @@ public enum TrainingPresentation {
     /// The passage on tactical training, shown as the engine writes it.
     public static var tacticalTraining: [String] { AdvisorText.tacticalTrainingLines }
     public static let explanation =
-        "Accepting a retraining, or choosing one under Every player, records it and reads his familiarity there at each import. Set it up in the game as well."
+        "Accepting a retraining, or choosing one yourself, records it and reads his familiarity there at each import. Set it up in the game as well."
     public static let familiarityLabel = "Familiarity now"
     public static let acceptTitle = "Accept"
     public static let notHimTitle = "Not him"
@@ -262,9 +262,11 @@ public enum TrainingPresentation {
             } ?? RetrainingTracker.progress(of: retraining, observations: observations, parameters: parameters)
             let shownName = name(of: retraining.player, inSquads: names, saved: state.names)
             let lines = inSquad ? reviewed[choice].map(AdvisorText.underWayLines) : nil
+            // The slot the owner chose, unless the review read him at another: the tactic no longer has it so.
+            let chosenSlot = reviewed[choice].map { $0.slot == retraining.chosenSlot } ?? true ? retraining.chosenSlot : nil
             return RetrainingRow(
                 choice: choice, name: shownName,
-                positionText: AdvisorText.learning(retraining.position),
+                positionText: chosenSlot.map(AdvisorText.trainingFor) ?? AdvisorText.learning(retraining.position),
                 acceptedText: "Accepted on \(DayText.dayAndMonth(retraining.acceptedOn))",
                 track: inSquad ? RetrainingTrack(start: progress.start, latest: progress.latest,
                                                  solid: parameters.depthSolidFamiliarity.value) : nil,
