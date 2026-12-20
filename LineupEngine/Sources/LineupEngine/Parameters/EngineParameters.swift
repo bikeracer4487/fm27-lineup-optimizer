@@ -864,6 +864,9 @@ public struct EngineParameters: Sendable {
     public var wageRangeRules: Parameter<WageRangeRules>
     /// How many points of ability a player is expected to lose in a season, by the age he begins it.
     public var declineRules: Parameter<DeclineRules>
+    /// What the squad plan takes off a player's rating as a natural at a slot he would have to learn, in rating points,
+    /// so that he is only planned at a new position when that beats leaving him as he is by more than this.
+    public var squadPlanLearningPrice: Parameter<Double>
     /// League points a season that one level of an attribute is worth in one player at a position, from Purity's tests.
     public var resultsWorthRules: Parameter<ResultsWorthRules>
     /// Multiplies each day's condition recovery, by the player's jadedness (x is a jadedness).
@@ -1624,6 +1627,11 @@ public struct EngineParameters: Sendable {
                 source: "docs/Research/fm27-age-decline.md: decline from about 30, steep after 31 (an FM24 test of ten "
                     + "seasons and the FM26 notes, carried over); the sizes and the two seasons are this tool's "
                     + "estimate, with no test in any version behind them"),
+            squadPlanLearningPrice: Parameter(
+                1.0, .derived,
+                source: "this design's call of 20 December 2026 (docs/superpowers/specs/2026-12-20-fm27-squad-plan-design.md), "
+                    + "with no test behind it: a rating is about 61 + 0.69 x ability on the captured squad, so 1.0 is about "
+                    + "a point and a half of ability at one slot"),
             resultsWorthRules: Parameter(
                 ResultsWorthRules(pointsPerLevel: [
             // FM27 Match Lab, Study 40, at the app's positions.

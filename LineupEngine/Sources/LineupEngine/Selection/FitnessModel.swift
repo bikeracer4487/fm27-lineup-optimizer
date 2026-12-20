@@ -546,6 +546,8 @@ public enum FitnessModel {
         found += League.problems(in: parameters.leagueStandingRules.value)
         found += WageRange.problems(in: parameters.wageRangeRules.value)
         found += Renewal.problems(in: parameters.declineRules.value)
+        let learningPrice = parameters.squadPlanLearningPrice.value
+        if !(learningPrice >= 0) { found.append("squadPlanLearningPrice is \(learningPrice), not 0 or more") }
         found += ResultsWorth.problems(in: parameters.resultsWorthRules.value)
         found += jadednessProblems(in: parameters)
         return found

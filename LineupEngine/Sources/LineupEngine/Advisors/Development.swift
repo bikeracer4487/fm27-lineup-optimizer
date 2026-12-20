@@ -400,7 +400,7 @@ public enum Development {
 
     /// A rating at ability `current` taken to ability `ability`: a rating grows as (offset + ability), not in proportion
     /// to ability, so a low ability is not multiplied into a high rating. With an offset of 0 it is in proportion.
-    private static func scaled(_ rating: Double, from current: Double, to ability: Double,
+    static func scaled(_ rating: Double, from current: Double, to ability: Double,
                                _ parameters: EngineParameters) -> Double {
         let offset = parameters.ratingAbilityOffset.value
         return rating * (offset + ability) / (offset + current)
