@@ -210,7 +210,8 @@ extension SquadPlan {
     /// positions of its chosen slot while the tactic has that slot and it uses the retraining's position, otherwise
     /// natural at its position), and a rating **as a natural** at both of a slot's positions, where the game would let
     /// him train there, he is not natural at both already and the slot, or one the same to play, is not in
-    /// `turnedDown`. The elevens are solved as `RatedSquad.tiers()` solves them, a player's value at a slot being the
+    /// `turnedDown`. At a slot in `turnedDown`, or one the same to play, his rating as he is counts no retraining
+    /// either: he is rated there on today's familiarity alone. The elevens are solved as `RatedSquad.tiers()` solves them, a player's value at a slot being the
     /// higher of his rating as he is and his rating as a natural less `squadPlanLearningPrice`; placed by the second,
     /// he learns the slot.
     ///
@@ -298,9 +299,13 @@ extension SquadPlan {
             for (index, player) in staying.enumerated() {
                 let own = try engine.rating(for: player, in: assignment).value
                 plain.append(own)
-                asIs.append(retraining[player.id] == nil ? own : try engine.rating(for: asCounted[index], in: assignment).value)
+                // Turned down there, he is rated on today's familiarity alone: no retraining of his is counted as
+                // finished at the slot, or "Not him" would leave a card that rests on one where it was.
+                let isBarred = barred[player.id]?.contains(slot) ?? false
+                asIs.append(retraining[player.id] == nil || isBarred
+                    ? own : try engine.rating(for: asCounted[index], in: assignment).value)
                 let lacks = try positions(of: assignment).contains { try familiarity(asCounted[index], $0) < natural }
-                if lacks, mayTrain(player, at: assignment), !(barred[player.id]?.contains(slot) ?? false) {
+                if lacks, mayTrain(player, at: assignment), !isBarred {
                     learnt.append(try engine.ratingIfNatural(for: player, in: assignment))
                 } else {
                     learnt.append(nil)
@@ -378,7 +383,8 @@ extension SquadPlan {
                 // The positions the plan placed him on that he is under natural at today: the In Possession one first,
                 // unless he is already learning the other, which then comes first, so that the plan does not have him
                 // replace a retraining of a position the place needs (found on the owner's squad, 20 December 2026).
-                var relied = try positions(of: assignment).filter { position in
+                let isBarred = barred[player.id]?.contains(slot) ?? false
+                var relied = try isBarred ? [] : positions(of: assignment).filter { position in
                     guard try familiarity(player, position) < natural else { return false }
                     return try learns || familiarity(asCounted[index], position) >= natural
                 }
@@ -440,7 +446,8 @@ extension SquadPlan {
                 if try relied.contains(where: { try familiarity(player, $0) < parameters.outOfPositionBelow.value }) {
                     cautions.append(AdvisorText.mayNeverBeNatural)
                 }
-                if let held = elevenLearning[player.id], held.learning.position != next {
+                // Not when the step itself has him learn that position, after the one he is already learning.
+                if let held = elevenLearning[player.id], !relied.contains(held.learning.position) {
                     cautions.append(AdvisorText.learnElevenSlotFirst(position: held.learning.position,
                                                                      familiarity: held.learning.familiarity,
                                                                      eleven: held.eleven))

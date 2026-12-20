@@ -282,6 +282,9 @@ import Testing
         let step = try #require(step(try plan(players, accepted: [learning]), player))
         #expect(step.choice.slot == .AM_L && step.position == .midfielderLeft && step.after == .attackingMidLeft)
         #expect(step.kind == .startNow && step.tiesRetraining && step.replaces == nil)
+        // He plays there today, under solid at both positions: the caution to learn the In Possession one first would
+        // contradict the card, which has him go on with the one he is learning (the final review, 20 December 2026).
+        #expect(!step.cautions.contains { $0.contains("learn that first") })
         // Tied to the slot, it is under way.
         let tied = Retraining(player: player.id, position: .midfielderLeft, acceptedOn: day, chosenSlot: .AM_L)
         let under = try #require(self.step(try plan(players, accepted: [tied]), player))
@@ -363,6 +366,24 @@ import Testing
         let step = try #require(step(report, player))
         // He is planned somewhere that is not the same to play.
         #expect(![.D_CL, .D_CR].contains(step.choice.slot))
+    }
+
+    /// The final review, 20 December 2026: "Not him" took away only his rating as a natural, so a player placed on a
+    /// retraining counted as finished kept his place and his card.
+    @Test func aTurnedDownSlotIsNotPlannedOnARetrainingUnderWayEither() throws {
+        let (players, player) = try winger()
+        let learning = Retraining(player: player.id, position: .attackingMidLeft, acceptedOn: day)
+        let choice = SquadPlanChoice(player: player.id, slot: .AM_L)
+        // Nobody else may learn anything, so the fixture's players, alike in every attribute, do not stand in for him.
+        let before = try #require(step(try plan(players, accepted: [learning], turnedDown: only([choice], among: players)),
+                                       player))
+        #expect(before.choice == choice && before.tiesRetraining)
+        let report = try plan(players, accepted: [learning], turnedDown: only([], among: players))
+        #expect(report.steps.isEmpty)
+        // The plan still puts him there, as he is today, with nothing to learn.
+        let place = try #require((report.first + report.second).first { $0.player == player.id })
+        #expect(place.slot == .AM_L && !place.learns)
+        #expect(abs(place.ratingThen - (try engine.rating(for: player, in: assignment(.AM_L)).value)) < 1e-9)
     }
 
     /// Review focus 3.

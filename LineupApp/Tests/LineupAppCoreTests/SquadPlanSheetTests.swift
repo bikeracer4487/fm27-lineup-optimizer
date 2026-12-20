@@ -249,6 +249,22 @@ import LineupEngine
         #expect(t.reopened().training.planTurnedDown.isEmpty)
     }
 
+    /// The final review: a card that rests on a retraining already under way must go when it is turned down.
+    @Test func notHimTakesOutACardThatRestsOnARetrainingUnderWay() throws {
+        let t = try TestModel(), model = try squad(t)
+        let step = try plainStep(model)
+        later(t)
+        model.accept(RetrainingChoice(player: step.choice.player, position: step.position))
+        let tied = try #require(try report(model).steps.first { $0.choice.player == step.choice.player })
+        #expect(tied.kind == .startNow && tied.tiesRetraining)
+        later(t)
+        model.turnDownPlanStep(tied.choice, seasons: 2)
+        #expect(model.training.planTurnedDown == [tied.choice])
+        #expect(try !report(model).steps.contains { $0.choice == tied.choice })
+        // The retraining itself is left alone.
+        #expect(model.training.accepted.count == 1)
+    }
+
     @Test func aStepUnderWayCannotBeTurnedDown() throws {
         let t = try TestModel(), model = try squad(t)
         let step = try plainStep(model)
