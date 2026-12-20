@@ -179,4 +179,11 @@ import Testing
         #expect(!lines[4].contains("he moves to another squad"))
         #expect(lines[5].contains("falls by 2 or more"))
     }
+
+    @Test func aSlotTheOwnerChoseSaysSo() {
+        #expect(AdvisorText.judgedAt(advice(slot: .D_CL, basis: .chosen))
+            == "Judged at left centre-back, the place you chose for him.")
+        #expect(AdvisorText.judgedAt(advice(slot: .AM_L, basis: .chosen, ipRolePosition: .midfielderLeft))
+            == "Judged at left attacking midfield, the place you chose for him: choose his In Possession role under left midfield.")
+    }
 }

@@ -303,4 +303,14 @@ import Testing
         #expect(AdvisorText.retrainingSpellNote(spell(false)) == "Striker, 1 Sep 2030 to 3 Mar 2031")
         #expect(AdvisorText.retrainingSpellNote(spell(true)) == "Striker, 1 Sep 2030 to 3 Mar 2031, one of your retrainings")
     }
+
+    /// A slot may be chosen for a natural, and kept after he becomes one (19 December 2026): the weeks at 20 are no
+    /// pace of learning.
+    @Test func weeksAtNaturalDoNotCountInAPace() throws {
+        let natural = run([(0, 20), (70, 20)])
+        #expect(try report([], retrainings: [natural.0], players: [natural.1]).runs.isEmpty)
+        let kept = run([(0, 10), (70, 20), (140, 20), (210, 20)])
+        let found = try #require(try report([], retrainings: [kept.0], players: [kept.1]).runs.first)
+        #expect(found.from == 10 && found.to == 20 && found.end == day(70) && abs(found.pointsPerWeek - 1) < 1e-12)
+    }
 }

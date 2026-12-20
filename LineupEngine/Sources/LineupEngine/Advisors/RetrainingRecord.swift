@@ -287,7 +287,10 @@ public enum RetrainingRecord {
         for retraining in retrainings {
             var byDay: [Day: Int] = [:]
             for seen in retraining.observations where seen.day >= retraining.acceptedOn { byDay[seen.day] = seen.familiarity }
-            let days = byDay.keys.sorted()
+            // To the first reading as a natural: a slot the owner chose is kept after that, and nothing is left to learn.
+            let allDays = byDay.keys.sorted()
+            let reached = allDays.firstIndex { byDay[$0] == RetrainingWorth.natural }
+            let days = reached.map { Array(allDays[...$0]) } ?? allDays
             guard let first = days.first, let last = days.last, let from = byDay[first], let to = byDay[last],
                   first.days(to: last) >= rules.retrainingMinimumDays else { continue }
             let weeks = Double(first.days(to: last)) / 7

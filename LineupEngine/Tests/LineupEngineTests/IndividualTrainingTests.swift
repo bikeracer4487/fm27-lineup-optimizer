@@ -488,4 +488,48 @@ import Testing
         #expect(IndividualTraining.offeredAgain(one, spent: spentResistance(jumping: 12, strength: 11), training: training,
                                                 parameters: parameters).count == 1)
     }
+
+    // MARK: - A slot the owner chose (19 December 2026)
+
+    private func chosen(_ id: PlayerID, _ position: Position, _ slot: SlotID) -> Retraining {
+        Retraining(player: id, position: position, acceptedOn: Day(iso: "2026-11-13")!, chosenSlot: slot)
+    }
+
+    @Test func theSlotTheOwnerChoseIsTheOneHeIsJudgedAt() throws {
+        let name = named(.AM_L, "second"), id = PlannerFixture.id(.AM_L, "second")
+        // Of the two centre-back slots, whichever he names, though he rates the same or better at the other.
+        for slot in [SlotID.D_CL, .D_CR] {
+            let his = try advice(try report(try squad(), accepted: [chosen(id, .defenderCentral, slot)]), name)
+            #expect(his.slot == slot && his.basis == .chosen && his.ipRolePosition == .defenderCentral)
+        }
+    }
+
+    @Test func aNaturalAtTheChosenSlotIsStillJudgedThere() throws {
+        // A first-choice left back, kept on for centre-back once he is natural there.
+        let name = named(.D_L, "first"), id = PlannerFixture.id(.D_L, "first")
+        let players = try squad { if $0.name == name { $0.familiarity[.defenderCentral] = 20 } }
+        let his = try advice(try report(players, accepted: [chosen(id, .defenderCentral, .D_CL)]), name)
+        #expect(his.slot == .D_CL && his.basis == .chosen)
+    }
+
+    @Test func aSlotChosenForItsOutOfPossessionHalfUsesThatMenuUntilHeIsNaturalThere() throws {
+        // The left attacking midfielder defends at left midfield.
+        let name = named(.D_L, "second"), id = PlannerFixture.id(.D_L, "second")
+        for (rating, menu) in [(8, Position.midfielderLeft), (20, .attackingMidLeft)] {
+            let players = try squad {
+                if $0.name == name { $0.familiarity[.attackingMidLeft] = 20; $0.familiarity[.midfielderLeft] = rating }
+            }
+            let his = try advice(try report(players, accepted: [chosen(id, .midfielderLeft, .AM_L)]), name)
+            #expect(his.slot == .AM_L && his.basis == .chosen && his.ipRolePosition == menu)
+        }
+    }
+
+    @Test func aChosenSlotTheTacticNoLongerHasOrUsesOtherwiseFallsBackToThePosition() throws {
+        let name = named(.AM_L, "second"), id = PlannerFixture.id(.AM_L, "second")
+        // The tactic has no WB_L, and its striker's slot does not use left back.
+        for slot in [SlotID.WB_L, .ST_C] {
+            let his = try advice(try report(try squad(), accepted: [chosen(id, .defenderLeft, slot)]), name)
+            #expect(his.slot == .D_L && his.basis == .retraining)
+        }
+    }
 }

@@ -408,4 +408,39 @@ import Testing
         let stalled = AdvisorText.underWayLines(row(.stalled))
         #expect(stalled.verdict == "Consider stopping: his rating there has not moved; check in the game that he is training there." && stalled.isCaution)
     }
+
+    // MARK: A retraining the owner chose for a slot (19 December 2026)
+
+    /// He chose it for what the player may become: neither "he adds nothing today" nor "another is ahead" tells him to
+    /// stop, and a stall still does.
+    @Test func aRetrainingTheOwnerChoseIsNotCalledWorthless() throws {
+        let b = outsider("Prospect", all: 8, age: 16)
+        let players = try PlannerFixture.squad() + [b]
+        #expect(try review(players, [learning(b)]).first?.verdict == .nothingToGain)
+        let mine = Retraining(player: b.id, position: striker, acceptedOn: day, chosenSlot: .ST_C)
+        let row = try #require(try review(players, [mine]).first)
+        #expect(row.verdict == .keepGoing && row.slot == .ST_C && row.betterLater == nil)
+        let still = RetrainingProgress(state: .stalled, start: 1, latest: 1, weeks: 20, gainedPerWeek: 0, weeksToSolid: nil)
+        #expect(try review(players, [mine], progress: [choice(b): still]).first?.verdict == .stalled)
+        // Solid there: nothing more to say.
+        let solid = outsider("Prospect", all: 8, age: 16, striker: 20)
+        #expect(try review(try PlannerFixture.squad() + [solid], [mine]).first?.verdict == nil)
+    }
+
+    @Test func aRetrainingTheOwnerChoseIsNotOvertaken() throws {
+        let a = outsider("Outsider A", all: 17), b = outsider("Prospect", all: 8, age: 16)
+        let mine = Retraining(player: b.id, position: striker, acceptedOn: day, chosenSlot: .ST_C)
+        let rows = try review(try PlannerFixture.squad() + [a, b], [learning(a), mine],
+                              progress: [choice(a): improving(weeksToSolid: 4), choice(b): improving(weeksToSolid: 30)])
+        let his = try #require(rows.first { $0.name == "Prospect" })
+        #expect(his.verdict == .keepGoing && his.betterLater == nil)
+    }
+
+    @Test func theRowIsAtTheSlotTheOwnerChose() throws {
+        let b = outsider("Prospect", all: 8, age: 16)
+        for slot in [SlotID.D_CL, .D_CR] {
+            let mine = Retraining(player: b.id, position: .defenderCentral, acceptedOn: day, chosenSlot: slot)
+            #expect(try review(try PlannerFixture.squad() + [b], [mine]).first?.slot == slot)
+        }
+    }
 }

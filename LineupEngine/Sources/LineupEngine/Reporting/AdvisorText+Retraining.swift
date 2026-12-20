@@ -17,7 +17,7 @@ extension AdvisorText {
         switch eleven {
         case .firstEleven: which = "first eleven"
         case .secondEleven: which = "second eleven"
-        case .retraining, .ownSlot, .noOwnSlot: which = "elevens"
+        case .chosen, .retraining, .ownSlot, .noOwnSlot: which = "elevens"
         }
         return "He is \(familiarity) at \(PositionText.plain(position)), where he plays in your \(which): learn that first."
     }

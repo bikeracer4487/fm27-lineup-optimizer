@@ -39,6 +39,11 @@ extension AdvisorText {
         // side of the tactic the slot is on.
         let slot = PositionText.plain(advice.ipPosition)
         switch advice.basis {
+        case .chosen:
+            // The slot is named, since the owner chose it and not its position.
+            let chosen = "Judged at \(PositionText.plain(advice.slot)), the place you chose for him"
+            guard advice.ipRolePosition != advice.ipPosition else { return chosen + "." }
+            return chosen + ": choose his In Possession role under \(PositionText.plain(advice.ipRolePosition))."
         case .retraining:
             guard advice.ipRolePosition != advice.ipPosition else { return "Judged at \(slot), the position he is learning." }
             let learning = PositionText.plain(advice.ipRolePosition)

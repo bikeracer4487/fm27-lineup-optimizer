@@ -142,4 +142,15 @@ import Foundation
         #expect(try JSONDecoder().decode([Venue].self, from: Data(#"["home","away"]"#.utf8)) == [.home, .away])
         #expect(throws: DecodingError.self) { try JSONDecoder().decode([Venue].self, from: Data(#"["neutral"]"#.utf8)) }
     }
+
+    /// The slot the owner chose for a retraining is kept; a file from before 19 December 2026 has none.
+    @Test func aRetrainingKeepsTheSlotChosenForItAndReadsOneSavedWithout() throws {
+        let day = Day(iso: "2026-11-13")!
+        let chosen = Retraining(player: .fmrte(9), position: .defenderCentral, acceptedOn: day, chosenSlot: .D_CR)
+        #expect(try JSONDecoder().decode(Retraining.self, from: JSONEncoder().encode(chosen)) == chosen)
+        let plain = Retraining(player: .fmrte(9), position: .defenderCentral, acceptedOn: day)
+        let data = try JSONEncoder().encode(plain)
+        #expect(!String(decoding: data, as: UTF8.self).contains("chosenSlot"))
+        #expect(try JSONDecoder().decode(Retraining.self, from: data).chosenSlot == nil)
+    }
 }

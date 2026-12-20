@@ -33,6 +33,8 @@ public struct TrainingSetting: Hashable, Codable, Sendable {
 
 /// Why a player is judged at his slot.
 public enum TrainingSlotBasis: Equatable, Sendable {
+    /// The slot the owner chose for him (`Retraining.chosenSlot`).
+    case chosen
     /// The position of a retraining he has accepted.
     case retraining
     /// His place in the first, or the second, eleven, which is one of his own slots.
@@ -114,7 +116,8 @@ public enum IndividualTraining {
     /// The advice for every player of `players` the club can train: one out on loan is left out, an injured one kept.
     /// `elevens` are the squad's elevens for `tactic`, and `accepted` the retrainings under way.
     ///
-    /// A player is judged at one slot: the best-rated slot at the position of a retraining he has accepted, when the
+    /// A player is judged at one slot: the one the owner chose for him, while the tactic has it and it uses the position
+    /// he is learning (19 December 2026), natural there or not; else the best-rated slot at the position of a retraining he has accepted, when the
     /// tactic has that position, in possession before out of possession; else his place in the first eleven, then the
     /// second, whether or not he has learnt it (16 December 2026: the role advised there trains the position he lacks,
     /// `IndividualTrainingAdvice.learning`, set under that position's menu); else his best-rated own slot; else the slot he rates best at among those he is an option at
@@ -142,7 +145,7 @@ public enum IndividualTraining {
         let engine = RatingEngine(profile: profile, parameters: parameters, configuration: .fm27)
         let slotOrder = Dictionary(uniqueKeysWithValues: assignments.enumerated().map { ($0.element.slot, $0.offset) })
         let squadOrder = Dictionary(uniqueKeysWithValues: Squad.allCases.enumerated().map { ($0.element, $0.offset) })
-        let learning = Dictionary(accepted.map { ($0.player, $0.position) }, uniquingKeysWith: { first, _ in first })
+        let learning = Dictionary(accepted.map { ($0.player, $0) }, uniquingKeysWith: { first, _ in first })
 
         var advice: [IndividualTrainingAdvice] = []
         var withoutSlot: [String] = []
@@ -159,12 +162,21 @@ public enum IndividualTraining {
             switch judged.basis {
             case .firstEleven, .secondEleven:
                 toLearn = try elevenSlotLearning(player, at: judged.assignment, engine: engine, parameters: parameters)
-            case .retraining, .ownSlot, .noOwnSlot:
+            case .chosen, .retraining, .ownSlot, .noOwnSlot:
                 break
             }
             // A position learned for the out-of-possession half of a slot is still set under the In Possession menu.
-            let menu = judged.basis == .retraining ? learning[player.id] ?? judged.assignment.ipPosition
-                : toLearn?.position ?? judged.assignment.ipPosition
+            let menu: Position
+            switch judged.basis {
+            case .retraining:
+                menu = learning[player.id]?.position ?? judged.assignment.ipPosition
+            case .chosen:
+                // Once he is natural at the position, the slot's own menu.
+                let position = learning[player.id]?.position ?? judged.assignment.ipPosition
+                menu = (player.familiarity[position] ?? 0) < RetrainingWorth.natural ? position : judged.assignment.ipPosition
+            case .firstEleven, .secondEleven, .ownSlot, .noOwnSlot:
+                menu = toLearn?.position ?? judged.assignment.ipPosition
+            }
             var one = try advise(player, at: judged.assignment, basis: judged.basis, ipRolePosition: menu,
                                  movedOnFrom: movedOnFrom[player.id] ?? [], catalog: catalog, training: training,
                                  engine: engine)
@@ -180,7 +192,7 @@ public enum IndividualTraining {
     }
 
     /// The slot a player is judged at and why; nil when he is an option at no slot.
-    private static func slot(for player: Player, learning: Position?, assignments: [SlotAssignment],
+    private static func slot(for player: Player, learning: Retraining?, assignments: [SlotAssignment],
                              elevens: ElevensReport, engine: RatingEngine, parameters: EngineParameters) throws
         -> (assignment: SlotAssignment, basis: TrainingSlotBasis)? {
         /// The best-rated of `candidates`, the earliest winning a tie.
@@ -193,9 +205,15 @@ public enum IndividualTraining {
             return found?.assignment
         }
 
-        if let learning,
-           let target = try best(assignments.filter { $0.ipPosition == learning })
-            ?? best(assignments.filter { $0.oopPosition == learning }) {
+        if let chosen = learning?.chosenSlot, let position = learning?.position,
+           let target = assignments.first(where: {
+               $0.slot == chosen && ($0.ipPosition == position || $0.oopPosition == position)
+           }) {
+            return (target, .chosen)
+        }
+        if let position = learning?.position,
+           let target = try best(assignments.filter { $0.ipPosition == position })
+            ?? best(assignments.filter { $0.oopPosition == position }) {
             return (target, .retraining)
         }
         // His place in an eleven, learnt or not (16 December 2026): the role advised there trains what he lacks. Not a

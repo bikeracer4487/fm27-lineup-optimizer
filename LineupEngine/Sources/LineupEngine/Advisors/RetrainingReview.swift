@@ -103,6 +103,9 @@ public enum RetrainingReview {
             let player: Player
             /// His rating as a natural at each slot using the position.
             let natural: [(offset: Int, slot: SlotID, rating: Double)]
+            /// Whether the owner chose him for a slot himself.
+            let isChosen: Bool
+            /// The slot he is read at: the chosen one while it uses the position, else the one he would rate best at.
             let best: (offset: Int, slot: SlotID, rating: Double)
             let familiarity: Int
             let standing: Standing
@@ -112,7 +115,7 @@ public enum RetrainingReview {
             guard let player = byID[retraining.player], worth.place(of: player.id) != nil else { continue }
             let natural = try worth.ratingsAsNatural(player, at: retraining.position)
             // The first of the best: the earlier slot of the tactic wins a tie.
-            guard let best = natural.enumerated().max(by: { ($0.element.rating, -$0.offset) < ($1.element.rating, -$1.offset) })?
+            guard let best = natural.first(where: { $0.slot == retraining.chosenSlot }) ?? natural.enumerated().max(by: { ($0.element.rating, -$0.offset) < ($1.element.rating, -$1.offset) })?
                 .element else { continue }
             guard let familiarity = player.familiarity[retraining.position] else {
                 throw RatingError.missingFamiliarity(player: player.name, position: retraining.position)
@@ -123,7 +126,8 @@ public enum RetrainingReview {
                 try Training.weeksToSolid(for: player, learning: retraining.position, from: familiarity, paces: paces,
                                           parameters: parameters)
             }
-            learners.append(Learner(choice: choice, player: player, natural: natural, best: best,
+            learners.append(Learner(choice: choice, player: player, natural: natural,
+                                    isChosen: retraining.chosenSlot != nil, best: best,
                                     familiarity: familiarity, standing: standing))
         }
 
@@ -161,9 +165,9 @@ public enum RetrainingReview {
             let verdict = Self.verdict(alone: (alone.first - none.first, alone.second - none.second),
                                        onTop: (first, second),
                                        state: learner.standing.isAtSolid ? .reached : progress[learner.choice]?.state,
-                                       overtaker: overtaker)
+                                       overtaker: overtaker, isChosen: learner.isChosen)
             var betterLater: BetterLater?
-            if verdict == .keepGoing, first <= noise, second <= noise, case .later(let name, let gap, let further)? = ahead {
+            if !learner.isChosen, verdict == .keepGoing, first <= noise, second <= noise, case .later(let name, let gap, let further)? = ahead {
                 betterLater = BetterLater(name: name, ratingGap: gap, weeksFurther: further)
             }
 
@@ -251,15 +255,16 @@ public enum RetrainingReview {
     /// moves up into the first eleven takes his rating out of the second, so their sum can fall while the first eleven gains.)
     /// A retraining that has **reached solid** and still adds has no verdict: its own words stand. **Overtaken:** on
     /// top of the others he lifts neither eleven, and there is an `overtaker`. **Stalled**, as the tracker reads it.
-    /// Else **keep going**.
+    /// Else **keep going**. One the owner chose for a slot himself (`isChosen`, 19 December 2026) was chosen for what
+    /// he may become, so neither having nothing to gain today nor being overtaken is said of it.
     static func verdict(alone: (first: Double, second: Double), onTop: (first: Double, second: Double),
                         state: RetrainingProgress.State?,
-                        overtaker: (name: String, gap: Double, nearer: Int)?) -> RetrainingVerdict? {
+                        overtaker: (name: String, gap: Double, nearer: Int)?, isChosen: Bool = false) -> RetrainingVerdict? {
         let noise = RetrainingWorth.gainNoise
         func liftsNeither(_ gain: (first: Double, second: Double)) -> Bool { gain.first <= noise && gain.second <= noise }
-        if liftsNeither(alone) && liftsNeither(onTop) { return .nothingToGain }
+        if !isChosen, liftsNeither(alone) && liftsNeither(onTop) { return .nothingToGain }
         if state == .reached { return nil }
-        if liftsNeither(onTop), let overtaker {
+        if !isChosen, liftsNeither(onTop), let overtaker {
             return .overtaken(by: overtaker.name, ratingGap: overtaker.gap, weeksNearer: overtaker.nearer)
         }
         if state == .stalled { return .stalled }

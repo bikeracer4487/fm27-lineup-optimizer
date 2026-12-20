@@ -111,9 +111,13 @@ public struct Retraining: Equatable, Codable, Sendable {
     public var player: PlayerID
     public var position: Position
     public var acceptedOn: Day
+    /// The slot of the tactic the owner chose him for himself (19 December 2026): his individual training is worked out
+    /// there, and he is not told to stop because he adds nothing today. Nil for a suggestion or a figure of the
+    /// table, and in files from before.
+    public var chosenSlot: SlotID?
 
-    public init(player: PlayerID, position: Position, acceptedOn: Day) {
-        self.player = player; self.position = position; self.acceptedOn = acceptedOn
+    public init(player: PlayerID, position: Position, acceptedOn: Day, chosenSlot: SlotID? = nil) {
+        self.player = player; self.position = position; self.acceptedOn = acceptedOn; self.chosenSlot = chosenSlot
     }
 }
 
