@@ -32,18 +32,23 @@ extension AdvisorText {
         let lead = suggestion.countsUnderWay ? "With the retrainings under way finished, as a natural" : "As a natural"
         var lines = ["\(lead) at \(position) he would \(effect)"]
         lines += suggestion.rivals.map { retrainingRivalLine($0, position: suggestion.choice.position) }
-        switch (suggestion.weeks, suggestion.weeksBasis) {
+        if let weeks = weeksToSolidLine(weeks: suggestion.weeks, basis: suggestion.weeksBasis) { lines.append(weeks) }
+        return lines
+    }
+
+    /// The weeks a retraining should take to solid and whose pace that is, or why no weeks are given; nil with neither.
+    static func weeksToSolidLine(weeks: Int?, basis: WeeksBasis?) -> String? {
+        switch (weeks, basis) {
         case (let weeks?, .measured(let count, let band, let after)?):
-            lines.append("About \(weeks) \(weeks == 1 ? "week" : "weeks") to be solid there, \(measuredPace(count: count, band: band, after: after))")
+            return "About \(weeks) \(weeks == 1 ? "week" : "weeks") to be solid there, \(measuredPace(count: count, band: band, after: after))"
         case (let weeks?, .ownPace?), (let weeks?, .estimate?), (let weeks?, nil):
-            lines.append("About \(weeks) \(weeks == 1 ? "week" : "weeks") to be solid there, at his age and Versatility")
+            return "About \(weeks) \(weeks == 1 ? "week" : "weeks") to be solid there, at his age and Versatility"
         case (nil, .measured(let count, let band, let after)?):
             // The band's middle pace is nothing: no weeks can be given, and the card says why.
-            lines.append("No weeks are given: half or more of your \(count) retrainings of players of \(name(band, after: after)) gained nothing")
+            return "No weeks are given: half or more of your \(count) retrainings of players of \(name(band, after: after)) gained nothing"
         case (nil, .ownPace?), (nil, .estimate?), (nil, nil):
-            break
+            return nil
         }
-        return lines
     }
 
     /// Whose pace a measured figure of weeks is: "at the pace of 6 of your retrainings of players of 20 or under".

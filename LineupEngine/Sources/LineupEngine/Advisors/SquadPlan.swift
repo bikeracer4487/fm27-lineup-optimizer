@@ -28,17 +28,17 @@ public enum SquadPlan {
         try forecast(player, seasons: seasons, growth: growth, parameters: parameters).ability
     }
 
-    /// `abilityThen`, and whether his reach estimate had to assume the training facilities.
+    /// `abilityThen`, and the training facilities level his reach estimate had to assume, when it did.
     static func forecast(_ player: Player, seasons: Int, growth: GrowthContext,
-                         parameters: EngineParameters) throws -> (ability: Double, facilitiesAssumed: Bool) {
+                         parameters: EngineParameters) throws -> (ability: Double, assumedFacilities: Int?) {
         let reach = try Reach.estimate(for: player, parameters: parameters, growth: growth)
         if reach.bySeason.count > 1 {
-            return (reach.bySeason[min(seasons, reach.bySeason.count - 1)], reach.facilitiesAssumed)
+            return (reach.bySeason[min(seasons, reach.bySeason.count - 1)], reach.assumedFacilities)
         }
         let rules = parameters.declineRules.value
         var ability = Double(player.currentAbility)
         for season in 0..<seasons { ability -= Renewal.fall(at: player.age + season, rules: rules) }
-        return (max(ability, 0), false)
+        return (max(ability, 0), nil)
     }
 
     /// A rating of his today taken to his ability then, as a young player's reach rating is (`Development.scaled`).
@@ -169,13 +169,13 @@ public struct SquadPlanReport: Equatable, Sendable {
     public let leftOut: [SquadPlanLeftOut]
     /// What is said once over the plan.
     public let notes: [String]
-    /// A reach estimate had no training facilities level to read, so it assumed one.
-    public let facilitiesAssumed: Bool
+    /// The training facilities level a reach estimate assumed, having none to read; nil when none did.
+    public let assumedFacilities: Int?
 
     public init(tactic: String, seasons: Int, first: [SquadPlanPlace], second: [SquadPlanPlace],
-                steps: [SquadPlanStep], leftOut: [SquadPlanLeftOut], notes: [String], facilitiesAssumed: Bool) {
+                steps: [SquadPlanStep], leftOut: [SquadPlanLeftOut], notes: [String], assumedFacilities: Int?) {
         self.tactic = tactic; self.seasons = seasons; self.first = first; self.second = second
-        self.steps = steps; self.leftOut = leftOut; self.notes = notes; self.facilitiesAssumed = facilitiesAssumed
+        self.steps = steps; self.leftOut = leftOut; self.notes = notes; self.assumedFacilities = assumedFacilities
     }
 }
 
@@ -285,12 +285,12 @@ extension SquadPlan {
 
         // Every rating, today's and then's.
         var scale: [Double] = []
-        var facilitiesAssumed = false
+        var assumedFacilities: Int?
         let asCounted = staying.map(counted)
         for player in staying {
             let forecast = try forecast(player, seasons: seasons, growth: growth, parameters: parameters)
             scale.append(ratingThen(1, of: player, abilityThen: forecast.ability, parameters: parameters))
-            if forecast.facilitiesAssumed { facilitiesAssumed = true }
+            if assumedFacilities == nil { assumedFacilities = forecast.assumedFacilities }
         }
         var plainNow: [[Double]] = [], asIsNow: [[Double]] = [], naturalNow: [[Double?]] = []
         for (slot, assignment) in assignments.enumerated() {
@@ -472,6 +472,8 @@ extension SquadPlan {
             SquadPlanLeftOut(player: $0.player, name: $0.name, going: goingReason[$0.player])
         }
         return SquadPlanReport(tactic: tactic.name, seasons: seasons, first: first, second: second, steps: steps,
-                               leftOut: leftOut, notes: [], facilitiesAssumed: facilitiesAssumed)
+                               leftOut: leftOut,
+                               notes: AdvisorText.squadPlanNotes(seasons: seasons, assumedFacilities: assumedFacilities),
+                               assumedFacilities: assumedFacilities)
     }
 }

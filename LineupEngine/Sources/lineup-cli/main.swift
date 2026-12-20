@@ -436,6 +436,14 @@ do {
                 trends: fitnessReadings == nil ? nil : advisors.trends, training: advisors.training,
                 individual: individual, removal: advisors.removal, scouting: scouting, league: leagueLines, suggestions: suggestions),
                 parameters: parameters)
+            // The squad plan for two seasons on: no marks, contracts or training facilities on the command line.
+            let staying = SquadPlan.going(players: players, ownClub: ownClub, marks: [:],
+                                          advisedToLeave: advisors.removal.advisedToLeave, notBeingRenewed: [])
+            let squadPlan = try SquadPlan.report(
+                tactic: tactic, players: players, ownClub: ownClub, seasons: 2, going: staying, elevens: advisors.elevens,
+                accepted: [], turnedDown: [], paces: .none, growth: .unknown, catalog: catalog, profile: profile,
+                parameters: parameters)
+            output += Report.squadPlan(squadPlan).joined(separator: "\n") + "\n"
         } else {
             // The paste is read as a first-team paste with the same grids; its players are judged, not added to the book.
             let paste = try Importer.importPlayers(clipboard: readText(options.candidates!), fmrteConfig: grids, squad: .firstTeam)

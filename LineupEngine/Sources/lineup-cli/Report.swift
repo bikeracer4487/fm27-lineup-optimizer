@@ -204,6 +204,32 @@ enum Report {
     /// with each candidate's details, his lines for today and for later at the slot he is listed under, his cautions
     /// and his other slots, each with its lines; a player on two lists is printed on both. Wages and asking prices are
     /// written in the candidates' own paste's style.
+    /// The squad plan: its notes, each step with its lines and cautions, the two elevens then and who is left out.
+    static func squadPlan(_ report: SquadPlanReport) -> [String] {
+        func figure(_ value: Double) -> String { String(format: "%.1f", value) }
+        var out = ["", "=== Squad plan, \(AdvisorText.squadPlanHorizon(seasons: report.seasons)) ===",
+                   AdvisorText.squadPlanIntro(seasons: report.seasons)]
+        out += report.notes
+        if report.steps.isEmpty { out += ["", AdvisorText.squadPlanNothingToLearn(seasons: report.seasons)] }
+        for step in report.steps {
+            out += ["", "  \(step.name), \(step.age)"]
+            out += AdvisorText.squadPlanStepLines(step, seasons: report.seasons).map { "    \($0)" }
+            out += step.cautions.map { "    Caution: \($0)" }
+        }
+        for (title, places) in [("First eleven", report.first), ("Second eleven", report.second)] {
+            out += ["", "--- \(title) \(AdvisorText.squadPlanHorizon(seasons: report.seasons)) ---"]
+            for place in places {
+                let marks = (place.learns ? ", to learn the place" : "") + (place.isOnLoan ? ", out on loan today" : "")
+                out.append("  \(PositionText.plain(place.slot)): \(place.name), \(place.ageThen), \(figure(place.ratingThen))\(marks)")
+            }
+        }
+        if !report.leftOut.isEmpty {
+            out.append("")
+            out += report.leftOut.map { AdvisorText.squadPlanLeftOut($0, seasons: report.seasons) }
+        }
+        return out
+    }
+
     static func candidates(_ report: CandidatesReport, read count: Int, money: MoneyStyle) -> [String] {
         var out = ["", "=== Candidates ===\(report.basis.map(mark) ?? "")", AdvisorText.playersRead(count)]
         if let left = AdvisorText.leftOutAlreadyYours(report.leftOut) { out.append(left) }
