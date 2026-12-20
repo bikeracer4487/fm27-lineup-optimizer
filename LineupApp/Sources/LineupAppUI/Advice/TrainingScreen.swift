@@ -7,9 +7,11 @@ public struct TrainingStart: Sendable {
     public var view: TrainingView
     /// Whether the Individual tab lists the players hidden as set.
     public var hiddenListed: Bool
+    /// How many seasons ahead the Squad plan tab looks.
+    public var planSeasons: Int
 
-    public init(view: TrainingView = .retraining, hiddenListed: Bool = false) {
-        self.view = view; self.hiddenListed = hiddenListed
+    public init(view: TrainingView = .retraining, hiddenListed: Bool = false, planSeasons: Int = 2) {
+        self.view = view; self.hiddenListed = hiddenListed; self.planSeasons = planSeasons
     }
 }
 

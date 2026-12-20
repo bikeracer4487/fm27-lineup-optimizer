@@ -100,6 +100,10 @@ import LineupEngine
         #expect(table.rows.filter { $0.second == nil }.count == 11 - report.second.count)
         #expect(table.rows.allSatisfy { $0.first != nil })
         #expect(table.legend == ["↑ has to learn the place", "● out on loan today"])
+        let spoken = table.rows[0].spokenText
+        #expect(spoken.hasPrefix("goalkeeper, First eleven: \(place.name), age \(place.ageThen), rating "))
+        let empty = try #require(table.rows.first { $0.second == nil })
+        #expect(empty.spokenText.hasSuffix("Second eleven: nobody"))
     }
 
     @Test func thoseLeftOutAreSaidInTheEnginesWords() throws {

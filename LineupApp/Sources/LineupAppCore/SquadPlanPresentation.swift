@@ -57,6 +57,13 @@ public struct SquadPlanRow: Identifiable, Equatable, Sendable {
     public let placeSpoken: String
     public let first: SquadPlanCell?
     public let second: SquadPlanCell?
+
+    /// The row as said to assistive technology: the slot in words, then who holds it in each eleven, or that nobody does.
+    public var spokenText: String {
+        let first = first?.spokenText ?? SquadPlanPresentation.nobodySpoken
+        let second = second?.spokenText ?? SquadPlanPresentation.nobodySpoken
+        return "\(placeSpoken), \(SquadPlanPresentation.firstHeading): \(first), \(SquadPlanPresentation.secondHeading): \(second)"
+    }
 }
 
 public struct SquadPlanTable: Equatable, Sendable {
@@ -126,6 +133,9 @@ public enum SquadPlanPresentation {
     public static let learnsMark = "↑"
     public static let onLoanMark = "●"
     public static let nobody = "–"
+    public static let ageHeading = "Age"
+    public static let ratingHeading = "Rating"
+    static let nobodySpoken = "nobody"
     static let learnsLabel = "has to learn the place"
     static let onLoanLabel = "out on loan today"
     static let ageLabel = "age"

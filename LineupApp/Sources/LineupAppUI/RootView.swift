@@ -62,6 +62,7 @@ public struct RootView: View {
             navigation.toggleReasons(of: fixture)
         }
         navigation.trainingView = trainingStart.view
+        navigation.showSquadPlan(seasons: trainingStart.planSeasons)
         navigation.individualHiddenListed = trainingStart.hiddenListed
         navigation.scoutingView = scoutingStart.view
         navigation.scoutingOrder = scoutingStart.order

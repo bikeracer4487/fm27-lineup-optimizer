@@ -813,6 +813,21 @@ public enum Theme {
 
     // MARK: Loan record
 
+    /// The Squad plan tab's table of the two elevens: a slot's token, then for each eleven a name and two figures.
+    public enum SquadPlan {
+        public static let placeWidth: CGFloat = 52
+        /// A name wraps to a second line past this.
+        public static let nameWidth: CGFloat = 212
+        public static let ageWidth: CGFloat = 36
+        public static let ratingWidth: CGFloat = 52
+        /// Between the columns of one eleven, and between the place and the two elevens.
+        public static let columnGap: CGFloat = 12
+        public static let elevenGap: CGFloat = 32
+        public static let rowPadding: CGFloat = 7
+        /// Between a name and the marks after it.
+        public static let markGap: CGFloat = 5
+    }
+
     /// The Loan record: its two tables of figures, the club leagues and the players' months.
     public enum LoanRecord {
         /// The space between the screen's parts: the heading, each table, the club leagues and the players.

@@ -149,6 +149,8 @@
 //                                              twenty-one weeks under way and well behind its estimate, and a
 //                                              second that no thin slot needs ("training-behind-…"); and with
 //                                              nothing to list ("training-none-…").
+//                                              Its Squad plan tab is drawn on the sample with every part of the
+//                                              plan ("training-plan-…"): see `drawSquadPlan`.
 //                                              Its Individual tab is drawn on the sample
 //                                              ("training-individual-…"), tall enough for both squads
 //                                              ("training-individual-tall-…"), in the smallest window's width
@@ -327,7 +329,7 @@ enum SampleState {
     case duringOpponentsFetch, afterOpponentsFetch
     case afterConfirmingFirst, midSeason, earlierSeason, summer, bans, bansNotForTheFirst, choices, missedFixture, missedEleven, missedElevenWhileStopped, twoMatchesOnOneDay
     case jadedPlayers, nobodyNeedingRest, beforeRetraining, retrainingUnderWay, retrainingBehind, nothingToRetrain, loanee
-    case individualTrainingSet, retrainingRecord
+    case individualTrainingSet, retrainingRecord, squadPlan
     case differingSuggestion
     case youngPlayers
     case candidates, refusedCandidates, searchedCandidates, hiddenCandidates
@@ -370,6 +372,7 @@ enum SampleState {
         case .individualTrainingSet: return try SampleData.modelWithIndividualTrainingSet(repositoryRoot: url)
         case .retrainingBehind: return try SampleData.modelWithRetrainingBehind(repositoryRoot: url)
         case .retrainingRecord: return try SampleData.modelWithRetrainingRecord(repositoryRoot: url)
+        case .squadPlan: return try SampleData.modelWithSquadPlan(repositoryRoot: url)
         case .nothingToRetrain: return try SampleData.modelWithNothingToRetrain(repositoryRoot: url)
         case .loanee: return try SampleData.modelWithLoanee(repositoryRoot: url)
         case .differingSuggestion: return try SampleData.modelWithDifferingSuggestion(repositoryRoot: url)
@@ -704,6 +707,7 @@ let narrowWindow = CGSize(width: 800, height: 700)
                              screens: [.training])
     try drawIndividualTraining(root, to: directory, size: size)
     try drawRetrainingRecord(root, to: directory, size: size)
+    try drawSquadPlan(root, to: directory, size: size)
 }
 
 /// The model with its retraining record read: the read runs off the main actor, so the run loop is turned until it has
@@ -751,6 +755,27 @@ let narrowWindow = CGSize(width: 800, height: 700)
     }
     try ScreenPictures.write(model: record, to: directory, size: CGSize(width: size.width, height: size.height * 3.5),
                              variant: "record-retraining", screens: [.training])
+}
+
+/// The Training screen's Squad plan tab: the sample with a step started, one turned down and a player out on loan, so
+/// every part shows, in two seasons ("training-plan-…"), tall enough for the whole tab ("training-plan-tall-…"), in one
+/// season ("training-plan-one-…"), in the smallest window, where the two elevens stand one under the other
+/// ("training-plan-small-…"), on the plain sample ("training-plan-plain-…") and with no squad ("training-plan-empty-…").
+@MainActor func drawSquadPlan(_ root: String, to directory: URL, size: CGSize) throws {
+    let plan = sampleModel(root, .squadPlan)
+    let tall = CGSize(width: size.width, height: size.height * 4.5)
+    let pictures: [(String, AppModel, CGSize, Int)] = [
+        ("plan", plan, size, 2),
+        ("plan-tall", plan, tall, 2),
+        ("plan-one", plan, tall, 1),
+        ("plan-small", plan, CGSize(width: Theme.Layout.minimumWindow.width, height: Theme.Layout.minimumWindow.height * 9), 2),
+        ("plan-plain", sampleModel(root), tall, 2),
+        ("plan-empty", SampleData.emptyModel(), size, 2),
+    ]
+    for (variant, model, window, seasons) in pictures {
+        try ScreenPictures.write(model: model, to: directory, size: window, variant: variant, screens: [.training],
+                                 trainingStart: TrainingStart(view: .squadPlan, planSeasons: seasons))
+    }
 }
 
 /// The Training screen's Individual tab: see the usage at the top.
@@ -1176,6 +1201,7 @@ let narrowWindow = CGSize(width: 800, height: 700)
     let record = readLoanRecord(sampleModel(root))
     // The retraining record too.
     let retrainingRecord = readRetrainingRecord(sampleModel(root, .retrainingRecord))
+    let squadPlan = sampleModel(root, .squadPlan)
     for screen in Screen.allCases {
         cases.append((screen.rawValue, { RootView(model: screen == .loanRecord ? record : plain, showing: screen) }))
     }
@@ -1190,6 +1216,7 @@ let narrowWindow = CGSize(width: 800, height: 700)
         ("rest-trend", { RootView(model: trends, showing: .rest) }),
         ("training-individual", { RootView(model: plain, showing: .training, trainingStart: TrainingStart(view: .individual)) }),
         ("training-record", { RootView(model: retrainingRecord, showing: .training, trainingStart: TrainingStart(view: .record)) }),
+        ("training-plan", { RootView(model: squadPlan, showing: .training, trainingStart: TrainingStart(view: .squadPlan)) }),
         ("squad-panel", { RootView(model: young, showing: .squad, squadSelection: samplePlayer("Brayden Daniel", in: young)) }),
         ("scouting-first-open", { RootView(model: candidates, showing: .scouting,
                                            scoutingStart: ScoutingStart(view: .firstEleven, allOpen: true)) }),
