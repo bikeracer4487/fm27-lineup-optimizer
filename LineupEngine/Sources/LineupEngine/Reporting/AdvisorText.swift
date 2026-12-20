@@ -81,8 +81,17 @@ public enum AdvisorText {
     }
 
     /// The action's name, with the words for a player growing to sell (`RemovalAdvice.growingToSell`) where they
-    /// differ: "Keep and develop to sell", "Loan out to grow for a sale".
+    /// differ: "Keep and develop to sell", "Loan out to grow for a sale"; and for a stalled one given one more
+    /// loan (`RemovalAdvice.lastLoan`): "Loan once more", "On his last loan", or "Keep until January" when he stays.
     public static func name(for advice: RemovalAdvice) -> String {
+        if let last = advice.lastLoan {
+            switch advice.action {
+            case .develop where advice.keepReason == .onLoan: return last.hasBegun ? "On his last loan" : "Loan once more"
+            case .develop: return "Keep until \(monthName(last.decideBy))"
+            case .loanForMatches: return "Loan once more"
+            case .release, .terminate, .sell, .monitor, .play, .keep: return name(advice.action)
+            }
+        }
         guard advice.growingToSell != nil else { return name(advice.action) }
         switch advice.action {
         case .develop: return "Keep and develop to sell"
@@ -359,12 +368,14 @@ public enum AdvisorText {
                 ? "He is on a youth contract that is nearly up, so releasing him is the way to move him on"
                 : "He is out of contract, so releasing him costs nothing"
         case .develop:
-            advice.growingToSell.flatMap { whyGrowingToSell(action, keepReason: advice.keepReason, growth: $0) }
+            advice.lastLoan.flatMap { whyLastLoan(action, keepReason: advice.keepReason, $0) }
+                ?? advice.growingToSell.flatMap { whyGrowingToSell(action, keepReason: advice.keepReason, growth: $0) }
                 ?? whyDevelop(advice.keepReason, advice.matchesHere?.basis)
         case .play:
             whyPlay(advice.matchesHere?.basis, isWorthDeveloping: advice.outlook.map(Removal.isWorthDeveloping) ?? true)
         case .loanForMatches:
-            advice.growingToSell.flatMap { whyGrowingToSell(action, keepReason: nil, growth: $0) }
+            advice.lastLoan.flatMap { whyLastLoan(action, keepReason: nil, $0) }
+                ?? advice.growingToSell.flatMap { whyGrowingToSell(action, keepReason: nil, growth: $0) }
                 ?? whyLoanForMatches(advice.matchesHere?.basis)
         case .terminate: "His contract is nearly over and no fee is likely to beat the cost of ending it"
         case .sell: "Selling is the way left: nothing cheaper applies"
@@ -372,7 +383,7 @@ public enum AdvisorText {
             // A player growing to sell and needed as cover is told what one worth developing is: a loan would leave
             // the squad short.
             whyWatch(advice.watchReason, level: advice.outlook?.level,
-                     isWorthDeveloping: advice.growingToSell != nil || (advice.outlook.map(Removal.isWorthDeveloping) ?? true))
+                     isWorthDeveloping: advice.growingToSell != nil || advice.lastLoan != nil || (advice.outlook.map(Removal.isWorthDeveloping) ?? true))
         case .keep: "Nothing here says he should go"
         }
     }

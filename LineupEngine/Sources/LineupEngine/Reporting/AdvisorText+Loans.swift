@@ -169,10 +169,15 @@ extension AdvisorText {
         "In your save one or two first-team starts a month here grew a player of his age as much as a loan with regular "
             + "starts."
 
-    /// Said on a stalled player's loan-out advice: seven stalled players went to a new loan club in the owner's save,
-    /// and one grew again (docs/Research/fm27-loans-by-league-in-the-save.md, section 7; P52).
+    /// Said on a stalled player's loan-out advice: 15 players went to a new loan club while this tool called them stalled,
+    /// up to 1 July 2033, and 5 then grew 3 or more (docs/Research/fm27-loans-by-league-in-the-save.md, section 7).
     public static let loanStalled =
-        "His growth has stalled: in your save a new loan club restarted one of seven such players."
+        "His growth has stalled: in your save a new loan club restarted 5 of 15 such players."
+
+    /// Said on a stalled player's last loan (`LoanOutAdvice.lastLoanBy`).
+    static func loanLastLine(_ decideBy: Day) -> String {
+        "This is his last loan: sell him if he has not grown by \(fullDay(decideBy))."
+    }
 
     /// A running loan's lines: the check, what the save showed of too few starts when he is behind and young, another
     /// loanee sharing his place, then the league being assumed, the start assumed, and a listed league gone.
@@ -254,6 +259,7 @@ extension AdvisorText {
             let save = rules.save.value
             if (save.firstTeamStartsFromAge...save.firstTeamStartsToAge).contains(advice.age) { lines.append(loanFirstTeamStarts) }
             if advice.isStalled { lines.append(loanStalled) }
+            if let day = advice.lastLoanBy { lines.append(loanLastLine(day)) }
             if advice.englandOnly {
                 if let slot = advice.projectedFirstAt { lines.append(loanEnglandLine(slot: slot)) }
                 lines.append(loanHomeGrownWarning)

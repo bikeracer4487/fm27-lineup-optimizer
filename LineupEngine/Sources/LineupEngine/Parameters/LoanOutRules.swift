@@ -185,6 +185,8 @@ public struct LoanOutRules: Sendable {
     /// The growth over the next season (his outlook's estimate) from which a player not worth developing here is grown
     /// for a sale (`Removal.isGrowingToSell`).
     public var developingGrowthFrom: Parameter<Double>
+    /// A stalled young player's one more loan before he is sold (`LastLoan`).
+    public var lastLoan: Parameter<LastLoanRules>
     /// The Loan record's bands and groups.
     public var record: Parameter<LoanRecordRules>
     /// The windows in which a loan can be recalled, and the day a loan ends.
@@ -196,7 +198,8 @@ public struct LoanOutRules: Sendable {
                 tiers: Parameter<LoanTierRules>, gameLeagues: Parameter<[GameLeagueLine]>,
                 regularStarterShare: Parameter<Double>, seasonMonths: Parameter<Int>, homeGrown: Parameter<HomeGrownRule>,
                 considerToAge: Parameter<Int>, youthContractLoanFromAge: Parameter<Int>,
-                developingGrowthFrom: Parameter<Double>, record: Parameter<LoanRecordRules>,
+                developingGrowthFrom: Parameter<Double>, lastLoan: Parameter<LastLoanRules>,
+                record: Parameter<LoanRecordRules>,
                 recall: Parameter<RecallRules>, fit: Parameter<LoanFitRules>) {
         self.startsAMonth = startsAMonth
         self.save = save
@@ -208,6 +211,7 @@ public struct LoanOutRules: Sendable {
         self.considerToAge = considerToAge
         self.youthContractLoanFromAge = youthContractLoanFromAge
         self.developingGrowthFrom = developingGrowthFrom
+        self.lastLoan = lastLoan
         self.record = record
         self.recall = recall
         self.fit = fit
@@ -225,6 +229,7 @@ public struct LoanOutRules: Sendable {
          ("considerToAge", considerToAge.evidence, considerToAge.source),
          ("youthContractLoanFromAge", youthContractLoanFromAge.evidence, youthContractLoanFromAge.source),
          ("developingGrowthFrom", developingGrowthFrom.evidence, developingGrowthFrom.source),
+         ("lastLoan", lastLoan.evidence, lastLoan.source),
          ("record", record.evidence, record.source),
          ("recall", recall.evidence, recall.source),
          ("fit", fit.evidence, fit.source)]
@@ -301,6 +306,12 @@ public struct LoanOutRules: Sendable {
             source: "the owner's decision of 8 December 2026 "
                 + "(docs/superpowers/specs/2026-12-08-fm27-loans-judged-by-growth-design.md): 5 ability over a season "
                 + "usually moves a player's value; 1 or 2 is rounding"),
+        lastLoan: Parameter(
+            LastLoanRules(upToAge: 19, decideMonth: 1), .derived,
+            source: "the owner's decision of 20 December 2026: a stalled player of 19 or under is loaned once more, and sold "
+                + "if he has not grown by January. A loan rolls the growth cap again (carried over from FM24, "
+                + "docs/Research/fm27-progression-tier-ca-cap.md); 5 of 15 stalled players grew 3 or more after one in the "
+                + "owner's save (\(byLeague), section 7)"),
         record: Parameter(
             LoanRecordRules(someStartsFrom: 1, regularStartsFrom: 3, ageBandsUpTo: [18, 20, 23, 25],
                             roomBandsFrom: [0, 10, 30], offSeasonMonths: [6, 7], minimumHomeMonths: 10),

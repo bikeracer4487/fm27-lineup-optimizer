@@ -329,6 +329,37 @@ extension AdvisorText {
         }
     }
 
+    /// Why a stalled player given one more loan is loaned or kept, for `why(_:for:)`; nil for any other action.
+    static func whyLastLoan(_ action: RemovalAction, keepReason: KeepReason?, _ last: LastLoan) -> String? {
+        let sell = "sell him if he has not grown by \(fullDay(last.decideBy))."
+        let another = "His growth has stalled, and another loan gives him a new chance to grow: "
+        switch action {
+        case .loanForMatches: return another + sell + " See Loans for where and on what terms."
+        case .develop:
+            switch keepReason {
+            case .onLoan?:
+                return last.hasBegun ? "His growth has stalled and this is his last loan: " + sell : another + sell
+            case .youthContract?:
+                return "His growth has stalled, and he is too young to be loaned out on a youth contract: " + sell
+            case .shortContract?: return "His growth has stalled. Renew his contract before a last loan: " + sell
+            case .stayingBetter?, nil: return "His growth has stalled, and a loan would not help him (see Loans): " + sell
+            }
+        case .release, .terminate, .sell, .monitor, .play, .keep: return nil
+        }
+    }
+
+    /// Added to the reach line of a stalled player given one more loan: ": not counted against him until 1 Jan 2034,
+    /// his last chance to grow".
+    static func notCountedOnLastLoan(_ last: LastLoan) -> String {
+        ": not counted against him until \(fullDay(last.decideBy)), his last chance to grow"
+    }
+
+    /// "January".
+    static func monthName(_ day: Day) -> String {
+        ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
+         "December"][day.month - 1]
+    }
+
     /// Added to the reach line of a player growing to sell, whose reach is not counted against him: ": not counted
     /// against him while he grows about 9.4 a season, to sell later".
     static func notCountedWhileGrowing(_ growth: Double) -> String {

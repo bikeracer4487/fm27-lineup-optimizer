@@ -49,6 +49,9 @@ public struct LoanOutProspect: Equatable, Sendable {
     /// Not worth developing here but growing enough to be grown for a sale (`Removal.isGrowingToSell`): considered as
     /// a player worth developing is, under his own heading.
     public let growingToSell: Bool
+    /// Stalled and given one more loan (`LastLoan`): considered as a player growing to sell is. The day he must have
+    /// grown by.
+    public var lastLoanBy: Day? = nil
 
     public init(worthDeveloping: Bool, couldPassFirstAt: SlotID?, isStalled: Bool = false,
                 growingToSell: Bool = false) {
@@ -124,6 +127,8 @@ public struct LoanOutAdvice: Equatable, Sendable {
     public let basis: Evidence
     /// He is grown for a sale (`LoanOutProspect.growingToSell`), not to come back: the heading says so.
     public var growingToSell = false
+    /// The loan is a stalled player's last (`LoanOutProspect.lastLoanBy`): the day he must have grown by, or be sold.
+    public var lastLoanBy: Day? = nil
 }
 
 public enum NotConsideredReason: Equatable, Sendable {
@@ -268,7 +273,7 @@ public enum LoanOut {
         if let nextWhereThin { return .notConsidered(.nextWhereThin(nextWhereThin)) }
         if gettingMatches { return .notConsidered(.gettingMatches) }
         if player.currentAbility >= player.potentialAbility { return .notConsidered(.atPotential) }
-        if !prospect.worthDeveloping && !prospect.growingToSell { return .notConsidered(.notWorthDeveloping) }
+        if !prospect.worthDeveloping && !prospect.growingToSell && prospect.lastLoanBy == nil { return .notConsidered(.notWorthDeveloping) }
         let homeGrown = homeGrown(joined: player.extras["JoinedClubDate"], age: player.age, asOf: asOf,
                                   rule: rules.homeGrown.value)
         let projected = prospect.couldPassFirstAt
@@ -321,7 +326,8 @@ public enum LoanOut {
             renewFirst: loanHimOut && (player.monthsLeft.map { $0 <= renewAtMonthsOrFewer } ?? true),
             stayReason: stayReason, isStalled: prospect.isStalled,
             basis: Evidence.weakest(rules.all.map(\.evidence))!)
-        advice.growingToSell = prospect.growingToSell
+        advice.growingToSell = prospect.growingToSell || prospect.lastLoanBy != nil
+        advice.lastLoanBy = prospect.lastLoanBy
         return .advice(advice)
     }
 

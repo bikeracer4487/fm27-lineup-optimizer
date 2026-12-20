@@ -1867,6 +1867,7 @@ import Testing
         relabel(&loans.considerToAge, "loanOutRules")
         relabel(&loans.youthContractLoanFromAge, "loanOutRules")
         relabel(&loans.developingGrowthFrom, "loanOutRules")
+        relabel(&loans.lastLoan, "loanOutRules")
         relabel(&loans.record, "loanOutRules")
         relabel(&loans.recall, "loanOutRules")
         relabel(&loans.fit, "loanOutRules")

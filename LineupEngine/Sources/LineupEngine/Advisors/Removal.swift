@@ -109,6 +109,9 @@ public struct RemovalAdvice: Equatable, Sendable {
     /// His growth over the next season when he is growing to sell (`Removal.isGrowingToSell`), else nil: his reach is
     /// not counted against him, and his advice is said as a sale's.
     public var growingToSell: Double? = nil
+    /// His growth has stalled and he is given one more loan before he is sold (`LastLoan`): his reach is not counted
+    /// against him until its day. Nil for anyone else, one advised to go among them.
+    public var lastLoan: LastLoan? = nil
     /// The club he is out on loan at; nil for a player here. He is judged as a player here is (20 December 2026, the
     /// owner: "Even if a player's on loan, I still want to know if they become recommended to be sold"), except that
     /// he is needed nowhere here, is not judged on matches here, and is sold where one here would be terminated or
@@ -304,8 +307,12 @@ public enum Removal {
             let tier = tiers.tier(of: player.id)
             var firstChoiceAt: SlotID?
             if case .first(let slot)? = tier { firstChoiceAt = slot }
+            let lastLoan = try LastLoan.of(player, outlook: outlook, readings: readings[player.id] ?? [],
+                                           entry: loans.entries[player.id], asOf: asOf, growth: growth, parameters: parameters)
+            var prospect = LoanOutProspect(outlook: outlook, rules: parameters.loanOutRules.value)
+            prospect.lastLoanBy = lastLoan?.decideBy
             let placement = try LoanOut.placement(
-                for: player, prospect: LoanOutProspect(outlook: outlook, rules: parameters.loanOutRules.value), gettingMatches: matchesHere?.isEnough ?? false,
+                for: player, prospect: prospect, gettingMatches: matchesHere?.isEnough ?? false,
                 firstChoiceAt: firstChoiceAt, neededAt: squad.need(of: player.id, tier: tier)?.slot,
                 nextWhereThin: squad.nextWhereThin(player.id, tier: tier),
                 inputs: loans, asOf: asOf,
@@ -321,7 +328,8 @@ public enum Removal {
             // he leaves for nothing (16 December 2026).
             let one = Self.advice(for: player, traits: traits[player.id]!, outlook: outlook, matchesHere: matchesHere,
                                   worth: worths[player.id], loan: loan, isNextWhereThin: isNextWhereThin, squad: squad,
-                                  contractRunningOut: isContractRunningOut(player), money: money, parameters: parameters)
+                                  contractRunningOut: isContractRunningOut(player), lastLoan: lastLoan, money: money,
+                                  parameters: parameters)
             if advisesLeaving(one.level, one.action) {
                 leaving.insert(player.id)
                 wagesAtStake += player.wagePerWeek
@@ -336,10 +344,12 @@ public enum Removal {
         // Players out on loan: no placement, since the Loans advice checks the loan each is on (`outOnLoan` below).
         for player in loanedOut {
             let (outlooks, worths, squad) = sold.contains(player.id) ? going ?? staying : staying
+            let lastLoan = try LastLoan.of(player, outlook: outlooks[player.id], readings: readings[player.id] ?? [],
+                                           entry: loans.entries[player.id], asOf: asOf, growth: growth, parameters: parameters)
             let one = Self.advice(for: player, traits: traits[player.id]!, outlook: outlooks[player.id], matchesHere: nil,
                                   worth: worths[player.id], loan: nil, isNextWhereThin: false, squad: squad,
                                   contractRunningOut: isContractRunningOut(player), loanedTo: player.loanedTo ?? "",
-                                  recall: recalls[player.id], money: money, parameters: parameters)
+                                  recall: recalls[player.id], lastLoan: lastLoan, money: money, parameters: parameters)
             if advisesLeaving(one.level, one.action) {
                 leaving.insert(player.id)
                 wagesAtStake += player.wagePerWeek
@@ -404,7 +414,7 @@ public enum Removal {
     private static func advice(for player: Player, traits: Traits, outlook: Outlook?, matchesHere: MatchesHere?,
                                worth: RenewalWorth?, loan: LoanOutAdvice?, isNextWhereThin: Bool, squad: SquadFacts,
                                contractRunningOut: Bool = false, loanedTo: String? = nil, recall: LoanRecall? = nil,
-                               money: MoneyStyle,
+                               lastLoan: LastLoan? = nil, money: MoneyStyle,
                                parameters: EngineParameters) -> RemovalAdvice {
         let rules = parameters.removalRules.value
         var reasons = Reasons()
@@ -456,12 +466,18 @@ public enum Removal {
         let growingToSell = outlook.flatMap { isGrowingToSell($0, rules: parameters.loanOutRules.value)
             ? $0.estimate.nextSeasonGrowth : nil }
         if growingToSell != nil { evidence.append(parameters.loanOutRules.value.developingGrowthFrom.evidence) }
+        // A stalled one given one more loan is kept the same way until its day (the owner's decision of 20 December 2026).
+        if lastLoan != nil { evidence.append(parameters.loanOutRules.value.lastLoan.evidence) }
+        let growsForASale = growingToSell != nil || lastLoan != nil
         if let outlook, let level = outlook.level,
            var line = AdvisorText.reachLine(outlook, names: { PositionText.plain($0.position) }) {
             var reach = reachPoints(level, rules)
             if let growingToSell {
                 reach = 0
                 line += AdvisorText.notCountedWhileGrowing(growingToSell)
+            } else if let lastLoan {
+                reach = 0
+                line += AdvisorText.notCountedOnLastLoan(lastLoan)
             }
             // Only a place in the elevens competes with his reach; on a tie, the place.
             if inEither && place.reason.points <= reach {
@@ -611,14 +627,14 @@ public enum Removal {
         case .medium, .keep:
             if loanedTo != nil, let outlook {
                 // Out on loan already: kept growing there when he is worth developing or growing to sell, else watched.
-                if isWorthDeveloping(outlook) || growingToSell != nil {
+                if isWorthDeveloping(outlook) || growsForASale {
                     (action, keepReason) = (.develop, .onLoan)
                 } else {
                     (action, watchReason) = (.monitor, .notWorthDeveloping)
                 }
             } else if let outlook, let matchesHere {
                 let young = youngAction(player, outlook: outlook, matchesHere: matchesHere, inEither: inEither,
-                                        growingToSell: growingToSell != nil,
+                                        growingToSell: growsForASale,
                                         thinCover: neededAt != nil || isNextWhereThin,
                                         youthContractBarsLoan: loanBar != nil, loan: loan,
                                         parameters: parameters)
@@ -633,7 +649,7 @@ public enum Removal {
         // and under the first eleven's standard: nothing keeps him here, so he is sold (the owner's choice of 16 December
         // 2026: "why am I keeping him?"). One who meets the standard is watched and renewed, as in the owner's case of
         // 27 November 2026.
-        if watchReason == .notWorthDeveloping, !inEither, neededAt == nil, !isNextWhereThin, growingToSell == nil,
+        if watchReason == .notWorthDeveloping, !inEither, neededAt == nil, !isNextWhereThin, !growsForASale,
            !meetsStandard {
             reasons.add(0, AdvisorText.sellNotWorthDeveloping)
             (level, action, watchReason) = (.high, .sell, nil)
@@ -643,7 +659,7 @@ public enum Removal {
         // the team (the owner, 20 December 2026: a player being developed, for either eleven or to sell, is kept under
         // contract) and not kept with "Renew anyway": sold before he leaves for nothing, at the high level when his points would keep him (the owner's
         // request of 16 December 2026). Advice already at high or critical stands.
-        if contractRunningOut, let worth, !worth.meetsStandard, growingToSell == nil,
+        if contractRunningOut, let worth, !worth.meetsStandard, !growsForASale,
            !(outlook.map(isWorthDeveloping) ?? false) {
             reasons.add(0, AdvisorText.sellBeforeContractEnds)
             evidence.append(worth.basis)
@@ -676,6 +692,7 @@ public enum Removal {
                              isMentor: isMentor, releaseCost: releaseCost, mutualCost: mutualCost,
                              basis: Evidence.weakest(evidence)!)
         advice.growingToSell = growingToSell
+        advice.lastLoan = advisesLeaving(level, action) ? nil : lastLoan
         advice.loanedTo = loanedTo
         return advice
     }
