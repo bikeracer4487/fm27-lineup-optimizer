@@ -274,6 +274,20 @@ import Testing
         #expect(step.choice.slot == .AM_L && step.position == .midfielderLeft && step.after == nil)
     }
 
+    /// Found on the owner's squad, 20 December 2026: a player at 2 in a retraining of the Out of Possession position
+    /// was told to start the In Possession one first and replace it.
+    @Test func aPositionHeIsAlreadyLearningComesBeforeTheOther() throws {
+        let (players, player) = try winger()
+        let learning = Retraining(player: player.id, position: .midfielderLeft, acceptedOn: day)
+        let step = try #require(step(try plan(players, accepted: [learning]), player))
+        #expect(step.choice.slot == .AM_L && step.position == .midfielderLeft && step.after == .attackingMidLeft)
+        #expect(step.kind == .startNow && step.tiesRetraining && step.replaces == nil)
+        // Tied to the slot, it is under way.
+        let tied = Retraining(player: player.id, position: .midfielderLeft, acceptedOn: day, chosenSlot: .AM_L)
+        let under = try #require(self.step(try plan(players, accepted: [tied]), player))
+        #expect(under.kind == .underWay && under.position == .midfielderLeft && under.after == .attackingMidLeft)
+    }
+
     @Test func aRetrainingWithNoSlotCountsItsPositionAndStartingTiesIt() throws {
         let (players, player) = try winger()
         let learning = Retraining(player: player.id, position: .attackingMidLeft, acceptedOn: day)

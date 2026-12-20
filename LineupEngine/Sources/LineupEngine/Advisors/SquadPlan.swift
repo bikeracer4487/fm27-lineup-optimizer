@@ -375,10 +375,15 @@ extension SquadPlan {
                 let isOnLoan: Bool
                 if case .loanedOut = LoanStatus.of(player, ownClub: ownClub) { isOnLoan = true } else { isOnLoan = false }
 
-                // The positions the plan placed him on that he is under natural at today.
-                let relied = try positions(of: assignment).filter { position in
+                // The positions the plan placed him on that he is under natural at today: the In Possession one first,
+                // unless he is already learning the other, which then comes first, so that the plan does not have him
+                // replace a retraining of a position the place needs (found on the owner's squad, 20 December 2026).
+                var relied = try positions(of: assignment).filter { position in
                     guard try familiarity(player, position) < natural else { return false }
                     return try learns || familiarity(asCounted[index], position) >= natural
+                }
+                if let underWay = retraining[player.id]?.position, let held = relied.firstIndex(of: underWay), held > 0 {
+                    relied.swapAt(0, held)
                 }
                 func placed(learns hasStep: Bool) -> SquadPlanPlace {
                     SquadPlanPlace(slot: assignment.slot, player: player.id, name: player.name, ageThen: player.age + seasons,
