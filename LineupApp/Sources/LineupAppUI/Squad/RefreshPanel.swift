@@ -3,8 +3,9 @@ import LineupAppCore
 import SwiftUI
 
 /// "Refresh from FMRTE" above the import cards, with what it fetches beside it; while a run goes the button is disabled
-/// and the line says which part is being fetched (design, section 6.6). Under it, "Fetch next 5 opponents" and "Fetch
-/// next 10 opponents", with their own line, which names the club being fetched while a fetch goes.
+/// and the line says which part is being fetched (design, section 6.6). Under it, "Fetch next 5 opponents", "Fetch
+/// next 10 opponents" and "Fetch all opponents", with their own line, which names the club being fetched while a fetch
+/// goes.
 struct RefreshPanel: View {
     let model: AppModel
     let navigation: Navigation
@@ -42,25 +43,49 @@ struct RefreshPanel: View {
         }
     }
 
+    /// The fetch buttons with their line beside them, or under them when the window is too narrow for both.
     private var opponentsRow: some View {
-        HStack(alignment: .center, spacing: Theme.Spacing.l) {
-            HStack(spacing: Theme.Spacing.s) {
-                ForEach(Self.opponentCounts, id: \.self) { count in
-                    Button(RefreshText.fetchNextOpponentsTitle(count)) {
-                        // As for Refresh, the editor's fixture is read when asked, never kept from the press.
-                        Task { await model.fetchNextOpponents(count, editing: { navigation.fixtureEditing?.draft.id }) }
-                    }
-                    .buttonStyle(.secondary)
-                    .fixedSize()
-                    .disabled(model.isRefreshing)
-                }
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: Theme.Spacing.l) {
+                opponentsButtons
+                opponentsLine
+                    .frame(minWidth: Theme.Layout.fetchLineMinimumWidth, idealWidth: Theme.Layout.fetchLineMinimumWidth,
+                           maxWidth: Theme.Layout.readingWidth, alignment: .leading)
             }
-            Text(model.opponentsLine)
-                .font(Theme.Typeface.text(Theme.TypeSize.caption))
-                .foregroundStyle(Theme.Colour.mutedInk)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: Theme.Layout.readingWidth, alignment: .leading)
+            VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+                opponentsButtons
+                opponentsLine
+                    .frame(maxWidth: Theme.Layout.readingWidth, alignment: .leading)
+            }
         }
+    }
+
+    private var opponentsButtons: some View {
+        HStack(spacing: Theme.Spacing.s) {
+            ForEach(Self.opponentCounts, id: \.self) { count in
+                Button(RefreshText.fetchNextOpponentsTitle(count)) {
+                    // As for Refresh, the editor's fixture is read when asked, never kept from the press.
+                    Task { await model.fetchNextOpponents(count, editing: { navigation.fixtureEditing?.draft.id }) }
+                }
+                .buttonStyle(.secondary)
+                .fixedSize()
+                .disabled(model.isRefreshing)
+            }
+            // Every fixture to come: for the start of a season (the owner's request of 20 December 2026).
+            Button(RefreshText.fetchAllOpponentsTitle) {
+                Task { await model.fetchAllOpponents(editing: { navigation.fixtureEditing?.draft.id }) }
+            }
+            .buttonStyle(.secondary)
+            .fixedSize()
+            .disabled(model.isRefreshing)
+        }
+    }
+
+    private var opponentsLine: some View {
+        Text(model.opponentsLine)
+            .font(Theme.Typeface.text(Theme.TypeSize.caption))
+            .foregroundStyle(Theme.Colour.mutedInk)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// The fetch buttons' counts: the owner's request of 4 December 2026.

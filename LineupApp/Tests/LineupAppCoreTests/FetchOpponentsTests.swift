@@ -3,8 +3,8 @@ import Testing
 import LineupEngine
 @testable import LineupAppCore
 
-/// "Fetch next 5 opponents" and "Fetch next 10 opponents": each coming opponent's squad copied from its tab open in
-/// FMRTE and read onto its fixtures, hand-set importances kept.
+/// "Fetch next 5 opponents", "Fetch next 10 opponents" and "Fetch all opponents": each coming opponent's squad copied
+/// from its tab open in FMRTE and read onto its fixtures, hand-set importances kept.
 @MainActor @Suite struct FetchOpponentsTests {
     private let club = SampleData.clubName
 
@@ -83,6 +83,90 @@ import LineupEngine
         #expect(try fixture(ids[1], in: t).opponentReading != nil)
         #expect(try fixture(ids[2], in: t).opponentReading == nil)
         #expect(t.model.lastRefresh?.fetched.count == 2)
+    }
+
+    /// "Fetch all opponents" (the owner's request of 20 December 2026): every fixture to come, however many, each
+    /// club copied once whatever the number of its fixtures.
+    @Test func fetchAllReadsEveryFixtureToComeAndCopiesEachClubOnce() async throws {
+        let (t, fmrte, ids) = try model()
+        // Twelve to come, more than the largest count: each of the three clubs met three more times.
+        var later: [FixtureID] = []
+        for (index, opponent) in ["Opponent B", "Opponent A", "Opponent C", "Opponent A", "Opponent B", "Opponent C",
+                                  "Opponent A", "Opponent C", "Opponent B"].enumerated() {
+            later.append(t.model.addFixture(date: TestModel.today.adding(days: 11 + 3 * index), opponent: opponent,
+                                            importance: .medium))
+        }
+        let planned = t.model.timesPlanned
+        await t.model.fetchAllOpponents(editing: { nil })
+        for id in ids + later { #expect(try fixture(id, in: t).opponentReading != nil) }
+        let report = try #require(t.model.lastRefresh)
+        #expect(report.heading == "Opponents fetched from FMRTE, dated Fri 13 Nov")
+        // More than ten read: counted in one line, not a line each.
+        #expect(report.fetched == ["3 clubs' squads read for 12 matches, Sat 14 Nov to Fri 18 Dec"])
+        #expect(report.notFetched.isEmpty)
+        // One refresh pressed for each club: three, not twelve.
+        #expect(fmrte.refreshPresses == 3)
+        #expect(t.model.timesPlanned == planned + 1)
+        #expect(!t.model.isRefreshing)
+        #expect(fmrte.clipboardRestored)
+    }
+
+    /// The counted buttons are unchanged by it: ten of the twelve.
+    @Test func tenStopsAtTenWhereAllGoesOn() async throws {
+        let (t, _, _) = try model()
+        var later: [FixtureID] = []
+        for index in 0..<9 {
+            later.append(t.model.addFixture(date: TestModel.today.adding(days: 11 + 3 * index),
+                                            opponent: ["Opponent A", "Opponent B", "Opponent C"][index % 3],
+                                            importance: .medium))
+        }
+        await t.model.fetchNextOpponents(10, editing: { nil })
+        // Ten read: still a line each.
+        #expect(t.model.lastRefresh?.fetched.count == 10)
+        #expect(t.model.lastRefresh?.fetched.last == "Opponent A: their squad read for Sat 12 Dec")
+        #expect(try fixture(later[6], in: t).opponentReading != nil)
+        #expect(try fixture(later[7], in: t).opponentReading == nil)
+        #expect(try fixture(later[8], in: t).opponentReading == nil)
+    }
+
+    /// A long fetch with a tab not open: the count for those read, and the club not fetched still said in full, once.
+    @Test func aLongFetchStillNamesWhatWasNotFetched() async throws {
+        let (t, _, ids) = try model(tabs: try tabs(opponents: ["Opponent A", "Opponent C"]))
+        for index in 0..<15 {
+            _ = t.model.addFixture(date: TestModel.today.adding(days: 11 + 3 * index),
+                                   opponent: ["Opponent A", "Opponent B", "Opponent C"][index % 3], importance: .medium)
+        }
+        await t.model.fetchAllOpponents(editing: { nil })
+        let report = try #require(t.model.lastRefresh)
+        #expect(report.heading == "Opponents fetched from FMRTE, dated Fri 13 Nov")
+        #expect(report.fetched == ["2 clubs' squads read for 12 matches, Sat 14 Nov to Tue 5 Jan"])
+        #expect(report.notFetched == [RefreshText.noOpponentTab("Opponent B", on: try fixture(ids[1], in: t).date)])
+    }
+
+    @Test func fetchAllLeavesPlayedAndPastFixtures() async throws {
+        let (t, fmrte, ids) = try model(tabs: try tabs(opponents: ["Opponent A", "Opponent B", "Opponent C",
+                                                                  "Opponent Y"]))
+        let past = t.model.addFixture(date: TestModel.today.adding(days: -1), opponent: "Opponent Y", importance: .medium)
+        t.model.history.append(ConfirmedRecord(
+            lineup: ConfirmedLineup(fixture: ids[0], date: try fixture(ids[0], in: t).date, starters: [:]),
+            names: [:], tacticName: "4-2-3-1"))
+        #expect(t.model.fixturesToCome().map(\.id) == [ids[1], ids[2]])
+        await t.model.fetchAllOpponents(editing: { nil })
+        #expect(t.model.lastRefresh?.fetched == ["Opponent B: their squad read for Tue 17 Nov",
+                                                 "Opponent C: their squad read for Sat 21 Nov"])
+        #expect(try fixture(past, in: t).opponentReading == nil)
+        #expect(try fixture(ids[0], in: t).opponentReading == nil)
+        #expect(fmrte.refreshPresses == 2)
+    }
+
+    @Test func fetchAllWithNoFixtureToCome() async throws {
+        let (t, fmrte, ids) = try model()
+        for id in ids { t.model.deleteFixture(id) }
+        await t.model.fetchAllOpponents(editing: { nil })
+        let report = try #require(t.model.lastRefresh)
+        #expect(report.heading == "Not fetched")
+        #expect(report.notFetched == [RefreshText.noFixture])
+        #expect(fmrte.tabSelections.isEmpty)
     }
 
     @Test func fixturesToComeSkipsPlayedAndPastFixtures() throws {
@@ -333,6 +417,7 @@ import LineupEngine
         await t.model.refreshFromFMRTE(editing: { nil })
         await t.model.pressRefresh(editing: { nil })
         await t.model.fetchNextOpponents(10, editing: { nil })
+        await t.model.fetchAllOpponents(editing: { nil })
         t.input.clipboard = try Captures.u21
         t.input.config = .data(try Captures.u21Grids)
         t.model.importSquad(.u21)
@@ -417,6 +502,14 @@ import LineupEngine
     @Test func theWords() {
         #expect(RefreshText.fetchNextOpponentsTitle(5) == "Fetch next 5 opponents")
         #expect(RefreshText.fetchNextOpponentsTitle(10) == "Fetch next 10 opponents")
+        #expect(RefreshText.fetchAllOpponentsTitle == "Fetch all opponents")
+        #expect(RefreshText.opponentLinesListed == 10)
+        #expect(RefreshText.opponentsFetchedCount(clubs: 24, matches: 52, from: TestModel.today,
+                                                  to: TestModel.today.adding(days: 8))
+                == "24 clubs' squads read for 52 matches, Fri 13 Nov to Sat 21 Nov")
+        #expect(RefreshText.opponentsFetchedCount(clubs: 1, matches: 11, from: TestModel.today,
+                                                  to: TestModel.today.adding(days: 8))
+                == "1 club's squad read for 11 matches, Fri 13 Nov to Sat 21 Nov")
         #expect(RefreshText.opponentsFetchesLine == "Fetches the squads of the coming opponents from their tabs open "
                 + "in FMRTE. Open each club's tab in FMRTE first.")
         #expect(RefreshText.opponentsFetchedHeading(TestModel.today) == "Opponents fetched from FMRTE, dated Fri 13 Nov")

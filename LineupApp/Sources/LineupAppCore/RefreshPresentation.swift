@@ -125,12 +125,14 @@ extension AppModel {
     }
 
     /// The first `count` saved fixtures on or after today in the game with no confirmed lineup, in date order: those
-    /// whose opponents "Fetch next 5 opponents" and "Fetch next 10 opponents" fetch.
-    func fixturesToCome(_ count: Int) -> [StoredFixture] {
+    /// whose opponents "Fetch next 5 opponents" and "Fetch next 10 opponents" fetch. With no count, every one: those
+    /// "Fetch all opponents" fetches.
+    func fixturesToCome(_ count: Int? = nil) -> [StoredFixture] {
         let confirmed = Set(history.map(\.lineup.fixture))
         let today = settings.currentDate
         // `fixtures` is in date order, then by id.
-        return Array(fixtures.filter { $0.date >= today && !confirmed.contains($0.id) }.prefix(count))
+        let toCome = fixtures.filter { $0.date >= today && !confirmed.contains($0.id) }
+        return count.map { Array(toCome.prefix($0)) } ?? toCome
     }
 
     /// The line beside the fetch buttons: the club being fetched while a fetch goes, otherwise what the buttons fetch.

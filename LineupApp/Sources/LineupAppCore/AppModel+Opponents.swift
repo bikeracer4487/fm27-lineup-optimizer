@@ -25,6 +25,18 @@ extension AppModel {
     /// this brings them up to date (the owner's request of 4 December 2026). `editing` says which fixture the editor has
     /// open, asked at the press and again when the copies are applied. Nothing happens while a run is going.
     public func fetchNextOpponents(_ count: Int, editing: @escaping @MainActor () -> FixtureID?) async {
+        await fetchOpponents(count, editing: editing)
+    }
+
+    /// "Fetch all opponents": the same fetch for every fixture to come, however many, each club still copied once
+    /// whatever the number of its fixtures. For the start of a season, to plan it with every opponent read; the counted
+    /// buttons and Refresh bring the nearer ones up to date through it (the owner's request of 20 December 2026).
+    public func fetchAllOpponents(editing: @escaping @MainActor () -> FixtureID?) async {
+        await fetchOpponents(nil, editing: editing)
+    }
+
+    /// The fetch behind the buttons: the next `count` fixtures to come, or every one when `count` is nil.
+    private func fetchOpponents(_ count: Int?, editing: @escaping @MainActor () -> FixtureID?) async {
         guard !isRefreshing else { return }
         refreshRun &+= 1
         let run = refreshRun
@@ -58,8 +70,9 @@ extension AppModel {
         }
     }
 
-    /// The fixtures a fetch of the next `count` opponents reads onto, and the clubs it copies.
-    func opponentsRequest(_ count: Int, editing: FixtureID?) -> OpponentsRequest {
+    /// The fixtures a fetch of the next `count` opponents reads onto (every fixture to come when `count` is nil), and
+    /// the clubs it copies.
+    func opponentsRequest(_ count: Int?, editing: FixtureID?) -> OpponentsRequest {
         var entries: [OpponentsRequest.Entry] = []
         var clubs: [OpponentToFetch] = []
         var keys: [String: String] = [:]
@@ -85,7 +98,9 @@ extension AppModel {
 
     /// Reads each copy onto its fixtures in date order, with the refresh's checks (a fixture gone, confirmed, given
     /// another opponent or open in the editor is left alone), then moves the importances and replans once if any was
-    /// written. A club not copied is said once. Returns the report; the caller shows it.
+    /// written. A club not copied is said once. Returns the report; the caller shows it. A fetch that read more than
+    /// ten fixtures, as "Fetch all opponents" does at the start of a season, says how many clubs and matches in one
+    /// line in place of a line for each; what was not fetched is still said in full.
     ///
     /// The importance rule (the owner's, 4 December 2026): a fixture read whose importance was its suggestion before
     /// the fetch takes its suggestion after it; one he chose stays. A suggestion depends on the next match's strength
@@ -97,6 +112,7 @@ extension AppModel {
         var notFetched: [String] = []
         var warnings: [String] = []
         var written: [FixtureID] = []
+        var clubsRead: [String] = []
         func addNotFetched(_ sentence: String) {
             if !notFetched.contains(sentence) { notFetched.append(sentence) }
         }
@@ -121,6 +137,7 @@ extension AppModel {
             case .success(let line):
                 fetched.append(line)
                 written.append(entry.fixture)
+                if !clubsRead.contains(entry.club) { clubsRead.append(entry.club) }
                 if let warning = copies.warnings[entry.club], !warnings.contains(warning) { warnings.append(warning) }
             case .failure(let failure):
                 addNotFetched(failure.reason)
@@ -135,6 +152,12 @@ extension AppModel {
             update(fixture, replanning: false)
         }
         if !written.isEmpty { replan() }
+        // A season's fixtures would fill the note with a line each, so past the longest counted fetch they are counted.
+        let dates = written.compactMap { id in fixtures.first { $0.id == id }?.date }
+        if fetched.count > RefreshText.opponentLinesListed, let first = dates.min(), let last = dates.max() {
+            fetched = [RefreshText.opponentsFetchedCount(clubs: clubsRead.count, matches: fetched.count,
+                                                         from: first, to: last)]
+        }
         return RefreshReport(
             heading: fetched.isEmpty ? RefreshText.opponentsNotFetchedHeading
                 : RefreshText.opponentsFetchedHeading(settings.currentDate),

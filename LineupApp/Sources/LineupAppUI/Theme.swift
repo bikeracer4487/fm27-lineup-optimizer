@@ -469,6 +469,8 @@ public enum Theme {
     public enum Layout {
         /// The widest a block of sentences runs before it wraps.
         public static let readingWidth: CGFloat = 560
+        /// The narrowest the line beside the three fetch buttons runs; with less room than this it goes under them.
+        public static let fetchLineMinimumWidth: CGFloat = 320
         /// The smallest window the screens are laid out for: small enough to sit beside the game.
         public static let minimumWindow = CGSize(width: 760, height: 560)
         /// The window's size when the app opens, and the size of the pictures.
