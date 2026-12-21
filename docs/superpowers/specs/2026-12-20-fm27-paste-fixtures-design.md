@@ -66,11 +66,12 @@ Rules:
 - **Added.** With the importance the app suggests, the primary tactic, and opponent strength not set.
 - **Removed.** From today on, in the season, not confirmed and not in the paste, friendly or not.
 - **Competition.** The club's league (the league table tab's name in Settings) is League. A name starting "UEFA
-  Champions League", "UEFA Europa League" or "UEFA Conference League" is that competition. "English FA Cup", "Carabao
-  Cup" and "English Community Shield" are Cup, as the owner has them now. "Friendly" is Friendly. Any other name is
+  Champions League", "UEFA Europa League" or "UEFA Conference League" is that competition. One starting "English FA Cup",
+  "Carabao Cup" or "English Community Shield" is Cup, as the owner has them now, whatever round follows the name. "Friendly" is Friendly. Any other name is
   left Not set, or as it was on a fixture already saved, and the review names it. The Europa and Conference League
   names have not been seen in the game.
-- **Venue.** Neutral is saved as Not set, as neutral matches are now.
+- **Venue.** Neutral (a ground belonging to neither side: the Community Shield and the FA Cup and Champions League
+  finals, the owner says) is saved as Not set, as those matches are now.
 - **Refusals.** An empty clipboard, a wrong heading, or a row with an unreadable date or venue or a blank value
   refuses the whole paste in a plain sentence naming the row. A paste that changes nothing says so.
 - **Apply** makes every change in one save and one replan. If the fixtures, the confirmed lineups or today in the game
