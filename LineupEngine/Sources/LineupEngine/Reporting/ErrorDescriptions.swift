@@ -17,6 +17,7 @@ public enum ErrorDescriptions {
         case let e as LeagueFormatError: describe(e)
         case let e as LoanLeagueError: describe(e)
         case let e as ClubLeagueSheetError: describe(e)
+        case let e as FixtureSheetError: describe(e)
         case let e as LoanFitError: describe(e)
         default: "Unexpected error: \(error.localizedDescription)"
         }
@@ -34,6 +35,21 @@ public enum ErrorDescriptions {
         case .notText(let file):
             "The sheet \(file) is not text in UTF-8: save it from the spreadsheet as CSV UTF-8. Nothing was read."
         }
+    }
+
+    public static func describe(_ error: FixtureSheetError) -> String {
+        let what = switch error {
+        case .empty: "The fixture list on the clipboard has no matches."
+        case .wrongHeading:
+            "The clipboard does not hold a fixture list from the game: press Copy as CSV on FM's Fixture Schedule first."
+        case .badDate(let row, let text): "Row \(row) of the fixture list has the date \"\(text)\", which cannot be read."
+        case .badVenue(let row, let text):
+            "Row \(row) of the fixture list has the venue \"\(text)\"; it should be Home, Away or Neutral."
+        case .blank(let row, let column): "Row \(row) of the fixture list has nothing under \(column)."
+        case .twoSeasons: "The fixture list runs over more than one season (a season is 1 June to 31 May); paste one season at a time."
+        case .twoMatches(let day): "The fixture list has two matches on \(AdvisorText.fullDay(day)); a club plays one a day."
+        }
+        return what + " Nothing was changed."
     }
 
     /// A tier's reputation: whole when it is whole, else to one decimal (the mean of Enterprise North and South).
