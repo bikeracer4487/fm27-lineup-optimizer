@@ -81,6 +81,10 @@
 //                                              ("fixtures-editor-refused-…"). The screen with both sides'
 //                                              ability beside an opponent whose squad was read
 //                                              ("fixtures-ability-…", "fixtures-ability-small-…").
+//                                              A season pasted from the game and not yet applied is drawn with
+//                                              a few changes ("fixtures-paste-…") and as a whole season in the
+//                                              smallest window ("fixtures-paste-small-…"), and after a refusal
+//                                              ("fixtures-paste-refused-…").
 //                                              Match Selection ("match-…") is drawn on the first fixture with the
 //                                              left back selected; as starts ("match-starts-…"); with the owner's
 //                                              choices in the first fixture, in a taller window
@@ -325,6 +329,7 @@ func fail(_ message: String) -> Never {
 /// Which state of the sample data to start from.
 enum SampleState {
     case plain, failedImport, afterImport, tacticProblem, unsavedTacticChange, pastFixtures
+    case pastedFixtures, pastedSeason, refusedFixturePaste
     case duringRefresh, afterRefreshWithFailures, withoutAccessibility, holiday
     case duringOpponentsFetch, afterOpponentsFetch
     case afterConfirmingFirst, midSeason, earlierSeason, summer, bans, bansNotForTheFirst, choices, missedFixture, missedEleven, missedElevenWhileStopped, twoMatchesOnOneDay
@@ -353,6 +358,9 @@ enum SampleState {
         case .holiday: return try SampleData.modelWithAHoliday(repositoryRoot: url)
         case .tacticProblem: return try SampleData.modelWithTacticProblem(repositoryRoot: url)
         case .unsavedTacticChange: return try SampleData.modelWithUnsavedTacticChange(repositoryRoot: url)
+        case .pastedFixtures: return try SampleData.modelWithPastedFixtures(repositoryRoot: url)
+        case .pastedSeason: return try SampleData.modelWithPastedFixtures(repositoryRoot: url, whole: true)
+        case .refusedFixturePaste: return try SampleData.modelWithRefusedFixturePaste(repositoryRoot: url)
         case .pastFixtures: return try SampleData.modelWithPastFixtures(repositoryRoot: url)
         case .afterConfirmingFirst: return try SampleData.modelAfterConfirmingFirst(repositoryRoot: url)
         case .choices: return try SampleData.modelWithChoices(repositoryRoot: url)
@@ -1113,6 +1121,13 @@ let narrowWindow = CGSize(width: 800, height: 700)
                                      screens: [.squad, .tactics, .fixtures, .matchSelection] + advisorScreens)
             try ScreenPictures.write(model: sampleModel(root, .pastFixtures), to: directory, size: size,
                                      variant: "past", screens: [.fixtures])
+            // A season pasted from the game: a few changes, a whole season in the smallest window, and a refusal.
+            for (variant, state, window) in [("paste", SampleState.pastedFixtures, size),
+                                             ("paste-small", .pastedSeason, Theme.Layout.minimumWindow),
+                                             ("paste-refused", .refusedFixturePaste, size)] {
+                try ScreenPictures.write(model: sampleModel(root, state), to: directory, size: window, variant: variant,
+                                         screens: [.fixtures])
+            }
             // The editor for the confirmed fixture, so the note about its confirmed lineup is shown.
             let past = sampleModel(root, .pastFixtures)
             guard let confirmed = past.fixtures.first else { fail("The sample model has no fixtures.") }
@@ -1191,6 +1206,7 @@ let narrowWindow = CGSize(width: 800, height: 700)
     let searched = sampleModel(root, .searchedCandidates)
     let season = sampleModel(root, .earlierSeason)
     season.setShowsEarlierMatches(true)
+    let pasted = sampleModel(root, .pastedSeason)
     let league = sampleModel(root, .league)
     let loanFitFirst = loanFitModel(root, .firstChoice)
     let loanFitSecond = loanFitModel(root, .secondChoice)
@@ -1231,6 +1247,7 @@ let narrowWindow = CGSize(width: 800, height: 700)
         ("scouting-others-open", { RootView(model: candidates, showing: .scouting,
                                             scoutingStart: ScoutingStart(view: .others, allOpen: true)) }),
         ("fixtures-season", { RootView(model: season, showing: .fixtures) }),
+        ("fixtures-paste", { RootView(model: pasted, showing: .fixtures) }),
         ("league-table", { RootView(model: league, showing: .league) }),
         ("loanFit-first", { RootView(model: loanFitFirst, showing: .loanFit) }),
         ("loanFit-second", { RootView(model: loanFitSecond, showing: .loanFit) }),

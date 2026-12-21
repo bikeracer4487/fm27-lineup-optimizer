@@ -16,6 +16,11 @@ import Testing
         #expect(FixturePasteText.removed(1) == "1 removed")
     }
 
+    @Test func theSummaryJoinsTheCounts() {
+        #expect(FixturePasteText.summary(["2 added", "1 removed"])
+            == "2 added, 1 removed. Nothing is changed until you press Apply.")
+    }
+
     @Test func aMatchInOneLine() {
         #expect(FixturePasteText.match(on: day("2033-09-06"), "Benfica", venue: "away", competition: "Champions League")
             == "Tue 6 Sep: Benfica (away), Champions League")

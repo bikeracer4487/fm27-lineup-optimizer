@@ -10,6 +10,8 @@ public struct FixtureReview: Equatable, Sendable {
     }
 
     public let heading: String
+    /// Every group's count in one line, so removals are in sight above a long list; nil when nothing would change.
+    public let summary: String?
     /// Added, moved, changed and removed, in that order; a kind with none is left out.
     public let groups: [Group]
     /// Confirmed matches the game's list differs on, competitions the app does not know, or that nothing changes.
@@ -41,6 +43,7 @@ public struct FixtureReview: Equatable, Sendable {
                 FixturePasteText.match(on: $0.date, $0.opponent, venue: Self.venue($0), competition: Self.competition($0))
             }),
         ].filter { !$0.lines.isEmpty }
+        summary = groups.isEmpty ? nil : FixturePasteText.summary(groups.map(\.title))
         notes = changes.confirmedDiffers.map { FixturePasteText.confirmedDiffers(on: $0.date, $0.opponent) }
             + changes.unknownCompetitions.map(FixturePasteText.unknownCompetition)
             + (changes.isEmpty && changes.confirmedDiffers.isEmpty ? [FixturePasteText.nothingToChange] : [])

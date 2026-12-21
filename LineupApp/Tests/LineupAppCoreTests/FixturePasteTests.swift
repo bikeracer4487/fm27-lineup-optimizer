@@ -54,6 +54,7 @@ import Testing
         let review = try #require(t.model.fixtureReview)
         #expect(review.heading == "Season 2026/27, from the game")
         #expect(review.groups.map(\.title) == ["1 added", "1 moved", "1 changed", "1 removed"])
+        #expect(review.summary == "1 added, 1 moved, 1 changed, 1 removed. Nothing is changed until you press Apply.")
         #expect(review.groups.map(\.lines) == [
             ["Tue 1 Dec: Opponent E (neutral), Champions League"],
             ["Opponent B (away), League: Sat 21 Nov to Sun 22 Nov"],
@@ -149,6 +150,7 @@ import Testing
         paste(t, "Sat 14 Nov 2026,Opponent A,Home,Friendly")
         #expect(t.model.fixtureReview?.canApply == false)
         #expect(t.model.fixtureReview?.groups.isEmpty == true)
+        #expect(t.model.fixtureReview?.summary == nil)
         #expect(t.model.fixtureReview?.notes == ["The app's fixtures already match the game's."])
     }
 

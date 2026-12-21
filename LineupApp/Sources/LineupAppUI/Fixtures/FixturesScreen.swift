@@ -20,6 +20,9 @@ public struct FixturesStart: Sendable {
 /// out, and a line under the column headings says how many, with a button to show them. The rows always fit the board:
 /// the opponent, tactic, state and suggestion wrap, and when there is still no room, Edit and Delete go on a line of
 /// their own under each fixture.
+///
+/// "Paste fixtures" beside "Add fixture" takes a season copied from the game: a card in the table's place says what it
+/// would add, move, change and remove, and nothing changes until Apply or Cancel puts the table back.
 public struct FixturesScreen: View {
     let model: AppModel
     @Bindable var navigation: Navigation
@@ -34,9 +37,12 @@ public struct FixturesScreen: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.l) {
             if !model.fixtures.isEmpty {
                 HStack(alignment: .center, spacing: Theme.Spacing.l) {
-                    if navigation.fixtureEditing == nil {
-                        Button("Add fixture", action: add)
-                            .buttonStyle(.primary)
+                    if navigation.fixtureEditing == nil && review == nil {
+                        HStack(spacing: Theme.Spacing.s) {
+                            Button("Add fixture", action: add)
+                                .buttonStyle(.primary)
+                            pasteButton
+                        }
                     }
                     Spacer(minLength: 0)
                     situationMenu
@@ -45,11 +51,20 @@ public struct FixturesScreen: View {
             if let editing = navigation.fixtureEditing {
                 FixtureEditor(model: model, draft: draftBinding(editing)) { navigation.fixtureEditing = nil }
                     .id(editing.id)
+            } else if let review {
+                FixtureReviewCard(review: review, apply: model.applyPastedFixtures, cancel: model.cancelPastedFixtures)
+            } else if let problem = model.fixturePasteProblem {
+                CautionLine(problem, isWarning: true)
+                    .frame(maxWidth: Theme.Layout.readingWidth, alignment: .leading)
             }
-            if model.fixtures.isEmpty {
+            if navigation.fixtureEditing == nil && review != nil {
+                // The card stands here instead, with the whole of the board's height for its lines.
+                EmptyView()
+            } else if model.fixtures.isEmpty {
                 if navigation.fixtureEditing == nil {
                     EmptyState("No fixtures yet. Add the next few matches to get a plan.",
                                action: "Add fixture", perform: add)
+                    pasteButton
                 }
                 Spacer(minLength: 0)
             } else {
@@ -64,6 +79,14 @@ public struct FixturesScreen: View {
         } message: { _ in
             Text("Its confirmed lineup is deleted with it.")
         }
+    }
+
+    private var review: FixtureReview? { model.fixtureReview }
+
+    private var pasteButton: some View {
+        Button(FixtureReview.pasteTitle, action: model.pasteFixtures)
+            .buttonStyle(.secondary)
+            .help(FixtureReview.pasteHelp)
     }
 
     /// Where the club stands in the league, as the editor's menus are drawn: a small muted label, then the menu.

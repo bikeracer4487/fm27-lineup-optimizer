@@ -535,6 +535,53 @@ public enum SampleData {
         return model
     }
 
+    /// The sample with a season from the game pasted and not yet applied: its first fixture as it is, the second moved a
+    /// day, the third at the other ground, the rest gone and two new. `whole`: thirty new matches, as the first paste of
+    /// a season brings.
+    @MainActor public static func modelWithPastedFixtures(repositoryRoot: URL, whole: Bool = false) throws -> AppModel {
+        let (model, input) = try build(repositoryRoot: repositoryRoot)
+        var settings = model.settings
+        settings.fmrteLeagueTab = "Premier League"
+        model.update(settings)
+        guard model.fixtures.count > 3, let last = model.fixtures.last else {
+            throw SampleDataError(description: "The sample model has too few fixtures to paste over.")
+        }
+        for (index, fixture) in model.fixtures.prefix(3).enumerated() {
+            var said = fixture
+            said.venue = index == 1 ? .away : .home
+            said.competition = index == 2 ? .friendly : .league
+            model.update(said, replanning: false)
+        }
+        let kept = model.fixtures
+        func row(_ day: Day, _ opponent: String, _ venue: String, _ competition: String) -> String {
+            "\(AdvisorText.shortDay(day)) \(day.iso.prefix(4)),\(opponent),\(venue),\(competition)"
+        }
+        var rows = [
+            row(kept[0].date, kept[0].opponent, "Home", "Premier League"),
+            row(kept[1].date.adding(days: 1), kept[1].opponent, "Away", "Premier League"),
+            row(kept[2].date, kept[2].opponent, "Away", "Friendly"),
+            row(last.date.adding(days: 3), "Opponent M", "Away", "UEFA Champions League League Phase"),
+            row(last.date.adding(days: 7), "Opponent N", "Neutral", "UEFA Super Cup"),
+        ]
+        if whole {
+            rows += (1...28).map { row(last.date.adding(days: 7 + 4 * $0), "Opponent \($0)", $0.isMultiple(of: 2) ? "Home" : "Away", "Premier League") }
+        }
+        input.clipboard = "Date,Opposition,Venue,Competition\n" + rows.joined(separator: "\n")
+        model.pasteFixtures()
+        guard model.fixtureReview?.canApply == true else {
+            throw SampleDataError(description: "The sample season was not pasted: \(model.fixturePasteProblem ?? "nothing to apply")")
+        }
+        return model
+    }
+
+    /// The sample after something that is not a fixture list was pasted as one.
+    @MainActor public static func modelWithRefusedFixturePaste(repositoryRoot: URL) throws -> AppModel {
+        let (model, input) = try build(repositoryRoot: repositoryRoot)
+        input.clipboard = "Name\tClub"
+        model.pasteFixtures()
+        return model
+    }
+
     /// The league sample after a squad was pasted as the table and refused: the table held stays, and the screen says
     /// why the paste was refused.
     @MainActor public static func modelWithRefusedLeaguePaste(repositoryRoot: URL) throws -> AppModel {

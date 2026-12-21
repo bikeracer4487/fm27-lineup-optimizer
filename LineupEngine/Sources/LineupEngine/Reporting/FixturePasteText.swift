@@ -12,6 +12,11 @@ public enum FixturePasteText {
     public static func changed(_ count: Int) -> String { "\(count) changed" }
     public static func removed(_ count: Int) -> String { "\(count) removed" }
 
+    /// "2 added, 1 removed. Nothing is changed until you press Apply."
+    public static func summary(_ counts: [String]) -> String {
+        counts.joined(separator: ", ") + ". Nothing is changed until you press Apply."
+    }
+
     /// "Tue 6 Sep: Benfica (away), Champions League"; the venue and the competition are left out where not known.
     public static func match(on day: Day, _ opponent: String, venue: String?, competition: String?) -> String {
         "\(AdvisorText.shortDay(day)): \(who(opponent, venue, competition))"
