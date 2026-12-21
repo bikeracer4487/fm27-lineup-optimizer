@@ -227,6 +227,9 @@ public enum RefreshText {
         "Fetch next \(count) opponents"
     }
 
+    /// The button that fetches the opponent of every fixture to come.
+    public static let fetchAllOpponentsTitle = "Fetch all opponents"
+
     /// What the fetch buttons do, beside them.
     public static let opponentsFetchesLine = "Fetches the squads of the coming opponents from their tabs open in FMRTE. "
         + "Open each club's tab in FMRTE first."
@@ -234,6 +237,17 @@ public enum RefreshText {
     /// The note's heading after a fetch of opponents that read at least one.
     public static func opponentsFetchedHeading(_ day: Day) -> String {
         "Opponents fetched from FMRTE, dated \(DayText.short(day))"
+    }
+
+    /// The most fixtures a fetch of opponents lists a line each for: those of "Fetch next 10 opponents". A fetch that
+    /// read more says `opponentsFetchedCount` in their place.
+    public static let opponentLinesListed = 10
+
+    /// "24 clubs' squads read for 52 matches, Sat 14 Nov to Sun 23 May": a fetch that read more fixtures than the
+    /// note lists, the days being its first and last fixtures'.
+    public static func opponentsFetchedCount(clubs: Int, matches: Int, from first: Day, to last: Day) -> String {
+        let squads = clubs == 1 ? "1 club's squad" : "\(clubs) clubs' squads"
+        return "\(squads) read for \(matches) matches, \(DayText.short(first)) to \(DayText.short(last))"
     }
 
     /// The note's heading after a fetch of opponents that read none.
