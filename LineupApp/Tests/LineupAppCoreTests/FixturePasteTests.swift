@@ -154,6 +154,31 @@ import Testing
         #expect(t.model.fixtureReview?.notes == ["The app's fixtures already match the game's."])
     }
 
+    @Test func aSeasonAllBeforeTodaySaysSo() throws {
+        let t = try model()
+        paste(t, "Sat 14 Feb 2026,Opponent A,Home,Friendly")
+        #expect(t.model.fixtureReview?.canApply == false)
+        #expect(t.model.fixtureReview?.notes == [FixturePasteText.allBefore(today: TestModel.today)])
+    }
+
+    @Test func aMoveSaysWhatElseChanges() throws {
+        let t = try model()
+        _ = save(t, "2027-05-15", "Opponent A", .home, .cup)
+        paste(t, "Sat 22 May 2027,Opponent A,Neutral,English FA Cup Final")
+        #expect(t.model.fixtureReview?.groups.map(\.lines)
+            == [["Opponent A (home), Cup: Sat 15 May to Sat 22 May, becomes Opponent A (neutral), Cup"]])
+    }
+
+    @Test func aMatchLeftOutIsNamed() throws {
+        let model = try SampleData.model(repositoryRoot: Captures.repositoryRoot)
+        let first = try #require(model.fixtures.first)
+        model.confirm(first.id)
+        let row = FixtureSheet.Row(date: first.date, opponent: "Opponent Z", venue: .home, competitionName: "Friendly")
+        model.pastedFixtures = FixtureSheet(rows: [row], seasonStart: first.date, seasonEnd: first.date.adding(days: 1))
+        #expect(model.fixtureReview?.notes.last == FixturePasteText.leftOut("Opponent Z", on: first.date, keptBy: first.opponent))
+        #expect(model.fixtureReview?.canApply == false)
+    }
+
     @Test func anUnknownCompetitionIsNoted() throws {
         let t = try model(league: nil)
         paste(t, "Sat 14 Nov 2026,Opponent A,Home,Premier League")

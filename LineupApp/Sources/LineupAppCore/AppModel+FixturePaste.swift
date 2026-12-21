@@ -27,7 +27,7 @@ extension AppModel {
     /// What the held season would change, worked out from the fixtures as they are now; nil with none held.
     public var fixtureReview: FixtureReview? {
         guard let sheet = pastedFixtures else { return nil }
-        return FixtureReview(changes(for: sheet), seasonStart: sheet.seasonStart)
+        return FixtureReview(changes(for: sheet), of: sheet, today: settings.currentDate)
     }
 
     /// Makes the changes the review shows, in one save and one replan, and lets the season go. A new match takes the

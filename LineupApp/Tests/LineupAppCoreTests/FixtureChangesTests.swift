@@ -30,9 +30,9 @@ import Testing
     }
 
     private func expected(added: [FixtureChanges.Addition] = [], updated: [FixtureChanges.Update] = [],
-                          removed: [StoredFixture] = [], confirmedDiffers: [StoredFixture] = [],
+                          removed: [StoredFixture] = [], confirmedDiffers: [StoredFixture] = [], leftOut: [FixtureChanges.LeftOut] = [],
                           unknown: [String] = []) -> FixtureChanges {
-        FixtureChanges(added: added, updated: updated, removed: removed, confirmedDiffers: confirmedDiffers,
+        FixtureChanges(added: added, updated: updated, removed: removed, confirmedDiffers: confirmedDiffers, leftOut: leftOut,
                        unknownCompetitions: unknown)
     }
 
@@ -126,14 +126,47 @@ import Testing
 
     @Test func aMatchOnAConfirmedMatchsDayIsNotAdded() {
         let confirmed = saved("2033-08-20", "Southampton", .away)
-        #expect(changes([row("2033-08-20", "Benfica", .home)], [confirmed], confirmed: [confirmed])
-            == expected(confirmedDiffers: [confirmed]))
+        let benfica = row("2033-08-20", "Benfica", .home)
+        #expect(changes([benfica], [confirmed], confirmed: [confirmed])
+            == expected(confirmedDiffers: [confirmed], leftOut: [.init(row: benfica, keptBy: confirmed)]))
     }
 
     @Test func aMatchIsNotMovedOntoAConfirmedMatchsDay() {
         let confirmed = saved("2033-08-20", "Southampton", .away), other = saved("2033-08-27", "Newcastle", .home)
-        #expect(changes([row("2033-08-20", "Newcastle", .home)], [confirmed, other], confirmed: [confirmed])
-            == expected(confirmedDiffers: [confirmed]))
+        let newcastle = row("2033-08-20", "Newcastle", .home)
+        #expect(changes([newcastle], [confirmed, other], confirmed: [confirmed])
+            == expected(confirmedDiffers: [confirmed], leftOut: [.init(row: newcastle, keptBy: confirmed)]))
+    }
+
+    @Test func aMatchThatCannotMoveKeepsItsDayFromOthers() {
+        let confirmed = saved("2033-09-10", "Chelsea", .home)
+        let stuck = saved("2033-09-14", "Newcastle", .home), behind = saved("2033-09-20", "Fulham", .home)
+        let new = row("2033-09-20", "Benfica", .away)
+        let rows = [row("2033-09-10", "Newcastle", .home), row("2033-09-14", "Fulham", .home), new]
+        let found = changes(rows, [confirmed, stuck, behind], confirmed: [confirmed])
+        #expect(found == expected(confirmedDiffers: [confirmed], leftOut: [
+            .init(row: rows[0], keptBy: confirmed), .init(row: rows[1], keptBy: stuck), .init(row: new, keptBy: behind),
+        ]))
+    }
+
+    @Test func matchesMayTakeEachOthersDays() {
+        let a = saved("2033-09-10", "Chelsea", .home), b = saved("2033-09-14", "Newcastle", .home)
+        #expect(changes([row("2033-09-10", "Newcastle", .home), row("2033-09-14", "Chelsea", .home)], [a, b])
+            == expected(updated: [.init(before: b, after: moved(b, to: "2033-09-10")), .init(before: a, after: moved(a, to: "2033-09-14"))]))
+    }
+
+    @Test func aPlayedMatchADayOutIsNotTakenForTheReturn() {
+        let played = saved("2033-08-10", "Liverpool", nil)
+        let away = row("2034-02-04", "Liverpool", .away)
+        #expect(changes([row("2033-08-11", "Liverpool", .home), away], [played])
+            == expected(added: [.init(row: away, competition: .league)]))
+    }
+
+    @Test func anUnknownCompetitionDoesNotTakeAMatchOfAnotherDay() {
+        let friendly = saved("2033-09-24", "Liverpool", .home, .friendly)
+        let unknown = row("2034-03-05", "Liverpool", .home, "Some League")
+        #expect(changes([unknown], [friendly])
+            == expected(added: [.init(row: unknown, competition: nil)], removed: [friendly], unknown: ["Some League"]))
     }
 
     @Test func anUnknownCompetitionIsNamedAndTheSavedOneKept() {

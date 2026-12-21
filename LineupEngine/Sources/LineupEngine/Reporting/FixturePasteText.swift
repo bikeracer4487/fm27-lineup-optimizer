@@ -22,9 +22,11 @@ public enum FixturePasteText {
         "\(AdvisorText.shortDay(day)): \(who(opponent, venue, competition))"
     }
 
-    /// "Man Utd (away), League: Sat 3 Sep to Sun 4 Sep".
-    public static func move(_ opponent: String, venue: String?, competition: String?, from: Day, to: Day) -> String {
+    /// "Man Utd (away), League: Sat 3 Sep to Sun 4 Sep"; `becomes` is its new venue and competition where they change too.
+    public static func move(_ opponent: String, venue: String?, competition: String?, from: Day, to: Day,
+                            becomes: (venue: String?, competition: String?)? = nil) -> String {
         "\(who(opponent, venue, competition)): \(AdvisorText.shortDay(from)) to \(AdvisorText.shortDay(to))"
+            + (becomes.map { ", becomes \(who(opponent, $0.venue, $0.competition))" } ?? "")
     }
 
     /// "Sat 24 Sep: Liverpool (home), Friendly, becomes Liverpool (away), Friendly".
@@ -41,6 +43,15 @@ public enum FixturePasteText {
 
     public static func unknownCompetition(_ name: String) -> String {
         "\"\(name)\" is not a competition the app knows. A new match in it is saved with its competition not set."
+    }
+
+    public static func leftOut(_ opponent: String, on day: Day, keptBy other: String) -> String {
+        "\(opponent) cannot be put on \(AdvisorText.shortDay(day)): \(other) keeps that day in the app, and a club plays one "
+            + "match a day."
+    }
+
+    public static func allBefore(today: Day) -> String {
+        "Every match in this list is before today in the game (\(AdvisorText.fullDay(today))), so there is nothing to compare."
     }
 
     public static let nothingToChange = "The app's fixtures already match the game's."

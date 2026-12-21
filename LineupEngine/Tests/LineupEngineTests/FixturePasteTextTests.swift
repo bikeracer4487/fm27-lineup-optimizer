@@ -30,6 +30,9 @@ import Testing
     @Test func aMovedMatch() {
         #expect(FixturePasteText.move("Man Utd", venue: "away", competition: "League", from: day("2033-09-03"), to: day("2033-09-04"))
             == "Man Utd (away), League: Sat 3 Sep to Sun 4 Sep")
+        #expect(FixturePasteText.move("Chelsea", venue: "home", competition: "Cup", from: day("2034-05-20"), to: day("2034-05-27"),
+                                      becomes: ("neutral", "Cup"))
+            == "Chelsea (home), Cup: Sat 20 May to Sat 27 May, becomes Chelsea (neutral), Cup")
     }
 
     @Test func aChangedMatch() {
@@ -43,6 +46,10 @@ import Testing
             + "To change it, unlock it in Match Selection first.")
         #expect(FixturePasteText.unknownCompetition("UEFA Super Cup")
             == "\"UEFA Super Cup\" is not a competition the app knows. A new match in it is saved with its competition not set.")
+        #expect(FixturePasteText.leftOut("Benfica", on: day("2033-08-20"), keptBy: "Southampton")
+            == "Benfica cannot be put on Sat 20 Aug: Southampton keeps that day in the app, and a club plays one match a day.")
+        #expect(FixturePasteText.allBefore(today: day("2033-08-20"))
+            == "Every match in this list is before today in the game (20 Aug 2033), so there is nothing to compare.")
         #expect(FixturePasteText.nothingToChange == "The app's fixtures already match the game's.")
     }
 }

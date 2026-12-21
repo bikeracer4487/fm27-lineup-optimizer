@@ -14,7 +14,7 @@ public struct FixtureReview: Equatable, Sendable {
     public let summary: String?
     /// Added, moved, changed and removed, in that order; a kind with none is left out.
     public let groups: [Group]
-    /// Confirmed matches the game's list differs on, competitions the app does not know, or that nothing changes.
+    /// Confirmed matches the game's list differs on, matches whose day is taken, competitions the app does not know, or that nothing changes.
     public let notes: [String]
     public let canApply: Bool
 
@@ -24,15 +24,18 @@ public struct FixtureReview: Equatable, Sendable {
     public static let pasteHelp = "Press Copy as CSV on the game's Fixture Schedule, then paste the season here. "
         + "You see what would change before anything does."
 
-    init(_ changes: FixtureChanges, seasonStart: Day) {
-        heading = FixturePasteText.heading(seasonStart: seasonStart)
+    init(_ changes: FixtureChanges, of sheet: FixtureSheet, today: Day) {
+        heading = FixturePasteText.heading(seasonStart: sheet.seasonStart)
         let moved = changes.updated.filter { $0.before.date != $0.after.date }
         let changed = changes.updated.filter { $0.before.date == $0.after.date }
         groups = [
             Group(title: FixturePasteText.added(changes.added.count), lines: changes.added.map(Self.line)),
             Group(title: FixturePasteText.moved(moved.count), lines: moved.map {
-                FixturePasteText.move($0.after.opponent, venue: Self.venue($0.after), competition: Self.competition($0.after),
-                                      from: $0.before.date, to: $0.after.date)
+                let alsoChanges = $0.before.venue != $0.after.venue || $0.before.competition != $0.after.competition
+                return FixturePasteText.move(
+                    $0.after.opponent, venue: Self.venue($0.before), competition: Self.competition($0.before),
+                    from: $0.before.date, to: $0.after.date,
+                    becomes: alsoChanges ? (Self.pasted($0.after.venue), Self.competition($0.after)) : nil)
             }),
             Group(title: FixturePasteText.changed(changed.count), lines: changed.map {
                 FixturePasteText.change(on: $0.after.date, $0.after.opponent,
@@ -45,8 +48,11 @@ public struct FixtureReview: Equatable, Sendable {
         ].filter { !$0.lines.isEmpty }
         summary = groups.isEmpty ? nil : FixturePasteText.summary(groups.map(\.title))
         notes = changes.confirmedDiffers.map { FixturePasteText.confirmedDiffers(on: $0.date, $0.opponent) }
+            + changes.leftOut.map { FixturePasteText.leftOut($0.row.opponent, on: $0.row.date, keptBy: $0.keptBy.opponent) }
             + changes.unknownCompetitions.map(FixturePasteText.unknownCompetition)
-            + (changes.isEmpty && changes.confirmedDiffers.isEmpty ? [FixturePasteText.nothingToChange] : [])
+            + (changes.isEmpty && changes.confirmedDiffers.isEmpty && changes.leftOut.isEmpty
+                ? [sheet.rows.contains { $0.date >= today } ? FixturePasteText.nothingToChange : FixturePasteText.allBefore(today: today)]
+                : [])
         canApply = !changes.isEmpty
     }
 
