@@ -1,6 +1,6 @@
 # Paste a season's fixtures from the game: design
 
-20 December 2026. Status: waiting for the owner's approval.
+20 December 2026. Approved by the owner the same day. Plan: `docs/superpowers/plans/2026-12-20-fm27-paste-fixtures.md`.
 
 ## Why
 
