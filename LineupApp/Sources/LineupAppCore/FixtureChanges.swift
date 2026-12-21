@@ -143,8 +143,8 @@ public struct FixtureChanges: Equatable, Sendable {
 
         /// The same opponent, and nothing said on both sides that differs.
         func agrees(with fixture: StoredFixture) -> Bool {
-            isAgainst(fixture) && sameCompetition(as: fixture)
-                && (row.venue == nil || fixture.venue == nil || row.venue == fixture.venue)
+            (row.venue == nil || fixture.venue == nil || row.venue == fixture.venue) && sameCompetition(as: fixture)
+                && isAgainst(fixture)
         }
 
         /// How many of the venue and the competition one side says and the other does not.

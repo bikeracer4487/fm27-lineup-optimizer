@@ -113,6 +113,10 @@ public struct AppEnvironment: Sendable {
     /// The league table, its format and the day it was pasted. Changed only through `pasteLeagueTable()`,
     /// `removeLeagueTable()` and `setLeagueFormatDraft(_:)`, which save it; none of them plans.
     public internal(set) var league: LeagueState
+    /// The season pasted from the game and not yet applied or cancelled. Not saved.
+    public internal(set) var pastedFixtures: FixtureSheet?
+    /// Why the last paste of fixtures was refused, in the engine's sentence; nil after a good paste. Not saved.
+    public internal(set) var fixturePasteProblem: String?
     /// Why the last paste of the table was refused, in the engine's sentence; nil after a good paste. Not saved.
     public internal(set) var leaguePasteProblem: String?
     /// The three numbers as typed; starts from the saved format. Not saved.
