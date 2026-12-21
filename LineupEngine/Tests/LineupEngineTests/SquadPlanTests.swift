@@ -160,11 +160,109 @@ import Testing
 
     @Test func withNoPriceTheSmallGainIsPlanned() throws {
         var free = parameters
-        free.squadPlanLearningPrice = Parameter(0, .derived, source: "test")
+        free.squadPlanLearningPrice = Parameter(SquadPlanLearningPrice(toStart: 0, perPoint: 0), .derived, source: "test")
         let (players, _, _) = try nearly(19)
         // Nothing holds the plan back: the fixture's players, alike in every attribute, are moved about for fractions.
         #expect(try plan(players).steps.isEmpty)
         #expect(try !plan(players, parameters: free).steps.isEmpty)
+    }
+
+    // MARK: - The price grows with how far he has to go
+
+    /// The parameters with the price given.
+    private func priced(toStart: Double, perPoint: Double) -> EngineParameters {
+        var q = parameters
+        q.squadPlanLearningPrice = Parameter(SquadPlanLearningPrice(toStart: toStart, perPoint: perPoint), .derived,
+                                             source: "test")
+        return q
+    }
+
+    @Test func thePriceIsCountedOnThePointsShortOfNatural() throws {
+        // At 10 he has 10 points to gain: planned while the gain beats ten times the price of a point, and not after.
+        let (players, player, gain) = try nearly(10)
+        let allowed = try only([SquadPlanChoice(player: player.id, slot: .D_L)], among: players)
+        let under = try plan(players, turnedDown: allowed, parameters: priced(toStart: 0, perPoint: gain / 10 * 0.99))
+        let over = try plan(players, turnedDown: allowed, parameters: priced(toStart: 0, perPoint: gain / 10 * 1.01))
+        #expect(under.first.first { $0.slot == .D_L }?.learns == true && step(under, player) != nil)
+        #expect(over.first.first { $0.slot == .D_L }?.learns == false && over.steps.isEmpty)
+    }
+
+    @Test func thePartToStartIsAddedToThePartForThePoints() throws {
+        let (players, player, gain) = try nearly(10)
+        let allowed = try only([SquadPlanChoice(player: player.id, slot: .D_L)], among: players)
+        // Half the gain for the points: planned with a little under the other half to start, and not with a little over.
+        let under = try plan(players, turnedDown: allowed, parameters: priced(toStart: gain * 0.49, perPoint: gain / 20))
+        let over = try plan(players, turnedDown: allowed, parameters: priced(toStart: gain * 0.51, perPoint: gain / 20))
+        #expect(step(under, player) != nil)
+        #expect(over.steps.isEmpty)
+    }
+
+    @Test func thePointsOfBothOfASlotsPositionsAreAddedUp() throws {
+        // 15 at each of the left wing's two positions: 10 points to gain, not 5.
+        let (players, player) = try winger(familiarity: [.attackingMidLeft: 15, .midfielderLeft: 15])
+        let gain = try engine.ratingIfNatural(for: player, in: assignment(.AM_L))
+            - engine.rating(for: player, in: assignment(.AM_L)).value
+        #expect(gain > 0.5)
+        let allowed = try only([SquadPlanChoice(player: player.id, slot: .AM_L)], among: players)
+        let under = try plan(players, turnedDown: allowed, parameters: priced(toStart: 0, perPoint: gain / 10 * 0.99))
+        let over = try plan(players, turnedDown: allowed, parameters: priced(toStart: 0, perPoint: gain / 10 * 1.01))
+        #expect(step(under, player)?.choice.slot == .AM_L)
+        #expect(over.steps.isEmpty)
+    }
+
+    @Test func aPositionHeIsAlreadyLearningAddsNothingToThePrice() throws {
+        // Learning the In Possession position, he is counted natural there: the price is for the 19 points of the other.
+        let (players, player) = try winger()
+        let learning = Retraining(player: player.id, position: .attackingMidLeft, acceptedOn: day)
+        var counted = player
+        counted.familiarity[.attackingMidLeft] = 20
+        let gain = try engine.ratingIfNatural(for: player, in: assignment(.AM_L))
+            - engine.rating(for: counted, in: assignment(.AM_L)).value
+        #expect(gain > 0.5)
+        let allowed = try only([SquadPlanChoice(player: player.id, slot: .AM_L)], among: players)
+        let under = try plan(players, accepted: [learning], turnedDown: allowed,
+                             parameters: priced(toStart: 0, perPoint: gain / 19 * 0.99))
+        let over = try plan(players, accepted: [learning], turnedDown: allowed,
+                            parameters: priced(toStart: 0, perPoint: gain / 19 * 1.01))
+        #expect(under.first.first { $0.slot == .AM_L }?.name == player.name)
+        #expect(step(under, player)?.after == .midfielderLeft)
+        // Over the price he is placed as he is, on the retraining under way alone.
+        #expect(over.first.first { $0.slot == .AM_L }?.name == player.name)
+        #expect(step(over, player)?.after == nil)
+    }
+
+    /// Two players for the open left back: Far a little the better as a natural and at 1 there, Near at 15.
+    private func nearAndFar(near: Int, far: Int) throws -> (players: [Player], near: Player, far: Player, edge: Double) {
+        let nearer = outsider("Near", all: 14, familiarity: [.defenderLeft: near])
+        let farther = outsider("Far", all: 14, attributes: [.strength: 15], familiarity: [.defenderLeft: far])
+        let edge = try engine.ratingIfNatural(for: farther, in: assignment(.D_L))
+            - engine.ratingIfNatural(for: nearer, in: assignment(.D_L))
+        return (try squad(open: [.D_L]) + [nearer, farther], nearer, farther, edge)
+    }
+
+    @Test func theNearerPlayerIsPlannedBeforeOneALittleBetterFromFarther() throws {
+        let (players, near, far, edge) = try nearAndFar(near: 15, far: 1)
+        // The scenario: Far is the better natural by less than his 14 more points cost.
+        #expect(edge > 0.05 && edge < 1.4)
+        let allowed = try only([SquadPlanChoice(player: near.id, slot: .D_L), SquadPlanChoice(player: far.id, slot: .D_L)],
+                               among: players)
+        let report = try plan(players, turnedDown: allowed)
+        #expect(name(report.first, .D_L) == "Near" && name(report.second, .D_L) == "Far")
+        #expect(step(report, near)?.eleven == .first && step(report, far)?.eleven == .second)
+        // With one price whatever the distance, the better natural has the place.
+        let flat = try plan(players, turnedDown: allowed, parameters: priced(toStart: 1, perPoint: 0))
+        #expect(name(flat.first, .D_L) == "Far" && name(flat.second, .D_L) == "Near")
+    }
+
+    @Test func twoPlayersAsFarAsEachOtherAreChosenByRatingWhateverThePrice() throws {
+        let (players, near, far, edge) = try nearAndFar(near: 10, far: 10)
+        #expect(edge > 0.05)
+        let allowed = try only([SquadPlanChoice(player: near.id, slot: .D_L), SquadPlanChoice(player: far.id, slot: .D_L)],
+                               among: players)
+        for q in [parameters, priced(toStart: 1, perPoint: 0), priced(toStart: 0, perPoint: 0.3)] {
+            let report = try plan(players, turnedDown: allowed, parameters: q)
+            #expect(name(report.first, .D_L) == "Far" && name(report.second, .D_L) == "Near")
+        }
     }
 
     // MARK: - Two retrainings that only pay off together
@@ -279,7 +377,11 @@ import Testing
     @Test func aPositionHeIsAlreadyLearningComesBeforeTheOther() throws {
         let (players, player) = try winger()
         let learning = Retraining(player: player.id, position: .midfielderLeft, acceptedOn: day)
-        let step = try #require(step(try plan(players, accepted: [learning]), player))
+        // At a price that still has him learn the other position: natural beside it, 19 points gain him too little for
+        // the price that grows with them.
+        let cheap = priced(toStart: 1, perPoint: 0)
+        #expect(self.step(try plan(players, accepted: [learning]), player)?.after == nil)
+        let step = try #require(step(try plan(players, accepted: [learning], parameters: cheap), player))
         #expect(step.choice.slot == .AM_L && step.position == .midfielderLeft && step.after == .attackingMidLeft)
         #expect(step.kind == .startNow && step.tiesRetraining && step.replaces == nil)
         // He plays there today, under solid at both positions: the caution to learn the In Possession one first would

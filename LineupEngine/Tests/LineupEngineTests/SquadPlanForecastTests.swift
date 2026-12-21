@@ -121,23 +121,35 @@ import Testing
 
     // MARK: - The learning price
 
-    @Test func theLearningPriceIsOneRatingPointAndThisDesignsCall() {
+    @Test func theLearningPriceIsHalfAPointToStartAndATenthForEachPointToGain() {
         let entry = EngineParameters.fm27.all.first { $0.name == "squadPlanLearningPrice" }
-        #expect(EngineParameters.fm27.squadPlanLearningPrice.value == 1.0)
+        #expect(EngineParameters.fm27.squadPlanLearningPrice.value == SquadPlanLearningPrice(toStart: 0.5, perPoint: 0.1))
         #expect(entry?.evidence == .derived)
         #expect(entry?.source.contains("20 December 2026") == true)
         #expect(MemoryLayout<EngineParameters>.size <= 1024)
     }
 
-    @Test func aNegativeLearningPriceIsAProblemAndNothingIsNot() {
-        func problems(_ price: Double) -> [String] {
+    @Test func thePriceIsThePartToStartAndAPartForEachPointToGain() {
+        let price = SquadPlanLearningPrice(toStart: 0.5, perPoint: 0.1)
+        #expect(abs(price.price(points: 1) - 0.6) < 1e-12)
+        #expect(abs(price.price(points: 5) - 1.0) < 1e-12)
+        #expect(abs(price.price(points: 19) - 2.4) < 1e-12)
+        #expect(abs(price.price(points: 38) - 4.3) < 1e-12)
+        #expect(SquadPlanLearningPrice(toStart: 1, perPoint: 0).price(points: 38) == 1)
+    }
+
+    @Test func aNegativePartOfTheLearningPriceIsAProblemAndNothingIsNot() {
+        func problems(_ toStart: Double, _ perPoint: Double) -> [String] {
             var q = EngineParameters.fm27
-            q.squadPlanLearningPrice = Parameter(price, .derived, source: "test")
+            q.squadPlanLearningPrice = Parameter(SquadPlanLearningPrice(toStart: toStart, perPoint: perPoint), .derived,
+                                                 source: "test")
             return FitnessModel.problems(in: q).filter { $0.contains("squadPlanLearningPrice") }
         }
-        #expect(problems(-0.5) == ["squadPlanLearningPrice is -0.5, not 0 or more"])
-        #expect(problems(0).isEmpty)
-        #expect(problems(1).isEmpty)
+        #expect(problems(-0.5, 0.1) == ["squadPlanLearningPrice is -0.5 to start, not 0 or more"])
+        #expect(problems(0.5, -0.1) == ["squadPlanLearningPrice is -0.1 for each point, not 0 or more"])
+        #expect(problems(.nan, 0.1).count == 1)
+        #expect(problems(0, 0).isEmpty)
+        #expect(problems(0.5, 0.1).isEmpty)
     }
 
     @Test func theSeasonsOfferedAreOneAndTwo() {

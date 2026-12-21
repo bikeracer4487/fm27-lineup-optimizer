@@ -48,6 +48,23 @@ public enum SquadPlan {
     }
 }
 
+/// What the squad plan takes off a player's rating as a natural at a slot he would have to learn, in rating points:
+/// a part for starting a retraining at all, and a part for each point of position rating he is short of natural at
+/// the slot's positions. See `EngineParameters.squadPlanLearningPrice`.
+public struct SquadPlanLearningPrice: Equatable, Sendable {
+    public var toStart: Double
+    public var perPoint: Double
+
+    public init(toStart: Double, perPoint: Double) {
+        self.toStart = toStart; self.perPoint = perPoint
+    }
+
+    /// The price of learning a slot he is `points` short of natural at, over its positions.
+    public func price(points: Int) -> Double {
+        toStart + perPoint * Double(points)
+    }
+}
+
 /// A player and the slot of the tactic the plan would have him learn: what "Not him" keeps.
 public struct SquadPlanChoice: Hashable, Codable, Sendable {
     public let player: PlayerID
@@ -190,6 +207,8 @@ extension SquadPlan {
     private struct Values {
         var asIs: [[Double]]
         var learnt: [[Double?]]
+        /// What learning the slot costs him in the solve (`SquadPlanLearningPrice`).
+        var price: [[Double]]
     }
 
     /// The two elevens picked from `Values`: the player at each slot, whether he learns it, and each eleven's total
@@ -212,8 +231,9 @@ extension SquadPlan {
     /// him train there, he is not natural at both already and the slot, or one the same to play, is not in
     /// `turnedDown`. At a slot in `turnedDown`, or one the same to play, his rating as he is counts no retraining
     /// either: he is rated there on today's familiarity alone. The elevens are solved as `RatedSquad.tiers()` solves them, a player's value at a slot being the
-    /// higher of his rating as he is and his rating as a natural less `squadPlanLearningPrice`; placed by the second,
-    /// he learns the slot.
+    /// higher of his rating as he is and his rating as a natural less `squadPlanLearningPrice`, which grows with the
+    /// points of position rating he is short of natural over the slot's positions, a retraining under way counted as
+    /// finished; placed by the second, he learns the slot.
     ///
     /// **A step** is given for each placed player whom the plan placed on familiarity he does not have today. **Its
     /// gain** is each eleven's total rating less the same total with the elevens solved again with him rated, at the
@@ -233,7 +253,7 @@ extension SquadPlan {
         try DuplicatePlayerError.check(players)
         let assignments = try tactic.assignments(catalog: catalog)
         let engine = RatingEngine(profile: profile, parameters: parameters, configuration: .fm27)
-        let price = parameters.squadPlanLearningPrice.value
+        let learningPrice = parameters.squadPlanLearningPrice.value
         let solid = parameters.depthSolidFamiliarity.value
         let goingReason = Dictionary(going.map { ($0.player, $0.reason) }, uniquingKeysWith: { first, _ in first })
         let staying = players.sorted { $0.id.key < $1.id.key }.filter { goingReason[$0.id] == nil }
@@ -293,9 +313,9 @@ extension SquadPlan {
             scale.append(ratingThen(1, of: player, abilityThen: forecast.ability, parameters: parameters))
             if assumedFacilities == nil { assumedFacilities = forecast.assumedFacilities }
         }
-        var plainNow: [[Double]] = [], asIsNow: [[Double]] = [], naturalNow: [[Double?]] = []
+        var plainNow: [[Double]] = [], asIsNow: [[Double]] = [], naturalNow: [[Double?]] = [], prices: [[Double]] = []
         for (slot, assignment) in assignments.enumerated() {
-            var plain: [Double] = [], asIs: [Double] = [], learnt: [Double?] = []
+            var plain: [Double] = [], asIs: [Double] = [], learnt: [Double?] = [], price: [Double] = []
             for (index, player) in staying.enumerated() {
                 let own = try engine.rating(for: player, in: assignment).value
                 plain.append(own)
@@ -304,18 +324,22 @@ extension SquadPlan {
                 let isBarred = barred[player.id]?.contains(slot) ?? false
                 asIs.append(retraining[player.id] == nil || isBarred
                     ? own : try engine.rating(for: asCounted[index], in: assignment).value)
-                let lacks = try positions(of: assignment).contains { try familiarity(asCounted[index], $0) < natural }
-                if lacks, mayTrain(player, at: assignment), !isBarred {
+                // The points he is short of natural over the slot's positions, a retraining under way counted as
+                // finished: how far he has to go, which the price grows with.
+                let short = try positions(of: assignment).reduce(0) { try $0 + max(0, natural - familiarity(asCounted[index], $1)) }
+                price.append(learningPrice.price(points: short))
+                if short > 0, mayTrain(player, at: assignment), !isBarred {
                     learnt.append(try engine.ratingIfNatural(for: player, in: assignment))
                 } else {
                     learnt.append(nil)
                 }
             }
-            plainNow.append(plain); asIsNow.append(asIs); naturalNow.append(learnt)
+            plainNow.append(plain); asIsNow.append(asIs); naturalNow.append(learnt); prices.append(price)
         }
         let values = Values(
             asIs: asIsNow.map { row in row.indices.map { row[$0] * scale[$0] } },
-            learnt: naturalNow.map { row in row.indices.map { index in row[index].map { $0 * scale[index] } } })
+            learnt: naturalNow.map { row in row.indices.map { index in row[index].map { $0 * scale[index] } } },
+            price: prices)
 
         func solve(_ values: Values) -> Solved {
             var priced: [[Double]] = [], learns: [[Bool]] = []
@@ -323,6 +347,7 @@ extension SquadPlan {
                 var row: [Double] = [], learning: [Bool] = []
                 for index in staying.indices {
                     let asIs = values.asIs[slot][index]
+                    let price = values.price[slot][index]
                     // More than the last bits of a sum, so equal ratings never flip between the two.
                     if let learnt = values.learnt[slot][index], learnt - price > asIs + RetrainingWorth.gainNoise {
                         row.append(learnt - price); learning.append(true)

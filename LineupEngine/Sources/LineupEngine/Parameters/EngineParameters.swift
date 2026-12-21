@@ -865,8 +865,10 @@ public struct EngineParameters: Sendable {
     /// How many points of ability a player is expected to lose in a season, by the age he begins it.
     public var declineRules: Parameter<DeclineRules>
     /// What the squad plan takes off a player's rating as a natural at a slot he would have to learn, in rating points,
-    /// so that he is only planned at a new position when that beats leaving him as he is by more than this.
-    public var squadPlanLearningPrice: Parameter<Double>
+    /// so that he is only planned at a new position when that beats leaving him as he is by more than this: a part to
+    /// start, and a part for each point of position rating he is short of natural over the slot's positions, so that
+    /// the price grows with how far he has to go.
+    public var squadPlanLearningPrice: Parameter<SquadPlanLearningPrice>
     /// League points a season that one level of an attribute is worth in one player at a position, from Purity's tests.
     public var resultsWorthRules: Parameter<ResultsWorthRules>
     /// Multiplies each day's condition recovery, by the player's jadedness (x is a jadedness).
@@ -1628,10 +1630,13 @@ public struct EngineParameters: Sendable {
                     + "seasons and the FM26 notes, carried over); the sizes and the two seasons are this tool's "
                     + "estimate, with no test in any version behind them"),
             squadPlanLearningPrice: Parameter(
-                1.0, .derived,
+                SquadPlanLearningPrice(toStart: 0.5, perPoint: 0.1), .derived,
                 source: "this design's call of 20 December 2026 (docs/superpowers/specs/2026-12-20-fm27-squad-plan-design.md), "
-                    + "with no test behind it: a rating is about 61 + 0.69 x ability on the captured squad, so 1.0 is about "
-                    + "a point and a half of ability at one slot"),
+                    + "with no test behind it: one point whatever the distance at first, and from the owner's word of that day "
+                    + "half a point to start and a tenth for each point of position rating short of natural (1.0 at 5 points, "
+                    + "2.4 for one position from 1), the sizes at which the plan on his squad no longer asked him to replace a "
+                    + "retraining under way; a rating is about 61 + 0.69 x ability on the captured squad, so a point is about a "
+                    + "point and a half of ability at one slot"),
             resultsWorthRules: Parameter(
                 ResultsWorthRules(pointsPerLevel: [
             // FM27 Match Lab, Study 40, at the app's positions.

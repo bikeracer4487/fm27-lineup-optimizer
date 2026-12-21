@@ -547,7 +547,12 @@ public enum FitnessModel {
         found += WageRange.problems(in: parameters.wageRangeRules.value)
         found += Renewal.problems(in: parameters.declineRules.value)
         let learningPrice = parameters.squadPlanLearningPrice.value
-        if !(learningPrice >= 0) { found.append("squadPlanLearningPrice is \(learningPrice), not 0 or more") }
+        if !(learningPrice.toStart >= 0) {
+            found.append("squadPlanLearningPrice is \(learningPrice.toStart) to start, not 0 or more")
+        }
+        if !(learningPrice.perPoint >= 0) {
+            found.append("squadPlanLearningPrice is \(learningPrice.perPoint) for each point, not 0 or more")
+        }
         found += ResultsWorth.problems(in: parameters.resultsWorthRules.value)
         found += jadednessProblems(in: parameters)
         return found
