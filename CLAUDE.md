@@ -6,17 +6,17 @@ The FM27 lineup optimizer is a native Mac app for Football Manager 27: SwiftUI, 
 
 ## Where the detail is
 
-This file holds the commands and the rules. How each part works, and why, is in three notes, moved there word for word from this file on 30 November 2026 (the command-line examples and tools, and the list of plans, followed on 5 December 2026: `docs/notes/commands.md`, `docs/notes/plans.md`). Read the section for the area you are changing before you change it, and keep it up to date when you change a rule:
+This file holds the commands and the rules. How each part works, and why, is in three notes (the command-line examples and tools are in `docs/notes/commands.md`, the list of plans in `docs/notes/plans.md`). Read the section for the area you are changing before you change it, and keep it up to date when you change a rule:
 
-- `docs/notes/engine.md`: what the engine has built, its test counts, the command line's options, and "How the engine works": Import, Identity, Rating profiles (the goalkeeper's rating among them), the port check, Selection (the picker's current rating among them), Planning, Advisors (Elevens, Depth, Training, retraining by choice, the retrainings under way and their record, the squad plan, individual training, Rest, Player Removal, young players' reach, importance, opponent's strength, game plans, Mentoring (removed), Loans, Loan record, Loan fit), League table, Scouting, Jadedness trend, a stall, Offers (removed), league points, Contracts and the wage range (who is worth renewing among them).
-- `docs/notes/app.md`: the app's package, each screen (the advisor screens, Scouting, Fixtures, Match Selection and Settings in one section; then retraining by choice with the Record tab, the Squad plan tab, individual training, Mentoring (removed), Rest, League, Earlier matches, Offers (removed), the top row's areas and tabs, Loans, Loan record, Loan fit, Contracts), the tests' run times, which pictures were checked for each change, and the scroll check.
+- `docs/notes/engine.md`: what the engine has built, its test counts, the command line's options, and "How the engine works": Import, Identity, Rating profiles (the goalkeeper's rating among them), the port check, Selection (the picker's current rating among them), the point scale, Planning, Advisors (Elevens, Depth, Training, retraining by choice, the retrainings under way and their record, the squad plan, individual training, Rest, Player Removal, young players' reach, importance, opponent's strength, game plans, Mentoring (removed), Loans, Loan record, Loan fit, players marked to sell, the squad rated once), a season's fixtures from the game, League table, Scouting, Jadedness trend, a stall, Offers (removed), league points, Contracts and the wage range (who is worth renewing among them), training by condition band.
+- `docs/notes/app.md`: the app's package, each screen (the advisor screens, Scouting, Fixtures, Match Selection and Settings in one section; then retraining by choice with the Record tab, the Squad plan tab, individual training, Mentoring (removed), Rest, League, Earlier matches, Offers (removed), the top row's areas and tabs, Loans, Loan record, Loan fit, Contracts, Squad: Refresh from FMRTE with the snapshots, fetching opponents and the player panel), the tests' run times, which pictures were checked for each change, and the scroll check.
 - `docs/notes/history.md`: every plan and change in the order built, with what the owner asked, what it showed on the real squad, and the calls that are the owner's to change. Changes built with no plan are recorded only there.
 
 Each area in the notes is one line, some over 20,000 characters, under its own heading or opening with its name in bold. List them with `grep -noE '^ *- \*\*[^*]+\*\*|^#.*' docs/notes/engine.md` and read only the lines you need.
 
 Each plan's closing sections list the decisions that changed during the build and the limits and small faults left. A "this design's call" or "call this plan makes" is the tool's and the owner's to change. When a change ships, add its entry to `docs/notes/history.md` and a line to `docs/notes/plans.md`, put how it works in the notes for its area, and keep this file to commands, rules and pointers.
 
-Design and plans (`docs/superpowers/`), in the order built, each with what the owner decided and where its plan and design are: `docs/notes/plans.md`. Read it to find the plan or design for an area; add a line there when a change ships.
+Design and plans (`docs/superpowers/`), in the order built, each with what the owner decided and where its plan and design are: `docs/notes/plans.md`. Read it to find the plan or design for an area.
 
 ## The engine: `LineupEngine/`
 
@@ -36,7 +36,7 @@ Rules for the engine:
 - Every tunable number for a rating or selection rule lives in `EngineParameters` or a `RatingProfile`, with an evidence label (FM27 measured, FM27 official, FM27 observation, carried over from FM26, derived) and a source. A `Parameter` keeps its value off the stack and is one pointer wide: `EngineParameters` goes down every call by value, and the engine's tests run on small stacks, so keep it small (a test holds it under 1 KB).
 - Every rule gets a test where it changes an outcome and a test where it does not.
 - The same inputs always give the same lineup: sums run in a fixed order.
-- Errors and warnings become plain-words sentences in `Reporting/ErrorDescriptions.swift`; every `switch` over them is exhaustive, with no `default`.
+- Errors and warnings become plain-words sentences in `Reporting/ErrorDescriptions.swift`; every `switch` over their cases is exhaustive, with no `default`.
 
 ## The app: `LineupApp/`
 
@@ -49,7 +49,7 @@ The Mac app: a second Swift package beside the engine, depending on it by path (
 Build and test it with:
 
     cd LineupApp && swift build
-    tools/test_app.sh                           # from the repository root: every test, in about two minutes
+    tools/test_app.sh                           # from the repository root: every test, in about two and a half minutes
     tools/test_app.sh --filter ScoutingTests    # one suite or test
 
 `tools/test_app.sh` runs the tests from an optimized build kept in `LineupApp/.build/tests`; use it while working (1,518 tests). `cd LineupApp && swift test` is the unoptimized run, with the assertions an optimized build leaves out. It takes about 25 minutes (1,524 seconds on 5 December 2026, every suite running on the main actor, one test at a time), longer than a foreground command is given, so run it in the background. Run it only for the largest changes to the app (the owner's rule of 5 December 2026); for the rest, the optimized run is the last test run.
@@ -90,7 +90,7 @@ Rules for the app:
 
 ## Research
 
-`docs/Research/fm27-*.md` and `docs/Research/fm27_roles.json` are FM27; the other files in `docs/Research/` are FM26. Prefer FM27 evidence. Where it is silent, use the FM26 research and label it as carried over (the owner's rule: a lot carries over between game years). An attribute FM27 tested and found to have no effect is a finding, not a gap.
+`docs/Research/fm27-*.md` and `docs/Research/fm27_roles.json` are FM27; the other files in `docs/Research/` are FM26, and so is `docs/new-research/` (the old app's design research), apart from the owner's screenshots in its `loan-screens/`. Prefer FM27 evidence. Where it is silent, use the FM26 research and label it as carried over (the owner's rule: a lot carries over between game years). An attribute FM27 tested and found to have no effect is a finding, not a gap.
 
 The owner supplies forum threads as long screenshots to be turned into research documents. The copy attached to the conversation is shrunk too small to read; the full-size file is in `~/Downloads` (`screenshot-<date>-<time>.png`). Read it with `tools/read_screenshot.swift` into the scratchpad, check every number, table and list against the image, and watch for a capture that repeats the page from the top. Keep the transcript out of the repository, since forum posts are not ours to publish: the document summarises them, quotes briefly and says what was not seen. The first was `docs/Research/fm27-progression-tier-ca-cap.md` (30 November 2026).
 
@@ -111,4 +111,4 @@ This repository is public. Player data files and app state never go in it, excep
 
 ## Git
 
-Work on branch `fm27-native`. Say why in commit messages. The rewrite stays in this repository (the owner's decision of 1 December 2026): `main` is the Mac app since that day, moved forward to `fm27-native` with no merge commit, and the repository was renamed `fm27-lineup-optimizer` (GitHub redirects the old address; the folder on this Mac keeps the name `fm26-lineup-optimizer`, because Claude Code's memory for the project is filed under the folder's path). When a piece of work is finished and pushed, move `main` forward to it the same way (`git fetch . fm27-native:main && git push origin main`); do not open a pull request unless asked. `origin/customizable-tactics` is the old app's last commit, which the tag `fm26-final` marks; do not delete the branch or the tag: the engine's sources name the branch, and the README, this file and the reference fixtures' note name the tag.
+Work on branch `fm27-native`. Say why in commit messages. The rewrite stays in this repository (the owner's decision of 1 December 2026): `main` is the Mac app since that day, moved forward to `fm27-native` with no merge commit, and the repository was renamed `fm27-lineup-optimizer` (GitHub redirects the old address; the folder on this Mac keeps the name `fm26-lineup-optimizer`, because Claude Code's memory for the project is filed under the folder's path). When a piece of work is finished and pushed, move `main` forward to it the same way (`git fetch . fm27-native:main && git push origin main`); do not open a pull request unless asked. `origin/customizable-tactics` is the old app's last commit, which the tag `fm26-final` marks; do not delete the branch or the tag: the engine's sources name the branch, and the README, this file and the reference fixtures' note name the tag. Do not delete the tag `mentoring-and-contracts-final` either: it keeps the Mentoring code removed on 13 December 2026, and the notes name it.
