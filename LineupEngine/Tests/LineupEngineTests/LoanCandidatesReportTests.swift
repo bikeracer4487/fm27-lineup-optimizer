@@ -1,0 +1,250 @@
+import Foundation
+import Testing
+@testable import LineupEngine
+
+/// The best bid for each player, the clubs to fetch and the clashes.
+@Suite struct LoanCandidatesReportTests {
+    let parameters = EngineParameters.fm27
+    let leagues = try! LoanLeagueCatalog.bundled()
+    let january = Day(iso: "2034-01-03")!
+    let shape: [Position] = [.goalkeeper, .defenderLeft, .defenderCentral, .defenderCentral, .defenderRight,
+                             .midfielderLeft, .midfielderCentral, .midfielderCentral, .midfielderRight,
+                             .attackingMidCentral, .striker]
+
+    // Ability 90 is the National League's: aimed at League Two (reputation 89), falling back on 79.
+    func own(_ id: Int, _ name: String, _ positions: [Position] = [.striker], loanedTo: String? = nil) -> Player {
+        var player = Player.fixture(name: name, familiarity: Dictionary(uniqueKeysWithValues: positions.map { ($0, 20) }),
+                                    currentAbility: 90, potentialAbility: 140, club: "Oxford City", loanedTo: loanedTo)
+        player.id = .fmrte(id)
+        return player
+    }
+
+    /// Eleven men of ability 70, so he is a clear first choice; at `striker` ability 100 he is second and far behind.
+    func squad(_ club: Int, striker: Int = 70, count: Int = 11) -> [Player] {
+        shape.prefix(count).enumerated().map { index, position in
+            var player = Player.fixture(name: "Man \(club) \(index)", familiarity: [position: 20],
+                                        currentAbility: position == .striker ? striker : 70, potentialAbility: 140, club: "Club \(club)")
+            player.id = .fmrte(club * 1000 + index)
+            return player
+        }
+    }
+
+    /// A club with `games` league matches over the 138 days to 21 May (4.534 months).
+    func club(_ id: Int, reputation: Int? = 89, games: Int = 20, name: String? = nil) -> LoanBidClub {
+        LoanBidClub(id: id, name: name ?? "Club \(id)",
+                    league: LoanBidLeague(id: id * 10, name: "League \(id)", nation: "Germany", reputation: reputation,
+                                          scheduled: true, ends: Day(iso: "2034-05-21")),
+                    inPossession: [LoanBidFormation(name: "4-4-1-1", share: 100, positions: shape)],
+                    fixtures: (0..<games).map {
+                        LoanBidFixture(date: january.adding(days: 1 + $0 * 5), competition: id * 10, name: "League \(id)", kind: .league)
+                    })
+    }
+
+    func bid(_ player: Int, _ club: Int, name: String = "A. Smith") -> LoanBid {
+        LoanBid(player: player, playerName: name, club: club, length: "End of season", canPlayInCups: true)
+    }
+
+    func report(_ bids: [LoanBid], _ clubs: [LoanBidClub], squads: [Int: [Player]], own players: [Player]? = nil,
+                englandOnly: Set<PlayerID> = []) throws -> LoanCandidatesReport {
+        let players = players ?? [own(1, "A. Smith")]
+        return try LoanCandidates.report(
+            bids: LoanBids(gameDate: january, ownClub: "Oxford City", bids: bids, players: [], clubs: clubs), squads: squads,
+            own: players, ownClub: "Oxford City", englandOnly: englandOnly, leagues: leagues, asOf: january, parameters: parameters)
+    }
+
+    // MARK: The best bid
+
+    @Test func theLeagueHeAimsAtBeatsMoreStartsBelowIt() throws {
+        let clubs = [club(5, reputation: 89, games: 18), club(6, reputation: 79, games: 23)]
+        let bids = [bid(1, 5), bid(1, 6)]
+        let squads = [5: squad(5), 6: squad(6)]
+        let found = try report(bids, clubs, squads: squads)
+        #expect(found.players[0].best == .recommended(5))
+        #expect(found.players[0].bids.map(\.club.id) == [5, 6])
+        // Under the bar at the better league, the fallback is best.
+        let short = try report(bids, clubs, squads: [5: squad(5, striker: 100), 6: squad(6)])
+        #expect(short.players[0].best == .recommended(6))
+    }
+
+    @Test func aLeagueAboveTheAimComesLast() throws {
+        let clubs = [club(5, reputation: 110, games: 23), club(6, reputation: 79, games: 18)]
+        let found = try report([bid(1, 5), bid(1, 6)], clubs, squads: [5: squad(5), 6: squad(6)])
+        #expect(found.players[0].best == .recommended(6))
+        // Alone, it is recommended.
+        #expect(try report([bid(1, 5)], [clubs[0]], squads: [5: squad(5)]).players[0].best == .recommended(5))
+    }
+
+    @Test func equalStartsGoToTheHigherReputationThenTheName() throws {
+        let clubs = [club(5, reputation: 86, name: "Alpha"), club(6, reputation: 90, name: "Beta"), club(7, reputation: 90, name: "Aston")]
+        let found = try report([bid(1, 5), bid(1, 6), bid(1, 7)], clubs, squads: [5: squad(5), 6: squad(6), 7: squad(7)])
+        #expect(found.players[0].bids.map(\.club.id) == [7, 6, 5])
+    }
+
+    @Test func itIsOnlyTheBestSoFarUntilEverySuitableSquadIsFetched() throws {
+        let clubs = [club(5), club(6), club(7, reputation: 20)]
+        let bids = [bid(1, 5), bid(1, 6), bid(1, 7)]
+        let some = try report(bids, clubs, squads: [5: squad(5)])
+        #expect(some.players[0].best == .bestSoFar(5))
+        #expect(some.clubsToFetch == [5, 6])   // not the club ruled out
+        #expect(try report(bids, clubs, squads: [5: squad(5), 6: squad(6)]).players[0].best == .recommended(5))
+        #expect(try report(bids, clubs, squads: [:]).players[0].best == .nothingFetched)
+        #expect(try report([bid(1, 7)], clubs, squads: [:]).players[0].best == .noneSuitable)
+    }
+
+    @Test func aBestUnderTheBarIsNamedButNotRecommended() throws {
+        let clubs = [club(5), club(6)]
+        let bids = [bid(1, 5), bid(1, 6)]
+        let all = try report(bids, clubs, squads: [5: squad(5, striker: 100), 6: squad(6, striker: 94)])
+        #expect(all.players[0].best == .noneEnough(most: 6, moreToFetch: false))
+        let some = try report(bids, clubs, squads: [5: squad(5, striker: 100)])
+        #expect(some.players[0].best == .noneEnough(most: 5, moreToFetch: true))
+    }
+
+    @Test func startsAMonthAreTheShareOfTheGames() throws {
+        let found = try report([bid(1, 5)], [club(5)], squads: [5: squad(5)])
+        let candidate = found.players[0].bids[0]
+        #expect(abs(candidate.startsAMonth! - 0.8 * 20 / (138 / 30.4375)) < 1e-9)
+        #expect(candidate.tier == 4 && candidate.unsuitable == nil)
+    }
+
+    @Test func aPlayerKeptInEnglandHasNoBidFromAbroad() throws {
+        let found = try report([bid(1, 5)], [club(5)], squads: [5: squad(5)], englandOnly: [.fmrte(1)])
+        #expect(found.players[0].bids[0].unsuitable == .englandOnly)
+        #expect(found.players[0].best == .noneSuitable)
+    }
+
+    // MARK: What cannot be judged
+
+    @Test func aBidOnAPlayerNotHeldIsListed() throws {
+        let found = try report([bid(1, 5), bid(77, 5, name: "Z. Gone")], [club(5)], squads: [5: squad(5)])
+        #expect(found.players.map(\.name) == ["A. Smith", "Z. Gone"])
+        #expect(found.players[1].player == nil && found.players[1].best == .notHeld)
+        #expect(found.players[1].bids[0].share == nil)
+    }
+
+    @Test func aPlayerKnownOnlyByNameIsFound() throws {
+        var named = own(1, "A. Smith")
+        named.id = PlayerID(key: "a. smith")
+        #expect(try report([bid(1, 5)], [club(5)], squads: [5: squad(5)], own: [named]).players[0].player?.id == named.id)
+    }
+
+    @Test func oneBadSquadLeavesTheRest() throws {
+        let found = try report([bid(1, 5), bid(1, 6)], [club(5), club(6)], squads: [5: squad(5, count: 9), 6: squad(6)])
+        let bad = try #require(found.players[0].bids.first { $0.club.id == 5 })
+        #expect(bad.problem == ErrorDescriptions.describe(LoanFitError.tooFewPlayers(9)))
+        #expect(bad.startsAMonth == nil)
+        #expect(found.players[0].best == .recommended(6))
+    }
+
+    @Test func theOrderOfTheFileChangesNothing() throws {
+        let clubs = [club(5), club(6), club(7, reputation: 79)]
+        let bids = [bid(1, 5), bid(1, 6), bid(2, 6, name: "B. Jones"), bid(1, 7), bid(2, 7, name: "B. Jones")]
+        let players = [own(1, "A. Smith"), own(2, "B. Jones")]
+        let squads = [5: squad(5), 6: squad(6), 7: squad(7)]
+        #expect(try report(bids, clubs, squads: squads, own: players)
+            == report(bids.reversed(), clubs.reversed(), squads: squads, own: players.reversed()))
+    }
+
+    // MARK: Two players, one club
+
+    @Test func twoOfOnePositionAtOneClubClash() throws {
+        let smith = own(1, "A. Smith", [.defenderCentral]), jones = own(2, "B. Jones", [.defenderCentral, .defenderRight])
+        let bids = [bid(1, 5), bid(2, 5, name: "B. Jones")]
+        let found = try report(bids, [club(5)], squads: [:], own: [smith, jones])
+        #expect(found.clashes == [LoanClash(club: 5, positions: [.defenderCentral], players: ["A. Smith", "B. Jones"],
+                                            alreadyThere: [], recommended: false, nextBest: [])])
+        // Different positions, or one club that cannot suit them: no clash.
+        #expect(try report(bids, [club(5)], squads: [:], own: [smith, own(2, "B. Jones")]).clashes.isEmpty)
+        #expect(try report(bids, [club(5, reputation: 20)], squads: [:], own: [smith, jones]).clashes.isEmpty)
+        #expect(try report([bid(1, 5), bid(2, 6, name: "B. Jones")], [club(5), club(6)], squads: [:], own: [smith, jones]).clashes.isEmpty)
+    }
+
+    @Test func playersOfTwoSharedPositionsClashOnce() throws {
+        let both: [Position] = [.defenderCentral, .defenderRight]
+        let found = try report([bid(1, 5), bid(2, 5, name: "B. Jones")], [club(5)], squads: [:],
+                               own: [own(1, "A. Smith", both), own(2, "B. Jones", both)])
+        #expect(found.clashes.map(\.positions) == [both])
+    }
+
+    @Test func aManAlreadyOnLoanThereCounts() throws {
+        let there = own(3, "C. Brown", loanedTo: "Club 5")
+        let found = try report([bid(1, 5)], [club(5)], squads: [:], own: [own(1, "A. Smith"), there])
+        #expect(found.clashes.first?.players == ["A. Smith"] && found.clashes.first?.alreadyThere == ["C. Brown"])
+        // Two already there and no bid is the Loans tab's to say.
+        #expect(try report([], [club(5)], squads: [:], own: [there, own(4, "D. Green", loanedTo: "Club 5")]).clashes.isEmpty)
+    }
+
+    @Test func clashingRecommendationsNameTheNextBest() throws {
+        let players = [own(1, "A. Smith"), own(2, "B. Jones")]
+        let clubs = [club(5), club(6, reputation: 79)]
+        let bids = [bid(1, 5), bid(1, 6), bid(2, 5, name: "B. Jones")]
+        let found = try report(bids, clubs, squads: [5: squad(5), 6: squad(6)], own: players)
+        let clash = try #require(found.clashes.first)
+        #expect(clash.recommended)
+        #expect(clash.nextBest == [.init(player: "A. Smith", club: 6), .init(player: "B. Jones", club: nil)])
+        // Recommended to different clubs: the clash at the shared one is only possible.
+        let apart = try report([bid(1, 5), bid(1, 6), bid(2, 6, name: "B. Jones")], clubs, squads: [5: squad(5), 6: squad(6)], own: players)
+        #expect(apart.clashes.first?.recommended == false && apart.clashes.first?.nextBest == [])
+    }
+
+    // MARK: The words
+
+    @Test func theWords() {
+        #expect(AdvisorText.loanUnsuitable(.leagueNotRunning) == "Its league is not running in your save.")
+        #expect(AdvisorText.loanUnsuitable(.tooFewGames(most: 2.23))
+            == "Too few games: even as first choice he would start about 2.2 a month (this tool's estimate).")
+        #expect(AdvisorText.loanUnsuitable(.leagueTooWeak) == "Its league is too weak for him.")
+        #expect(AdvisorText.loanUnsuitable(.englandOnly) == "The Loans tab says to loan him in England only.")
+        func games(_ scheduled: Int, likely: Int = 0, last: Bool = false) -> LoanGames {
+            LoanGames(scheduled: scheduled, likely: likely, fromLastSeason: last, months: 4, byCompetition: [], notCounted: [])
+        }
+        #expect(AdvisorText.loanGamesLeft(games(20)) == "20")
+        #expect(AdvisorText.loanGamesLeft(games(2, likely: 14)) == "2 (14 more likely)")
+        #expect(AdvisorText.loanGamesLeft(games(46, last: true)) == "46 (from last season)")
+        #expect(AdvisorText.loanCupNotCounted(.cupTied("FA Cup")) == "FA Cup not counted: he has already played in it this season.")
+        #expect(AdvisorText.loanCupNotCounted(.notAllowed("FA Cup")) == "FA Cup not counted: the bid does not let him play in cups.")
+        #expect(AdvisorText.loanCupNotCounted(.notKnown("FA Cup")) == "FA Cup not counted: the bid does not say whether he can play in cups.")
+    }
+
+    @Test func theWordsForAClash() {
+        let clash = LoanClash(club: 5, positions: [.defenderCentral], players: ["A. Smith", "B. Jones"], alreadyThere: [],
+                              recommended: false, nextBest: [])
+        #expect(AdvisorText.loanClash(clash, club: "Stevenage", names: [:])
+            == "Stevenage could take 2 of your players at centre-back: A. Smith and B. Jones.")
+        let there = LoanClash(club: 5, positions: [.striker], players: ["A. Smith"], alreadyThere: ["C. Brown"],
+                              recommended: false, nextBest: [])
+        #expect(AdvisorText.loanClash(there, club: "Stevenage", names: [:])
+            == "Stevenage could take A. Smith at striker, where C. Brown is already on loan.")
+        let best = LoanClash(club: 5, positions: [.striker], players: ["A. Smith", "B. Jones"], alreadyThere: [], recommended: true,
+                             nextBest: [.init(player: "A. Smith", club: 6), .init(player: "B. Jones", club: nil)])
+        #expect(AdvisorText.loanClash(best, club: "Stevenage", names: [6: "Luton"])
+            == "Stevenage is the best bid for 2 of your players at striker: A. Smith and B. Jones. "
+                + "Next best for A. Smith: Luton. B. Jones has no other bid that gives him enough starts.")
+    }
+
+    @Test func theWordsForAFormation() throws {
+        var striker = club(5)
+        striker.leagueGamesPlayed = 27
+        striker.starts = [LoanBidStarter(id: 5010, name: "Man 5 10", league: 20)]
+        let share = try #require(try report([bid(1, 5)], [striker], squads: [5: squad(5)]).players[0].bids[0].share)
+        #expect(AdvisorText.loanReading(share.readings[0])
+            == "4-4-1-1, 100% in possession: Likely first choice at striker, 20 ahead of Man 5 10, who would take his place.")
+        #expect(AdvisorText.loanStep(share.readings[0], rival: "Man 5 10", games: 27)
+            == "Man 5 10 has started 20 of the club's 27 league games, so he is put a step lower.")
+        striker.starts[0].league = 15
+        let kept = try #require(try report([bid(1, 5)], [striker], squads: [5: squad(5)]).players[0].bids[0].share)
+        #expect(AdvisorText.loanStep(kept.readings[0], rival: "Man 5 10", games: 27) == nil)
+    }
+
+    @Test func theWordsForTheBest() {
+        #expect(AdvisorText.loanBest(.recommended(5), club: "Luton", starts: 3.52, asked: 3) == "Best: Luton")
+        #expect(AdvisorText.loanBest(.bestSoFar(5), club: "Luton", starts: 3.52, asked: 3) == "Best so far: Luton")
+        #expect(AdvisorText.loanBest(.noneEnough(most: 5, moreToFetch: false), club: "Luton", starts: 2.38, asked: 3)
+            == "No bid gives him 3 starts a month. The most is Luton, about 2.4 (this tool's estimate).")
+        #expect(AdvisorText.loanBest(.noneEnough(most: 5, moreToFetch: true), club: "Luton", starts: 2.38, asked: 3)
+            == "No squad fetched so far gives him 3 starts a month. The most is Luton, about 2.4 (this tool's estimate).")
+        #expect(AdvisorText.loanBest(.nothingFetched, club: nil, starts: nil, asked: 3) == "Fetch a squad to see how often he would start.")
+        #expect(AdvisorText.loanBest(.noneSuitable, club: nil, starts: nil, asked: 3) == "None of these clubs suits him.")
+        #expect(AdvisorText.loanBest(.notHeld, club: nil, starts: nil, asked: 3) == "Refresh your squads to judge these bids.")
+    }
+}
