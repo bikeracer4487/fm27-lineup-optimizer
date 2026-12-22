@@ -193,6 +193,8 @@ public struct LoanOutRules: Sendable {
     public var recall: Parameter<RecallRules>
     /// How the Loan fit tab reads a loan club's squad.
     public var fit: Parameter<LoanFitRules>
+    /// How the clubs bidding for a player on loan are judged.
+    public var candidates: Parameter<LoanCandidateRules>
 
     public init(startsAMonth: Parameter<Double>, save: Parameter<LoanSaveRules>,
                 tiers: Parameter<LoanTierRules>, gameLeagues: Parameter<[GameLeagueLine]>,
@@ -200,7 +202,8 @@ public struct LoanOutRules: Sendable {
                 considerToAge: Parameter<Int>, youthContractLoanFromAge: Parameter<Int>,
                 developingGrowthFrom: Parameter<Double>, lastLoan: Parameter<LastLoanRules>,
                 record: Parameter<LoanRecordRules>,
-                recall: Parameter<RecallRules>, fit: Parameter<LoanFitRules>) {
+                recall: Parameter<RecallRules>, fit: Parameter<LoanFitRules>,
+                candidates: Parameter<LoanCandidateRules>) {
         self.startsAMonth = startsAMonth
         self.save = save
         self.tiers = tiers
@@ -215,6 +218,7 @@ public struct LoanOutRules: Sendable {
         self.record = record
         self.recall = recall
         self.fit = fit
+        self.candidates = candidates
     }
 
     /// Each rule's name, evidence and source, in a fixed order.
@@ -232,7 +236,8 @@ public struct LoanOutRules: Sendable {
          ("lastLoan", lastLoan.evidence, lastLoan.source),
          ("record", record.evidence, record.source),
          ("recall", recall.evidence, recall.source),
-         ("fit", fit.evidence, fit.source)]
+         ("fit", fit.evidence, fit.source),
+         ("candidates", candidates.evidence, candidates.source)]
     }
 
     private static let research = "docs/Research/fm27-league-level-minutes-and-development.md"
@@ -337,7 +342,13 @@ public struct LoanOutRules: Sendable {
             source: "this tool's estimate: the two close shares are anchored on the one measured pair, Howes and "
                 + "Agholor at Crawley in 2030/31 (first choice by 2 started 30 of about 46; second by 2, 14; "
                 + "docs/Research/fm27-loan-playing-time-in-the-save.md); the first choice's share is "
-                + "regularStarterShare's; the formations are the common shapes in FM's tactics screen"))
+                + "regularStarterShare's; the formations are the common shapes in FM's tactics screen"),
+        candidates: Parameter(
+            LoanCandidateRules(regularShare: 0.7, irregularShare: 0.4, leastLeagueGames: 10, newArrivalDays: 90,
+                               stageGapDays: 30, leastFormationShare: 10, leastMonths: 1),
+            .derived,
+            source: "this tool's estimate (docs/superpowers/specs/2026-12-22-fm27-loan-candidates-design.md, Part 3), not "
+                + "yet checked against how often loaned players start"))
 
     /// The Loan fit presets, each read row by row from the goal, left to right. A back five's wide players are the
     /// defensive line's D L and D R (5-3-2); a back three's are the wing-backs' WB L and WB R (3-5-2).
