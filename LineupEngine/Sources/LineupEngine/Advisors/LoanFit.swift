@@ -112,10 +112,13 @@ public struct LoanFitReport: Equatable, Sendable {
     public let counted: Int
     /// Rows left out because they are away on loan from the club.
     public let awayOnLoan: Int
+    /// Who stands between him and the place: the player who would take it from him when he is first choice, else the
+    /// weakest holder at his position. Nil when nobody does.
+    public let rival: PlayerID?
 
     public init(club: String, player: PlayerID, place: LoanFitPlace, share: Double?, startsAMonth: Double?,
                 league: LoanLeague?, asked: LoanAsked?, charts: [LoanFitChart], eleven: [LoanFitSlot], counted: Int,
-                awayOnLoan: Int) {
+                awayOnLoan: Int, rival: PlayerID? = nil) {
         self.club = club
         self.player = player
         self.place = place
@@ -127,6 +130,7 @@ public struct LoanFitReport: Equatable, Sendable {
         self.eleven = eleven
         self.counted = counted
         self.awayOnLoan = awayOnLoan
+        self.rival = rival
     }
 }
 
@@ -190,6 +194,8 @@ public enum LoanFit {
         var charts: [LoanFitChart] = []
         var places: [(place: LoanFitPlace, rank: Int, choice: Int, behind: Int, order: Int)] = []
         var first: LoanFitPlace?
+        var rival: PlayerID?
+        var weakestHolder: [Position: PlayerID] = [:]
         if let slot = solved.firstIndex(of: me) {
             // Who takes his place: a holder of his position in the eleven solved without him who did not hold it with
             // him. Candidates are in precedence order, so of two the first is the stronger.
@@ -199,6 +205,7 @@ public enum LoanFit {
             let heldWithHim = Set(slots.compactMap { solved[$0] })
             let replacement = slots.compactMap { without[$0] }.filter { !heldWithHim.contains($0) }.min()
                 .map { candidates[$0].player }
+            rival = replacement?.id
             first = .first(position, margin: replacement.map { ability - $0.currentAbility }, replacedBy: replacement?.name)
         }
         for (order, position) in distinct.enumerated() where comfortable[position]![me] {
@@ -217,6 +224,7 @@ public enum LoanFit {
             }
             charts.append(LoanFitChart(position: position, places: count, rows: rows))
             guard first == nil, !holders.contains(me) else { continue }
+            weakestHolder[position] = holders.max().map { candidates[$0].player.id }
             let weakest = holders.map { candidates[$0].player.currentAbility }.min() ?? ability
             let behind = weakest - ability
             let choice = ahead + 1 - (count - 1)
@@ -229,6 +237,10 @@ public enum LoanFit {
         let place: LoanFitPlace = first ?? places.min { a, b in
             (a.rank, a.choice, a.behind, a.order) < (b.rank, b.choice, b.behind, b.order)
         }?.place ?? .notComfortable
+        switch place {
+        case .second(let position, _), .lower(let position, _, _): rival = weakestHolder[position]
+        case .first, .notComfortable: break
+        }
         let rules = parameters.loanOutRules.value.fit.value
         let share = Self.share(place, rules: rules)
         let startsAMonth: Double? = if let share, let games = league?.gamesPerSeason, let months = league?.monthsPerSeason {
@@ -243,7 +255,7 @@ public enum LoanFit {
         }
         return LoanFitReport(club: club, player: player.id, place: place, share: share, startsAMonth: startsAMonth,
                              league: league, asked: asked, charts: charts, eleven: slots, counted: counted,
-                             awayOnLoan: awayOnLoan)
+                             awayOnLoan: awayOnLoan, rival: rival)
     }
 
     /// The share of league games for his place, by `LoanFitRules`; nil when he is not comfortable anywhere.

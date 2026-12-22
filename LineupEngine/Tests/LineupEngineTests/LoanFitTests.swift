@@ -49,6 +49,19 @@ import Testing
                          parameters: parameters)
     }
 
+    // MARK: Who stands between him and the place
+
+    @Test func theRivalIsWhoWouldTakeHisPlaceOrHoldsIt() throws {
+        let squad = backNine + [striker("Tom Ninety", 90), striker("Bob Eighty", 80)]
+        let bob = squad.last!.id
+        #expect(try read(him(100), squad).rival == bob)
+        // Second choice: the weaker of the two strikers.
+        #expect(try read(him(70), squad).rival == bob)
+        // Nobody else can play there, and nowhere he is comfortable.
+        #expect(try read(him(100), backNine + [striker("Tom Ninety", 90), man("Ted Spare", 60, [.goalkeeper: 20])]).rival == nil)
+        #expect(try read(him(100, [.wingBackLeft: 20]), squad).rival == nil)
+    }
+
     // MARK: His place
 
     @Test func aClearFirstChoiceStartsMostGames() throws {
