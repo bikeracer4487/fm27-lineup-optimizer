@@ -7,7 +7,7 @@ extension AdvisorText {
         case .leagueNotRunning: "Its league is not running in your save."
         case .tooFewGames(let most):
             "Too few games: even as first choice he would start about \(oneDecimal(most)) a month (this tool's estimate)."
-        case .leagueTooWeak: "Its league is too weak for him."
+        case .leagueTooWeak: "Its league is too weak for him: two or more levels below his own."
         case .englandOnly: "The Loans tab says to loan him in England only."
         }
     }
@@ -28,12 +28,13 @@ extension AdvisorText {
 
     public static let loanNoFormation = "The club has used no formation this season, so there is no estimate."
 
-    /// A player's best bid in a line. `club` and `starts` are those of the club `best` names.
-    public static func loanBest(_ best: LoanBest, club: String?, starts: Double?, asked: Double) -> String {
+    /// A player's best bid in a line. `club`, `starts` and `growth` are those of the club `best` names.
+    public static func loanBest(_ best: LoanBest, club: String?, starts: Double?, growth: Double?, asked: Double) -> String {
         let named = club ?? ""
+        let grows = growth.map { ", likely growth \(loanGrowthFigure($0))" } ?? ""
         switch best {
-        case .recommended: return "Best: \(named)"
-        case .bestSoFar: return "Best so far: \(named)"
+        case .recommended: return "Best: \(named)\(grows)"
+        case .bestSoFar: return "Best so far: \(named)\(grows)"
         case .noneEnough(_, let more):
             return (more ? "No squad fetched so far" : "No bid") + " gives him \(bar(asked)) starts a month. The most is \(named), about "
                 + "\(oneDecimal(starts ?? 0)) (this tool's estimate)."
@@ -132,12 +133,33 @@ extension AdvisorText {
 
 /// The tab's figures.
 extension AdvisorText {
-    public static let loanCandidatesEstimate = "Starts a month are this tool's estimate. Click a club for how it was reached."
+    public static let loanCandidatesEstimate = "Starts a month and likely growth are this tool's estimates. "
+        + "Click a club for how they were reached."
     public static let loanSquadNotFetched = "not fetched"
     public static let loanReputationNotKnown = "The league's reputation is not known."
 
     /// "3.5".
     public static func loanStartsFigure(_ starts: Double) -> String { oneDecimal(starts) }
+
+    /// "+3.1"; "0.0".
+    public static func loanGrowthFigure(_ ability: Double) -> String {
+        let figure = String(format: "%.1f", ability)
+        return figure == "0.0" ? figure : "+\(figure)"
+    }
+
+    /// "Likely growth: about +3.1 ability over 4.5 months. Each start is worth about 0.13, in a league a level below his own."
+    public static func loanGrowth(_ growth: LoanGrowth, months: Double) -> String {
+        let why = switch growth.level {
+        case .oneAbove: ", in a league a level above his own."
+        case .own: ", in a league at his own level."
+        case .oneBelow: ", in a league a level below his own."
+        case .twoOrMoreBelow: ", in a league two or more levels below his own."
+        case .twoOrMoreAbove: ", as in his own league: too few loans two levels up to say more."
+        case .notMeasured: ". For a player of his ability the league has made no clear difference."
+        }
+        return "Likely growth: about \(loanGrowthFigure(growth.ability)) ability over \(oneDecimal(months)) months. "
+            + "Each start is worth about \(String(format: "%.2f", growth.perStart))\(why)"
+    }
 
     /// "Games counted: FA Cup 1, Sky Bet League One 20."
     public static func loanGamesByCompetition(_ games: LoanGames) -> String {

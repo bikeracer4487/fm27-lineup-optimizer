@@ -13,13 +13,15 @@ public struct LoanCandidate: Equatable, Sendable {
     /// Nil until its squad is fetched, or when it cannot be read (`problem`).
     public let share: LoanShare?
     public let startsAMonth: Double?
+    /// Nil without a figure for starts, or when his league's level is not known.
+    public let growth: LoanGrowth?
     /// Why the fetched squad gives no figure.
     public let problem: String?
 
     public init(bid: LoanBid, club: LoanBidClub, tier: Int?, games: LoanGames?, unsuitable: LoanUnsuitable?,
-                share: LoanShare?, startsAMonth: Double?, problem: String?) {
+                share: LoanShare?, startsAMonth: Double?, growth: LoanGrowth?, problem: String?) {
         self.bid = bid; self.club = club; self.tier = tier; self.games = games; self.unsuitable = unsuitable
-        self.share = share; self.startsAMonth = startsAMonth; self.problem = problem
+        self.share = share; self.startsAMonth = startsAMonth; self.growth = growth; self.problem = problem
     }
 }
 
@@ -127,8 +129,7 @@ extension LoanCandidates {
                                                    bids: candidates.sorted { precedes($0.club, $1.club) }, best: .notHeld))
                 continue
             }
-            let tiers = try aimAndFallback(ability: player.currentAbility, leagues: leagues, rules: rules)
-            let sorted = candidates.map { ($0, rank($0, tiers: tiers, rules: rules)) }.sorted { a, b in
+            let sorted = candidates.map { ($0, rank($0, ability: player.currentAbility, rules: rules)) }.sorted { a, b in
                 a.1 != b.1 ? a.1.lexicographicallyPrecedes(b.1) : precedes(a.0.club, b.0.club)
             }.map(\.0)
             players.append(LoanCandidatePlayer(name: player.name, id: id, player: player, bids: sorted, best: best(of: sorted, rules: rules)))
@@ -180,9 +181,14 @@ extension LoanCandidates {
                 }
             }
         }
+        let starts = share.flatMap { share in games.map { $0.startsAMonth(share: share.share) } }
+        var growth: LoanGrowth?
+        if let player, let starts, let games, let tier {
+            growth = self.growth(age: player.age, ability: player.currentAbility, potential: player.potentialAbility, tier: tier,
+                                 startsAMonth: starts, months: games.months, rules: rules)
+        }
         return LoanCandidate(bid: bid, club: club, tier: tier, games: games, unsuitable: unsuitable, share: share,
-                             startsAMonth: share.flatMap { share in games.map { $0.startsAMonth(share: share.share) } },
-                             problem: problem)
+                             startsAMonth: starts, growth: growth, problem: problem)
     }
 
     private static func isEnough(_ candidate: LoanCandidate, rules: LoanOutRules) -> Bool {
@@ -190,20 +196,20 @@ extension LoanCandidates {
         return starts + LoanOut.startsNoise >= LoanOut.startsAsked(rules: rules)
     }
 
-    /// Lower is better, compared figure by figure: enough starts, then read, then may suit, then ruled out; among those
-    /// with enough, the league aimed at, the fallback, above the aim, not known; then starts; then reputation. Starts are
-    /// compared to a millionth, so rounding in a product never decides.
-    private static func rank(_ candidate: LoanCandidate, tiers: (aim: Int, fallback: Int), rules: LoanOutRules) -> [Double] {
-        let league: Double = switch candidate.tier {
-        case tiers.aim?: 0
-        case tiers.fallback?: 1
-        case .some: 2
-        case nil: 3
-        }
-        let reputation = -Double(candidate.club.league?.reputation ?? -1)
+    /// Lower is better, compared figure by figure: enough starts, then read, then may suit, then ruled out. Among those
+    /// with enough, the most growth, then starts, then reputation; among those read without, starts first; among those not
+    /// fetched, what a start is worth there. A league whose level is not known comes last in its group. Growth and starts
+    /// are compared to a millionth, so rounding in a product never decides.
+    private static func rank(_ candidate: LoanCandidate, ability: Int, rules: LoanOutRules) -> [Double] {
+        func down(_ value: Double) -> Double { -(value * 1e6).rounded() }
         guard candidate.unsuitable == nil else { return [3, 0, 0, 0] }
-        guard let starts = candidate.startsAMonth.map({ -($0 * 1e6).rounded() }) else { return [2, league, 0, reputation] }
-        return isEnough(candidate, rules: rules) ? [0, league, starts, reputation] : [1, starts, league, reputation]
+        let reputation = -Double(candidate.club.league?.reputation ?? -1)
+        guard let starts = candidate.startsAMonth else {
+            let worth = candidate.tier.map { down(perStart(level(ability: ability, tier: $0, rules: rules), rules: rules.growth.value)) }
+            return [2, worth ?? 1, reputation, 0]
+        }
+        let growth = candidate.growth.map { down($0.ability) } ?? 1
+        return isEnough(candidate, rules: rules) ? [0, growth, down(starts), reputation] : [1, down(starts), growth, reputation]
     }
 
     private static func best(of bids: [LoanCandidate], rules: LoanOutRules) -> LoanBest {

@@ -202,7 +202,7 @@ private struct Chevron: View {
 /// The columns of a bid, for the headings and the rows.
 private struct LoanCandidateColumns<Club: View, Cell: View, Action: View>: View {
     @ViewBuilder let club: () -> Club
-    /// The league, the games, the starts and the day, by their place.
+    /// The league, the games, the starts, the growth and the day, by their place.
     @ViewBuilder let cell: (Int) -> Cell
     @ViewBuilder let action: () -> Action
 
@@ -212,7 +212,8 @@ private struct LoanCandidateColumns<Club: View, Cell: View, Action: View>: View 
             cell(0).frame(minWidth: Theme.LoanCandidates.leagueMinimum, maxWidth: .infinity, alignment: .leading)
             cell(1).frame(width: Theme.LoanCandidates.gamesColumn, alignment: .leading)
             cell(2).frame(width: Theme.LoanCandidates.startsColumn, alignment: .leading)
-            cell(3).frame(width: Theme.LoanCandidates.squadColumn, alignment: .leading)
+            cell(3).frame(width: Theme.LoanCandidates.growthColumn, alignment: .leading)
+            cell(4).frame(width: Theme.LoanCandidates.squadColumn, alignment: .leading)
             action().frame(width: Theme.LoanCandidates.buttonColumn, alignment: .trailing)
         }
     }
@@ -261,8 +262,8 @@ private struct LoanCandidateRowView: View {
                     }
                 }
             } cell: { index in
-                Text([row.league, row.games, row.starts, row.squad][index])
-                    .font(Theme.Typeface.text(weight: index == 2 && row.isBest ? .bold : .regular))
+                Text([row.league, row.games, row.starts, row.growth, row.squad][index])
+                    .font(Theme.Typeface.text(weight: (index == 2 || index == 3) && row.isBest ? .bold : .regular))
                     .foregroundStyle(Theme.Colour.ink)
                     .fixedSize(horizontal: false, vertical: true)
             } action: {

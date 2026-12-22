@@ -876,13 +876,14 @@ public enum Theme {
         /// The tab is no wider than this, so a row's figures stay near its name on a wide window.
         public static let columnMaximumWidth: CGFloat = 940
         /// A bid's columns: the chevron; the club, with its marks, and the league share what is left, at least this
-        /// each; the games, room for "2 (14 more likely)" on two lines; the starts; the day; the button. Together they
+        /// each; the games, room for "2 (14 more likely)" on two lines; the starts; the growth; the day; the button. Together they
         /// fit the smallest window's board.
         public static let disclosureColumn: CGFloat = 20
         public static let clubMinimum: CGFloat = 120
         public static let leagueMinimum: CGFloat = 120
         public static let gamesColumn: CGFloat = 92
         public static let startsColumn: CGFloat = 76
+        public static let growthColumn: CGFloat = 60
         public static let squadColumn: CGFloat = 60
         public static let buttonColumn: CGFloat = 76
         public static let columnGap: CGFloat = Spacing.s

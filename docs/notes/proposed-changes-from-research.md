@@ -688,3 +688,11 @@ The research is in `docs/Research/fm27-individual-training-focuses-and-roles.md`
 - **Flagging a loanee who has outgrown his league.** Thirteen loanees passed the game's line into a higher league during a loan, and most slowed afterwards, but always late in the season. Within each loan, allowing for the month, the drop is 0.15 a month (se 0.43). Reopen if another season gives it 2 standard errors.
 - **Changing the bar of 3 starts.** At 19 to 23 growth rose to 4 starts a month. At 18 and under, from August to April, it barely moved beyond the first start or two. Either way the bar does no harm to the young.
 - **Players over 23.** A regular-starting loan gave them about +0.3 a month, against nothing for one who did not start at home. The owner stopped considering them on 13 December 2026 because a loan does not raise value, and the growth is small.
+
+**Source:** `docs/Research/fm27-loans-below-his-own-league-in-the-save.md` (D3: 1,347 loan months from the app's kept imports, 26 January 2030 to 3 January 2034; the owner's question of 22 December 2026).
+
+**P54. Loan candidates: judge a bid by likely growth, and rule out only leagues two or more below his own.** Taken up and built on 22 December 2026.
+- **Before:** any league below the fallback was ruled out, and among bids with enough starts the league came first, whatever the starts.
+- **Evidence (D3):** 30 loans one level below grew as well as loans at his own league (+0.05 a month, se 0.13), on more starts. A start was worth 0.18 at his own league and 0.05 more or less for each level (se 0.02).
+- **Change:** each bid's likely growth over the loan, from his age, his room, his starts and the league, orders the bids that give 3 starts a month.
+- **Reopen** when another season's loans are in: measure the two levels below and above again, and compare expected growth with what the loans gave.

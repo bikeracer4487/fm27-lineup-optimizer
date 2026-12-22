@@ -182,6 +182,8 @@ public struct LoanOutRules: Sendable {
     public var fit: Parameter<LoanFitRules>
     /// How the clubs bidding for a player on loan are judged.
     public var candidates: Parameter<LoanCandidateRules>
+    /// How much a loan is likely to grow him, by his starts and the league.
+    public var growth: Parameter<LoanGrowthRules>
 
     public init(startsAMonth: Parameter<Double>, save: Parameter<LoanSaveRules>,
                 tiers: Parameter<LoanTierRules>, gameLeagues: Parameter<[GameLeagueLine]>,
@@ -190,7 +192,7 @@ public struct LoanOutRules: Sendable {
                 developingGrowthFrom: Parameter<Double>, lastLoan: Parameter<LastLoanRules>,
                 record: Parameter<LoanRecordRules>,
                 recall: Parameter<RecallRules>, fit: Parameter<LoanFitRules>,
-                candidates: Parameter<LoanCandidateRules>) {
+                candidates: Parameter<LoanCandidateRules>, growth: Parameter<LoanGrowthRules>) {
         self.startsAMonth = startsAMonth
         self.save = save
         self.tiers = tiers
@@ -206,6 +208,7 @@ public struct LoanOutRules: Sendable {
         self.recall = recall
         self.fit = fit
         self.candidates = candidates
+        self.growth = growth
     }
 
     /// Each rule's name, evidence and source, in a fixed order.
@@ -334,5 +337,13 @@ public struct LoanOutRules: Sendable {
                                stageGapDays: 30, leastFormationShare: 10, leastMonths: 1),
             .derived,
             source: "this tool's estimate (docs/superpowers/specs/2026-12-22-fm27-loan-candidates-design.md, Part 3), not "
-                + "yet checked against how often loaned players start"))
+                + "yet checked against how often loaned players start"),
+        growth: Parameter(
+            LoanGrowthRules(perStart: 0.18, perStartALevel: 0.05, mostStarts: 4, youngToAge: 18, youngBase: -0.29,
+                            olderBase: -0.66, perRoom: 0.029),
+            .fm27Measured,
+            source: "the owner's save to 3 January 2034, docs/Research/fm27-loans-below-his-own-league-in-the-save.md: 968 "
+                + "loan months, August to April; a start was worth 0.18 (se 0.03) at the game's league for him and 0.05 (se "
+                + "0.02) more or less for each league above or below, for players of 84 and up; tested on each player with "
+                + "his own months left out, 0.64 between the growth expected and seen over 134 loans"))
 }

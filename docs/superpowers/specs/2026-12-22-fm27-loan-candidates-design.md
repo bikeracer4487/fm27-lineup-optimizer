@@ -157,11 +157,13 @@ matched changes nothing, and the row says his starts are not known.
 
 - no league games to come and none last season: "Its league is not running in your save."
 - too few games: even a first choice (0.8) would start fewer than 3 a month, the bar the Loans tab already asks.
-- too weak a league: its reputation is below his fallback tier on the Loans tab (existing rule). A club with no
+- (changed later on 22 December 2026: only a league two or more levels below his own; see `docs/notes/engine.md`)
+  too weak a league: its reputation is below his fallback tier on the Loans tab (existing rule). A club with no
   reputation given is not ruled out for that reason alone.
 - outside England, for a player the Loans tab says to loan in England only (existing rule).
 
-**The best bid.** Among bids with a fetched squad and 3 or more starts a month: a league in the tier he aims at first, then
+**The best bid.** (Changed later on 22 December 2026: with 3 or more starts a month, the most likely growth comes first; see
+`docs/notes/engine.md`.) Among bids with a fetched squad and 3 or more starts a month: a league in the tier he aims at first, then
 his fallback tier, then a league above the tier he aims at; within each, the most starts a month, then the higher
 reputation, then the club's name. If no bid reaches 3, the tab says none does and names the one with the most starts,
 without recommending it. Until every suitable bid is fetched it says "Best so far".

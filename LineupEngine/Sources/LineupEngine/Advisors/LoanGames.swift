@@ -114,6 +114,7 @@ public enum LoanUnsuitable: Equatable, Sendable {
     case leagueNotRunning
     /// Even a first choice would start fewer than the bar: `most` a month.
     case tooFewGames(most: Double)
+    /// Two or more levels below the game's own league for him.
     case leagueTooWeak
     case englandOnly
 }
@@ -129,7 +130,7 @@ public enum LoanCandidates {
         let most = games.startsAMonth(share: rules.fit.value.shares.firstClear)
         if most + LoanOut.startsNoise < LoanOut.startsAsked(rules: rules) { return .tooFewGames(most: most) }
         if let tier = try tier(of: league, leagues: leagues, rules: rules),
-           tier > (try aimAndFallback(ability: ability, leagues: leagues, rules: rules)).fallback { return .leagueTooWeak }
+           tier > LoanTiers.ownTier(ability: ability, lines: rules.gameLeagues.value) + 1 { return .leagueTooWeak }
         if englandOnly, let nation = league.nation, nation != "England" { return .englandOnly }
         return nil
     }
@@ -140,13 +141,5 @@ public enum LoanCandidates {
            let index = rules.tiers.value.tierLeagues.firstIndex(where: { $0.contains(league.name) }) { return index + 1 }
         guard let reputation = league.reputation else { return nil }
         return try LoanTiers.spans(in: leagues, rules: rules.tiers.value).firstIndex { $0.contains(reputation) }.map { $0 + 1 }
-    }
-
-    /// The tier his loan is aimed at and the one it falls back on, as the Loans tab places him.
-    static func aimAndFallback(ability: Int, leagues: LoanLeagueCatalog, rules: LoanOutRules) throws
-        -> (aim: Int, fallback: Int) {
-        let lines = rules.gameLeagues.value
-        return LoanTiers.aimAndFallback(ownTier: LoanTiers.ownTier(ability: ability, lines: lines), lines: lines,
-                                        tierCount: rules.tiers.value.tierLeagues.count)
     }
 }

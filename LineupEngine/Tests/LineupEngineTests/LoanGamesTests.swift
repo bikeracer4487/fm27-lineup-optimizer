@@ -185,11 +185,17 @@ import Testing
                                               leagues: leagues, rules: rules) == nil)
     }
 
-    @Test func aLeagueBelowHisFallbackIsTooWeak() throws {
-        // Ability 88 is the National League's: aimed at League Two, falling back on his own.
-        #expect(try ruledOut(league("Third Division", nation: "Portugal", reputation: 60)) == .leagueTooWeak)
+    @Test func onlyALeagueTwoOrMoreBelowHisOwnIsTooWeak() throws {
+        // Ability 88 is the National League's, tier 5: 60 is North/South's, one below; 45 is below that.
+        #expect(try ruledOut(league("Third Division", nation: "Portugal", reputation: 60)) == nil)
+        #expect(try ruledOut(league("Fourth Division", nation: "Portugal", reputation: 45)) == .leagueTooWeak)
         #expect(try ruledOut(league("3. Liga", nation: "Germany", reputation: 84)) == nil)
         #expect(try ruledOut(league("Unknown", nation: "Italy", reputation: nil)) == nil)
+        // A Premier League player: the Championship is one below, League One two.
+        #expect(try ruledOut(league("Sky Bet Championship", reputation: 136), ability: 130) == nil)
+        #expect(try ruledOut(league("Sky Bet League One", reputation: 110), ability: 130) == .leagueTooWeak)
+        // The lowest league the game names: the one below it is not ruled out.
+        #expect(try ruledOut(league("Fourth Division", nation: "Portugal", reputation: 45), ability: 70) == nil)
     }
 
     @Test func aLeagueOfAnEnglishNameAbroadIsNotTheEnglishOne() throws {

@@ -54,24 +54,94 @@ import Testing
 
     // MARK: The best bid
 
-    @Test func theLeagueHeAimsAtBeatsMoreStartsBelowIt() throws {
-        let clubs = [club(5, reputation: 89, games: 18), club(6, reputation: 79, games: 23)]
-        let bids = [bid(1, 5), bid(1, 6)]
-        let squads = [5: squad(5), 6: squad(6)]
-        let found = try report(bids, clubs, squads: squads)
-        #expect(found.players[0].best == .recommended(5))
-        #expect(found.players[0].bids.map(\.club.id) == [5, 6])
-        // Under the bar at the better league, the fallback is best.
-        let short = try report(bids, clubs, squads: [5: squad(5, striker: 100), 6: squad(6)])
-        #expect(short.players[0].best == .recommended(6))
+    @Test func theBidHeWouldGrowMostAtIsBest() throws {
+        // A start is worth 0.23 a league up, 0.18 at his own and 0.13 one down; 18 games are 3.2 starts a month, 23 are 4.
+        func best(_ one: LoanBidClub, _ two: LoanBidClub) throws -> LoanBest {
+            try report([bid(1, 5), bid(1, 6)], [one, two], squads: [5: squad(5), 6: squad(6)]).players[0].best
+        }
+        // 3.2 starts a league up (0.73) beat 4 at his own (0.72).
+        #expect(try best(club(5, reputation: 89, games: 18), club(6, reputation: 79, games: 23)) == .recommended(5))
+        // 4 starts at a league down (0.52) lose to 3.2 at his own (0.57), and to 3 a league up.
+        #expect(try best(club(5, reputation: 79, games: 18), club(6, reputation: 63, games: 23)) == .recommended(5))
+        // At equal starts the better league.
+        #expect(try best(club(5, reputation: 63), club(6, reputation: 79)) == .recommended(6))
+        // More starts at his own league than a league up gives: the more starts win.
+        #expect(try best(club(5, reputation: 89, games: 17), club(6, reputation: 79, games: 23)) == .recommended(6))
     }
 
-    @Test func aLeagueAboveTheAimComesLast() throws {
-        let clubs = [club(5, reputation: 110, games: 23), club(6, reputation: 79, games: 18)]
-        let found = try report([bid(1, 5), bid(1, 6)], clubs, squads: [5: squad(5), 6: squad(6)])
+    @Test func theBarOnStartsComesBeforeGrowth() throws {
+        let clubs = [club(5, reputation: 89, games: 18), club(6, reputation: 63, games: 23)]
+        let found = try report([bid(1, 5), bid(1, 6)], clubs, squads: [5: squad(5, striker: 100), 6: squad(6)])
         #expect(found.players[0].best == .recommended(6))
-        // Alone, it is recommended.
-        #expect(try report([bid(1, 5)], [clubs[0]], squads: [5: squad(5)]).players[0].best == .recommended(5))
+    }
+
+    @Test func aLeagueTwoAboveIsNotTakenToGrowHimMore() throws {
+        // As his own league: 4 starts there beat 3.2 in his own, and tie the same starts.
+        let clubs = [club(5, reputation: 110, games: 20), club(6, reputation: 79, games: 20), club(7, reputation: 89, games: 20)]
+        let found = try report([bid(1, 5), bid(1, 6), bid(1, 7)], clubs, squads: [5: squad(5), 6: squad(6), 7: squad(7)])
+        #expect(found.players[0].bids.map(\.club.id) == [7, 5, 6])
+        #expect(found.players[0].bids[1].growth?.ability == found.players[0].bids[2].growth?.ability)
+    }
+
+    @Test func aLeagueNotKnownHasNoGrowthAndComesLast() throws {
+        let clubs = [club(5, reputation: nil, games: 23), club(6, reputation: 63, games: 18)]
+        let found = try report([bid(1, 5), bid(1, 6)], clubs, squads: [5: squad(5), 6: squad(6)])
+        #expect(found.players[0].bids.map(\.club.id) == [6, 5])
+        #expect(found.players[0].bids[1].growth == nil && found.players[0].bids[1].startsAMonth != nil)
+    }
+
+    @Test func squadsNotFetchedAreListedByWhatAStartIsWorth() throws {
+        let clubs = [club(5, reputation: 63), club(6, reputation: 79), club(7, reputation: 89), club(8, reputation: nil)]
+        let found = try report(clubs.map { bid(1, $0.id) }, clubs, squads: [:])
+        #expect(found.players[0].bids.map(\.club.id) == [7, 6, 5, 8])
+        #expect(found.players[0].bids.allSatisfy { $0.growth == nil })
+    }
+
+    // MARK: How much he would grow
+
+    func growth(age: Int = 20, ability: Int = 100, potential: Int = 140, tier: Int = 4, starts: Double = 3,
+                months: Double = 5) -> LoanGrowth {
+        LoanCandidates.growth(age: age, ability: ability, potential: potential, tier: tier, startsAMonth: starts,
+                              months: months, rules: parameters.loanOutRules.value)
+    }
+
+    @Test func growthIsHisOwnPartAndHisStarts() {
+        // 100 is League Two's, tier 4. From 19: -0.66, and 0.029 a point of room.
+        #expect(abs(growth().ability - 5 * (-0.66 + 0.029 * 40 + 3 * 0.18)) < 1e-9)
+        #expect(abs(growth(age: 18).ability - 5 * (-0.29 + 0.029 * 40 + 3 * 0.18)) < 1e-9)
+        #expect(abs(growth(tier: 3).ability - 5 * (-0.66 + 0.029 * 40 + 3 * 0.23)) < 1e-9)
+        #expect(abs(growth(tier: 5).ability - 5 * (-0.66 + 0.029 * 40 + 3 * 0.13)) < 1e-9)
+        #expect(abs(growth(tier: 6).ability - 5 * (-0.66 + 0.029 * 40 + 3 * 0.08)) < 1e-9)
+        #expect(growth(tier: 7).perStart == growth(tier: 6).perStart)
+        #expect(growth(tier: 2).perStart == growth(tier: 4).perStart)
+    }
+
+    @Test func growthStopsAtFourStartsAtHisPotentialAndAtNothing() {
+        #expect(growth(starts: 5).ability == growth(starts: 4).ability)
+        #expect(growth(starts: 4).ability > growth(starts: 3.5).ability)
+        #expect(growth(age: 17, potential: 101, months: 10).ability == 1)
+        #expect(growth(potential: 105, starts: 0).ability == 0)
+        #expect(growth(ability: 100, potential: 100).ability == 0)
+    }
+
+    @Test func theLeagueMakesNoDifferenceBelowTheNationalLeague() {
+        // 70 is North/South's, tier 6, the lowest the game names.
+        let own = growth(ability: 70, tier: 6)
+        #expect(growth(ability: 70, tier: 7) .perStart == own.perStart && growth(ability: 70, tier: 5).perStart == own.perStart)
+        #expect(own.level == .notMeasured)
+    }
+
+    @Test func theWordsForGrowth() {
+        #expect(AdvisorText.loanGrowthFigure(3.14) == "+3.1" && AdvisorText.loanGrowthFigure(0.02) == "0.0")
+        func line(_ tier: Int, ability: Int = 100) -> String {
+            AdvisorText.loanGrowth(growth(ability: ability, potential: ability + 40, tier: tier), months: 4.53)
+        }
+        #expect(line(4) == "Likely growth: about +5.2 ability over 4.5 months. Each start is worth about 0.18, in a league at his own level.")
+        #expect(line(3).hasSuffix("about 0.23, in a league a level above his own."))
+        #expect(line(5).hasSuffix("about 0.13, in a league a level below his own."))
+        #expect(line(6).hasSuffix("about 0.08, in a league two or more levels below his own."))
+        #expect(line(2).hasSuffix("about 0.18, as in his own league: too few loans two levels up to say more."))
+        #expect(line(7, ability: 70).hasSuffix("about 0.18. For a player of his ability the league has made no clear difference."))
     }
 
     @Test func equalStartsGoToTheHigherReputationThenTheName() throws {
@@ -193,7 +263,7 @@ import Testing
         #expect(AdvisorText.loanUnsuitable(.leagueNotRunning) == "Its league is not running in your save.")
         #expect(AdvisorText.loanUnsuitable(.tooFewGames(most: 2.23))
             == "Too few games: even as first choice he would start about 2.2 a month (this tool's estimate).")
-        #expect(AdvisorText.loanUnsuitable(.leagueTooWeak) == "Its league is too weak for him.")
+        #expect(AdvisorText.loanUnsuitable(.leagueTooWeak) == "Its league is too weak for him: two or more levels below his own.")
         #expect(AdvisorText.loanUnsuitable(.englandOnly) == "The Loans tab says to loan him in England only.")
         func games(_ scheduled: Int, likely: Int = 0, last: Bool = false) -> LoanGames {
             LoanGames(scheduled: scheduled, likely: likely, fromLastSeason: last, months: 4, byCompetition: [], notCounted: [])
@@ -258,14 +328,17 @@ import Testing
     }
 
     @Test func theWordsForTheBest() {
-        #expect(AdvisorText.loanBest(.recommended(5), club: "Luton", starts: 3.52, asked: 3) == "Best: Luton")
-        #expect(AdvisorText.loanBest(.bestSoFar(5), club: "Luton", starts: 3.52, asked: 3) == "Best so far: Luton")
-        #expect(AdvisorText.loanBest(.noneEnough(most: 5, moreToFetch: false), club: "Luton", starts: 2.38, asked: 3)
+        #expect(AdvisorText.loanBest(.recommended(5), club: "Luton", starts: 3.52, growth: 3.14, asked: 3)
+            == "Best: Luton, likely growth +3.1")
+        #expect(AdvisorText.loanBest(.recommended(5), club: "Luton", starts: 3.52, growth: nil, asked: 3) == "Best: Luton")
+        #expect(AdvisorText.loanBest(.bestSoFar(5), club: "Luton", starts: 3.52, growth: 3.14, asked: 3)
+            == "Best so far: Luton, likely growth +3.1")
+        #expect(AdvisorText.loanBest(.noneEnough(most: 5, moreToFetch: false), club: "Luton", starts: 2.38, growth: nil, asked: 3)
             == "No bid gives him 3 starts a month. The most is Luton, about 2.4 (this tool's estimate).")
-        #expect(AdvisorText.loanBest(.noneEnough(most: 5, moreToFetch: true), club: "Luton", starts: 2.38, asked: 3)
+        #expect(AdvisorText.loanBest(.noneEnough(most: 5, moreToFetch: true), club: "Luton", starts: 2.38, growth: nil, asked: 3)
             == "No squad fetched so far gives him 3 starts a month. The most is Luton, about 2.4 (this tool's estimate).")
-        #expect(AdvisorText.loanBest(.nothingFetched, club: nil, starts: nil, asked: 3) == "Fetch a squad to see how often he would start.")
-        #expect(AdvisorText.loanBest(.noneSuitable, club: nil, starts: nil, asked: 3) == "None of these clubs suits him.")
-        #expect(AdvisorText.loanBest(.notHeld, club: nil, starts: nil, asked: 3) == "Refresh your squads to judge these bids.")
+        #expect(AdvisorText.loanBest(.nothingFetched, club: nil, starts: nil, growth: nil, asked: 3) == "Fetch a squad to see how often he would start.")
+        #expect(AdvisorText.loanBest(.noneSuitable, club: nil, starts: nil, growth: nil, asked: 3) == "None of these clubs suits him.")
+        #expect(AdvisorText.loanBest(.notHeld, club: nil, starts: nil, growth: nil, asked: 3) == "Refresh your squads to judge these bids.")
     }
 }
