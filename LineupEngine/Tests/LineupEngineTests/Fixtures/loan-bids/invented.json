@@ -1,0 +1,188 @@
+{
+ "version": 1,
+ "gameDate": "2034-01-03",
+ "ownClub": "Oxford City",
+ "bids": [
+  {
+   "player": 2002100001,
+   "playerName": "A. Smith",
+   "club": 677,
+   "length": "End of season",
+   "ends": "2034-06-30",
+   "status": "Star Player",
+   "canPlayInCups": true,
+   "fee": "$5.25K p/m",
+   "wageShare": 90
+  },
+  {
+   "player": 2002100001,
+   "playerName": "A. Smith",
+   "club": 10,
+   "length": "End of season",
+   "canPlayInCups": true
+  },
+  {
+   "player": 2002100002,
+   "playerName": "B. Jones",
+   "club": 11,
+   "length": "End of season",
+   "canPlayInCups": true
+  },
+  {
+   "player": 2002100003,
+   "playerName": "C. Brown",
+   "club": 12,
+   "length": "End of season"
+  },
+  {
+   "player": 2002100003,
+   "playerName": "C. Brown",
+   "club": 13,
+   "length": "End of season"
+  }
+ ],
+ "players": [
+  {
+   "id": 2002100001,
+   "playedIn": [
+    419431064
+   ]
+  },
+  {
+   "id": 2002100002
+  },
+  {
+   "id": 2002100003,
+   "playedIn": []
+  }
+ ],
+ "clubs": [
+  {
+   "id": 677,
+   "name": "Luton",
+   "inPossession": [
+    {
+     "name": "4-2-3-1 DM AM Wide",
+     "share": 97.3,
+     "positions": [
+      "GK",
+      "D (L)",
+      "D (C)",
+      "D (C)",
+      "D (R)",
+      "DM",
+      "DM",
+      "AM (L)",
+      "AM (C)",
+      "AM (R)",
+      "ST (C)"
+     ]
+    }
+   ],
+   "outOfPossession": [
+    {
+     "name": "4-4-1-1 2DM",
+     "share": 76,
+     "positions": [
+      "GK",
+      "D (L)",
+      "D (C)",
+      "D (C)",
+      "D (R)",
+      "DM",
+      "DM",
+      "AM (L)",
+      "AM (C)",
+      "AM (R)",
+      "ST (C)"
+     ]
+    }
+   ],
+   "fixtures": [
+    {
+     "date": "2034-01-10",
+     "competition": 419431104,
+     "name": "EFL Trophy",
+     "kind": "cup"
+    },
+    {
+     "date": "2034-01-14",
+     "competition": 419430409,
+     "name": "Sky Bet League One",
+     "kind": "league"
+    }
+   ],
+   "lastSeason": [
+    "2032-08-13"
+   ],
+   "starts": [
+    {
+     "id": 900001,
+     "name": "Tom Invented",
+     "league": 13
+    }
+   ],
+   "league": {
+    "id": 419430409,
+    "name": "Sky Bet League One",
+    "nation": "England",
+    "reputation": 110,
+    "scheduled": true,
+    "ends": "2034-05-21"
+   },
+   "leagueGamesPlayed": 27
+  },
+  {
+   "id": 10,
+   "name": "Rovers",
+   "inPossession": [],
+   "outOfPossession": [],
+   "fixtures": [],
+   "lastSeason": [],
+   "starts": [],
+   "league": {
+    "id": 1,
+    "name": "Northern League",
+    "nation": "Wales",
+    "reputation": 60
+   }
+  },
+  {
+   "id": 11,
+   "name": "Rovers",
+   "inPossession": [],
+   "outOfPossession": [],
+   "fixtures": [],
+   "lastSeason": [],
+   "starts": [],
+   "league": {
+    "id": 2,
+    "name": "Southern League",
+    "nation": "Malta",
+    "reputation": 70
+   }
+  },
+  {
+   "id": 12,
+   "name": "Dormant Town",
+   "inPossession": [],
+   "outOfPossession": [],
+   "fixtures": [],
+   "lastSeason": [],
+   "starts": []
+  },
+  {
+   "id": 13,
+   "name": "Quiet City",
+   "inPossession": [],
+   "outOfPossession": [],
+   "fixtures": [],
+   "lastSeason": [],
+   "starts": [],
+   "league": {
+    "id": 3,
+    "name": "Quiet League"
+   }
+  }
+ ]
+}

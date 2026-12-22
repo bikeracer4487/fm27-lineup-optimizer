@@ -19,6 +19,7 @@ public enum ErrorDescriptions {
         case let e as ClubLeagueSheetError: describe(e)
         case let e as FixtureSheetError: describe(e)
         case let e as LoanFitError: describe(e)
+        case let e as LoanBidsError: describe(e)
         default: "Unexpected error: \(error.localizedDescription)"
         }
     }
@@ -181,6 +182,19 @@ public enum ErrorDescriptions {
             "\(club) has only \(found) fit players among the rows pasted who are not away on loan; eleven are needed."
         case .tooFewPlayers(.own, let found):
             "Your own squads have only \(found) fit players who are not away on loan; eleven are needed."
+        }
+    }
+
+    public static func describe(_ error: LoanBidsError) -> String {
+        switch error {
+        case .unreadable(let why): "The bids file could not be read. Gather the bids again. (\(why))"
+        case .newerVersion: "The bids file was written by a newer Loan Scout than this app knows. Update the app."
+        case .badValue(let club, let field):
+            "The bids file has a value for \(club) that cannot be right (\(field)). Nothing was read; gather the bids again."
+        case .clubMissing(let id):
+            "The bids file has a bid from a club it does not describe (\(id)). Nothing was read; gather the bids again."
+        case .duplicateClub(let id):
+            "The bids file describes one club twice (\(id)). Nothing was read; gather the bids again."
         }
     }
 
