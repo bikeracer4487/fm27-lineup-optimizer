@@ -109,32 +109,17 @@ extension LoanCupNotCounted {
     }
 }
 
-/// Why a club cannot suit a player, known before its squad is fetched.
+/// Why a club cannot suit a player.
 public enum LoanUnsuitable: Equatable, Sendable {
     case leagueNotRunning
-    /// Even a first choice would start fewer than the bar: `most` a month.
-    case tooFewGames(most: Double)
-    /// Two or more levels below the game's own league for him.
-    case leagueTooWeak
-    case englandOnly
+    /// He would likely grow less there than by staying; `asFirstChoice` when its squad is not read and even a first
+    /// choice's starts would leave him short.
+    case growsLessThanStaying(likely: Double, staying: Double, asFirstChoice: Bool)
 }
 
 /// The clubs bidding to loan the owner's players: which suit each, how often he would start there, and the best
 /// (docs/superpowers/specs/2026-12-22-fm27-loan-candidates-design.md, Part 3).
 public enum LoanCandidates {
-    /// The first reason that holds, in the order of `LoanUnsuitable`; nil when none does. `games` is
-    /// `LoanGames.read`'s. Throws what `LoanTiers.spans(in:rules:)` throws.
-    public static func unsuitable(club: LoanBidClub, games: LoanGames?, ability: Int, englandOnly: Bool,
-                                  leagues: LoanLeagueCatalog, rules: LoanOutRules) throws -> LoanUnsuitable? {
-        guard let games, let league = club.league else { return .leagueNotRunning }
-        let most = games.startsAMonth(share: rules.fit.value.shares.firstClear)
-        if most + LoanOut.startsNoise < LoanOut.startsAsked(rules: rules) { return .tooFewGames(most: most) }
-        if let tier = try tier(of: league, leagues: leagues, rules: rules),
-           tier > LoanTiers.ownTier(ability: ability, lines: rules.gameLeagues.value) + 1 { return .leagueTooWeak }
-        if englandOnly, let nation = league.nation, nation != "England" { return .englandOnly }
-        return nil
-    }
-
     /// The loan tier of a league: an English one by its name, any other by its reputation; nil with neither.
     public static func tier(of league: LoanBidLeague, leagues: LoanLeagueCatalog, rules: LoanOutRules) throws -> Int? {
         if league.nation == "England",

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import LineupEngine
 
-/// The games a loan has left, and the clubs ruled out before a squad is fetched.
+/// The games a loan has left, and the tier of a club's league.
 @Suite struct LoanGamesTests {
     let rules = EngineParameters.fm27.loanOutRules.value
     let january = Day(iso: "2034-01-03")!
@@ -150,64 +150,13 @@ import Testing
         #expect(read(club(league(scheduled: false, ends: nil), fixtures: matches(2, from: "2034-01-18", kind: .cup))) == nil)
     }
 
-    // MARK: Who is not suitable
+    // MARK: Its tier
 
     let leagues = try! LoanLeagueCatalog.bundled()
-
-    func ruledOut(_ league: LoanBidLeague, games: Int = 20, months: Double = 4.5, ability: Int = 88,
-                  englandOnly: Bool = false) throws -> LoanUnsuitable? {
-        try LoanCandidates.unsuitable(
-            club: club(league), games: LoanGames(scheduled: games, likely: 0, fromLastSeason: false, months: months,
-                                                 byCompetition: [], notCounted: []),
-            ability: ability, englandOnly: englandOnly, leagues: leagues, rules: rules)
-    }
-
-    @Test func aClubWithNoGamesIsRuledOutFirst() throws {
-        let reason = try LoanCandidates.unsuitable(club: club(nil), games: nil, ability: 88, englandOnly: true,
-                                                   leagues: leagues, rules: rules)
-        #expect(reason == .leagueNotRunning)
-    }
-
-    @Test func tooFewGamesForAFirstChoice() throws {
-        guard case .tooFewGames(let most) = try ruledOut(league(), games: 12, months: 4.3) else {
-            Issue.record("12 games in 4.3 months are too few")
-            return
-        }
-        #expect(abs(most - 0.8 * 12 / 4.3) < 1e-9)
-        #expect(try ruledOut(league()) == nil)
-        // Exactly the bar passes: 15 games in 4 months.
-        #expect(try ruledOut(league(), games: 15, months: 4) == nil)
-    }
-
-    @Test func likelyGamesCountTowardsTheBar() throws {
-        let games = LoanGames(scheduled: 2, likely: 18, fromLastSeason: false, months: 4.5, byCompetition: [], notCounted: [])
-        #expect(try LoanCandidates.unsuitable(club: club(league()), games: games, ability: 88, englandOnly: false,
-                                              leagues: leagues, rules: rules) == nil)
-    }
-
-    @Test func onlyALeagueTwoOrMoreBelowHisOwnIsTooWeak() throws {
-        // Ability 88 is the National League's, tier 5: 60 is North/South's, one below; 45 is below that.
-        #expect(try ruledOut(league("Third Division", nation: "Portugal", reputation: 60)) == nil)
-        #expect(try ruledOut(league("Fourth Division", nation: "Portugal", reputation: 45)) == .leagueTooWeak)
-        #expect(try ruledOut(league("3. Liga", nation: "Germany", reputation: 84)) == nil)
-        #expect(try ruledOut(league("Unknown", nation: "Italy", reputation: nil)) == nil)
-        // A Premier League player: the Championship is one below, League One two.
-        #expect(try ruledOut(league("Sky Bet Championship", reputation: 136), ability: 130) == nil)
-        #expect(try ruledOut(league("Sky Bet League One", reputation: 110), ability: 130) == .leagueTooWeak)
-        // The lowest league the game names: the one below it is not ruled out.
-        #expect(try ruledOut(league("Fourth Division", nation: "Portugal", reputation: 45), ability: 70) == nil)
-    }
 
     @Test func aLeagueOfAnEnglishNameAbroadIsNotTheEnglishOne() throws {
         #expect(try LoanCandidates.tier(of: league("Premier League", nation: "Portugal", reputation: 140), leagues: leagues, rules: rules) == 2)
         #expect(try LoanCandidates.tier(of: league("Premier League", reputation: 140), leagues: leagues, rules: rules) == 1)
         #expect(try LoanCandidates.tier(of: league("Unknown", nation: nil, reputation: nil), leagues: leagues, rules: rules) == nil)
-    }
-
-    @Test func aPlayerKeptInEnglandIsNotLentAbroad() throws {
-        let liga = league("3. Liga", nation: "Germany", reputation: 97)
-        #expect(try ruledOut(liga, englandOnly: true) == .englandOnly)
-        #expect(try ruledOut(liga) == nil)
-        #expect(try ruledOut(league(), englandOnly: true) == nil)
     }
 }

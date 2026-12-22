@@ -340,10 +340,11 @@ public struct LoanOutRules: Sendable {
                 + "yet checked against how often loaned players start"),
         growth: Parameter(
             LoanGrowthRules(perStart: 0.18, perStartALevel: 0.05, mostStarts: 4, youngToAge: 18, youngBase: -0.29,
-                            olderBase: -0.66, perRoom: 0.029),
+                            olderBase: -0.66, perRoom: 0.029, atHomeFirstTeam: 0.25, atHomeU21: 0.2, atHomeU18: 0.75),
             .fm27Measured,
             source: "the owner's save to 3 January 2034, docs/Research/fm27-loans-below-his-own-league-in-the-save.md: 968 "
                 + "loan months, August to April; a start was worth 0.18 (se 0.03) at the game's league for him and 0.05 (se "
                 + "0.02) more or less for each league above or below, for players of 84 and up; tested on each player with "
-                + "his own months left out, 0.64 between the growth expected and seen over 134 loans"))
+                + "his own months left out, 0.64 between the growth expected and seen over 134 loans. At home (section 3): "
+                + "0.25 a month more in the first team (se 0.04), 0.2 in the U21s (0.1) and 0.75 in the U18s (0.13)"))
 }

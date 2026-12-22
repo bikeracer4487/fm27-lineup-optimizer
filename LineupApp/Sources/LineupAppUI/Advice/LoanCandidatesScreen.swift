@@ -278,6 +278,11 @@ private struct LoanCandidateRowView: View {
             .contentShape(Rectangle())
             .onTapGesture(perform: toggle)
             .accessibilityAction(named: RemovalPresentation.clickHelp(isOpen), toggle)
+            if let caution = row.caution {
+                CautionLine(caution)
+                    .padding(.leading, Theme.LoanCandidates.disclosureColumn)
+                    .padding(.bottom, Theme.Spacing.s)
+            }
             if let reason = row.reason {
                 MutedLines(lines: [reason], size: Theme.TypeSize.small)
                     .padding(.leading, Theme.LoanCandidates.disclosureColumn)

@@ -22,6 +22,8 @@ public struct LoanCandidateRow: Equatable, Sendable, Identifiable {
     public let clashes: Bool
     /// Why it cannot suit him, or why its squad gives no figure.
     public let reason: String?
+    /// Its league is not in England, for a player the Loans tab keeps there.
+    public let caution: String?
     /// How the figure was reached and the bid's terms, shown when the row is open.
     public let detail: [String]
 }
@@ -139,7 +141,7 @@ public enum LoanCandidatesPresentation {
         }
         let suitable = one.bids.filter { $0.unsuitable == nil }, unsuitable = one.bids.filter { $0.unsuitable != nil }
         let named: Int? = switch one.best {
-        case .recommended(let club), .bestSoFar(let club), .noneEnough(let club, _): club
+        case .recommended(let club), .bestSoFar(let club): club
         case .nothingFetched, .noneSuitable, .notHeld: nil
         }
         let bestBid = one.bids.first { $0.club.id == named }
@@ -151,8 +153,8 @@ public enum LoanCandidatesPresentation {
                 return (positions + ["CA \(player.currentAbility)"]).joined(separator: ", ")
             },
             best: AdvisorText.loanBest(one.best, club: named.flatMap { names[$0] },
-                                       starts: bestBid?.startsAMonth, growth: bestBid?.growth?.ability,
-                                       asked: LoanOut.startsAsked(rules: model.planParameters.loanOutRules.value)),
+                                       growth: bestBid?.growth?.ability,
+                                       staying: bestBid?.staying?.ability, isOutsideEngland: bestBid?.isOutsideEngland ?? false),
             hasBest: one.best.club != nil, rows: rows(suitable), unsuitable: rows(unsuitable),
             unsuitableTitle: unsuitable.isEmpty ? nil : "Not suitable (\(unsuitable.count))",
             bidsLabel: one.bids.count == 1 ? "1 bid" : "\(one.bids.count) bids")
@@ -169,13 +171,15 @@ public enum LoanCandidatesPresentation {
             games: one.games.map(AdvisorText.loanGamesLeft) ?? none, starts: starts,
             growth: one.growth.map { AdvisorText.loanGrowthFigure($0.ability) } ?? none,
             squad: squad.map { DayText.dayAndMonth($0.day) } ?? none, isBest: player.best.club == one.club.id, clashes: clashes,
-            reason: one.unsuitable.map(AdvisorText.loanUnsuitable) ?? one.problem, detail: detail(one))
+            reason: one.unsuitable.map(AdvisorText.loanUnsuitable) ?? one.problem,
+            caution: one.isOutsideEngland ? AdvisorText.loanNotInEngland : nil, detail: detail(one))
     }
 
-    /// How much he would grow, the formations and what who has been starting did, the order at each of his positions, the games, then the terms.
+    /// How much he would grow there and by staying, the formations and what who has been starting did, the order at each of his positions, the games, then the terms.
     private static func detail(_ one: LoanCandidate) -> [String] {
         var lines: [String] = []
-        if let growth = one.growth, let games = one.games { lines.append(AdvisorText.loanGrowth(growth, months: games.months)) }
+        if let growth = one.growth { lines.append(AdvisorText.loanGrowth(growth)) }
+        if let staying = one.staying { lines.append(AdvisorText.loanStaying(staying)) }
         if let share = one.share {
             var charts: [LoanFitChart] = []
             for reading in share.readings {

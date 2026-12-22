@@ -27,7 +27,7 @@ extension SampleData {
     }
 
     // The first player's bids, by the club's place among the 121: each of these is one of his.
-    private static let secondStageClub = 40, lastSeasonClub = 60, weakLeagueClub = 80, notRunningClub = 100
+    private static let abroadClub = 20, secondStageClub = 40, lastSeasonClub = 60, fewGamesClub = 80, notRunningClub = 100
     private static let fetchedClubs = [0, 13, 20, 40, 60, 80, 120, 1, 21, 41, 2, 22]
 
     /// The sample model with 153 bids from 121 clubs on 20 of its players, and twelve of the clubs' squads fetched: every
@@ -41,9 +41,13 @@ extension SampleData {
             .sorted { PlayerID.normalise($0.name) < PlayerID.normalise($1.name) }
         guard bidOn.count == 20 else { throw SampleDataError(description: "The sample has \(bidOn.count) players to bid for, not 20.") }
         let men = model.players.filter { $0.name != bidOn[0].name }
-        // Good enough for League Two and what is around it, so that a weaker league can be too weak for them.
+        // Good enough for League Two and what is around it.
         let bidNames = Set(bidOn.map(\.name))
-        edit(model) { if bidNames.contains($0.name) { $0.currentAbility += 28 } }
+        edit(model) { player in
+            guard bidNames.contains(player.name) else { return }
+            player.currentAbility += 28
+            player.potentialAbility += 28   // as much room to grow as he had
+        }
         let clubs = (0..<121).map { loanClub($0) }
         // Every club bids for one player and 32 for a second.
         let pairs = (0..<121).map { ($0 % 20, $0) } + (0..<32).map { (($0 + 7) % 20, $0) }
@@ -60,14 +64,15 @@ extension SampleData {
             throw SampleDataError(description: "The sample's bids were not read: \(model.loanCandidatesProblem ?? "no reason given")")
         }
         for club in fetchedClubs { model.loanCandidates.squads[1000 + club] = loanSquad(club, from: men, day: bids.gameDate) }
-        model.loanCandidatesCache = nil
+        // The sample's Loans tab keeps nobody in England, so the first player is judged as if it did.
+        model.loanCandidatesCache = model.judgeLoanCandidates(bids, englandOnly: Set(bidOn.prefix(1).map(\.id)))
 
         guard let report = model.loanCandidatesReport, report.players.count == 20, let first = report.players.first else {
             throw SampleDataError(description: "The sample's bids could not be judged.")
         }
         func his(_ club: Int) -> LoanCandidate? { first.bids.first { $0.club.id == 1000 + club } }
         guard case .recommended = first.best, his(secondStageClub)?.games?.likely ?? 0 > 0, his(lastSeasonClub)?.games?.fromLastSeason == true,
-              his(weakLeagueClub)?.unsuitable == .leagueTooWeak, his(notRunningClub)?.unsuitable == .leagueNotRunning,
+              his(fewGamesClub)?.unsuitable != nil, his(notRunningClub)?.unsuitable == .leagueNotRunning,
               !report.clashes.isEmpty, report.players.contains(where: { $0.best == .nothingFetched }) else {
             throw SampleDataError(description: "The sample's bids do not read as meant: \(first.name) \(first.best), "
                 + first.bids.map { "\($0.club.id) \(String(describing: $0.unsuitable)) \(String(describing: $0.startsAMonth)) \($0.problem ?? "")" }
@@ -114,7 +119,12 @@ extension SampleData {
             club.fixtures = []
             club.league?.ends = nil
             club.lastSeason = (0..<38).map { Day(iso: "2025-08-10")!.adding(days: $0 * 7) }
-        case weakLeagueClub:
+        case abroadClub:
+            club.league?.name = "German Third Division"
+            club.league?.nation = "Germany"
+        case fewGamesClub:
+            // Too few games to grow him as much as staying would.
+            club.fixtures = Array(club.fixtures.prefix(3))
             club.league = LoanBidLeague(id: 30, name: "Portuguese Third Division", nation: "Portugal", reputation: 45, scheduled: true, ends: ends)
         case notRunningClub:
             club.fixtures = []

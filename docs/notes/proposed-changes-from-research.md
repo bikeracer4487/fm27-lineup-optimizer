@@ -695,4 +695,5 @@ The research is in `docs/Research/fm27-individual-training-focuses-and-roles.md`
 - **Before:** any league below the fallback was ruled out, and among bids with enough starts the league came first, whatever the starts.
 - **Evidence (D3):** 30 loans one level below grew as well as loans at his own league (+0.05 a month, se 0.13), on more starts. A start was worth 0.18 at his own league and 0.05 more or less for each level (se 0.02).
 - **Change:** each bid's likely growth over the loan, from his age, his room, his starts and the league, orders the bids that give 3 starts a month.
+- **Taken further the same day (the owner):** likely growth alone orders the bids, with no bar on starts, and a club is ruled out only when he would likely grow less there than by staying (section 3), or when its league is not running.
 - **Reopen** when another season's loans are in: measure the two levels below and above again, and compare expected growth with what the loans gave.

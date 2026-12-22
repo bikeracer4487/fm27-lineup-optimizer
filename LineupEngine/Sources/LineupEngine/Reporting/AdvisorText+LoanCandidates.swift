@@ -5,10 +5,9 @@ extension AdvisorText {
     public static func loanUnsuitable(_ reason: LoanUnsuitable) -> String {
         switch reason {
         case .leagueNotRunning: "Its league is not running in your save."
-        case .tooFewGames(let most):
-            "Too few games: even as first choice he would start about \(oneDecimal(most)) a month (this tool's estimate)."
-        case .leagueTooWeak: "Its league is too weak for him: two or more levels below his own."
-        case .englandOnly: "The Loans tab says to loan him in England only."
+        case .growsLessThanStaying(let likely, let staying, let asFirstChoice):
+            (asFirstChoice ? "Even as first choice his likely growth is " : "Likely growth ")
+                + "\(loanGrowthFigure(likely)), less than the \(loanGrowthFigure(staying)) of staying with you."
         }
     }
 
@@ -28,19 +27,21 @@ extension AdvisorText {
 
     public static let loanNoFormation = "The club has used no formation this season, so there is no estimate."
 
-    /// A player's best bid in a line. `club`, `starts` and `growth` are those of the club `best` names.
-    public static func loanBest(_ best: LoanBest, club: String?, starts: Double?, growth: Double?, asked: Double) -> String {
-        let named = club ?? ""
-        let grows = growth.map { ", likely growth \(loanGrowthFigure($0))" } ?? ""
-        switch best {
-        case .recommended: return "Best: \(named)\(grows)"
-        case .bestSoFar: return "Best so far: \(named)\(grows)"
-        case .noneEnough(_, let more):
-            return (more ? "No squad fetched so far" : "No bid") + " gives him \(bar(asked)) starts a month. The most is \(named), about "
-                + "\(oneDecimal(starts ?? 0)) (this tool's estimate)."
-        case .nothingFetched: return "Fetch a squad to see how often he would start."
-        case .noneSuitable: return "None of these clubs suits him."
-        case .notHeld: return "Refresh your squads to judge these bids."
+    /// Beside a bid from abroad for a player the Loans tab keeps in England.
+    public static let loanNotInEngland = "Not in England: the Loans tab says to loan him in England only."
+
+    /// A player's best bid in a line. The rest are those of the club `best` names.
+    public static func loanBest(_ best: LoanBest, club: String?, growth: Double?, staying: Double?,
+                                isOutsideEngland: Bool = false) -> String {
+        let named = (club ?? "") + (isOutsideEngland ? " (not in England)" : "")
+            + (growth.map { ", likely growth \(loanGrowthFigure($0))" } ?? "")
+            + (staying.map { " (staying \(loanGrowthFigure($0)))" } ?? "")
+        return switch best {
+        case .recommended: "Best: \(named)"
+        case .bestSoFar: "Best so far: \(named)"
+        case .nothingFetched: "Fetch a squad to see how much he would grow."
+        case .noneSuitable: "No club here is likely to grow him more than staying."
+        case .notHeld: "Refresh your squads to judge these bids."
         }
     }
 
@@ -58,7 +59,7 @@ extension AdvisorText {
         }
         for next in clash.nextBest {
             line += next.club.flatMap { names[$0] }.map { " Next best for \(next.player): \($0)." }
-                ?? " \(next.player) has no other bid that gives him enough starts."
+                ?? " \(next.player) has no other squad fetched that would grow him more than staying."
         }
         return line
     }
@@ -92,7 +93,7 @@ extension AdvisorText {
     public static let loanBidsNone = "Press Gather bids on Transfer Activity in the game first."
     public static let loanBidsEmpty = "No club was bidding to loan any of your players."
     public static let loanEnglandNotKnown =
-        "The Loans tab has no advice yet, so clubs outside England are not ruled out for anyone."
+        "The Loans tab has no advice yet, so clubs outside England are not flagged for anyone."
 
     public static func loanBidsOtherClub(_ club: String, own: String) -> String {
         "These bids are for \(club)'s players, not \(own)'s, so they were not read. Gather bids again in your own save."
@@ -147,8 +148,15 @@ extension AdvisorText {
         return figure == "0.0" ? figure : "+\(figure)"
     }
 
+    /// "Staying with you: about +2.0 ability over 4.9 months, at 1.5 starts a month for you so far this season."
+    public static func loanStaying(_ staying: LoanStaying) -> String {
+        "Staying with you: about \(loanGrowthFigure(staying.ability)) ability over \(oneDecimal(staying.months)) months, "
+            + (staying.startsAMonth > 0 ? "at \(oneDecimal(staying.startsAMonth)) starts a month for you so far this season."
+                : "with no starts for you counted this season.")
+    }
+
     /// "Likely growth: about +3.1 ability over 4.5 months. Each start is worth about 0.13, in a league a level below his own."
-    public static func loanGrowth(_ growth: LoanGrowth, months: Double) -> String {
+    public static func loanGrowth(_ growth: LoanGrowth) -> String {
         let why = switch growth.level {
         case .oneAbove: ", in a league a level above his own."
         case .own: ", in a league at his own level."
@@ -157,7 +165,7 @@ extension AdvisorText {
         case .twoOrMoreAbove: ", as in his own league: too few loans two levels up to say more."
         case .notMeasured: ". For a player of his ability the league has made no clear difference."
         }
-        return "Likely growth: about \(loanGrowthFigure(growth.ability)) ability over \(oneDecimal(months)) months. "
+        return "Likely growth: about \(loanGrowthFigure(growth.ability)) ability over \(oneDecimal(growth.months)) months. "
             + "Each start is worth about \(String(format: "%.2f", growth.perStart))\(why)"
     }
 

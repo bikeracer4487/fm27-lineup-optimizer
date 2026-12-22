@@ -65,16 +65,19 @@ extension AppModel {
         _ = adviceGeneration
         guard let bids = loanCandidates.bids else { return nil }
         if let loanCandidatesCache { return loanCandidatesCache }
-        let result: Result<LoanCandidatesReport, ReadFailure>
-        do {
-            result = .success(try LoanCandidates.report(
-                bids: bids, squads: loanCandidates.squads.mapValues(\.players), own: squad.book.allPlayers, ownClub: ownClub,
-                englandOnly: loanEnglandOnly ?? [], leagues: loanLeagues, asOf: bids.gameDate, parameters: planParameters))
-        } catch {
-            result = .failure(ReadFailure(reason: ErrorDescriptions.describe(error)))
-        }
+        let result = judgeLoanCandidates(bids, englandOnly: loanEnglandOnly ?? [])
         loanCandidatesCache = result
         return result
+    }
+
+    func judgeLoanCandidates(_ bids: LoanBids, englandOnly: Set<PlayerID>) -> Result<LoanCandidatesReport, ReadFailure> {
+        do {
+            return .success(try LoanCandidates.report(
+                bids: bids, squads: loanCandidates.squads.mapValues(\.players), own: squad.book.allPlayers, ownClub: ownClub,
+                englandOnly: englandOnly, leagues: loanLeagues, asOf: bids.gameDate, parameters: planParameters))
+        } catch {
+            return .failure(ReadFailure(reason: ErrorDescriptions.describe(error)))
+        }
     }
 
     /// The players the Loans tab says to loan in England only; nil while it has no advice.

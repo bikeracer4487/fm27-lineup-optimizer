@@ -62,6 +62,21 @@ What is left of a month's growth is the player's own: −0.29 up to 18 and −0.
 | 1.07 | 1.13 |
 | 1.62 | 1.53 |
 
+## 3. Staying, on the same terms
+
+The owner asked the same day for a club to be ruled out only when a player would likely grow less there than by staying. So the months at home (August to April) were set against the loan estimate for the same age, room and starts, each start at 0.18:
+
+| At home in | Months | More a month than the loan estimate |
+|---|---|---|
+| The first team, from 19 | 913 | +0.25 (se 0.04) |
+| The U21s, to 18 | 219 | +0.23 (se 0.11) |
+| The U21s, from 19 | 45 | +0.13 (se 0.10) |
+| The U18s (all but 3 months at 17 or under) | 253 | +0.75 (se 0.13) |
+
+- The estimate for staying adds 0.25, 0.2 and 0.75. An 18-year-old in the U18s is taken as one in the U21s.
+- May at home grew players as other months did (+0.67, 199 months); June did not (+0.05, 150 months). On loan May gave +0.32, mostly without starts.
+- **Tested from a day in the season:** each player who stayed, from his last reading before 10 January to the end of May, at the starts he had had so far that season (92 players' seasons; the numbers above were fitted on these months too, so this is a check of the method and not of new data). Correlation 0.64, out by 1.9 on average. In four equal groups, expected 0.4, 2.0, 3.2 and 6.3; seen 0.4, 2.0, 2.5 and 5.7. From the end of October (81): correlation 0.77, out by 2.7.
+
 ## What this cannot say
 
 - **Who went where was chosen,** by the owner and the clubs. A player lent below his league may have been one who was not growing, or one a club had promised a place.
@@ -72,4 +87,4 @@ What is left of a month's growth is the player's own: −0.29 up to 18 and −0.
 
 ## What it suggests for the app
 
-P54 in `docs/notes/proposed-changes-from-research.md`, which the owner took up the same day.
+P54 in `docs/notes/proposed-changes-from-research.md`, which the owner took up the same day and then took further: growth alone, against staying.

@@ -31,7 +31,8 @@ import LineupEngine
         let (model, sheet) = try sample()
         let first = sheet.players[0]
         #expect(first.rows[0].isBest && first.rows.filter(\.isBest).count == 1)
-        #expect(first.best == "Best: \(first.rows[0].name), likely growth \(first.rows[0].growth)" && first.hasBest)
+        let staying = try #require(model.loanCandidatesReport?.players[0].bids[0].staying?.ability)
+        #expect(first.best == "Best: \(first.rows[0].name), likely growth \(first.rows[0].growth) (staying \(AdvisorText.loanGrowthFigure(staying)))" && first.hasBest)
         #expect(first.rows.map(\.club) == model.loanCandidatesReport?.players[0].bids.filter { $0.unsuitable == nil }.map(\.club.id))
         #expect(first.facts?.hasSuffix("CA \(model.loanCandidatesReport!.players[0].player!.currentAbility)") == true)
     }
@@ -44,20 +45,32 @@ import LineupEngine
         #expect(first.rows.allSatisfy { $0.reason == nil })
     }
 
+    @Test func clubsOutsideEnglandAreFlaggedForThoseKeptThere() throws {
+        let (model, sheet) = try sample()
+        let first = sheet.players[0], bids = try #require(model.loanCandidatesReport?.players[0].bids)
+        for row in first.rows + first.unsuitable {
+            let nation = bids.first { $0.club.id == row.club }?.club.league?.nation
+            #expect(row.caution == (nation == "England" ? nil : AdvisorText.loanNotInEngland))
+        }
+        #expect(first.rows.contains { $0.caution != nil } && first.rows.contains { $0.caution == nil })
+        #expect(sheet.players.dropFirst().flatMap(\.rows).allSatisfy { $0.caution == nil })
+    }
+
     @Test func notFetchedIsSaid() throws {
         let sheet = try sample().sheet
         let rows = sheet.players.flatMap(\.rows)
         let notFetched = rows.filter { $0.squad == "–" }
         #expect(!notFetched.isEmpty && notFetched.allSatisfy { $0.starts == "not fetched" && $0.growth == "–" })
         #expect(rows.filter { $0.squad == "13 Nov" }.allSatisfy { Double($0.starts) != nil && Double($0.growth) != nil })
-        #expect(sheet.players.contains { $0.best == AdvisorText.loanBest(.nothingFetched, club: nil, starts: nil, growth: nil, asked: 3) })
+        #expect(sheet.players.contains { $0.best == AdvisorText.loanBest(.nothingFetched, club: nil, growth: nil, staying: nil) })
     }
 
     @Test func detailShowsFormationsRivalsAndGames() throws {
-        let detail = try sample().sheet.players[0].rows[0].detail
+        let detail = try #require(sample().sheet.players[0].rows.first { $0.club == 1000 }).detail
         #expect(detail.contains { $0.hasPrefix("4-2-3-1 DM AM Wide, 72% in possession: ") })
         #expect(detail.contains { $0.hasPrefix("4-4-2, 96% out of possession: ") })
         #expect(detail.contains { $0.hasPrefix("Likely growth: about ") })
+        #expect(detail.contains { $0.hasPrefix("Staying with you: about ") })
         #expect(detail.contains { $0.hasPrefix("At ") && $0.contains("starts)") })
         #expect(detail.contains { $0.hasPrefix("Games counted: ") })
         // He has played in the cup already.
