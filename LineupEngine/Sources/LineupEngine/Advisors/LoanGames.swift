@@ -46,7 +46,9 @@ public struct LoanGames: Equatable, Sendable {
     public static func read(bid: LoanBid, player: LoanBidPlayer?, club: LoanBidClub, asOf: Day,
                             rules: LoanCandidateRules) -> LoanGames? {
         guard let league = club.league else { return nil }
-        let seasonEnd = Day(year: Season(containing: asOf).startYear + 1, month: 6, day: 30)!
+        // Fixtures may be drawn from June to August; a loan agreed in June is for the season to come.
+        let summer = (6...8).contains(asOf.month)
+        let seasonEnd = Day(year: Season(containing: asOf).startYear + (asOf.month == 6 ? 2 : 1), month: 6, day: 30)!
         let limit = min(bid.ends ?? seasonEnd, seasonEnd)
         let toCome = club.fixtures.filter { $0.date >= asOf && $0.date <= limit && $0.kind != .friendly }
         let lastLeagueMatch = club.fixtures.filter { $0.kind == .league && $0.date >= asOf }.map(\.date).max()
@@ -63,9 +65,8 @@ public struct LoanGames: Equatable, Sendable {
             }
         }
 
-        if lastLeagueMatch == nil && likely == 0 {
+        if lastLeagueMatch == nil && (likely == 0 || summer) {
             // From September to May a league with nothing arranged is not running; in summer it may not have been drawn.
-            let summer = (6...8).contains(asOf.month)
             guard let first = club.lastSeason.min(), let last = club.lastSeason.max(),
                   summer || league.scheduled != false else { return nil }
             let games = club.lastSeason.count
@@ -89,9 +90,12 @@ public struct LoanGames: Equatable, Sendable {
             counted.append(fixture)
         }
         let end = min(limit, league.ends ?? counted.map(\.date).max() ?? limit)
+        // In summer the weeks before the league's first match are no part of the season he would play.
+        let firstLeagueMatch = toCome.filter { $0.kind == .league }.map(\.date).min()
+        let start = summer ? max(asOf, firstLeagueMatch ?? asOf) : asOf
         let names = Dictionary(grouping: counted, by: \.name)
         return LoanGames(scheduled: counted.count, likely: likely, fromLastSeason: false,
-                         months: max(Double(asOf.days(to: end)) / daysAMonth, rules.leastMonths),
+                         months: max(Double(start.days(to: end)) / daysAMonth, rules.leastMonths),
                          byCompetition: names.map { Competition(name: $0.key, count: $0.value.count) }.sorted { $0.name < $1.name },
                          notCounted: notCounted.sorted { $0.cup < $1.cup })
     }

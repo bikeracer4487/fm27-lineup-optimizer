@@ -116,6 +116,31 @@ import Testing
         #expect((8.7...8.8).contains(games.months))
     }
 
+    @Test func inJuneTheSeasonToComeIsCounted() throws {
+        let drawn = club(league(ends: nil), fixtures: matches(46, from: "2034-08-12"))      // to 9 May 2035
+        let games = try #require(read(drawn, asOf: day("2034-06-20")))
+        #expect(games.scheduled == 46 && !games.fromLastSeason)
+        // In May the loan still ends this 30 June.
+        #expect(try #require(read(drawn, asOf: day("2034-05-20"))).scheduled == 0)
+    }
+
+    @Test func theWeeksBeforeASeasonsFirstMatchAreNotMonthsOfTheLoan() throws {
+        let drawn = club(league(ends: "2035-05-24"), fixtures: matches(38, from: "2034-08-12", every: 7))
+        let july = try #require(read(drawn, asOf: day("2034-07-01")))
+        #expect(abs(july.months - 285 / 30.4375) < 1e-9)      // 12 August to 24 May
+        #expect(july.startsAMonth(share: 0.8) > 3)
+        // Once it is under way, and in a winter break, the months run from today.
+        let started = try #require(read(drawn, asOf: day("2034-09-01")))
+        #expect(abs(started.months - 265 / 30.4375) < 1e-9)
+        let winter = club(league(), fixtures: matches(15, from: "2034-02-10"))
+        #expect(abs(try #require(read(winter)).months - 138 / 30.4375) < 1e-9)
+    }
+
+    @Test func aSeasonNotDrawnIsNoSecondStageThoughItsEndIsKnown() throws {
+        let games = try #require(read(club(league(ends: "2035-05-05"), lastSeason: wholeSeason), asOf: day("2034-07-01")))
+        #expect(games.scheduled == 46 && games.likely == 0 && games.fromLastSeason)
+    }
+
     @Test func aLeagueNotRunningHasNoGames() {
         // Relegated into it: league games last season, none arranged by January.
         #expect(read(club(league(scheduled: false, ends: nil), lastSeason: wholeSeason)) == nil)

@@ -127,7 +127,7 @@ running only when the club has no league games to come and had none last season.
 played in that stretch last season are shown as "14 more likely". They count towards the starts a month, and the row
 says so. With no games in that stretch last season, nothing is added.
 
-**Months left.** From the game date to the league's end date, or 30 June if that is sooner. With no end date, to the last
+**Months left.** From the game date (from June to August, from the league's first match, if later) to the league's end date, or 30 June if that is sooner. With no end date, to the last
 fixture counted. Never less than one month.
 
 **His place.** Loan fit's existing reading of a squad, `LoanFit.read`, is run on each formation the club has used for 10%
