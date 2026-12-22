@@ -14,11 +14,14 @@ public struct LoanCandidateRules: Equatable, Codable, Sendable {
     public var leastFormationShare: Double
     /// The months a loan is never taken as shorter than.
     public var leastMonths: Double
+    /// A club is recommended with the best when his likely growth there is less than this much under it.
+    public var acceptWithin: Double
 
     public init(regularShare: Double, irregularShare: Double, leastLeagueGames: Int, newArrivalDays: Int,
-                stageGapDays: Int, leastFormationShare: Double, leastMonths: Double) {
+                stageGapDays: Int, leastFormationShare: Double, leastMonths: Double, acceptWithin: Double) {
         self.regularShare = regularShare; self.irregularShare = irregularShare
         self.leastLeagueGames = leastLeagueGames; self.newArrivalDays = newArrivalDays
         self.stageGapDays = stageGapDays; self.leastFormationShare = leastFormationShare; self.leastMonths = leastMonths
+        self.acceptWithin = acceptWithin
     }
 }

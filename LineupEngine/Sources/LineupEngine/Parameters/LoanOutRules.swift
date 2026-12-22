@@ -334,10 +334,10 @@ public struct LoanOutRules: Sendable {
                 + "regularStarterShare's"),
         candidates: Parameter(
             LoanCandidateRules(regularShare: 0.7, irregularShare: 0.4, leastLeagueGames: 10, newArrivalDays: 90,
-                               stageGapDays: 30, leastFormationShare: 10, leastMonths: 1),
+                               stageGapDays: 30, leastFormationShare: 10, leastMonths: 1, acceptWithin: 1),
             .derived,
             source: "this tool's estimate (docs/superpowers/specs/2026-12-22-fm27-loan-candidates-design.md, Part 3), not "
-                + "yet checked against how often loaned players start"),
+                + "yet checked against how often loaned players start; acceptWithin is the owner's, 22 December 2026"),
         growth: Parameter(
             LoanGrowthRules(perStart: 0.18, perStartALevel: 0.05, mostStarts: 4, youngToAge: 18, youngBase: -0.29,
                             olderBase: -0.66, perRoom: 0.029, atHomeFirstTeam: 0.25, atHomeU21: 0.2, atHomeU18: 0.75),

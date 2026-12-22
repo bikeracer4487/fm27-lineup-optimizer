@@ -16,11 +16,9 @@ public struct LoanCandidateRow: Equatable, Sendable, Identifiable {
     public let growth: String
     /// The day its squad was fetched: "3 Jan", or a dash.
     public let squad: String
-    /// The player's best bid, for now or for good.
-    public let isBest: Bool
-    /// The club could take another of the owner's players of his position.
-    public let clashes: Bool
-    /// Why it cannot suit him, or why its squad gives no figure.
+    /// One of the clubs he should accept, for now or for good.
+    public let isRecommended: Bool
+    /// Why it cannot suit him, who it is kept for, or why its squad gives no figure.
     public let reason: String?
     /// Its league is not in England, for a player the Loans tab keeps there.
     public let caution: String?
@@ -47,12 +45,12 @@ public struct LoanCandidatesPlayerSection: Equatable, Sendable, Identifiable {
 }
 
 /// What is open on the tab: the players whose bids are listed, those whose clubs not suitable are too, the bids whose
-/// detail is shown, and the whole list of clashes.
+/// detail is shown, and the whole list of clubs left out.
 public struct LoanCandidatesOpen: Equatable, Sendable {
     public var players: Set<Int> = []
     public var unsuitable: Set<Int> = []
     public var bids: Set<String> = []
-    public var clashes = false
+    public var leftOut = false
 
     public init() {}
 
@@ -64,7 +62,7 @@ public struct LoanCandidatesOpen: Equatable, Sendable {
             open.unsuitable.insert(player.id)
             open.bids.formUnion(all ? player.rows.map(\.id) : player.rows.prefix(1).map(\.id))
         }
-        open.clashes = all
+        open.leftOut = all
         return open
     }
 }
@@ -83,7 +81,7 @@ public struct LoanCandidatesSheet: Equatable, Sendable {
     /// "Fetch all (64 clubs, about 8 minutes)"; nil when none is left.
     public let fetchAllTitle: String?
     /// The clubs that could take two of his players of one position, those that are recommendations first.
-    public let clashes: [String]
+    public let leftOut: [String]
     public let players: [LoanCandidatesPlayerSection]
 }
 
@@ -91,14 +89,13 @@ public enum LoanCandidatesPresentation {
     public static let readButton = "Read bids"
     public static let fetchButton = "Fetch"
     public static let columns = ["Club", "League", "Games left", "Starts a month", "Likely growth", "Squad"]
-    public static let clashHelp = "This club could take another of your players of his position"
     static let none = "–"
-    /// How many clashes are listed before "Show more".
-    public static let clashesShownAtFirst = 5
+    /// How many clubs left out are listed before "Show more".
+    public static let leftOutShownAtFirst = 5
     /// A club's squad took about this long to copy from FMRTE in the fetches of December 2026.
     static let secondsAClub = 7
 
-    public static func moreClashes(_ count: Int) -> String { count == 1 ? "Show 1 more" : "Show \(count) more" }
+    public static func moreLeftOut(_ count: Int) -> String { count == 1 ? "Show 1 more" : "Show \(count) more" }
 
     static func fetchAllTitle(clubs: Int) -> String? {
         guard clubs > 0 else { return nil }
@@ -111,14 +108,13 @@ public enum LoanCandidatesPresentation {
             // A refusal that says to gather the bids is already the hint.
             let problem = model.loanCandidatesProblem.flatMap { $0 == AdvisorText.loanBidsNone ? nil : $0 }
             return LoanCandidatesSheet(gathered: nil, datedLine: nil, notes: [], problem: problem, hint: AdvisorText.loanBidsNone,
-                                       fetchAllTitle: nil, clashes: [], players: [])
+                                       fetchAllTitle: nil, leftOut: [], players: [])
         }
         let day = bids.gameDate, now = model.settings.currentDate
         var problem = model.loanCandidatesProblem
         if case .failure(let failure)? = model.loanCandidatesResult { problem = problem ?? failure.reason }
         let report = model.loanCandidatesReport
         let names = Dictionary(bids.clubs.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
-        let clashing = Dictionary(grouping: report?.clashes ?? [], by: \.club).mapValues { Set($0.flatMap(\.players)) }
         var notes: [String] = []
         if report?.players.isEmpty == false { notes.append(AdvisorText.loanCandidatesEstimate) }
         if model.loanEnglandOnly == nil { notes.append(AdvisorText.loanEnglandNotKnown) }
@@ -129,22 +125,15 @@ public enum LoanCandidatesPresentation {
             datedLine: day == now ? nil : AdvisorText.loanBidsDated(gathered: dated(day), now: dated(now)),
             notes: bids.bids.isEmpty ? [] : notes, problem: problem, hint: bids.bids.isEmpty ? AdvisorText.loanBidsEmpty : nil,
             fetchAllTitle: fetchAllTitle(clubs: model.loanClubsLeftToFetch.count),
-            clashes: (report?.clashes ?? []).map { AdvisorText.loanClash($0, club: names[$0.club] ?? "", names: names) },
-            players: (report?.players ?? []).map { section($0, names: names, clashing: clashing, model: model) })
+            leftOut: (report?.leftOut ?? []).map { AdvisorText.loanLeftOut($0, club: names[$0.club] ?? "") },
+            players: (report?.players ?? []).map { section($0, model: model) })
     }
 
-    @MainActor private static func section(_ one: LoanCandidatePlayer, names: [Int: String], clashing: [Int: Set<String>],
-                                           model: AppModel) -> LoanCandidatesPlayerSection {
+    @MainActor private static func section(_ one: LoanCandidatePlayer, model: AppModel) -> LoanCandidatesPlayerSection {
         func rows(_ bids: [LoanCandidate]) -> [LoanCandidateRow] {
-            bids.map { row($0, of: one, clashes: clashing[$0.club.id]?.contains(one.name) ?? false,
-                           squad: model.loanCandidates.squads[$0.club.id]) }
+            bids.map { row($0, of: one, squad: model.loanCandidates.squads[$0.club.id]) }
         }
         let suitable = one.bids.filter { $0.unsuitable == nil }, unsuitable = one.bids.filter { $0.unsuitable != nil }
-        let named: Int? = switch one.best {
-        case .recommended(let club), .bestSoFar(let club): club
-        case .nothingFetched, .noneSuitable, .notHeld: nil
-        }
-        let bestBid = one.bids.first { $0.club.id == named }
         return LoanCandidatesPlayerSection(
             id: one.id, name: one.name,
             facts: one.player.map { player in
@@ -152,15 +141,18 @@ public enum LoanCandidatesPresentation {
                 let positions = Position.allCases.filter { player.familiarity[$0] ?? 0 >= bar }.map(PositionText.short)
                 return (positions + ["CA \(player.currentAbility)"]).joined(separator: ", ")
             },
-            best: AdvisorText.loanBest(one.best, club: named.flatMap { names[$0] },
-                                       growth: bestBid?.growth?.ability,
-                                       staying: bestBid?.staying?.ability, isOutsideEngland: bestBid?.isOutsideEngland ?? false),
-            hasBest: one.best.club != nil, rows: rows(suitable), unsuitable: rows(unsuitable),
+            best: AdvisorText.loanBest(
+                one.best,
+                clubs: suitable.filter(\.isRecommended).map {
+                    .init(club: $0.club.name, growth: $0.growth?.ability ?? 0, isOutsideEngland: $0.isOutsideEngland)
+                },
+                staying: suitable.first?.staying?.ability),
+            hasBest: !one.best.clubs.isEmpty, rows: rows(suitable), unsuitable: rows(unsuitable),
             unsuitableTitle: unsuitable.isEmpty ? nil : "Not suitable (\(unsuitable.count))",
             bidsLabel: one.bids.count == 1 ? "1 bid" : "\(one.bids.count) bids")
     }
 
-    private static func row(_ one: LoanCandidate, of player: LoanCandidatePlayer, clashes: Bool,
+    private static func row(_ one: LoanCandidate, of player: LoanCandidatePlayer,
                             squad: LoanCandidateSquad?) -> LoanCandidateRow {
         let league = one.club.league
         let starts = one.startsAMonth.map(AdvisorText.loanStartsFigure)
@@ -170,8 +162,9 @@ public enum LoanCandidatesPresentation {
             league: league.map { [$0.name, $0.reputation.map(String.init)].compactMap { $0 }.joined(separator: ", ") } ?? none,
             games: one.games.map(AdvisorText.loanGamesLeft) ?? none, starts: starts,
             growth: one.growth.map { AdvisorText.loanGrowthFigure($0.ability) } ?? none,
-            squad: squad.map { DayText.dayAndMonth($0.day) } ?? none, isBest: player.best.club == one.club.id, clashes: clashes,
-            reason: one.unsuitable.map(AdvisorText.loanUnsuitable) ?? one.problem,
+            squad: squad.map { DayText.dayAndMonth($0.day) } ?? none, isRecommended: one.isRecommended,
+            reason: one.unsuitable.map(AdvisorText.loanUnsuitable)
+                ?? (one.keptFor.isEmpty ? one.problem : AdvisorText.loanKept(for: one.keptFor)),
             caution: one.isOutsideEngland ? AdvisorText.loanNotInEngland : nil, detail: detail(one))
     }
 

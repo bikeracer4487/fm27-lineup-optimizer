@@ -73,7 +73,7 @@ extension SampleData {
         func his(_ club: Int) -> LoanCandidate? { first.bids.first { $0.club.id == 1000 + club } }
         guard case .recommended = first.best, his(secondStageClub)?.games?.likely ?? 0 > 0, his(lastSeasonClub)?.games?.fromLastSeason == true,
               his(fewGamesClub)?.unsuitable != nil, his(notRunningClub)?.unsuitable == .leagueNotRunning,
-              !report.clashes.isEmpty, report.players.contains(where: { $0.best == .nothingFetched }) else {
+              report.leftOut.contains(where: { !$0.alreadyThere }), report.players.contains(where: { $0.best == .nothingFetched }) else {
             throw SampleDataError(description: "The sample's bids do not read as meant: \(first.name) \(first.best), "
                 + first.bids.map { "\($0.club.id) \(String(describing: $0.unsuitable)) \(String(describing: $0.startsAMonth)) \($0.problem ?? "")" }
                     .joined(separator: "; "))

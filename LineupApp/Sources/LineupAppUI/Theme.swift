@@ -869,7 +869,7 @@ public enum Theme {
 
     // MARK: Loan candidates
 
-    /// The Loan candidates tab: its buttons, the clashes, then each player with his bids.
+    /// The Loan candidates tab: its buttons, the clubs left out, then each player with his bids.
     public enum LoanCandidates {
         /// The space between the tab's parts.
         public static let partGap: CGFloat = 20

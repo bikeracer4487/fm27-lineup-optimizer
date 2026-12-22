@@ -30,9 +30,11 @@ import LineupEngine
     @Test func bestFirst() throws {
         let (model, sheet) = try sample()
         let first = sheet.players[0]
-        #expect(first.rows[0].isBest && first.rows.filter(\.isBest).count == 1)
+        let taken = first.rows.filter(\.isRecommended)
+        #expect(!taken.isEmpty && Array(first.rows.prefix(taken.count)) == taken)
         let staying = try #require(model.loanCandidatesReport?.players[0].bids[0].staying?.ability)
-        #expect(first.best == "Best: \(first.rows[0].name), likely growth \(first.rows[0].growth) (staying \(AdvisorText.loanGrowthFigure(staying)))" && first.hasBest)
+        #expect(first.best.hasPrefix("Accept: \(taken[0].name) \(taken[0].growth)") && first.hasBest)
+        #expect(first.best.hasSuffix(". Staying: \(AdvisorText.loanGrowthFigure(staying)).") && taken.allSatisfy { first.best.contains($0.name) })
         #expect(first.rows.map(\.club) == model.loanCandidatesReport?.players[0].bids.filter { $0.unsuitable == nil }.map(\.club.id))
         #expect(first.facts?.hasSuffix("CA \(model.loanCandidatesReport!.players[0].player!.currentAbility)") == true)
     }
@@ -42,7 +44,7 @@ import LineupEngine
         #expect(first.unsuitableTitle == "Not suitable (\(first.unsuitable.count))")
         #expect(first.unsuitable.allSatisfy { $0.reason != nil })
         #expect(first.unsuitable.contains { $0.reason == AdvisorText.loanUnsuitable(.leagueNotRunning) && $0.games == "–" })
-        #expect(first.rows.allSatisfy { $0.reason == nil })
+        #expect(first.rows.filter(\.isRecommended).allSatisfy { $0.reason == nil })
     }
 
     @Test func clubsOutsideEnglandAreFlaggedForThoseKeptThere() throws {
@@ -62,7 +64,7 @@ import LineupEngine
         let notFetched = rows.filter { $0.squad == "–" }
         #expect(!notFetched.isEmpty && notFetched.allSatisfy { $0.starts == "not fetched" && $0.growth == "–" })
         #expect(rows.filter { $0.squad == "13 Nov" }.allSatisfy { Double($0.starts) != nil && Double($0.growth) != nil })
-        #expect(sheet.players.contains { $0.best == AdvisorText.loanBest(.nothingFetched, club: nil, growth: nil, staying: nil) })
+        #expect(sheet.players.contains { $0.best == AdvisorText.loanBest(.nothingFetched, clubs: [], staying: nil) })
     }
 
     @Test func detailShowsFormationsRivalsAndGames() throws {
@@ -78,15 +80,25 @@ import LineupEngine
         #expect(detail.last == "End of season, to 30 Jun 2027. Playing time promised: Regular Starter. Fee: $4K p/m. Pays 100% of his wages.")
     }
 
-    @Test func aClashIsSaidAndMarkedOnItsRows() throws {
+    @Test func aClubKeptForAnotherIsSaidAtTheTopAndOnItsRow() throws {
         let (model, sheet) = try sample()
-        let clash = try #require(model.loanCandidatesReport?.clashes.first)
-        #expect(sheet.clashes.count == model.loanCandidatesReport?.clashes.count)
-        for name in clash.players {
-            let section = try #require(sheet.players.first { $0.name == name })
-            #expect(section.rows.first { $0.club == clash.club }?.clashes == true)
+        let report = try #require(model.loanCandidatesReport)
+        #expect(sheet.leftOut.count == report.leftOut.count && !sheet.leftOut.isEmpty)
+        for one in report.leftOut {
+            let section = try #require(sheet.players.first { $0.name == one.player })
+            let row = try #require((section.rows + section.unsuitable).first { $0.club == one.club })
+            #expect(!row.isRecommended && row.reason?.contains(one.others[0].name) == true)
         }
-        #expect(sheet.players.flatMap(\.rows).contains { !$0.clashes })
+    }
+
+    @Test func noClubIsNamedForTwoOfAPosition() throws {
+        let model = try sample().model
+        let report = try #require(model.loanCandidatesReport), bar = model.planParameters.outOfPositionBelow.value
+        for one in report.players {
+            for other in report.players where other.id != one.id && !Set(one.best.clubs).isDisjoint(with: other.best.clubs) {
+                #expect(Position.allCases.allSatisfy { (one.player?.familiarity[$0] ?? 0) < bar || (other.player?.familiarity[$0] ?? 0) < bar })
+            }
+        }
     }
 
     @Test func theDatesAreComparedWhenTheyDiffer() throws {

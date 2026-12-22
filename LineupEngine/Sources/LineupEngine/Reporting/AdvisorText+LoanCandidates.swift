@@ -8,6 +8,7 @@ extension AdvisorText {
         case .growsLessThanStaying(let likely, let staying, let asFirstChoice):
             (asFirstChoice ? "Even as first choice his likely growth is " : "Likely growth ")
                 + "\(loanGrowthFigure(likely)), less than the \(loanGrowthFigure(staying)) of staying with you."
+        case .alreadyThere(let others): loanAlreadyThere(others)
         }
     }
 
@@ -30,38 +31,48 @@ extension AdvisorText {
     /// Beside a bid from abroad for a player the Loans tab keeps in England.
     public static let loanNotInEngland = "Not in England: the Loans tab says to loan him in England only."
 
-    /// A player's best bid in a line. The rest are those of the club `best` names.
-    public static func loanBest(_ best: LoanBest, club: String?, growth: Double?, staying: Double?,
-                                isOutsideEngland: Bool = false) -> String {
-        let named = (club ?? "") + (isOutsideEngland ? " (not in England)" : "")
-            + (growth.map { ", likely growth \(loanGrowthFigure($0))" } ?? "")
-            + (staying.map { " (staying \(loanGrowthFigure($0)))" } ?? "")
+    /// One club in a player's line of those to accept.
+    public struct LoanAccepted: Equatable, Sendable {
+        public let club: String
+        public let growth: Double
+        public let isOutsideEngland: Bool
+
+        public init(club: String, growth: Double, isOutsideEngland: Bool) {
+            self.club = club; self.growth = growth; self.isOutsideEngland = isOutsideEngland
+        }
+    }
+
+    /// A player's line: "Accept: Stevenage +2.3, Ajax +2.0 (not in England). Staying: +0.3." `clubs` are those of `best`.
+    public static func loanBest(_ best: LoanBest, clubs: [LoanAccepted], staying: Double?) -> String {
+        let list = clubs.map { "\($0.club) \(loanGrowthFigure($0.growth))\($0.isOutsideEngland ? " (not in England)" : "")" }
+            .joined(separator: ", ") + "." + (staying.map { " Staying: \(loanGrowthFigure($0))." } ?? "")
         return switch best {
-        case .recommended: "Best: \(named)"
-        case .bestSoFar: "Best so far: \(named)"
+        case .recommended: "Accept: \(list)"
+        case .bestSoFar: "Accept so far: \(list)"
         case .nothingFetched: "Fetch a squad to see how much he would grow."
-        case .noneSuitable: "No club here is likely to grow him more than staying."
+        case .noneSuitable: "No club here suits him better than staying."
+        case .noneLeft: "Every club that suits him is kept for another of your players."
         case .notHeld: "Refresh your squads to judge these bids."
         }
     }
 
-    /// `names` gives the clubs of the next-best bids.
-    public static func loanClash(_ clash: LoanClash, club: String, names: [Int: String]) -> String {
-        let place = inWords(clash.positions.map(PositionText.plain))
-        let players = inWords(clash.players)
-        var line: String
-        if clash.alreadyThere.isEmpty {
-            line = "\(club) \(clash.recommended ? "is the best bid for" : "could take") \(clash.players.count) of your players at "
-                + "\(place): \(players)."
-        } else {
-            line = "\(club) \(clash.recommended ? "is the best bid for" : "could take") \(players) at \(place), where "
-                + "\(inWords(clash.alreadyThere)) \(clash.alreadyThere.count == 1 ? "is" : "are") already on loan."
-        }
-        for next in clash.nextBest {
-            line += next.club.flatMap { names[$0] }.map { " Next best for \(next.player): \($0)." }
-                ?? " \(next.player) has no other squad fetched that would grow him more than staying."
-        }
-        return line
+    /// "Charlie Brown is already on loan there at defensive midfield."
+    static func loanAlreadyThere(_ others: [LoanShared]) -> String {
+        inWords(others.map(\.name)) + (others.count == 1 ? " is" : " are") + " already on loan there at " + sharedPositions(others) + "."
+    }
+
+    /// "Kept for Charlie Brown at defensive midfield."
+    public static func loanKept(for others: [LoanShared]) -> String {
+        "Kept for " + inWords(others.map(\.name)) + " at " + sharedPositions(others) + "."
+    }
+
+    /// "Stevenage is left out for A. Smith. Kept for B. Jones at centre-back."
+    public static func loanLeftOut(_ one: LoanLeftOut, club: String) -> String {
+        "\(club) is left out for \(one.player). " + (one.alreadyThere ? loanAlreadyThere(one.others) : loanKept(for: one.others))
+    }
+
+    private static func sharedPositions(_ others: [LoanShared]) -> String {
+        inWords(Position.allCases.filter { position in others.contains { $0.positions.contains(position) } }.map(PositionText.plain))
     }
 
     /// One formation as the club would treat him: "4-2-3-1, 97% in possession: Likely first choice at …".
@@ -134,8 +145,8 @@ extension AdvisorText {
 
 /// The tab's figures.
 extension AdvisorText {
-    public static let loanCandidatesEstimate = "Starts a month and likely growth are this tool's estimates. "
-        + "Click a club for how they were reached."
+    public static let loanCandidatesEstimate = "Accept every club named beside a player: he would grow about as much at each, and no "
+        + "club is named for two players of one position. Starts and growth are this tool's estimates; click a club for how they were reached."
     public static let loanSquadNotFetched = "not fetched"
     public static let loanReputationNotKnown = "The league's reputation is not known."
 

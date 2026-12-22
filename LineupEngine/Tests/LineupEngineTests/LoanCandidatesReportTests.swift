@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import LineupEngine
 
-/// The best bid for each player, the clubs to fetch and the clashes.
+/// The best bid for each player, the clubs to fetch and who gets a club two could go to.
 @Suite struct LoanCandidatesReportTests {
     let parameters = EngineParameters.fm27
     let leagues = try! LoanLeagueCatalog.bundled()
@@ -56,17 +56,17 @@ import Testing
 
     @Test func theBidHeWouldGrowMostAtIsBest() throws {
         // A start is worth 0.23 a league up, 0.18 at his own and 0.13 one down; 18 games are 3.2 starts a month, 23 are 4.
-        func best(_ one: LoanBidClub, _ two: LoanBidClub) throws -> LoanBest {
-            try report([bid(1, 5), bid(1, 6)], [one, two], squads: [5: squad(5), 6: squad(6)]).players[0].best
+        func best(_ one: LoanBidClub, _ two: LoanBidClub) throws -> Int? {
+            try report([bid(1, 5), bid(1, 6)], [one, two], squads: [5: squad(5), 6: squad(6)]).players[0].best.clubs.first
         }
         // 3.2 starts a league up (0.73) beat 4 at his own (0.72).
-        #expect(try best(club(5, reputation: 89, games: 18), club(6, reputation: 79, games: 23)) == .recommended(5))
+        #expect(try best(club(5, reputation: 89, games: 18), club(6, reputation: 79, games: 23)) == 5)
         // 4 starts at a league down (0.52) lose to 3.2 at his own (0.57), and to 3 a league up.
-        #expect(try best(club(5, reputation: 79, games: 18), club(6, reputation: 63, games: 23)) == .recommended(5))
+        #expect(try best(club(5, reputation: 79, games: 18), club(6, reputation: 63, games: 23)) == 5)
         // At equal starts the better league.
-        #expect(try best(club(5, reputation: 63), club(6, reputation: 79)) == .recommended(6))
+        #expect(try best(club(5, reputation: 63), club(6, reputation: 79)) == 6)
         // More starts at his own league than a league up gives: the more starts win.
-        #expect(try best(club(5, reputation: 89, games: 17), club(6, reputation: 79, games: 23)) == .recommended(6))
+        #expect(try best(club(5, reputation: 89, games: 17), club(6, reputation: 79, games: 23)) == 6)
     }
 
     @Test func fewerThanThreeStartsCanBeBest() throws {
@@ -74,10 +74,10 @@ import Testing
         let clubs = [club(5, reputation: 89, games: 16), club(6, reputation: 63, games: 23)]
         let found = try report([bid(1, 5), bid(1, 6)], clubs, squads: [5: squad(5), 6: squad(6)])
         #expect(found.players[0].bids[0].startsAMonth! < 3)
-        #expect(found.players[0].best == .recommended(5))
+        #expect(found.players[0].best.clubs.first == 5)
         // Second choice there, he starts too seldom.
         let second = try report([bid(1, 5), bid(1, 6)], clubs, squads: [5: squad(5, striker: 94), 6: squad(6)])
-        #expect(second.players[0].best == .recommended(6))
+        #expect(second.players[0].best.clubs.first == 6)
     }
 
     @Test func aLeagueTwoAboveIsNotTakenToGrowHimMore() throws {
@@ -159,9 +159,9 @@ import Testing
         let clubs = [club(5), club(6), club(7, reputation: 20)]
         let bids = [bid(1, 5), bid(1, 6), bid(1, 7)]
         let some = try report(bids, clubs, squads: [5: squad(5)])
-        #expect(some.players[0].best == .bestSoFar(5))
+        #expect(some.players[0].best == .bestSoFar([5]))
         #expect(some.clubsToFetch == [5, 6])   // not the club ruled out
-        #expect(try report(bids, clubs, squads: [5: squad(5), 6: squad(6)]).players[0].best == .recommended(5))
+        #expect(try report(bids, clubs, squads: [5: squad(5), 6: squad(6)]).players[0].best == .recommended([5, 6]))
         #expect(try report(bids, clubs, squads: [:]).players[0].best == .nothingFetched)
         #expect(try report([bid(1, 7)], clubs, squads: [:]).players[0].best == .noneSuitable)
     }
@@ -175,7 +175,7 @@ import Testing
         let kept = found.players[0].bids[0], out = found.players[0].bids[1]
         #expect(kept.club.id == 5 && kept.unsuitable == nil && abs(kept.staying!.ability - staying) < 1e-9)
         #expect(out.unsuitable == .growsLessThanStaying(likely: out.growth!.ability, staying: out.staying!.ability, asFirstChoice: false))
-        #expect(found.players[0].best == .recommended(5) && found.clubsToFetch == [5])
+        #expect(found.players[0].best == .recommended([5]) && found.clubsToFetch == [5])
         // The only club: nobody is recommended.
         #expect(try report([bid(1, 6)], [club(6)], squads: [6: squad(6, striker: 100)]).players[0].best == .noneSuitable)
     }
@@ -246,7 +246,7 @@ import Testing
 
     @Test func aBidFromAbroadIsFlaggedForAPlayerKeptInEngland() throws {
         let flagged = try report([bid(1, 5)], [club(5)], squads: [5: squad(5)], englandOnly: [.fmrte(1)]).players[0]
-        #expect(flagged.bids[0].isOutsideEngland && flagged.bids[0].unsuitable == nil && flagged.best == .recommended(5))
+        #expect(flagged.bids[0].isOutsideEngland && flagged.bids[0].unsuitable == nil && flagged.best == .recommended([5]))
         #expect(try !report([bid(1, 5)], [club(5)], squads: [5: squad(5)]).players[0].bids[0].isOutsideEngland)
         var english = club(5), unknown = club(5)
         english.league?.nation = "England"; unknown.league?.nation = nil
@@ -275,7 +275,7 @@ import Testing
         let bad = try #require(found.players[0].bids.first { $0.club.id == 5 })
         #expect(bad.problem == ErrorDescriptions.describe(LoanFitError.tooFewPlayers(9)))
         #expect(bad.startsAMonth == nil)
-        #expect(found.players[0].best == .recommended(6))
+        #expect(found.players[0].best == .recommended([6]))
     }
 
     @Test func theOrderOfTheFileChangesNothing() throws {
@@ -287,46 +287,68 @@ import Testing
             == report(bids.reversed(), clubs.reversed(), squads: squads, own: players.reversed()))
     }
 
-    // MARK: Two players, one club
+    // MARK: Which to accept
 
-    @Test func twoOfOnePositionAtOneClubClash() throws {
-        let smith = own(1, "A. Smith", [.defenderCentral]), jones = own(2, "B. Jones", [.defenderCentral, .defenderRight])
-        let bids = [bid(1, 5), bid(2, 5, name: "B. Jones")]
-        let found = try report(bids, [club(5)], squads: [:], own: [smith, jones])
-        #expect(found.clashes == [LoanClash(club: 5, positions: [.defenderCentral], players: ["A. Smith", "B. Jones"],
-                                            alreadyThere: [], recommended: false, nextBest: [])])
-        // Different positions, or one club that cannot suit them: no clash.
-        #expect(try report(bids, [club(5)], squads: [:], own: [smith, own(2, "B. Jones")]).clashes.isEmpty)
-        #expect(try report(bids, [club(5, reputation: 20)], squads: [:], own: [smith, jones]).clashes.isEmpty)
-        #expect(try report([bid(1, 5), bid(2, 6, name: "B. Jones")], [club(5), club(6)], squads: [:], own: [smith, jones]).clashes.isEmpty)
+    @Test func everyClubWithinOneOfTheBestIsRecommended() throws {
+        // 7.3 a league up, 6.5 at his own, 5.7 a league down.
+        let clubs = [club(5), club(6, reputation: 79), club(7, reputation: 63)]
+        let one = try report(clubs.map { bid(1, $0.id) }, clubs, squads: [5: squad(5), 6: squad(6), 7: squad(7)]).players[0]
+        #expect(one.best == .recommended([5, 6]))
+        #expect(one.bids.map(\.isRecommended) == [true, true, false])
+        #expect(one.bids.allSatisfy { $0.keptFor.isEmpty })
     }
 
-    @Test func playersOfTwoSharedPositionsClashOnce() throws {
-        let both: [Position] = [.defenderCentral, .defenderRight]
-        let found = try report([bid(1, 5), bid(2, 5, name: "B. Jones")], [club(5)], squads: [:],
-                               own: [own(1, "A. Smith", both), own(2, "B. Jones", both)])
-        #expect(found.clashes.map(\.positions) == [both])
-    }
-
-    @Test func aManAlreadyOnLoanThereCounts() throws {
-        let there = own(3, "C. Brown", loanedTo: "Club 5")
-        let found = try report([bid(1, 5)], [club(5)], squads: [:], own: [own(1, "A. Smith"), there])
-        #expect(found.clashes.first?.players == ["A. Smith"] && found.clashes.first?.alreadyThere == ["C. Brown"])
-        // Two already there and no bid is the Loans tab's to say.
-        #expect(try report([], [club(5)], squads: [:], own: [there, own(4, "D. Green", loanedTo: "Club 5")]).clashes.isEmpty)
-    }
-
-    @Test func clashingRecommendationsNameTheNextBest() throws {
+    @Test func aClubGoesToOneOfTwoOfAPosition() throws {
+        // Jones has only club 5; Smith has 6 too, so together they grow most with 5 for Jones.
         let players = [own(1, "A. Smith"), own(2, "B. Jones")]
         let clubs = [club(5), club(6, reputation: 79)]
         let bids = [bid(1, 5), bid(1, 6), bid(2, 5, name: "B. Jones")]
         let found = try report(bids, clubs, squads: [5: squad(5), 6: squad(6)], own: players)
-        let clash = try #require(found.clashes.first)
-        #expect(clash.recommended)
-        #expect(clash.nextBest == [.init(player: "A. Smith", club: 6), .init(player: "B. Jones", club: nil)])
-        // Recommended to different clubs: the clash at the shared one is only possible.
-        let apart = try report([bid(1, 5), bid(1, 6), bid(2, 6, name: "B. Jones")], clubs, squads: [5: squad(5), 6: squad(6)], own: players)
-        #expect(apart.clashes.first?.recommended == false && apart.clashes.first?.nextBest == [])
+        #expect(found.players.map(\.best) == [.recommended([6]), .recommended([5])])
+        let kept = try #require(found.players[0].bids.first { $0.club.id == 5 })
+        #expect(kept.keptFor == [LoanShared(name: "B. Jones", positions: [.striker])] && kept.unsuitable == nil)
+        #expect(found.leftOut == [LoanLeftOut(club: 5, player: "A. Smith", others: kept.keptFor, alreadyThere: false)])
+        // Of different positions, both may go.
+        let apart = try report(bids, clubs, squads: [5: squad(5), 6: squad(6)], own: [players[0], own(2, "B. Jones", [.defenderCentral])])
+        #expect(apart.players.map(\.best) == [.recommended([5, 6]), .recommended([5])] && apart.leftOut.isEmpty)
+    }
+
+    @Test func aPlayerMayBeLeftWithNone() throws {
+        let found = try report([bid(1, 5), bid(2, 5, name: "B. Jones")], [club(5)], squads: [5: squad(5)],
+                               own: [own(1, "A. Smith"), own(2, "B. Jones")])
+        #expect(found.players.map(\.best) == [.recommended([5]), .noneLeft])
+    }
+
+    @Test func aClubWithAManOfHisPositionOnLoanIsLeftOut() throws {
+        let there = own(3, "C. Brown", loanedTo: "Club 5")
+        let found = try report([bid(1, 5), bid(1, 6)], [club(5), club(6, reputation: 79)], squads: [:], own: [own(1, "A. Smith"), there])
+        let out = try #require(found.players[0].bids.first { $0.club.id == 5 })
+        #expect(out.unsuitable == .alreadyThere([LoanShared(name: "C. Brown", positions: [.striker])]))
+        #expect(found.clubsToFetch == [6])
+        #expect(found.leftOut.map(\.alreadyThere) == [true])
+        // Another position, another club, or himself: no matter.
+        for other in [own(3, "C. Brown", [.goalkeeper], loanedTo: "Club 5"), own(3, "C. Brown", loanedTo: "Club 9")] {
+            #expect(try report([bid(1, 5)], [club(5)], squads: [:], own: [own(1, "A. Smith"), other]).players[0].bids[0].unsuitable == nil)
+        }
+        #expect(try report([bid(1, 5)], [club(5)], squads: [:], own: [own(1, "A. Smith", loanedTo: "Club 5")]).players[0].bids[0].unsuitable == nil)
+    }
+
+    @Test func clubsAreSharedOutForTheMostGrowthTogether() {
+        func offers(_ gains: [(Int, Double)]) -> [LoanAllocation.Offer] { gains.map { .init(club: $0.0, growth: $0.1, gain: $0.1) } }
+        func clubs(_ all: [([Position], [(Int, Double)])]) -> [Set<Int>] {
+            LoanAllocation.clubs(for: all.map { .init(positions: Set($0.0), offers: offers($0.1)) }, within: 1)
+        }
+        // The first gives up 0.5 so that the second does not lose 3.
+        #expect(clubs([([.striker], [(1, 5), (2, 4.5)]), ([.striker], [(1, 4), (3, 1)])]) == [[2], [1]])
+        // A chain: the middle man shares a position with each, who share none, so they may both have club 1.
+        #expect(clubs([([.striker], [(1, 5)]), ([.striker, .goalkeeper], [(1, 6), (2, 3)]), ([.goalkeeper], [(1, 5)])]) == [[1], [2], [1]])
+        // A club to spare goes to the one who loses least by it.
+        #expect(clubs([([.striker], [(1, 5), (3, 4.2)]), ([.striker], [(2, 5), (3, 4.8)])]) == [[1], [2, 3]])
+        // Exactly 1 under is not within 1.
+        #expect(clubs([([.striker], [(1, 5), (2, 4)])]) == [[1]])
+        // Twenty of one position for eight clubs ends, and gives each club once.
+        let many = clubs((0..<20).map { one in ([.striker], (0..<8).map { ($0, 8 - Double($0) * 0.1 + Double(one) * 0.01) }) })
+        #expect(many.flatMap { $0 }.sorted() == Array(0..<8))
     }
 
     // MARK: The words
@@ -352,20 +374,14 @@ import Testing
         #expect(AdvisorText.loanCupNotCounted(.notKnown("FA Cup")) == "FA Cup not counted: the bid does not say whether he can play in cups.")
     }
 
-    @Test func theWordsForAClash() {
-        let clash = LoanClash(club: 5, positions: [.defenderCentral], players: ["A. Smith", "B. Jones"], alreadyThere: [],
-                              recommended: false, nextBest: [])
-        #expect(AdvisorText.loanClash(clash, club: "Stevenage", names: [:])
-            == "Stevenage could take 2 of your players at centre-back: A. Smith and B. Jones.")
-        let there = LoanClash(club: 5, positions: [.striker], players: ["A. Smith"], alreadyThere: ["C. Brown"],
-                              recommended: false, nextBest: [])
-        #expect(AdvisorText.loanClash(there, club: "Stevenage", names: [:])
-            == "Stevenage could take A. Smith at striker, where C. Brown is already on loan.")
-        let best = LoanClash(club: 5, positions: [.striker], players: ["A. Smith", "B. Jones"], alreadyThere: [], recommended: true,
-                             nextBest: [.init(player: "A. Smith", club: 6), .init(player: "B. Jones", club: nil)])
-        #expect(AdvisorText.loanClash(best, club: "Stevenage", names: [6: "Luton"])
-            == "Stevenage is the best bid for 2 of your players at striker: A. Smith and B. Jones. "
-                + "Next best for A. Smith: Luton. B. Jones has no other squad fetched that would grow him more than staying.")
+    @Test func theWordsForAClubLeftOut() {
+        let brown = LoanShared(name: "C. Brown", positions: [.defenderCentral]), green = LoanShared(name: "D. Green", positions: [.striker])
+        #expect(AdvisorText.loanUnsuitable(.alreadyThere([brown])) == "C. Brown is already on loan there at centre-back.")
+        #expect(AdvisorText.loanKept(for: [brown, green]) == "Kept for C. Brown and D. Green at centre-back and striker.")
+        #expect(AdvisorText.loanLeftOut(LoanLeftOut(club: 5, player: "A. Smith", others: [brown], alreadyThere: false), club: "Stevenage")
+            == "Stevenage is left out for A. Smith. Kept for C. Brown at centre-back.")
+        #expect(AdvisorText.loanLeftOut(LoanLeftOut(club: 5, player: "A. Smith", others: [brown], alreadyThere: true), club: "Stevenage")
+            == "Stevenage is left out for A. Smith. C. Brown is already on loan there at centre-back.")
     }
 
     @Test func theWordsForAFormation() throws {
@@ -404,14 +420,15 @@ import Testing
     }
 
     @Test func theWordsForTheBest() {
-        #expect(AdvisorText.loanBest(.recommended(5), club: "Luton", growth: 3.14, staying: 1.2) == "Best: Luton, likely growth +3.1 (staying +1.2)")
-        #expect(AdvisorText.loanBest(.recommended(5), club: "Ajax", growth: 3.14, staying: 1.2, isOutsideEngland: true)
-            == "Best: Ajax (not in England), likely growth +3.1 (staying +1.2)")
-        #expect(AdvisorText.loanBest(.bestSoFar(5), club: "Luton", growth: 3.14, staying: 1.2)
-            == "Best so far: Luton, likely growth +3.1 (staying +1.2)")
-        #expect(AdvisorText.loanBest(.nothingFetched, club: nil, growth: nil, staying: nil) == "Fetch a squad to see how much he would grow.")
-        #expect(AdvisorText.loanBest(.noneSuitable, club: nil, growth: nil, staying: nil) == "No club here is likely to grow him more than staying.")
-        #expect(AdvisorText.loanBest(.notHeld, club: nil, growth: nil, staying: nil) == "Refresh your squads to judge these bids.")
+        let two = [AdvisorText.LoanAccepted(club: "Stevenage", growth: 3.14, isOutsideEngland: false),
+                   AdvisorText.LoanAccepted(club: "Ajax", growth: 2.5, isOutsideEngland: true)]
+        #expect(AdvisorText.loanBest(.recommended([5, 6]), clubs: two, staying: 1.2)
+            == "Accept: Stevenage +3.1, Ajax +2.5 (not in England). Staying: +1.2.")
+        #expect(AdvisorText.loanBest(.bestSoFar([5]), clubs: [two[0]], staying: 1.2) == "Accept so far: Stevenage +3.1. Staying: +1.2.")
+        #expect(AdvisorText.loanBest(.nothingFetched, clubs: [], staying: nil) == "Fetch a squad to see how much he would grow.")
+        #expect(AdvisorText.loanBest(.noneSuitable, clubs: [], staying: nil) == "No club here suits him better than staying.")
+        #expect(AdvisorText.loanBest(.noneLeft, clubs: [], staying: nil) == "Every club that suits him is kept for another of your players.")
+        #expect(AdvisorText.loanBest(.notHeld, clubs: [], staying: nil) == "Refresh your squads to judge these bids.")
         #expect(AdvisorText.loanNotInEngland == "Not in England: the Loans tab says to loan him in England only.")
     }
 }

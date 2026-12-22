@@ -42,8 +42,8 @@ public struct LoanCandidatesScreen: View {
                 if let problem = sheet.problem { caution(problem) }
                 if let hint = sheet.hint { MutedLines(lines: [hint]) }
                 if let dated = sheet.datedLine { caution(dated) }
-                if !sheet.clashes.isEmpty {
-                    LoanClashes(lines: sheet.clashes, isOpen: $navigation.loanCandidatesOpen.clashes)
+                if !sheet.leftOut.isEmpty {
+                    LoanLeftOutLines(lines: sheet.leftOut, isOpen: $navigation.loanCandidatesOpen.leftOut)
                 }
                 if !sheet.notes.isEmpty { MutedLines(lines: sheet.notes, size: Theme.TypeSize.caption) }
                 if !sheet.players.isEmpty {
@@ -96,19 +96,19 @@ private struct LoanCandidatesHeader: View {
     }
 }
 
-/// The clubs that could take two of his players of one position: the first few, and the rest when asked.
-private struct LoanClashes: View {
+/// The clubs left out for another of his players of the position: the first few, and the rest when asked.
+private struct LoanLeftOutLines: View {
     let lines: [String]
     @Binding var isOpen: Bool
 
     var body: some View {
-        let first = LoanCandidatesPresentation.clashesShownAtFirst
+        let first = LoanCandidatesPresentation.leftOutShownAtFirst
         VStack(alignment: .leading, spacing: Theme.Spacing.s) {
             ForEach(Array((isOpen ? lines[...] : lines.prefix(first)).enumerated()), id: \.offset) { _, line in
                 CautionLine(line)
             }
             if lines.count > first, !isOpen {
-                Button(LoanCandidatesPresentation.moreClashes(lines.count - first)) { isOpen = true }
+                Button(LoanCandidatesPresentation.moreLeftOut(lines.count - first)) { isOpen = true }
                     .buttonStyle(.secondary)
                     .fixedSize()
             }
@@ -235,8 +235,8 @@ private struct LoanCandidateHeadings: View {
     }
 }
 
-/// One bid: the columns, why it cannot be used under them, and when open how its figure was reached. The best stands on
-/// marker blue; one that could take another of his players of the position has a caution's triangle.
+/// One bid: the columns, why it cannot be used under them, and when open how its figure was reached. Those to accept stand
+/// on marker blue.
 private struct LoanCandidateRowView: View {
     let row: LoanCandidateRow
     let model: AppModel
@@ -249,21 +249,13 @@ private struct LoanCandidateRowView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
                     Chevron(isOpen: isOpen)
                     Text(row.name)
-                        .font(Theme.Typeface.text(weight: row.isBest ? .bold : .semibold))
-                        .foregroundStyle(row.isBest ? Theme.Colour.markerBlue : Theme.Colour.ink)
+                        .font(Theme.Typeface.text(weight: row.isRecommended ? .bold : .semibold))
+                        .foregroundStyle(row.isRecommended ? Theme.Colour.markerBlue : Theme.Colour.ink)
                         .fixedSize(horizontal: false, vertical: true)
-                    if row.clashes {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(Theme.Typeface.text(Theme.TypeSize.small, weight: .bold))
-                            .foregroundStyle(Theme.Colour.markerAmber)
-                            .padding(.leading, Theme.Spacing.xs)
-                            .help(LoanCandidatesPresentation.clashHelp)
-                            .accessibilityLabel(LoanCandidatesPresentation.clashHelp)
-                    }
                 }
             } cell: { index in
                 Text([row.league, row.games, row.starts, row.growth, row.squad][index])
-                    .font(Theme.Typeface.text(weight: (index == 2 || index == 3) && row.isBest ? .bold : .regular))
+                    .font(Theme.Typeface.text(weight: (index == 2 || index == 3) && row.isRecommended ? .bold : .regular))
                     .foregroundStyle(Theme.Colour.ink)
                     .fixedSize(horizontal: false, vertical: true)
             } action: {
@@ -295,7 +287,7 @@ private struct LoanCandidateRowView: View {
                     .padding(.bottom, Theme.Spacing.m)
             }
         }
-        .background(row.isBest ? Theme.Colour.markerBlue.opacity(Theme.LoanCandidates.bestRowOpacity) : Color.clear)
+        .background(row.isRecommended ? Theme.Colour.markerBlue.opacity(Theme.LoanCandidates.bestRowOpacity) : Color.clear)
     }
 }
 

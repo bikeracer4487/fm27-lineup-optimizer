@@ -163,6 +163,9 @@ matched changes nothing, and the row says his starts are not known.
   reputation given is not ruled out for that reason alone.
 - outside England, for a player the Loans tab says to loan in England only (existing rule).
 
+(Changed again on 22 December 2026: every club within 1 of the best is named, and no club for two who share a position, in
+place of the best bid and the warnings below; see `docs/notes/engine.md`.)
+
 **The best bid.** (Changed later on 22 December 2026: the most likely growth comes first, with no bar on starts; see
 `docs/notes/engine.md`.) Among bids with a fetched squad and 3 or more starts a month: a league in the tier he aims at first, then
 his fallback tier, then a league above the tier he aims at; within each, the most starts a month, then the higher

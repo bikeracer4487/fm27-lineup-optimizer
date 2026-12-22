@@ -109,12 +109,23 @@ extension LoanCupNotCounted {
     }
 }
 
+/// One of the owner's players in the way of another at a club, and the positions they share.
+public struct LoanShared: Equatable, Sendable {
+    public let name: String
+    /// In `Position.allCases` order.
+    public let positions: [Position]
+
+    public init(name: String, positions: [Position]) { self.name = name; self.positions = positions }
+}
+
 /// Why a club cannot suit a player.
 public enum LoanUnsuitable: Equatable, Sendable {
     case leagueNotRunning
     /// He would likely grow less there than by staying; `asFirstChoice` when its squad is not read and even a first
     /// choice's starts would leave him short.
     case growsLessThanStaying(likely: Double, staying: Double, asFirstChoice: Bool)
+    /// Players of the owner's who share a position with him are on loan there now.
+    case alreadyThere([LoanShared])
 }
 
 /// The clubs bidding to loan the owner's players: which suit each, how often he would start there, and the best
