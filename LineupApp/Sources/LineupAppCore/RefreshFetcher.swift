@@ -67,12 +67,12 @@ public struct RefreshCopies: Sendable, Equatable {
 }
 
 /// One club whose squad "Fetch next opponents" copies, with the date of its earliest fixture among those fetched, which
-/// the sentence for a missing tab names.
+/// the sentence for a missing tab names; nil for a club bidding to loan a player, which has no fixture.
 public struct OpponentToFetch: Sendable, Equatable {
     public let club: String
-    public let date: Day
+    public let date: Day?
 
-    public init(club: String, date: Day) {
+    public init(club: String, date: Day?) {
         self.club = club; self.date = date
     }
 }
@@ -270,8 +270,8 @@ private struct Run {
     }
 
     /// The club's copy, with the sentence for a player count that differs from its rows.
-    mutating func copyOpponent(_ club: String, date: Day) throws(PartFailed) -> (text: String, warning: String?) {
-        let noTab = RefreshText.noOpponentTab(club, on: date)
+    mutating func copyOpponent(_ club: String, date: Day?) throws(PartFailed) -> (text: String, warning: String?) {
+        let noTab = date.map { RefreshText.noOpponentTab(club, on: $0) } ?? RefreshText.noLoanClubTab(club)
         guard let (index, tabName) = firstTab(named: club) else { throw PartFailed(sentence: noTab) }
         try show(tabAt: index, section: RefreshFetcher.squadsSection,
                  noTab: noTab, noSection: RefreshText.noSection(RefreshFetcher.squadsSection, tab: tabName, part: .opponent, opponent: club))

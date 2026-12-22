@@ -439,13 +439,6 @@ import Testing
         #expect(fit.value.closeMargin == 5)
         #expect(fit.value.shares == LoanFitShares(firstClear: 0.8, firstClose: 0.65, secondClose: 0.35,
                                                   secondBehind: 0.15, lower: 0.05))
-        #expect(fit.value.formations.map(\.name)
-            == ["4-4-2", "4-4-1-1", "4-2-3-1", "4-3-3", "4-1-4-1", "4-5-1", "4-3-1-2", "3-5-2", "3-4-3", "5-3-2"])
-        #expect(fit.value.formations.allSatisfy { $0.positions.count == 11 && $0.positions.first == .goalkeeper
-            && $0.positions.dropFirst().allSatisfy { $0 != .goalkeeper } })
-        #expect(fit.value.formations[0].positions == fourFourTwo)
-        #expect(fit.value.formations[2].positions == fourTwoThreeOne)
-        #expect(Set(fit.value.formations.map(\.positions)).count == fit.value.formations.count)
         #expect(LoanOutRules.fm27.all.contains { $0.name == "fit" && $0.evidence == .derived })
         #expect(fit.value.shares.firstClear == LoanOutRules.fm27.regularStarterShare.value)
     }
@@ -477,20 +470,6 @@ import Testing
         #expect(AdvisorText.loanFitPlace(.lower(.striker, place: 3, behind: 0))
             == "Likely third choice at striker, level with the player ahead.")
         #expect(AdvisorText.loanFitPlace(.notComfortable) == "He is not comfortable at any position this formation plays.")
-        #expect(AdvisorText.loanFitStarts(1.3) == "About 1.3 starts a month (this tool's estimate).")
-        #expect(AdvisorText.loanFitStarts(3.68) == "About 3.7 starts a month (this tool's estimate).")
-        #expect(AdvisorText.loanFitAsked(LoanAsked(needed: 3.4), league: leagueTwo)
-            == "The Loans tab asks about 3.4 a month of him in Sky Bet League Two.")
-        // The bar is said whole when it is whole, as the Loans tab says it.
-        #expect(AdvisorText.loanFitAsked(LoanAsked(needed: 3), league: leagueTwo)
-            == "The Loans tab asks about 3 a month of him in Sky Bet League Two.")
-        #expect(AdvisorText.loanFitNoLeague == "Choose the club's league to see his starts a month.")
-        #expect(AdvisorText.loanFitPasteHint == "Copy the loan club's squad in FMRTE, then press Paste squad.")
-        #expect(AdvisorText.loanFitChoosePlayer == "Choose one of your players to see where he would stand at this club.")
-        #expect(AdvisorText.loanFitYours == "yours, on loan here")
-        #expect(AdvisorText.loanFitStartsAt(.defensiveMidfielder) == "starts at defensive midfield")
-        #expect(AdvisorText.loanFitOutOfPosition == "out of position")
-        #expect(AdvisorText.loanFitStartsHere == "starts here")
     }
 
     // MARK: What the Loans tab asks

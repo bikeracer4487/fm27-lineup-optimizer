@@ -229,11 +229,32 @@ import Testing
         let share = try #require(try report([bid(1, 5)], [striker], squads: [5: squad(5)]).players[0].bids[0].share)
         #expect(AdvisorText.loanReading(share.readings[0])
             == "4-4-1-1, 100% in possession: Likely first choice at striker, 20 ahead of Man 5 10, who would take his place.")
-        #expect(AdvisorText.loanStep(share.readings[0], rival: "Man 5 10", games: 27)
+        #expect(AdvisorText.loanStep(share.readings[0], games: 27)
             == "Man 5 10 has started 20 of the club's 27 league games, so he is put a step lower.")
         striker.starts[0].league = 15
         let kept = try #require(try report([bid(1, 5)], [striker], squads: [5: squad(5)]).players[0].bids[0].share)
-        #expect(AdvisorText.loanStep(kept.readings[0], rival: "Man 5 10", games: 27) == nil)
+        #expect(AdvisorText.loanStep(kept.readings[0], games: 27) == nil)
+    }
+
+    @Test func theWordsForTheOrderAndTheGames() throws {
+        var striker = club(5)
+        striker.starts = [LoanBidStarter(id: 5010, name: "Man 5 10", league: 1)]
+        let share = try #require(try report([bid(1, 5)], [striker], squads: [5: squad(5)]).players[0].bids[0].share)
+        #expect(AdvisorText.loanOrder(share.readings[0].report.charts[0], starts: ["Man 5 10": 1])
+            == "At striker, 1 place: 1. A. Smith 90, 2. Man 5 10 70 (1 start).")
+        #expect(AdvisorText.loanOrder(share.readings[0].report.charts[0], starts: [:]).hasSuffix("2. Man 5 10 70 (starts not known)."))
+        let games = LoanGames(scheduled: 21, likely: 14, fromLastSeason: false, months: 4.53,
+                              byCompetition: [.init(name: "FA Cup", count: 1), .init(name: "League Two", count: 20)], notCounted: [])
+        #expect(AdvisorText.loanGamesByCompetition(games) == "Games counted: FA Cup 1, League Two 20, over 4.5 months.")
+        #expect(AdvisorText.loanGamesNote(games)?.contains("played 14 more games") == true)
+    }
+
+    @Test func theWordsForTheTerms() {
+        var one = bid(1, 5)
+        #expect(AdvisorText.loanTerms(one, ends: nil) == "End of season.")
+        one.status = "Star Player"; one.fee = "$5K p/m"; one.wageShare = 90
+        #expect(AdvisorText.loanTerms(one, ends: "30 Jun 2034") == "End of season, to 30 Jun 2034. Playing time promised: "
+            + "Star Player. Fee: $5K p/m. Pays 90% of his wages.")
     }
 
     @Test func theWordsForTheBest() {

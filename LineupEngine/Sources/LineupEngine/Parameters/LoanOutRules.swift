@@ -116,17 +116,6 @@ public struct RecallRules: Equatable, Codable, Sendable {
     }
 }
 
-/// A formation's eleven positions, the goalkeeper first, as a preset of the Loan fit tab.
-public struct LoanFitFormation: Equatable, Codable, Sendable {
-    public let name: String
-    public let positions: [Position]
-
-    public init(name: String, positions: [Position]) {
-        self.name = name
-        self.positions = positions
-    }
-}
-
 /// The share of a league's games a player starts, by his place at the loan club (Loan fit).
 public struct LoanFitShares: Equatable, Codable, Sendable {
     /// First choice, ahead of the player who would come in without him by more than `closeMargin` (or nobody would).
@@ -149,18 +138,16 @@ public struct LoanFitShares: Equatable, Codable, Sendable {
     }
 }
 
-/// How the Loan fit tab reads a loan club's squad: the margin within which a place is close, the shares of games
-/// started, and the formations offered.
+/// How a loan club's squad is read (`LoanFit`): the margin within which a place is close, and the shares of games
+/// started.
 public struct LoanFitRules: Equatable, Codable, Sendable {
     /// Current ability: a first choice ahead by this or less, or a second choice behind by this or less, is close.
     public var closeMargin: Int
     public var shares: LoanFitShares
-    public var formations: [LoanFitFormation]
 
-    public init(closeMargin: Int, shares: LoanFitShares, formations: [LoanFitFormation]) {
+    public init(closeMargin: Int, shares: LoanFitShares) {
         self.closeMargin = closeMargin
         self.shares = shares
-        self.formations = formations
     }
 }
 
@@ -191,7 +178,7 @@ public struct LoanOutRules: Sendable {
     public var record: Parameter<LoanRecordRules>
     /// The windows in which a loan can be recalled, and the day a loan ends.
     public var recall: Parameter<RecallRules>
-    /// How the Loan fit tab reads a loan club's squad.
+    /// How a loan club's squad is read.
     public var fit: Parameter<LoanFitRules>
     /// How the clubs bidding for a player on loan are judged.
     public var candidates: Parameter<LoanCandidateRules>
@@ -336,39 +323,16 @@ public struct LoanOutRules: Sendable {
             LoanFitRules(
                 closeMargin: 5,
                 shares: LoanFitShares(firstClear: 0.8, firstClose: 0.65, secondClose: 0.35, secondBehind: 0.15,
-                                      lower: 0.05),
-                formations: fitFormations),
+                                      lower: 0.05)),
             .derived,
             source: "this tool's estimate: the two close shares are anchored on the one measured pair, Howes and "
                 + "Agholor at Crawley in 2030/31 (first choice by 2 started 30 of about 46; second by 2, 14; "
                 + "docs/Research/fm27-loan-playing-time-in-the-save.md); the first choice's share is "
-                + "regularStarterShare's; the formations are the common shapes in FM's tactics screen"),
+                + "regularStarterShare's"),
         candidates: Parameter(
             LoanCandidateRules(regularShare: 0.7, irregularShare: 0.4, leastLeagueGames: 10, newArrivalDays: 90,
                                stageGapDays: 30, leastFormationShare: 10, leastMonths: 1),
             .derived,
             source: "this tool's estimate (docs/superpowers/specs/2026-12-22-fm27-loan-candidates-design.md, Part 3), not "
                 + "yet checked against how often loaned players start"))
-
-    /// The Loan fit presets, each read row by row from the goal, left to right. A back five's wide players are the
-    /// defensive line's D L and D R (5-3-2); a back three's are the wing-backs' WB L and WB R (3-5-2).
-    private static let fitFormations: [LoanFitFormation] = {
-        let gk = Position.goalkeeper, dl = Position.defenderLeft, dc = Position.defenderCentral
-        let dr = Position.defenderRight, wbl = Position.wingBackLeft, wbr = Position.wingBackRight
-        let dm = Position.defensiveMidfielder, ml = Position.midfielderLeft, mc = Position.midfielderCentral
-        let mr = Position.midfielderRight, aml = Position.attackingMidLeft, amc = Position.attackingMidCentral
-        let amr = Position.attackingMidRight, st = Position.striker
-        return [
-            LoanFitFormation(name: "4-4-2", positions: [gk, dl, dc, dc, dr, ml, mc, mc, mr, st, st]),
-            LoanFitFormation(name: "4-4-1-1", positions: [gk, dl, dc, dc, dr, ml, mc, mc, mr, amc, st]),
-            LoanFitFormation(name: "4-2-3-1", positions: [gk, dl, dc, dc, dr, dm, dm, aml, amc, amr, st]),
-            LoanFitFormation(name: "4-3-3", positions: [gk, dl, dc, dc, dr, dm, mc, mc, aml, amr, st]),
-            LoanFitFormation(name: "4-1-4-1", positions: [gk, dl, dc, dc, dr, dm, ml, mc, mc, mr, st]),
-            LoanFitFormation(name: "4-5-1", positions: [gk, dl, dc, dc, dr, ml, mc, mc, mc, mr, st]),
-            LoanFitFormation(name: "4-3-1-2", positions: [gk, dl, dc, dc, dr, dm, mc, mc, amc, st, st]),
-            LoanFitFormation(name: "3-5-2", positions: [gk, dc, dc, dc, wbl, wbr, mc, mc, mc, st, st]),
-            LoanFitFormation(name: "3-4-3", positions: [gk, dc, dc, dc, ml, mc, mc, mr, aml, amr, st]),
-            LoanFitFormation(name: "5-3-2", positions: [gk, dl, dc, dc, dc, dr, mc, mc, mc, st, st]),
-        ]
-    }()
 }

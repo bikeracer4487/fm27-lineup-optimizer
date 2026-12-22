@@ -4,23 +4,23 @@ import Testing
 @Suite struct ScreenTests {
     @Test func theFifteenScreensComeInOrderWithContractsAfterPlayerRemovalAndScoutingAfterContracts() {
         #expect(Screen.allCases == [.squad, .tactics, .fixtures, .league, .matchSelection, .elevens, .rest, .training, .removal,
-                                    .contracts, .scouting, .loans, .loanRecord, .loanFit, .settings])
+                                    .contracts, .scouting, .loans, .loanRecord, .loanCandidates, .settings])
     }
 
     @Test func eachScreenHasItsTitle() {
         #expect(Screen.allCases.map(\.title) == ["Squad", "Tactics", "Fixtures", "League", "Match Selection", "Elevens", "Rest",
                                                  "Training", "Player Removal", "Contracts", "Scouting", "Loans",
-                                                 "Loan record", "Loan fit", "Settings"])
+                                                 "Loan record", "Loan candidates", "Settings"])
     }
 
     @Test func loansStandAfterScoutingThenTheLoanRecordBeforeSettingsAndTheLoanRecordBeforeSettings() throws {
         let index = try #require(Screen.allCases.firstIndex(of: .loans))
         #expect(Screen.allCases[index - 1] == .scouting)
         #expect(Screen.allCases[index + 1] == .loanRecord)
-        #expect(Screen.allCases[index + 2] == .loanFit)
+        #expect(Screen.allCases[index + 2] == .loanCandidates)
         #expect(Screen.allCases[index + 3] == .settings)
         #expect(Screen.loanRecord.title == "Loan record")
-        #expect(Screen.loanFit.title == "Loan fit")
+        #expect(Screen.loanCandidates.title == "Loan candidates")
     }
 
     @Test func theLeagueScreenComesStraightAfterFixtures() throws {

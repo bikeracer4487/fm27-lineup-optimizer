@@ -19,6 +19,7 @@ final class ScriptedInput: Sendable {
         var tick: TimeInterval = 1
         var readings: [TimeInterval] = []
         var wallClock: Date?
+        var loanBids: (data: Data, modified: Date)?
     }
 
     let today: Day
@@ -72,6 +73,12 @@ final class ScriptedInput: Sendable {
         set { state.withLock { $0.wallClock = newValue } }
     }
 
+    /// The Loan Scout plugin's file; nil when there is none.
+    var loanBids: (data: Data, modified: Date)? {
+        get { state.withLock { $0.loanBids } }
+        set { state.withLock { $0.loanBids = newValue } }
+    }
+
     var environment: AppEnvironment {
         AppEnvironment(
             today: { [today] in today },
@@ -92,7 +99,8 @@ final class ScriptedInput: Sendable {
                     return state.uptime
                 }
             },
-            clock: { self.wallClock ?? Date() })
+            clock: { self.wallClock ?? Date() },
+            loanBids: { self.loanBids })
     }
 }
 

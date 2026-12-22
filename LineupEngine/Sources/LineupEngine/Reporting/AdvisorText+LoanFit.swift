@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Loan fit tab's words (docs/superpowers/specs/2026-12-09-fm27-loan-fit-and-recall-windows-design.md, Part 1).
+/// Where a player would stand at a loan club, in words (docs/superpowers/specs/2026-12-09-fm27-loan-fit-and-recall-windows-design.md, Part 1).
 extension AdvisorText {
     /// "Likely second choice at striker, 1 behind."; "Likely first choice at left back, 12 ahead of Ollie Prentice, who
     /// would take his place."
@@ -25,48 +25,6 @@ extension AdvisorText {
             "He is not comfortable at any position this formation plays."
         }
     }
-
-    /// "About 1.3 starts a month (this tool's estimate)."
-    public static func loanFitStarts(_ starts: Double) -> String {
-        "About \(oneDecimal(starts)) starts a month (this tool's estimate)."
-    }
-
-    /// "The Loans tab asks about 3 a month of him in Sky Bet League Two.": the bar, whole when it is whole; a band as a
-    /// sentence names it.
-    public static func loanFitAsked(_ asked: LoanAsked, league: LoanLeague) -> String {
-        "The Loans tab asks about \(bar(asked.needed)) a month of him in \(inSentence(league))."
-    }
-
-    /// Said when what was typed for a league's games is not a whole number from 1 to `most`.
-    public static func loanFitGamesRefused(_ typed: String, most: Int) -> String {
-        "A league's games in a season must be a whole number from 1 to \(most), not \(typed)."
-    }
-
-    /// Said when what was typed for a season's months is not a whole number from 1 to 12.
-    public static func loanFitMonthsRefused(_ typed: String) -> String {
-        "A season's months must be a whole number from 1 to 12, not \(typed)."
-    }
-
-    /// For a league abroad, a band whose games the table does not hold.
-    public static let loanFitGamesNeeded = "Type the league's games in a season to see his starts a month."
-
-    public static let loanFitNoLeague = "Choose the club's league to see his starts a month."
-
-    public static let loanFitPasteHint = "Copy the loan club's squad in FMRTE, then press Paste squad."
-
-    public static let loanFitChoosePlayer = "Choose one of your players to see where he would stand at this club."
-
-    public static let loanFitYours = "yours, on loan here"
-
-    /// "starts at defensive midfield"
-    public static func loanFitStartsAt(_ position: Position) -> String {
-        "starts at \(PositionText.plain(position))"
-    }
-
-    public static let loanFitOutOfPosition = "out of position"
-
-    /// On a chart's row that holds one of that position's places in the club's eleven.
-    public static let loanFitStartsHere = "starts here"
 
     /// "1 behind", or "level with the player ahead" at 0.
     private static func gap(_ behind: Int) -> String {

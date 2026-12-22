@@ -57,6 +57,8 @@ public struct AppEnvironment: Sendable {
     /// Seconds on a clock that only moves forward, whatever the Mac's date and time are set to, for timing one action
     /// against the one before.
     public var now: @Sendable () -> TimeInterval
+    /// The bids file the Loan Scout plugin writes, and when it was written; nil when there is none.
+    public var loanBids: @Sendable () throws -> (data: Data, modified: Date)?
     /// The Mac's date and time, stamped on each snapshot of an import; not used to time anything.
     public var clock: @Sendable () -> Date
 
@@ -66,10 +68,11 @@ public struct AppEnvironment: Sendable {
         fmrteConfig: @escaping @Sendable (_ path: String?) throws -> Data,
         fmrte: any FMRTEWindow = NoFMRTE(),
         now: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
-        clock: @escaping @Sendable () -> Date = { Date() }
+        clock: @escaping @Sendable () -> Date = { Date() },
+        loanBids: @escaping @Sendable () throws -> (data: Data, modified: Date)? = { nil }
     ) {
         self.today = today; self.clipboard = clipboard; self.fmrteConfig = fmrteConfig; self.fmrte = fmrte; self.now = now
-        self.clock = clock
+        self.clock = clock; self.loanBids = loanBids
     }
 }
 
@@ -172,18 +175,16 @@ public struct AppEnvironment: Sendable {
     /// The owner's loan entries, and what each import records of the loans running and the level a player is
     /// established at. Changed only through `AppModel+Loans.swift`, which saves it and works the advice out again.
     public internal(set) var loans: LoansState
-    /// Each loan club's formation, positions and league on the Loan fit tab. Changed only through
-    /// `AppModel+LoanFit.swift`, which saves it and plans nothing.
-    public internal(set) var loanFit: LoanFitState
+    /// The bids last read and the squads fetched for the Loan candidates tab. Changed only through
+    /// `AppModel+LoanCandidates.swift`, which saves it and plans nothing.
+    public internal(set) var loanCandidates: LoanCandidatesState
+    /// Why the bids file was last refused; nil once one is read.
+    public internal(set) var loanCandidatesProblem: String?
+    /// The bids judged since the last change to them or to the advice; nil until read after one.
+    @ObservationIgnored var loanCandidatesCache: Result<LoanCandidatesReport, ReadFailure>?
     /// The player and the slot chosen in the Retraining tab's two menus, until the button is pressed; not saved.
     public internal(set) var chosenTrainingPlayer: PlayerID?
     public internal(set) var chosenTrainingSlot: SlotID?
-    /// The player chosen on the Loan fit tab, the club's name as typed, the squad last pasted for it (held in memory
-    /// only) and why the last paste was refused, in the engine's sentence.
-    public internal(set) var loanFitPlayer: PlayerID?
-    public internal(set) var loanFitClubName = ""
-    public internal(set) var loanFitPaste: [Player]?
-    public internal(set) var loanFitProblem: String?
     /// The table of leagues as bundled, loaded once; empty when it cannot be read (a notice says why).
     let bundledLoanLeagues: LoanLeagueCatalog
     /// The table of leagues the Loans advice reads: the bundled one with the Settings' English reputations laid over it,
@@ -270,7 +271,7 @@ public struct AppEnvironment: Sendable {
         let scouting = store.load(.scouting, as: ScoutingState.self, otherwise: ScoutingState())
         let contracts = store.load(.contracts, as: ContractsState.self, otherwise: ContractsState())
         let loans = store.load(.loans, as: LoansState.self, otherwise: LoansState())
-        let loanFit = store.load(.loanFit, as: LoanFitState.self, otherwise: LoanFitState())
+        let loanCandidates = store.load(.loanCandidates, as: LoanCandidatesState.self, otherwise: LoanCandidatesState())
         var leaguesNotice: String?
         let bundledLeagues: LoanLeagueCatalog
         do {
@@ -295,7 +296,7 @@ public struct AppEnvironment: Sendable {
         self.scouting = scouting.value
         self.contracts = contracts.value
         self.loans = loans.value
-        self.loanFit = loanFit.value
+        self.loanCandidates = loanCandidates.value
         self.leagueFormatDraft = LeagueFormatDraft(league.value.format)
         // A draft is kept only for a saved tactic it differs from. When the tactics file could not be read and was left
         // where it is, its tactics are still on disk, so every draft is kept for them.
@@ -307,7 +308,7 @@ public struct AppEnvironment: Sendable {
         self.tacticDrafts = Dictionary(kept.map { ($0.id, TacticDraft($0.tactic)) }, uniquingKeysWith: { first, _ in first })
         self.notices = [settings.notice, tactics.notice, fixtures.notice, history.notice, squad.notice, drafts.notice,
                         training.notice, marks.notice, league.notice, fitness.notice, scouting.notice,
-                        contracts.notice, loans.notice, loanFit.notice, leaguesNotice]
+                        contracts.notice, loans.notice, loanCandidates.notice, leaguesNotice]
             .compactMap { $0 }.map(Notice.init(text:))
         self.lastImport = nil
         self.planState = .needsSquad
@@ -321,7 +322,7 @@ public struct AppEnvironment: Sendable {
                                             (.league, league.replaceOnDisk), (.fitness, fitness.replaceOnDisk),
                                             (.scouting, scouting.replaceOnDisk),
                                             (.contracts, contracts.replaceOnDisk), (.loans, loans.replaceOnDisk),
-                                            (.loanFit, loanFit.replaceOnDisk)]
+                                            (.loanCandidates, loanCandidates.replaceOnDisk)]
         for (file, replace) in replaced where replace { save(file) }
         // A state saved before fitness was read at each import has no reading: start from the squads held. Not when the
         // file could be neither read nor moved aside, which is never written over.
@@ -366,7 +367,7 @@ public struct AppEnvironment: Sendable {
             case .scouting: try store.save(scouting, to: .scouting)
             case .contracts: try store.save(contracts, to: .contracts)
             case .loans: try store.save(loans, to: .loans)
-            case .loanFit: try store.save(loanFit, to: .loanFit)
+            case .loanCandidates: try store.save(loanCandidates, to: .loanCandidates)
             }
             return true
         } catch {
@@ -390,6 +391,7 @@ public struct AppEnvironment: Sendable {
         planRemoval = nil   // the plan sets it again when it works Player Removal out
         planState = rememberingElevens(workedOutPlan())
         adviceCache = nil
+        loanCandidatesCache = nil
         adviceGeneration &+= 1
     }
 

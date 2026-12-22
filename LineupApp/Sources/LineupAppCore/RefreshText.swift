@@ -128,6 +128,11 @@ public enum RefreshText {
         "No FMRTE tab for \(opponent) is open, so their squad was not fetched for the match on \(DayText.short(day))."
     }
 
+    /// The tab of a club bidding to loan a player.
+    public static func noLoanClubTab(_ club: String) -> String {
+        "\(club) is not open in FMRTE. Open the club's tab, then fetch again."
+    }
+
     public static let noFixture = "There is no fixture to come, so no opponent was fetched."
 
     public static func opponentOpenForEditing(_ opponent: String) -> String {
@@ -249,6 +254,18 @@ public enum RefreshText {
         let squads = clubs == 1 ? "1 club's squad" : "\(clubs) clubs' squads"
         return "\(squads) read for \(matches) matches, \(DayText.short(first)) to \(DayText.short(last))"
     }
+
+    /// The note's heading after a fetch of loan clubs that read at least one.
+    public static func loanClubsFetchedHeading(_ day: Day) -> String {
+        "Loan clubs fetched from FMRTE, dated \(DayText.short(day))"
+    }
+
+    /// "Luton: 27 players"; past `opponentLinesListed` clubs, "24 clubs' squads read".
+    public static func loanClubFetched(_ club: String, players: Int) -> String {
+        "\(club): \(players == 1 ? "1 player" : "\(players) players")"
+    }
+
+    public static func loanClubsFetchedCount(_ clubs: Int) -> String { "\(clubs) clubs' squads read" }
 
     /// The note's heading after a fetch of opponents that read none.
     public static let opponentsNotFetchedHeading = "Not fetched"

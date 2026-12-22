@@ -159,17 +159,11 @@ import Testing
             == "Abroad, a regular starter gets that in a league of 38 games or more over 10 months.")
         #expect(AdvisorText.loanStartsAbroad(startsNeeded: 3, games: 38, months: 10)
             == "He needs about 3 starts a month; abroad, a regular starter gets that in a league of 38 games or more over 10 months.")
-        #expect(AdvisorText.loanFitGamesNeeded == "Type the league's games in a season to see his starts a month.")
-        #expect(AdvisorText.loanFitAsked(LoanAsked(needed: 3), league: ReputationBand.good.league)
-            == "The Loans tab asks about 3 a month of him in a league abroad of Good reputation.")
     }
 
     @Test func whatIsTypedWrongIsRefusedInWords() {
         #expect(AdvisorText.leagueReputationRefused("12.5")
             == "A league's reputation must be a whole number from 0 to 200, not 12.5.")
-        #expect(AdvisorText.loanFitGamesRefused("many", most: 99)
-            == "A league's games in a season must be a whole number from 1 to 99, not many.")
-        #expect(AdvisorText.loanFitMonthsRefused("13") == "A season's months must be a whole number from 1 to 12, not 13.")
         #expect(AdvisorText.leagueReputationsHelp.contains("from 0 to 200"))
         #expect(AdvisorText.leagueReputationsHelp.contains("An empty field goes back to the figure this tool came with."))
     }

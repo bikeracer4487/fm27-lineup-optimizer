@@ -1,0 +1,180 @@
+import Foundation
+import LineupEngine
+
+/// The Loan candidates tab: the bids the Loan Scout plugin gathered, read from its file, and the squads of the clubs
+/// bidding, copied from their tabs open in FMRTE. Nothing here plans or touches a fixture; the bids are judged when the
+/// tab reads them.
+extension AppModel {
+    // MARK: Reading the bids
+
+    /// "Read bids": the plugin's file, whatever its age. A refusal is the engine's sentence and what was held is kept.
+    public func readLoanBids() {
+        guard !isRefreshing else { return }
+        do {
+            guard let file = try environment.loanBids() else {
+                loanCandidatesProblem = AdvisorText.loanBidsNone
+                return
+            }
+            read(file.data, written: file.modified)
+        } catch {
+            loanCandidatesProblem = ErrorDescriptions.describe(error)
+        }
+    }
+
+    /// Reads the file when it was written after the one last read, as the app comes to the front; no file says nothing.
+    public func readLoanBidsIfNewer() {
+        guard !isRefreshing, let file = try? environment.loanBids(),
+              loanCandidates.readFrom.map({ file.modified > $0 }) ?? true else { return }
+        read(file.data, written: file.modified)
+    }
+
+    private func read(_ data: Data, written: Date) {
+        do {
+            let bids = try LoanBids.decode(data)
+            guard let ownClub else {
+                loanCandidatesProblem = RefreshText.clubUnknown
+                return
+            }
+            guard PlayerID.normalise(bids.ownClub) == PlayerID.normalise(ownClub) else {
+                loanCandidatesProblem = AdvisorText.loanBidsOtherClub(bids.ownClub, own: ownClub)
+                return
+            }
+            loanCandidatesProblem = nil
+            let bidding = Set(bids.bids.map(\.club))
+            change(LoanCandidatesState(bids: bids, readFrom: written,
+                                       squads: loanCandidates.squads.filter { bidding.contains($0.key) }))
+        } catch {
+            loanCandidatesProblem = ErrorDescriptions.describe(error)
+        }
+    }
+
+    private func change(_ state: LoanCandidatesState) {
+        loanCandidatesCache = nil
+        loanCandidates = state
+        save(.loanCandidates)
+    }
+
+    // MARK: Judging them
+
+    /// Every bid judged on the squads fetched so far; nil before any is read, or when the engine stopped.
+    public var loanCandidatesReport: LoanCandidatesReport? { try? loanCandidatesResult?.get() }
+
+    /// The report, or the engine's sentence for why there is none; nil before any bids are read. Worked out when first
+    /// read after a change of the bids, the squads or the advice.
+    var loanCandidatesResult: Result<LoanCandidatesReport, ReadFailure>? {
+        _ = adviceGeneration
+        guard let bids = loanCandidates.bids else { return nil }
+        if let loanCandidatesCache { return loanCandidatesCache }
+        let result: Result<LoanCandidatesReport, ReadFailure>
+        do {
+            result = .success(try LoanCandidates.report(
+                bids: bids, squads: loanCandidates.squads.mapValues(\.players), own: squad.book.allPlayers, ownClub: ownClub,
+                englandOnly: loanEnglandOnly ?? [], leagues: loanLeagues, asOf: bids.gameDate, parameters: planParameters))
+        } catch {
+            result = .failure(ReadFailure(reason: ErrorDescriptions.describe(error)))
+        }
+        loanCandidatesCache = result
+        return result
+    }
+
+    /// The players the Loans tab says to loan in England only; nil while it has no advice.
+    var loanEnglandOnly: Set<PlayerID>? {
+        guard case .ready(let report) = adviceState else { return nil }
+        let loans = report.removal.loanOut
+        return Set((loans.loanOut + loans.betterStaying).filter(\.englandOnly).map(\.player))
+    }
+
+    // MARK: Fetching the squads
+
+    /// The day a squad fetched now is of: the bids' day, or the app's when it has moved on since.
+    private var loanSquadDay: Day { max(loanCandidates.bids?.gameDate ?? settings.currentDate, settings.currentDate) }
+
+    /// The clubs "Fetch all" would copy: each that may suit a player and was not fetched on this day.
+    var loanClubsLeftToFetch: [Int] {
+        (loanCandidatesReport?.clubsToFetch ?? []).filter { loanCandidates.squads[$0]?.day != loanSquadDay }
+    }
+
+    /// One club's "Fetch".
+    public func fetchLoanSquad(club: Int) async { await fetchLoanSquads([club]) }
+
+    /// "Fetch all": every club left, each once.
+    public func fetchAllLoanSquads() async { await fetchLoanSquads(loanClubsLeftToFetch) }
+
+    private func fetchLoanSquads(_ wanted: [Int]) async {
+        guard !isRefreshing, let bids = loanCandidates.bids else { return }
+        let clubs = wanted.compactMap { bids.club($0) }
+        guard !clubs.isEmpty else { return }
+        refreshRun &+= 1
+        let run = refreshRun
+        // At once, before the first wait, so the buttons are disabled before anything else can be pressed.
+        opponentsProgress = RefreshProgress(part: .opponent, index: 1, count: clubs.count, opponent: clubs[0].name)
+
+        // FMRTE's tabs are found by name, so two bidding clubs of one name cannot be told apart.
+        var notFetched: [String] = []
+        let byName = Dictionary(grouping: bids.clubs, by: { PlayerID.normalise($0.name) })
+        var asked: [LoanBidClub] = []
+        for club in clubs {
+            let same = byName[PlayerID.normalise(club.name)] ?? []
+            guard same.count > 1 else { asked.append(club); continue }
+            let sentence = AdvisorText.loanClubsOfOneName(club.name, nations: Set(same.compactMap { $0.league?.nation }).sorted())
+            if !notFetched.contains(sentence) { notFetched.append(sentence) }
+        }
+
+        let config: Data
+        do {
+            config = try environment.fmrteConfig(settings.fmrteConfigPath)
+        } catch {
+            return finishRefresh(loanReport([], notFetched: [describeConfigFailure(error)]))
+        }
+        let window = environment.fmrte
+        let targets = asked.map { OpponentToFetch(club: $0.name, date: nil) }
+        let fetch = await Task.detached {
+            RefreshFetcher.fetchOpponents(targets, from: window) { index, club in
+                Task { @MainActor in self.showOpponentsProgress(index: index, count: targets.count, club: club, run: run) }
+            }
+        }.value
+        switch fetch {
+        case .stopped(let readiness):
+            finishRefresh(loanReport([], notFetched: [RefreshText.stop(for: readiness) ?? RefreshText.windowNotReadable],
+                                     needsPermission: readiness == .noPermission))
+        case .fetched(let copies):
+            finishRefresh(keep(copies, of: asked, config: config, notFetched: notFetched))
+        }
+    }
+
+    /// Keeps each squad copied that reads as another club's, and saves them once. Returns the report.
+    private func keep(_ copies: OpponentCopies, of clubs: [LoanBidClub], config: Data, notFetched: [String]) -> RefreshReport {
+        var state = loanCandidates
+        var fetched: [String] = []
+        var notFetched = notFetched
+        var warnings: [String] = []
+        for club in clubs {
+            guard let text = copies.texts[club.name] else {
+                if let failure = copies.failures[club.name], !notFetched.contains(failure) { notFetched.append(failure) }
+                continue
+            }
+            do {
+                let players = try Importer.importPlayers(clipboard: text, fmrteConfig: config, squad: .firstTeam,
+                                                         currency: squad.book.money?.symbol).players
+                _ = try LoanFit.check(theirs: players, named: club.name, own: squad.book.allPlayers, ownClub: ownClub)
+                state.squads[club.id] = LoanCandidateSquad(day: loanSquadDay, players: players)
+                fetched.append(RefreshText.loanClubFetched(club.name, players: players.count))
+                if let warning = copies.warnings[club.name] { warnings.append(warning) }
+            } catch {
+                notFetched.append(RefreshText.notReadable(.opponent, reason: ErrorDescriptions.describe(error), opponent: club.name))
+            }
+        }
+        if !fetched.isEmpty { change(state) }
+        if fetched.count > RefreshText.opponentLinesListed { fetched = [RefreshText.loanClubsFetchedCount(fetched.count)] }
+        return loanReport(fetched, notFetched: notFetched, warnings: warnings, clipboardLeftAlone: copies.clipboardLeftAlone)
+    }
+
+    private func loanReport(_ fetched: [String], notFetched: [String], warnings: [String] = [], clipboardLeftAlone: Bool = false,
+                            needsPermission: Bool = false) -> RefreshReport {
+        RefreshReport(heading: fetched.isEmpty ? RefreshText.opponentsNotFetchedHeading
+                        : RefreshText.loanClubsFetchedHeading(loanSquadDay),
+                      fetched: fetched, notFetched: notFetched,
+                      notes: clipboardLeftAlone ? [RefreshText.clipboardLeftAlone] : [], warnings: warnings,
+                      needsPermission: needsPermission)
+    }
+}

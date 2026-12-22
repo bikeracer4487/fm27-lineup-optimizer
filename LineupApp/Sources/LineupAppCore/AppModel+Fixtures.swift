@@ -89,7 +89,7 @@ extension AppModel {
             adviceCache?.candidates = [:]
             adviceCache?.squadPlan = [:]
         }
-        // The Loans advice, the Loan record and Loan fit read the leagues' reputations.
+        // The Loans advice, the Loan record and the Loan candidates tab read the leagues' reputations.
         if before.englishLeagueReputations != settings.englishLeagueReputations {
             let made = AppModel.loanLeagues(bundled: bundledLoanLeagues, settings: settings)
             loanLeagues = made.table

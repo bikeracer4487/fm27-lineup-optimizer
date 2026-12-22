@@ -1871,6 +1871,7 @@ import Testing
         relabel(&loans.record, "loanOutRules")
         relabel(&loans.recall, "loanOutRules")
         relabel(&loans.fit, "loanOutRules")
+        relabel(&loans.candidates, "loanOutRules")
         q.loanOutRules = Parameter(loans, q.loanOutRules.evidence, source: q.loanOutRules.source)
         relabel(&q.loanForMatchesMonthsAbove, "loanForMatchesMonthsAbove")
         relabel(&q.matchesHereShare, "matchesHereShare")

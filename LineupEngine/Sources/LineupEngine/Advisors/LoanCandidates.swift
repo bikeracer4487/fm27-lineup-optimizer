@@ -16,11 +16,12 @@ public struct LoanFormationReading: Equatable, Sendable {
     public let step: LoanStep
     /// The league starts of the man between him and the place (`LoanFitReport.rival`); nil when not known, or nobody is.
     public let rivalStarts: Int?
+    public let rivalName: String?
 
     public init(formation: String, inPossession: Bool, weight: Double, report: LoanFitReport, share: Double?,
-                step: LoanStep, rivalStarts: Int?) {
+                step: LoanStep, rivalStarts: Int?, rivalName: String?) {
         self.formation = formation; self.inPossession = inPossession; self.weight = weight; self.report = report
-        self.share = share; self.step = step; self.rivalStarts = rivalStarts
+        self.share = share; self.step = step; self.rivalStarts = rivalStarts; self.rivalName = rivalName
     }
 }
 
@@ -61,7 +62,7 @@ extension LoanCandidates {
                             rules: rules.candidates.value)
             return LoanFormationReading(formation: formation.name, inPossession: inPossession, weight: formation.share,
                                         report: report, share: report.share.map { moved($0, step, shares: rules.fit.value.shares) },
-                                        step: step, rivalStarts: starts)
+                                        step: step, rivalStarts: starts, rivalName: rival?.name)
         }
         let with = try used(club.inPossession).map { try read($0, inPossession: true) }
         let without = try used(club.outOfPossession).map { try read($0, inPossession: false) }

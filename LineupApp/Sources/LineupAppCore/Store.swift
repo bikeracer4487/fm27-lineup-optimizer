@@ -20,8 +20,8 @@ public enum StoreFile: String, CaseIterable, Sendable {
     /// The owner's loan entries: the league a player is established at, and each loan's club,
     /// first day seen and league.
     case loans
-    /// The loan clubs' formations, positions and leagues the Loan fit tab was set to.
-    case loanFit
+    /// The loan bids last read from the game and the squads fetched for the clubs making them.
+    case loanCandidates
 
     /// How a notice refers to the file, in the owner's words.
     var description: String {
@@ -39,7 +39,7 @@ public enum StoreFile: String, CaseIterable, Sendable {
         case .scouting: "your hidden candidates"
         case .contracts: "your contract figures"
         case .loans: "your loan entries"
-        case .loanFit: "your loan fit settings"
+        case .loanCandidates: "your loan bids"
         }
     }
 
@@ -59,7 +59,7 @@ public enum StoreFile: String, CaseIterable, Sendable {
         case .scouting: "the list starts empty"
         case .contracts: "nothing is entered"
         case .loans: "nothing is entered"
-        case .loanFit: "each club starts on 4-4-2"
+        case .loanCandidates: "the bids start empty"
         }
     }
 
@@ -78,7 +78,7 @@ public enum StoreFile: String, CaseIterable, Sendable {
         case .scouting: "hidden candidates"
         case .contracts: "contract figures"
         case .loans: "loan entries"
-        case .loanFit: "loan fit settings"
+        case .loanCandidates: "loan bids"
         }
     }
 
@@ -89,7 +89,7 @@ public enum StoreFile: String, CaseIterable, Sendable {
     var isNoticedWhenMissing: Bool {
         switch self {
         case .settings, .tactics, .fixtures, .history, .squad: true
-        case .drafts, .training, .marks, .league, .fitness, .scouting, .contracts, .loans, .loanFit: false
+        case .drafts, .training, .marks, .league, .fitness, .scouting, .contracts, .loans, .loanCandidates: false
         }
     }
 }

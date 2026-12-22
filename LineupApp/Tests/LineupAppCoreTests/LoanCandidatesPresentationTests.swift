@@ -1,0 +1,106 @@
+import Foundation
+import Testing
+import LineupEngine
+@testable import LineupAppCore
+
+/// The Loan candidates tab as it is shown, on the sample's 153 bids.
+@MainActor @Suite struct LoanCandidatesPresentationTests {
+    private func sample(_ state: SampleData.LoanCandidatesSample = .bids) throws -> (model: AppModel, sheet: LoanCandidatesSheet) {
+        let model = try SampleData.modelWithLoanCandidates(state, repositoryRoot: Captures.repositoryRoot)
+        return (model, LoanCandidatesPresentation.sheet(model: model))
+    }
+
+    @Test func fetchAllSaysHowManyAndHowLong() {
+        #expect(LoanCandidatesPresentation.fetchAllTitle(clubs: 64) == "Fetch all (64 clubs, about 8 minutes)")
+        #expect(LoanCandidatesPresentation.fetchAllTitle(clubs: 3) == "Fetch all (3 clubs, about 1 minute)")
+        #expect(LoanCandidatesPresentation.fetchAllTitle(clubs: 1) == "Fetch all (1 club, about 1 minute)")
+        #expect(LoanCandidatesPresentation.fetchAllTitle(clubs: 0) == nil)
+    }
+
+    @Test func theSheetSaysWhatWasGathered() throws {
+        let (model, sheet) = try sample()
+        #expect(sheet.gathered == "Gathered 13 Nov 2026: 153 bids, 121 clubs")
+        #expect(sheet.datedLine == nil && sheet.problem == nil && sheet.hint == nil)
+        #expect(sheet.players.count == 20)
+        #expect(sheet.players.reduce(0) { $0 + $1.rows.count + $1.unsuitable.count } == 153)
+        #expect(sheet.fetchAllTitle == LoanCandidatesPresentation.fetchAllTitle(clubs: model.loanClubsLeftToFetch.count))
+        #expect(!model.loanClubsLeftToFetch.isEmpty)
+    }
+
+    @Test func bestFirst() throws {
+        let (model, sheet) = try sample()
+        let first = sheet.players[0]
+        #expect(first.rows[0].isBest && first.rows.filter(\.isBest).count == 1)
+        #expect(first.best == "Best: \(first.rows[0].name)" && first.hasBest)
+        #expect(first.rows.map(\.club) == model.loanCandidatesReport?.players[0].bids.filter { $0.unsuitable == nil }.map(\.club.id))
+        #expect(first.facts?.hasSuffix("CA \(model.loanCandidatesReport!.players[0].player!.currentAbility)") == true)
+    }
+
+    @Test func unsuitableAreFolded() throws {
+        let first = try sample().sheet.players[0]
+        #expect(first.unsuitableTitle == "Not suitable (\(first.unsuitable.count))")
+        #expect(first.unsuitable.allSatisfy { $0.reason != nil })
+        #expect(first.unsuitable.contains { $0.reason == AdvisorText.loanUnsuitable(.leagueNotRunning) && $0.games == "–" })
+        #expect(first.rows.allSatisfy { $0.reason == nil })
+    }
+
+    @Test func notFetchedIsSaid() throws {
+        let sheet = try sample().sheet
+        let rows = sheet.players.flatMap(\.rows)
+        let notFetched = rows.filter { $0.squad == "–" }
+        #expect(!notFetched.isEmpty && notFetched.allSatisfy { $0.starts == "not fetched" })
+        #expect(rows.filter { $0.squad == "13 Nov" }.allSatisfy { Double($0.starts) != nil })
+        #expect(sheet.players.contains { $0.best == AdvisorText.loanBest(.nothingFetched, club: nil, starts: nil, asked: 3) })
+    }
+
+    @Test func detailShowsFormationsRivalsAndGames() throws {
+        let detail = try sample().sheet.players[0].rows[0].detail
+        #expect(detail.contains { $0.hasPrefix("4-2-3-1 DM AM Wide, 72% in possession: ") })
+        #expect(detail.contains { $0.hasPrefix("4-4-2, 96% out of possession: ") })
+        #expect(detail.contains { $0.hasPrefix("At ") && $0.contains("starts)") })
+        #expect(detail.contains { $0.hasPrefix("Games counted: ") })
+        // He has played in the cup already.
+        #expect(detail.contains(AdvisorText.loanCupNotCounted(.cupTied("FA Cup"))))
+        #expect(detail.last == "End of season, to 30 Jun 2027. Playing time promised: Regular Starter. Fee: $4K p/m. Pays 100% of his wages.")
+    }
+
+    @Test func aClashIsSaidAndMarkedOnItsRows() throws {
+        let (model, sheet) = try sample()
+        let clash = try #require(model.loanCandidatesReport?.clashes.first)
+        #expect(sheet.clashes.count == model.loanCandidatesReport?.clashes.count)
+        for name in clash.players {
+            let section = try #require(sheet.players.first { $0.name == name })
+            #expect(section.rows.first { $0.club == clash.club }?.clashes == true)
+        }
+        #expect(sheet.players.flatMap(\.rows).contains { !$0.clashes })
+    }
+
+    @Test func theDatesAreComparedWhenTheyDiffer() throws {
+        let model = try sample().model
+        var settings = model.settings
+        settings.currentDate = settings.currentDate.adding(days: 2)
+        model.update(settings)
+        #expect(LoanCandidatesPresentation.sheet(model: model).datedLine
+            == AdvisorText.loanBidsDated(gathered: "13 Nov 2026", now: "15 Nov 2026"))
+    }
+
+    @Test func aRefusalLeavesTheBidsShown() throws {
+        let sheet = try sample(.refused).sheet
+        #expect(sheet.problem == AdvisorText.loanBidsOtherClub("Banbury United", own: SampleData.clubName))
+        #expect(sheet.players.count == 20)
+    }
+
+    @Test func emptyStates() throws {
+        let empty = SampleData.emptyModel()
+        empty.readLoanBids()
+        let none = LoanCandidatesPresentation.sheet(model: empty)
+        #expect(none.hint == AdvisorText.loanBidsNone && none.problem == nil && none.gathered == nil && none.fetchAllTitle == nil)
+        let model = try sample().model
+        model.loanCandidates = LoanCandidatesState(bids: LoanBids(gameDate: SampleData.date, ownClub: SampleData.clubName,
+                                                                  bids: [], players: [], clubs: []))
+        model.loanCandidatesCache = nil
+        let noBids = LoanCandidatesPresentation.sheet(model: model)
+        #expect(noBids.hint == AdvisorText.loanBidsEmpty && noBids.players.isEmpty && noBids.notes.isEmpty)
+        #expect(noBids.gathered == "Gathered 13 Nov 2026: 0 bids, 0 clubs")
+    }
+}

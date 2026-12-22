@@ -38,13 +38,15 @@ public struct RootView: View {
     ///   - contractsStart: whether the Contracts screen's players not recommended for renewal and those not being
     ///     renewed are open.
     ///   - loanRecordStart: the Loan record's measure, and whether every player's months are open.
+    ///   - loanCandidatesStart: which players' bids are open on Loan candidates.
     ///   - squadSelection: the player whose panel the Squad screen opens with.
     public init(model: AppModel, showing screen: Screen = .squad, tacticSlot: TacticSlot? = nil,
                 matchStart: MatchStart = MatchStart(), elevensStart: ElevensStart = ElevensStart(),
                 removalStart: RemovalStart = RemovalStart(), fixturesStart: FixturesStart = FixturesStart(),
                 trainingStart: TrainingStart = TrainingStart(), scoutingStart: ScoutingStart = ScoutingStart(),
                 contractsStart: ContractsStart = ContractsStart(),
-                loanRecordStart: LoanRecordStart = LoanRecordStart(), squadSelection: PlayerID? = nil) {
+                loanRecordStart: LoanRecordStart = LoanRecordStart(),
+                loanCandidatesStart: LoanCandidatesStart = LoanCandidatesStart(), squadSelection: PlayerID? = nil) {
         self.model = model
         self.tacticSlot = tacticSlot
         var selection: PickSelection?
@@ -82,6 +84,7 @@ public struct RootView: View {
         if loanRecordStart.allOpen, case .ready(let report) = model.loanRecordState {
             navigation.loanRecordOpen = Set(report.players.map(\.player))
         }
+        navigation.loanCandidatesOpen = loanCandidatesStart.opened(LoanCandidatesPresentation.sheet(model: model))
         navigation.squadSelection = squadSelection
         _navigation = State(initialValue: navigation)
     }
@@ -141,7 +144,7 @@ struct ScreenView: View {
         case .scouting: ScoutingScreen(model: model, navigation: navigation)
         case .loans: LoansScreen(model: model)
         case .loanRecord: LoanRecordScreen(model: model, navigation: navigation)
-        case .loanFit: LoanFitScreen(model: model)
+        case .loanCandidates: LoanCandidatesScreen(model: model, navigation: navigation)
         case .settings: SettingsScreen(model: model)
         }
     }

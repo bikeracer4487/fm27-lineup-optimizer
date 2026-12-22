@@ -16,6 +16,12 @@ public enum LiveEnvironment {
         URL.applicationSupportDirectory.appendingPathComponent("FMRTE27/config.json")
     }
 
+    /// Where the Loan Scout plugin writes the bids: `BepInEx/LoanScout/bids.json` in the game's folder.
+    public static var loanBidsFile: URL {
+        URL.applicationSupportDirectory.appendingPathComponent(
+            "Steam/steamapps/common/Football Manager 27/FM27-BepInEx/BepInEx/LoanScout/bids.json")
+    }
+
     /// `fmrteConfigFile` with the home folder written as "~".
     public static var fmrteConfigFileForDisplay: String {
         NSString(string: fmrteConfigFile.path).abbreviatingWithTildeInPath
@@ -30,7 +36,13 @@ public enum LiveEnvironment {
                 // A missing file throws Cocoa's file-not-found error, which the model turns into a sentence naming the path.
                 return try Data(contentsOf: file)
             },
-            fmrte: LiveFMRTE())
+            fmrte: LiveFMRTE(),
+            loanBids: {
+                // Read only; the game's plugin writes it whole, then puts it in place.
+                guard FileManager.default.fileExists(atPath: loanBidsFile.path) else { return nil }
+                let written = try FileManager.default.attributesOfItem(atPath: loanBidsFile.path)[.modificationDate] as? Date
+                return (try Data(contentsOf: loanBidsFile), written ?? .distantPast)
+            })
     }
 
     /// Today in the Mac's own calendar and time zone.

@@ -76,23 +76,6 @@ private struct LoansRowView: View {
     }
 }
 
-/// One menu of leagues on a screen, as the system draws a menu: Loan fit's, beside its other menus. A list of rows
-/// uses `LeagueMenu`.
-struct LeaguePicker: View {
-    let label: String
-    let menu: LoansMenu
-    let choose: @MainActor (String) -> Void
-
-    var body: some View {
-        Picker(label, selection: Binding(get: { menu.selected }, set: { choose($0) })) {
-            ForEach(menu.choices, id: \.self) { Text($0).tag($0) }
-        }
-        .labelsHidden()
-        .font(Theme.Typeface.text())
-        .frame(width: Theme.Loans.menuWidth, alignment: .leading)
-    }
-}
-
 /// A row's menu of leagues, on Loans and on the Loan record. Drawn as a field showing the league chosen, which opens
 /// the system's menu when clicked: a system pop-up button for each row built its whole menu when the screen was
 /// drawn, and with 138 of them the Loan record took three and a half seconds to open (19 December 2026).

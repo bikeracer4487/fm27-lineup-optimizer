@@ -73,6 +73,8 @@ public struct FixtureEditing: Identifiable, Equatable, Sendable {
     public var loanRecordMeasure: LoanRecordMeasure = .ability
     public var loanRecordOpen: Set<PlayerID> = []
     public var loanRecordFocus: PlayerID?
+    /// What is open on Loan candidates. In memory only: closed at every launch.
+    public var loanCandidatesOpen = LoanCandidatesOpen()
     /// Whether the Contracts screen's "Not renewing" part is open. In memory only: closed at every launch.
     public var contractsDismissedOpen = false
     /// Whether the Contracts screen's "Not recommended for renewal" part is open. In memory only: closed at every
@@ -103,7 +105,7 @@ public struct FixtureEditing: Identifiable, Equatable, Sendable {
         case .record: trainingView = .record
         case .individual: trainingView = .individual
         case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .scouting, .removal, .loans, .loanRecord,
-             .contracts, .loanFit:
+             .contracts, .loanCandidates:
             break
         }
         screen = tab.screen
@@ -147,7 +149,7 @@ public struct FixtureEditing: Identifiable, Equatable, Sendable {
                 loanRecordFocus = player
             }
         case .matchSelection, .fixtures, .league, .rest, .players, .tactics, .retraining, .squadPlan, .record, .individual,
-             .scouting, .removal, .loans, .contracts, .loanFit:
+             .scouting, .removal, .loans, .contracts, .loanCandidates:
             break
         }
         show(link.tab)

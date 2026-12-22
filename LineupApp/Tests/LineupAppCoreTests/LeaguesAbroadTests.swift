@@ -4,7 +4,7 @@ import LineupEngine
 @testable import LineupAppCore
 
 /// Leagues abroad as reputation bands in the app: the menus, what was saved under a foreign league's name, the English
-/// reputations in Settings, and Loan fit's games and months for a band
+/// reputations in Settings
 /// (docs/superpowers/specs/2026-12-14-fm27-reputation-bands-abroad-design.md).
 @MainActor @Suite struct LeaguesAbroadTests {
     private func ready() throws -> TestModel { try ScoutingSetup.ready() }
@@ -22,7 +22,6 @@ import LineupEngine
         let t = try ready()
         let names = LoansPresentation.leagueNames(t.model.loanLeagues)
         #expect(names == english + bands)
-        #expect(LoanFitPresentation.sheet(model: t.model).leagueMenu.choices == [LoansPresentation.notSet] + english + bands)
     }
 
     // MARK: The English reputations
@@ -103,117 +102,5 @@ import LineupEngine
         t.model.setEnglishReputation("125", for: "Abroad: Good (120 to 139)")
         #expect(t.model.settings.englishLeagueReputations == ["Sky Bet League One": 0, "Premier League": 200])
         #expect(t.model.notices.count == notices + 1)
-    }
-
-    // MARK: Loan fit and a band
-
-    private func paste(_ t: TestModel, club: String = "Banbury United") throws {
-        let rows = try Captures.firstTeamWithID.split(whereSeparator: \.isNewline).map(String.init).map { line in
-            var fields = line.components(separatedBy: "\t")
-            guard fields.count > 3 else { return line }
-            fields[2] = "\"" + fields[2].replacingOccurrences(of: "\"", with: "") + " Other\""
-            fields[fields.count - 1] = "\"9" + fields[fields.count - 1].replacingOccurrences(of: "\"", with: "") + "\""
-            return fields.joined(separator: "\t")
-        }.joined(separator: "\n")
-        t.model.setLoanFitClubName(club)
-        t.input.clipboard = rows
-        t.input.config = .data(try Captures.firstTeamWithIDGrids)
-        t.model.pasteLoanFitSquad()
-    }
-
-    private func chosen(_ t: TestModel) throws {
-        t.model.choosePlayerForLoanFit(try #require(t.model.players.first { $0.name == "Fernando Forestieri" }).id)
-        try paste(t)
-    }
-
-    @Test func aBandAsksForItsGamesAndAnEnglishLeagueDoesNot() throws {
-        let t = try ready()
-        try chosen(t)
-        t.model.chooseLoanFitLeague("Sky Bet League Two")
-        #expect(LoanFitPresentation.sheet(model: t.model).seasonFields == nil)
-        t.model.chooseLoanFitLeague(LoansPresentation.notSet)
-        #expect(LoanFitPresentation.sheet(model: t.model).seasonFields == nil)
-        t.model.chooseLoanFitLeague("Abroad: Decent (80 to 99)")
-        let sheet = LoanFitPresentation.sheet(model: t.model)
-        #expect(sheet.seasonFields == LoanFitSeasonFields(games: "", months: "10"))
-        #expect(sheet.problem == nil, "\(sheet.problem ?? "")")
-        #expect(sheet.verdict.contains(AdvisorText.loanFitGamesNeeded))
-        #expect(!sheet.verdict.contains { $0.hasPrefix("About ") })
-        #expect(sheet.verdict.last == "The Loans tab asks about 3 a month of him in a league abroad of Decent reputation.")
-    }
-
-    @Test func withTheGamesTypedABandEstimatesHisStartsAndTheyAreSaved() throws {
-        let t = try ready()
-        try chosen(t)
-        t.model.chooseLoanFitLeague("Sky Bet League Two")
-        let english = LoanFitPresentation.sheet(model: t.model).verdict
-        t.model.chooseLoanFitLeague("Abroad: Decent (80 to 99)")
-        t.model.setLoanFitGames(" 46 ")
-        let sheet = LoanFitPresentation.sheet(model: t.model)
-        #expect(sheet.seasonFields == LoanFitSeasonFields(games: "46", months: "10"))
-        // Forty-six games in ten months, as League Two plays: the same estimate.
-        #expect(sheet.verdict.dropLast() == english.dropLast())
-        #expect(!sheet.verdict.contains(AdvisorText.loanFitGamesNeeded))
-        // Fewer months, more starts a month.
-        t.model.setLoanFitMonths("8")
-        let shorter = LoanFitPresentation.sheet(model: t.model)
-        #expect(shorter.seasonFields == LoanFitSeasonFields(games: "46", months: "8"))
-        #expect(shorter.verdict != sheet.verdict)
-        let key = PlayerID.normalise("Banbury United")
-        #expect(t.model.loanFit.clubs[key]?.games == 46 && t.model.loanFit.clubs[key]?.months == 8)
-        #expect(t.reopened().loanFit.clubs[key] == t.model.loanFit.clubs[key])
-        // Emptied, the games are asked for again and the months go back to ten.
-        t.model.setLoanFitGames("")
-        t.model.setLoanFitMonths("")
-        #expect(LoanFitPresentation.sheet(model: t.model).seasonFields == LoanFitSeasonFields(games: "", months: "10"))
-        #expect(t.model.notices.isEmpty)
-    }
-
-    @Test func gamesAndMonthsThatCannotBeASeasonAreRefused() throws {
-        let t = try ready()
-        try chosen(t)
-        t.model.chooseLoanFitLeague("Abroad: Decent (80 to 99)")
-        t.model.setLoanFitGames("38")
-        // More games than a season has is refused too, and the sentence says the most.
-        for typed in ["0", "many", "30.5", "-4", "120"] {
-            t.model.setLoanFitGames(typed)
-            #expect(t.model.notices.last?.text == AdvisorText.loanFitGamesRefused(typed, most: 99))
-        }
-        #expect(t.model.notices.last?.text == "A league's games in a season must be a whole number from 1 to 99, not 120.")
-        for typed in ["0", "13", "ten"] {
-            t.model.setLoanFitMonths(typed)
-            #expect(t.model.notices.last?.text == AdvisorText.loanFitMonthsRefused(typed))
-        }
-        #expect(t.model.notices.last?.text == "A season's months must be a whole number from 1 to 12, not ten.")
-        #expect(LoanFitPresentation.sheet(model: t.model).seasonFields == LoanFitSeasonFields(games: "38", months: "10"))
-    }
-
-    @Test func aLeagueChosenUnderAForeignNameReadsAsItsBand() throws {
-        let t = try ready()
-        try chosen(t)
-        // As a file from before the bands holds it.
-        t.model.chooseLoanFitLeague("Serie A")
-        #expect(LoanFitPresentation.sheet(model: t.model).leagueMenu.selected == "Abroad: Superb (180 to 200)")
-        #expect(LoanFitPresentation.sheet(model: t.model).seasonFields != nil)
-        // And one the Loans tab holds for the club, when Loan fit follows it.
-        let other = try ready()
-        other.model.choosePlayerForLoanFit(try #require(other.model.players.first { $0.name == "Fernando Forestieri" }).id)
-        other.model.setClubLeague("Abroad: Good (120 to 139)", for: ClubSeason(club: "Banbury United", season: other.model.currentSeason))
-        try paste(other)
-        #expect(LoanFitPresentation.sheet(model: other.model).leagueMenu.selected == "Abroad: Good (120 to 139)")
-    }
-
-    /// A file from before the fields reads, with no games or months.
-    @Test func aLoanFitFileFromBeforeTheSeasonFieldsReads() throws {
-        let old = Data(#"{"formation":"4-4-2","positions":["GK"],"league":"Sky Bet League Two"}"#.utf8)
-        let club = try JSONDecoder().decode(LoanFitClub.self, from: old)
-        #expect(club.games == nil && club.months == nil && club.league == .chosen("Sky Bet League Two"))
-        var with = club
-        with.games = 30
-        with.months = 8
-        let again = try JSONDecoder().decode(LoanFitClub.self, from: try JSONEncoder().encode(with))
-        #expect(again == with)
-        // Nothing is written for a club with neither.
-        #expect(!String(decoding: try JSONEncoder().encode(club), as: UTF8.self).contains("games"))
     }
 }
