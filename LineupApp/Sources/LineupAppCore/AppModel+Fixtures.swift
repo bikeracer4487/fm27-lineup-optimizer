@@ -61,6 +61,7 @@ extension AppModel {
         if history.contains(where: { $0.lineup.fixture == id }) {
             history.removeAll { $0.lineup.fixture == id }
             save(.history)
+            uncountServedBans(in: id)
         }
         replan()
     }

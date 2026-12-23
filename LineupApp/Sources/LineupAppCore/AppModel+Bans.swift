@@ -6,7 +6,9 @@ extension AppModel {
     /// of 0 are left out. Nothing happens when that is what is already said.
     public func setBan(_ matches: BanCounts?, for player: PlayerID) {
         let matches = matches?.filter { $0.value > 0 }
-        guard bans[player]?.left != matches else { return }
+        // A ban all served has nothing left either, but is not one in none of the club's competitions.
+        let isSaid = bans[player].map { $0.left == matches && $0.matches.isEmpty == (matches?.isEmpty == true) } ?? (matches == nil)
+        guard !isSaid else { return }
         bans[player] = matches.map { StoredBan(matches: $0, enteredOn: settings.currentDate) }
         save(.bans)
         replan()
@@ -28,7 +30,7 @@ extension AppModel {
         keepBans(kept)
     }
 
-    /// Puts back what an unlocked match took off. The caller plans again.
+    /// Puts back what a match unlocked or deleted took off. The caller plans again.
     func uncountServedBans(in fixture: FixtureID) {
         keepBans(bans.mapValues { ban in
             var ban = ban

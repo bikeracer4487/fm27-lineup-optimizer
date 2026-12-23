@@ -41,6 +41,7 @@ import Testing
             "Left out of this match until you say where he is banned.", "Can play here. Say where he is banned.",
             "Banned from this match.", "Can play in this match.", "Can play: bans do not count in a friendly.",
             "Can play as far as the app knows: this match does not say which competition it is in.",
+            "Can play as far as the app knows: his ban is in a cup that is not named. Say which.",
         ])
     }
 

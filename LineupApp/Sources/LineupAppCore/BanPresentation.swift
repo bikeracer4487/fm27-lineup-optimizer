@@ -27,7 +27,7 @@ public struct BanRow: Identifiable, Equatable, Sendable {
     /// Whether the line needs the owner: nothing said yet, or a match a ban cannot be placed in.
     public var needsAttention: Bool {
         switch standing {
-        case .askingMissesThis, .askingFree, .competitionUnclear: true
+        case .askingMissesThis, .askingFree, .competitionUnclear, .cupNotNamed: true
         case .missesThis, .free, .friendly: false
         }
     }
@@ -117,7 +117,8 @@ extension AppModel {
         switch competition {
         case nil: return left.isEmpty ? .free : .competitionUnclear
         case .cup, .minorCup: return left[.faCup] == nil && left[.carabaoCup] == nil ? .free : .competitionUnclear
-        case .league, .championsLeague, .europaLeague, .conferenceLeague, .faCup, .carabaoCup, .friendly: return .free
+        case .faCup, .carabaoCup: return left[.cup] == nil && left[.minorCup] == nil ? .free : .cupNotNamed
+        case .league, .championsLeague, .europaLeague, .conferenceLeague, .friendly: return .free
         }
     }
 

@@ -158,6 +158,29 @@ import LineupEngine
         #expect(try missed(t.model, player, matches) == [1])
     }
 
+    @Test func deletingAConfirmedMatchPutsItBack() throws {
+        let (t, player, matches) = try ready()
+        t.model.setBan([.league: 1], for: player)
+        t.model.confirm(matches[0])
+        t.model.deleteFixture(matches[0])
+        #expect(t.model.bans[player]?.left == [.league: 1])
+        #expect(try missed(t.model, player, matches) == [2])
+        #expect(t.reopened().bans == t.model.bans)
+    }
+
+    @Test func aServedBanCanBeSaidToBeInNoneOfTheClubsCompetitions() throws {
+        let (t, player, matches) = try ready()
+        t.model.setBan([.league: 1], for: player)
+        t.model.confirm(matches[0])
+        var draft = t.model.banDraft(for: player)
+        draft.tickNone(true)
+        t.model.setBan(draft, for: player)
+        #expect(t.model.banDraft(for: player).isNone)
+        t.model.moveToday(by: 1)
+        try importBanned(t, [0])
+        #expect(try missed(t.model, player, matches) == [])
+    }
+
     @Test func aBanForNoneOfTheClubsCompetitionsStaysThroughImports() throws {
         let (t, player, _) = try ready()
         t.model.setBan([:], for: player)
@@ -225,6 +248,20 @@ import LineupEngine
         // The first match is saved as a minor cup, which could be the FA Cup.
         #expect(all[0].fixture.competition == .minorCup)
         #expect(model.banRows(in: all[0]).map(\.standing) == [.competitionUnclear, .free, .askingMissesThis])
+    }
+
+    /// A ban placed while the match was saved as "Cup" does not follow it when the paste names its cup, so the line asks.
+    @Test func aBanInACupNotNamedCautionsOnANamedCupsMatch() throws {
+        let model = try SampleData.modelWithBans(repositoryRoot: Captures.repositoryRoot)
+        let marsh = try player("Tyrone Marsh", model)
+        model.setBan([.cup: 1], for: marsh)
+        var draft = model.fixtureDraft(for: try plans(model)[1].fixture)
+        draft.competition = .faCup
+        model.save(draft)
+        let all = try plans(model)
+        #expect(model.banRows(in: all[1]).first { $0.player == marsh }?.standing == .cupNotNamed)
+        #expect(model.banRows(in: all[1]).first { $0.player == marsh }?.needsAttention == true)
+        #expect(model.banRows(in: all[2]).first { $0.player == marsh }?.standing == .free)
     }
 
     @Test func aPlayerBannedInTheFACupAloneCanPlayInTheLeague() throws {

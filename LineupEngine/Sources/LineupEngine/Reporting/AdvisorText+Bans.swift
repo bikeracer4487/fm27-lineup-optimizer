@@ -7,6 +7,8 @@ public enum BanStanding: Equatable, CaseIterable, Sendable {
     case friendly
     /// The match does not say which competition it is in, or only that it is a cup, so a placed ban cannot reach it.
     case competitionUnclear
+    /// The match is in a named cup and his ban is in "Cup" or "Minor cup", which could be this one.
+    case cupNotNamed
 }
 
 extension AdvisorText {
@@ -19,6 +21,7 @@ extension AdvisorText {
         case .friendly: "Can play: bans do not count in a friendly."
         case .competitionUnclear:
             "Can play as far as the app knows: this match does not say which competition it is in."
+        case .cupNotNamed: "Can play as far as the app knows: his ban is in a cup that is not named. Say which."
         }
     }
 }
