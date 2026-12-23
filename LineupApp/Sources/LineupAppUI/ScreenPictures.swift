@@ -99,6 +99,22 @@ public enum ScreenPictures {
         }
     }
 
+    /// Draws the list of competitions a player is banned in on its own, as its popover shows it, in light and in dark:
+    /// "<name>-light.png" and "<name>-dark.png".
+    @MainActor public static func writeBanList(name: String, player: String, draft: BanDraft, to directory: URL) throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        for (suffix, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+            let file = "\(name)-\(suffix).png"
+            let list = BanList(name: player, draft: .constant(draft), done: {})
+            let png = try draw(list, size: Theme.Match.banListPicture, appearance: appearance, name: file)
+            do {
+                try png.write(to: directory.appendingPathComponent(file), options: .atomic)
+            } catch {
+                throw PictureError.couldNotWrite(file, underlying: error)
+            }
+        }
+    }
+
     /// Draws both typefaces at each weight on the board, in light and in dark: "type-light.png" and "type-dark.png".
     /// It shows the faces are loaded and that the weight axis is set: every line must look heavier than the one above.
     @MainActor public static func writeTypeSpecimen(to directory: URL) throws {

@@ -1501,7 +1501,7 @@ import Testing
             return player
         }
         func exclusion(_ condition: Double, _ proneness: Int) throws -> Exclusion? {
-            try RiskRules.exclusion(for: man(condition, proneness), loan: .own, importance: .medium, isNextFixture: true,
+            try RiskRules.exclusion(for: man(condition, proneness), loan: .own, importance: .medium, isBannedHere: false,
                                     parameters: model.planParameters)
         }
         var settings = model.settings

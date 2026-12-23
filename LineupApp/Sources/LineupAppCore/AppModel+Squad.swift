@@ -83,6 +83,7 @@ extension AppModel {
         }
         recordFamiliarity(after: target, on: date)
         dropSpentMarks(imported: target)
+        dropSpentBans(imported: target, on: date)
         recordIndividualReadings(after: target, on: date)
         if settling { settleIndividualTraining() }
         dropSpentContractEntries(imported: target)

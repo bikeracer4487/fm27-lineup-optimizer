@@ -365,16 +365,24 @@ public enum SampleData {
     }
 
     /// The sample model with three of its first eleven banned, as after a match in which each took the booking that
-    /// brings a ban. With `notForTheFirstMatch`, the owner has said the bans are not for the first fixture.
-    @MainActor public static func modelWithBans(repositoryRoot: URL, notForTheFirstMatch: Bool = false) throws -> AppModel {
+    /// brings a ban, and the league named. With `placed`, the owner has said where: the first in two competitions, the
+    /// second in none of the club's, and nothing yet about the third.
+    @MainActor public static func modelWithBans(repositoryRoot: URL, placed: Bool = false) throws -> AppModel {
         let model = try build(repositoryRoot: repositoryRoot).model
         edit(model) { player in
             if bannedNames.contains(player.name) { player.isBanned = true }
         }
-        guard model.players.filter(\.isBanned).count == bannedNames.count, let first = model.fixtures.first else {
+        let banned = bannedNames.compactMap { name in model.players.first { $0.name == name && $0.isBanned }?.id }
+        guard banned.count == bannedNames.count, !model.fixtures.isEmpty else {
             throw SampleDataError(description: "The sample model lacks a fixture or one of the players to ban.")
         }
-        if notForTheFirstMatch { model.setBansApply(false, in: first.id) }
+        var settings = model.settings
+        settings.fmrteLeagueTab = "Premier League"
+        model.update(settings)
+        if placed {
+            model.setBan([.league: 3, .faCup: 1], for: banned[0])
+            model.setBan([:], for: banned[1])
+        }
         return model
     }
 

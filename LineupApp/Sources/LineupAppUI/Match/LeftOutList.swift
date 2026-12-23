@@ -2,8 +2,8 @@ import LineupAppCore
 import LineupEngine
 import SwiftUI
 
-/// Who is not in the eleven, under a heavy rule: the engine's omissions with their reasons, the players the owner left
-/// out with a button to allow each again, and the owner's choices the engine could not use.
+/// Who is not in the eleven, under a heavy rule: the engine's omissions with their reasons, each banned player with
+/// where he is banned, the players the owner left out with a button to allow each again, and the owner's choices the engine could not use.
 struct LeftOutList: View {
     let model: AppModel
     let plan: FixturePlan
@@ -11,6 +11,7 @@ struct LeftOutList: View {
 
     var body: some View {
         let rejected = model.rejectedRows(in: plan)
+        let banned = model.banRows(in: plan)
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
             HeavyRule()
             VStack(alignment: .leading, spacing: Theme.Spacing.s) {
@@ -28,13 +29,7 @@ struct LeftOutList: View {
                 }
             }
 
-            if let ban = model.banNote(for: plan) {
-                VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                    CautionLine(ban.sentence)
-                    Button(ban.buttonTitle) { model.setBansApply(ban.applies, in: plan.id) }
-                        .buttonStyle(.secondary)
-                }
-            }
+            if !banned.isEmpty { BanLines(model: model, rows: banned) }
 
             if !rejected.isEmpty {
                 VStack(alignment: .leading, spacing: Theme.Spacing.s) {

@@ -24,9 +24,10 @@ import Testing
     }
 
     func request(_ fixtures: [Fixture], players: [Player]? = nil, asOf: Int = 0, confirmed: [ConfirmedLineup] = [],
-                 played: [ConfirmedLineup] = [], retraining: [Retraining] = [], settings: PlanSettings = .standard) -> PlanRequest {
+                 played: [ConfirmedLineup] = [], retraining: [Retraining] = [], settings: PlanSettings = .standard,
+                 bans: [PlayerID: BanCounts] = [:]) -> PlanRequest {
         PlanRequest(fixtures: fixtures, players: players ?? squad, ownClub: "Oxford City", asOf: day(asOf),
-                    confirmed: confirmed, played: played, retraining: retraining, settings: settings)
+                    confirmed: confirmed, played: played, retraining: retraining, settings: settings, bans: bans)
     }
 
     func played(_ id: String, day n: Int, _ starters: [SlotID: PlayerID]) -> ConfirmedLineup {
@@ -386,35 +387,43 @@ import Testing
         #expect(starts(plan.fixtures[1], id(.ST_C)))
     }
 
-    @Test func aBanIsServedInTheFirstFixtureItAppliesTo() throws {
-        let players = changing(.ST_C) { $0.isBanned = true }
-        var cup = fixture("cup", day: 1)
-        cup.bansApply = false
-        let plan = try planner.plan(request([cup, fixture("league", day: 4), fixture("later", day: 8)], players: players))
-        // Not banned from the cup match: he starts it as he would with no ban.
-        #expect(starts(plan.fixtures[0], id(.ST_C)))
-        #expect(!plan.fixtures[0].lineup.omissions.contains { $0.cause == .excluded(.banned) })
-        // The ban is served in the next match it applies to, and only there.
-        #expect(!starts(plan.fixtures[1], id(.ST_C)))
-        #expect(plan.fixtures[1].lineup.omissions.first { $0.player == id(.ST_C) }?.cause == .excluded(.banned))
-        #expect(starts(plan.fixtures[2], id(.ST_C)))
+    private func fixture(_ id: String, _ competition: Competition, day n: Int, _ importance: Importance = .medium) -> Fixture {
+        var fixture = fixture(id, importance, day: n)
+        fixture.competition = competition
+        return fixture
     }
 
-    @Test func aBanIsServedNowhereWhenNoPlannedFixtureTakesBans() throws {
+    @Test func aBanIsServedInTheCompetitionsItIsFor() throws {
         let players = changing(.ST_C) { $0.isBanned = true }
-        var one = fixture("one", day: 1), two = fixture("two", day: 4)
-        one.bansApply = false
-        two.bansApply = false
-        let plan = try planner.plan(request([one, two], players: players))
-        #expect(plan.fixtures.allSatisfy { starts($0, id(.ST_C)) })
+        let fixtures = [fixture("cup", .faCup, day: 1), fixture("one", .league, day: 6), fixture("europe", .championsLeague, day: 11),
+                        fixture("two", .league, day: 16), fixture("three", .league, day: 21)]
+        let plan = try planner.plan(request(fixtures, players: players, bans: [id(.ST_C): [.league: 2]]))
+        let banned = plan.fixtures.filter { planned in
+            planned.lineup.omissions.contains { $0.player == id(.ST_C) && $0.cause == .excluded(.banned) }
+        }
+        #expect(banned.map(\.fixture.raw) == ["one", "two"])
+        #expect(plan.fixtures.map { starts($0, id(.ST_C)) } == [true, false, true, false, true])
+        #expect(plan.fixtures.map { $0.selection.banned } == [[], [id(.ST_C)], [], [id(.ST_C)], []])
     }
 
-    @Test func whereBansApplyChangesNothingWhenNobodyIsBanned() throws {
-        var cup = fixture("cup", day: 1)
-        let with = try planner.plan(request([cup, fixture("league", day: 4)]))
-        cup.bansApply = false
-        let without = try planner.plan(request([cup, fixture("league", day: 4)]))
-        #expect(with.fixtures.map(\.lineup) == without.fixtures.map(\.lineup))
+    @Test func whatWasSaidOfABanChangesNothingWhenHeIsNotBanned() throws {
+        let fixtures = [fixture("one", .league, day: 1), fixture("two", .league, day: 5)]
+        #expect(try planner.plan(request(fixtures, bans: [id(.ST_C): [.league: 2]])).fixtures.map(\.lineup)
+            == planner.plan(request(fixtures)).fixtures.map(\.lineup))
+    }
+
+    /// He cannot play the big match, so nothing is kept back for it.
+    @Test func nobodyIsKeptFresherForAMatchHeIsBannedFrom() throws {
+        let fixtures = [fixture("today", .league, day: 1), fixture("final", .faCup, day: 3, .high)]
+        let players = changing(.ST_C) { $0.isBanned = true }
+        func savedCost(_ counts: BanCounts) throws -> Bool {
+            let plan = try planner.plan(request(fixtures, players: players, settings: PlanSettings(savingPlayers: 1),
+                                                bans: [id(.ST_C): counts]))
+            let slots = plan.fixtures[0].selection.slotAdjustments[id(.ST_C)] ?? [:]
+            return slots.values.contains { $0.contains { $0.kind == .savedForLater } }
+        }
+        #expect(try savedCost([:]))
+        #expect(try !savedCost([.faCup: 1]))
     }
 
     @Test func anInjuredPlayerMissesEveryFixture() throws {

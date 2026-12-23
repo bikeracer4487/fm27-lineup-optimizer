@@ -88,25 +88,7 @@ struct LeagueMenu: View {
         Button {
             ChoiceMenu.show(menu.choices, selected: menu.selected, choose: choose)
         } label: {
-            HStack(alignment: .center, spacing: Theme.Spacing.s) {
-                Text(menu.selected)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(Theme.Typeface.text(Theme.TypeSize.small, weight: .bold))
-                    .accessibilityHidden(true)
-            }
-            .font(Theme.Typeface.text())
-            .foregroundStyle(Theme.Colour.ink)
-            .padding(.horizontal, Theme.Field.horizontalPadding)
-            .frame(width: Theme.Loans.menuWidth, height: Theme.Field.height, alignment: .leading)
-            .background(Theme.Colour.field, in: RoundedRectangle(cornerRadius: Theme.Field.cornerRadius))
-            .overlay {
-                RoundedRectangle(cornerRadius: Theme.Field.cornerRadius)
-                    .strokeBorder(Theme.Colour.ink, lineWidth: Theme.Field.lineWidth)
-            }
-            .contentShape(RoundedRectangle(cornerRadius: Theme.Field.cornerRadius))
+            MenuField(text: menu.selected, width: Theme.Loans.menuWidth)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

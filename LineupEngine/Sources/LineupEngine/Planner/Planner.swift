@@ -31,15 +31,19 @@ public struct PlanRequest: Sendable {
     public var settings: PlanSettings
     /// What is known of each young player's growth (`Reach.estimate`); `.unknown` when nothing is.
     public var growth: GrowthContext
+    /// The matches each banned player still misses, as the owner said; a banned player with no entry misses the first
+    /// fixture that takes bans (`Bans.missed`).
+    public var bans: [PlayerID: BanCounts]
 
     public init(fixtures: [Fixture], players: [Player], ownClub: String?, asOf: Day, confirmed: [ConfirmedLineup],
                 played: [ConfirmedLineup] = [], retraining: [Retraining], marks: [PlayerID: SaleMark] = [:],
                 advisedToLeave: Set<PlayerID> = [], rates: [PlayerID: JadednessRates] = [:],
-                justPlayed: Set<PlayerID> = [], settings: PlanSettings, growth: GrowthContext = .unknown) {
+                justPlayed: Set<PlayerID> = [], settings: PlanSettings, growth: GrowthContext = .unknown,
+                bans: [PlayerID: BanCounts] = [:]) {
         self.fixtures = fixtures; self.players = players; self.ownClub = ownClub; self.asOf = asOf
         self.confirmed = confirmed; self.played = played; self.retraining = retraining; self.marks = marks
         self.advisedToLeave = advisedToLeave; self.rates = rates; self.justPlayed = justPlayed; self.settings = settings
-        self.growth = growth
+        self.growth = growth; self.bans = bans
     }
 }
 
@@ -112,8 +116,7 @@ public struct Planner: Sendable {
         try Self.checkDates(ordered, asOf: request.asOf)
 
         let fixtures = Array(ordered.prefix(request.settings.horizon))
-        // A ban is served in the earliest planned fixture that takes bans, and nowhere else.
-        let servingBans = fixtures.firstIndex(where: \.bansApply)
+        let bannedFrom = Bans.missed(by: request.players, counts: request.bans, in: fixtures)
         guard !fixtures.isEmpty else { return Plan(fixtures: []) }
 
         let players = request.players.sorted { $0.id.key < $1.id.key }
@@ -179,12 +182,12 @@ public struct Planner: Sendable {
             }
             let fixture = fixtures[index]
             let onTheDay = players.map { Self.withFitness($0, fitness[$0.id]!) }
+            let banned = bannedFrom[fixture.id] ?? []
             let assignments = assignmentsByFixture[index]
             let later = fixtures.indices.dropFirst(index + 1).map {
                 LaterFixture(fixture: fixtures[$0], tiers: tiersByFixture[$0], scale: scaleByFixture[$0])
             }
-            let leftOut = try soldLeftOut(sold, of: onTheDay, for: fixture, ownClub: request.ownClub,
-                                          isNextFixture: index == servingBans)
+            let leftOut = try soldLeftOut(sold, of: onTheDay, for: fixture, ownClub: request.ownClub, banned: banned)
             var context = RuleContext(importance: fixture.importance, date: fixture.date, assignments: assignments,
                                       ownClub: request.ownClub, history: history, tiers: tiersByFixture[index], retraining: retraining,
                                       marks: request.marks, stability: settings.stability,
@@ -196,7 +199,7 @@ public struct Planner: Sendable {
             case .medium:
                 let pickable = try onTheDay.filter { player in
                     try LineupSelector.exclusion(for: player, ownClub: request.ownClub, importance: fixture.importance,
-                                             isNextFixture: index == servingBans, rejected: fixture.rejected,
+                                             isBannedHere: banned.contains(player.id), rejected: fixture.rejected,
                                              sold: leftOut, parameters: parameters) == nil
                 }
                 context.successorsFavoured = ImportanceRules.successors(players: pickable, context: context,
@@ -210,13 +213,15 @@ public struct Planner: Sendable {
             for player in onTheDay {
                 let rules = ImportanceRules.adjustments(for: player, context: context, parameters: parameters)
                 var slots = rules.bySlot
+                // Nothing is kept back for a match he is banned from.
+                let hisLater = later.filter { bannedFrom[$0.fixture.id]?.contains(player.id) != true }
                 let restDue = RestBeforeLine.adjustment(
-                    for: player, jadedness: fitness[player.id]!.jadedness, today: fixture, later: later,
+                    for: player, jadedness: fitness[player.id]!.jadedness, today: fixture, later: hisLater,
                     rates: request.rates[player.id], settings: settings, parameters: parameters)
                 for assignment in assignments {
                     let saving = try SavingPlayers.assessment(
                         for: player, fitness: fitness[player.id]!, position: assignment.ipPosition, today: fixture,
-                        later: later, rates: request.rates[player.id], settings: settings,
+                        later: hisLater, rates: request.rates[player.id], settings: settings,
                         parameters: parameters)
                     // When the saving rule broke a risk rule at the rest rule's fixture, both count its whole advantage
                     // there: then only the larger cost counts, the saving rule's on a tie. The saving rule's cost is then
@@ -237,7 +242,7 @@ public struct Planner: Sendable {
             let projected = anyMatchSoFar || request.asOf < fixture.date
             var selection = SelectionRequest(
                 tactic: fixture.tactic, players: onTheDay, ownClub: request.ownClub, importance: fixture.importance,
-                isNextFixture: index == servingBans, overrides: fixture.overrides, rejected: fixture.rejected,
+                banned: banned, overrides: fixture.overrides, rejected: fixture.rejected,
                 adjustments: everySlot, slotAdjustments: bySlot, fitnessIsProjected: projected, pointScale: scaleByFixture[index])
             selection.sold = leftOut
             let lineup = try selector.select(selection)
@@ -268,11 +273,11 @@ public struct Planner: Sendable {
     /// Which of `sold` a fixture leaves out: nobody at High importance; otherwise all of them, except that a goalkeeper
     /// among them stays when no other goalkeeper could play, and all stay when fewer than eleven others could.
     private func soldLeftOut(_ sold: Set<PlayerID>, of players: [Player], for fixture: Fixture, ownClub: String?,
-                             isNextFixture: Bool) throws -> Set<PlayerID> {
+                             banned: Set<PlayerID>) throws -> Set<PlayerID> {
         guard !sold.isEmpty, fixture.importance != .high else { return [] }
         let others = try players.filter { player in
             try !sold.contains(player.id) && LineupSelector.exclusion(
-                for: player, ownClub: ownClub, importance: fixture.importance, isNextFixture: isNextFixture,
+                for: player, ownClub: ownClub, importance: fixture.importance, isBannedHere: banned.contains(player.id),
                 rejected: fixture.rejected, parameters: parameters) == nil
         }
         guard others.count >= 11 else { return [] }

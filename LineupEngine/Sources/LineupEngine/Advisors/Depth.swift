@@ -173,7 +173,7 @@ public enum Depth {
                 }
                 let isSolid = ip >= solidFrom && oop >= solidFrom
                 let unavailable = try RiskRules.exclusion(for: player, loan: loan, importance: .medium,
-                                                      isNextFixture: true, parameters: parameters)
+                                                      isBannedHere: player.isBanned, parameters: parameters)
                 let rating = try engine.rating(for: player, in: assignment).value
                 let canStep = canStepIn(unavailable: unavailable, tier: tier, at: assignment.slot)
                 // The first choice himself is never below his own share.

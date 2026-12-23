@@ -341,7 +341,7 @@ do {
     switch options.command {
     case .select:
         let request = SelectionRequest(tactic: tactic, players: book.allPlayers, ownClub: ownClub, importance: options.importance,
-                                       isNextFixture: true, overrides: [:], rejected: [])
+                                       banned: Set(book.allPlayers.filter(\.isBanned).map(\.id)), overrides: [:], rejected: [])
         let results = try profiles.map { profile in
             (profile: profile, lineup: try LineupSelector(catalog: catalog, profile: profile, parameters: .fm27).select(request))
         }

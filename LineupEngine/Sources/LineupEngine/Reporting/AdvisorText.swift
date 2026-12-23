@@ -158,24 +158,6 @@ public enum AdvisorText {
         }
     }
 
-    /// Under a fixture's left-out list while it is the match the bans are served in: who is banned, that FMRTE does
-    /// not say which matches a ban is for, and what saying so does. `names` are the banned players, in the order given.
-    public static func bansServedHere(_ names: [String]) -> String {
-        let one = names.count == 1
-        return "\(nameList(names)) \(one ? "is" : "are") banned and left out of this match. FMRTE shows a ban but not "
-            + "which matches it is for. If \(one ? "his ban is" : "their bans are") not for this match, say so: "
-            + "\(one ? "he is" : "they are") then picked as usual here and left out of the next match that takes bans."
-    }
-
-    /// Under a fixture's left-out list when bans do not count in it and somebody is banned. `isFriendly`: nobody said
-    /// so, it is a friendly.
-    public static func bansNotApplied(_ names: [String], isFriendly: Bool) -> String {
-        let one = names.count == 1
-        return "Bans are not applied to this match, \(isFriendly ? "a friendly" : "as you said"): \(nameList(names)) "
-            + "\(one ? "is" : "are") banned and can be picked here. \(one ? "He is" : "They are") left out of the next "
-            + "match that takes bans."
-    }
-
     /// The name shown in goal when no goalkeeper can play.
     public static let placeholderGoalkeeper = "PLACEHOLDER"
 

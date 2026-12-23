@@ -56,23 +56,19 @@ public struct Fixture: Equatable, Sendable {
     public var tactic: Tactic
     public var overrides: [SlotID: PlayerID]
     public var rejected: Set<PlayerID>
-    /// Only read by the importance suggestion; the planner uses `importance`.
+    /// Read by the importance suggestion, and by the planner only to place bans (`Bans.missed`); its rules use `importance`.
     public var competition: Competition?
     public var opponentStrength: OpponentStrength?
-    /// Whether a ban counts in this match. FMRTE says that a player is banned, not which matches the ban is for, so
-    /// the owner says where it does not count. A banned player misses the earliest planned fixture where it does.
-    public var bansApply: Bool
     /// Only read by the game-plan advice; the planner and the importance suggestion do not read it. Nil when not set.
     public var venue: Venue?
 
     public init(
         id: FixtureID, date: Day, opponent: String, importance: Importance, tactic: Tactic,
         overrides: [SlotID: PlayerID] = [:], rejected: Set<PlayerID> = [],
-        competition: Competition? = nil, opponentStrength: OpponentStrength? = nil, bansApply: Bool = true,
-        venue: Venue? = nil
+        competition: Competition? = nil, opponentStrength: OpponentStrength? = nil, venue: Venue? = nil
     ) {
         self.venue = venue
-        self.competition = competition; self.opponentStrength = opponentStrength; self.bansApply = bansApply
+        self.competition = competition; self.opponentStrength = opponentStrength
         self.id = id; self.date = date; self.opponent = opponent
         self.importance = importance; self.tactic = tactic
         self.overrides = overrides; self.rejected = rejected

@@ -32,36 +32,6 @@ extension AppModel {
         changeFixture(fixture) { $0.rejected.insert(player) }
     }
 
-    /// Says whether bans count in this fixture, and plans again: a banned player misses the earliest planned fixture
-    /// where they do.
-    public func setBansApply(_ applies: Bool, in fixture: FixtureID) {
-        changeFixture(fixture) { $0.bansApply = applies }
-    }
-
-    /// What Match Selection says about bans under a planned fixture's left-out list, and the button beside it; nil
-    /// when nobody who could play is banned, for a confirmed or missed fixture, and for a fixture that takes bans
-    /// after the one they are served in.
-    public func banNote(for plan: FixturePlan) -> BanNote? {
-        guard case .planned = plan.body else { return nil }
-        let club = ownClub
-        let banned = players.filter { player in
-            if case .loanedOut = LoanStatus.of(player, ownClub: club) { return false }
-            return player.isBanned && !player.isInjured
-        }.map(\.name)
-        guard !banned.isEmpty else { return nil }
-        if !plan.fixture.bansApplyHere {
-            return BanNote(sentence: AdvisorText.bansNotApplied(banned, isFriendly: plan.fixture.bansApply == nil),
-                           buttonTitle: BanNote.applyTitle, applies: true)
-        }
-        let serving = fixturePlans.first { other in
-            if case .planned = other.body { other.fixture.bansApplyHere } else { false }
-        }
-        guard serving?.id == plan.id else { return nil }
-        return BanNote(sentence: AdvisorText.bansServedHere(banned),
-                       buttonTitle: banned.count == 1 ? BanNote.notForThisMatchTitleForOne : BanNote.notForThisMatchTitle,
-                       applies: false)
-    }
-
     /// Undoes `reject`.
     public func allow(_ player: PlayerID, in fixture: FixtureID) {
         changeFixture(fixture) { $0.rejected.remove(player) }
@@ -104,11 +74,12 @@ extension AppModel {
             names: eleven.names, tacticName: eleven.tacticName, awaitingImport: Set(awaiting)))
     }
 
-    /// Adds the record, moves the game's current date up to the match's when it is earlier, since a match confirmed
+    /// Adds the record, counts it towards the bans it served, moves the game's current date up to the match's when it is earlier, since a match confirmed
     /// as played means the game has reached its day, and replans.
     private func record(_ record: ConfirmedRecord) {
         history.append(record)
         save(.history)
+        countServedBans(in: record)
         if settings.currentDate < record.lineup.date {
             settings.currentDate = record.lineup.date
             save(.settings)
@@ -127,6 +98,7 @@ extension AppModel {
         }
         history.removeAll { $0.lineup.fixture == fixture }
         save(.history)
+        uncountServedBans(in: fixture)
         replan()
     }
 
@@ -304,7 +276,7 @@ extension AppModel {
             players: players, ownClub: ownClub, asOf: asOf, confirmed: history.map(\.lineup),
             played: countedSinceImport(players).map(\.lineup), retraining: retrainingForPlan, marks: marks,
             advisedToLeave: planRemoval?.part.removal.advisedToLeave ?? [], rates: fitnessTrends.pairs, justPlayed: justPlayed, settings: settings.plan,
-            growth: growthContext)
+            growth: growthContext, bans: banCounts)
         let plan: Plan
         do {
             plan = try Planner(catalog: catalog, profile: profile, parameters: parameters).plan(request)
@@ -395,7 +367,7 @@ extension AppModel {
             Fixture(id: fixture.id, date: fixture.date, opponent: fixture.opponent, importance: fixture.importance,
                     tactic: stored.tactic, overrides: fixture.overrides, rejected: fixture.rejected,
                     competition: fixture.competition, opponentStrength: fixture.opponentStrength,
-                    bansApply: fixture.bansApplyHere, venue: fixture.venue)
+                    venue: fixture.venue)
         }
     }
 

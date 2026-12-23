@@ -65,17 +65,17 @@ public enum RiskRules {
         return proneness >= rule.fromInjuryProneness && rule.floor > standard ? (rule.floor, true) : (standard, false)
     }
 
-    /// First match wins: injured; out on loan; banned, in the fixture his ban is served in (`isNextFixture`: the
-    /// planner's earliest fixture that takes bans); condition below his floor; jaded above the threshold unless the
+    /// First match wins: injured; out on loan; banned from this match (`isBannedHere`, which the
+    /// planner works out: `Bans.missed`); condition below his floor; jaded above the threshold unless the
     /// match is high importance. Throws as `conditionFloor(for:parameters:)` does for a player the first three do not
     /// already rule out.
     public static func exclusion(
         for player: Player, loan: LoanStatus, importance: Importance,
-        isNextFixture: Bool, parameters: EngineParameters
+        isBannedHere: Bool, parameters: EngineParameters
     ) throws -> Exclusion? {
         if player.isInjured { return .injured }
         if case .loanedOut(let club) = loan { return .outOnLoan(to: club) }
-        if player.isBanned && isNextFixture { return .banned }
+        if isBannedHere { return .banned }
         let own = try conditionFloor(for: player, parameters: parameters)
         if player.condition < own.floor {
             return .belowConditionFloor(condition: player.condition, floor: own.floor, injuryProne: own.injuryProne)

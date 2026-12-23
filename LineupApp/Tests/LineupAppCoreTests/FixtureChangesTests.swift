@@ -63,7 +63,6 @@ import Testing
         before.importance = .sharpness
         before.tacticID = UUID()
         before.opponentStrength = .stronger
-        before.bansApply = false
         before.overrides = [.GK: PlayerID(key: "a")]
         before.rejected = [PlayerID(key: "b")]
         let found = changes([row("2033-09-04", "Man Utd", .away)], [before])

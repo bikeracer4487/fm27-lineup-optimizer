@@ -23,7 +23,7 @@ import Testing
         let tactic = try JSONDecoder().decode(Tactic.self, from: Fixtures.data("tactics/sample-4231.json"))
         let selector = LineupSelector(catalog: try .fm27(), profile: profile, parameters: .fm27)
         let lineup = try selector.select(.init(tactic: tactic, players: book.allPlayers, ownClub: ownClub,
-                                               importance: .high, isNextFixture: true, overrides: [:], rejected: []))
+                                               importance: .high, overrides: [:], rejected: []))
         return (lineup, book)
     }
 
@@ -290,7 +290,7 @@ import Testing
         let profile = try RatingProfile.named(profileID)
         let selector = LineupSelector(catalog: try .fm27(), profile: profile, parameters: parameters)
         let lineup = try selector.select(.init(tactic: tactic, players: book.allPlayers, ownClub: ownClub,
-                                               importance: .high, isNextFixture: true, overrides: [:], rejected: []))
+                                               importance: .high, overrides: [:], rejected: []))
 
         #expect(lineup.picks.count + lineup.unfilled.count == 11)
         #expect(Set(lineup.picks.map(\.player)).count == lineup.picks.count)

@@ -128,8 +128,7 @@ public enum SavingPlayers {
         projected.condition = fitness.condition
         projected.jadedness = jadedness(fitness)
         projected.isInjured = false
-        projected.isBanned = false
-        switch try RiskRules.exclusion(for: projected, loan: .own, importance: importance, isNextFixture: false, parameters: parameters) {
+        switch try RiskRules.exclusion(for: projected, loan: .own, importance: importance, isBannedHere: false, parameters: parameters) {
         case .belowConditionFloor, .jaded: return true
         case .injured, .outOnLoan, .banned, .rejected, .markedToSell, nil: return false
         }

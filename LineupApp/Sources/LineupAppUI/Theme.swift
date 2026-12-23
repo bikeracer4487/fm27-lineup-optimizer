@@ -609,6 +609,10 @@ public enum Theme {
         /// Each of the picker's two columns of figures, under a heading that wraps to two lines.
         public static let pickerFigureColumn: CGFloat = 84
         public static let pickerHeadingLines = 2
+        /// The field that says where a player is banned, and the list it opens, drawn on its own at `banListPicture`.
+        public static let banFieldWidth: CGFloat = 240
+        public static let banListWidth: CGFloat = 360
+        public static let banListPicture = CGSize(width: 360, height: 480)
     }
 
     // MARK: Elevens

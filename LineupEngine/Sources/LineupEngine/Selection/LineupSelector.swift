@@ -6,7 +6,8 @@ public struct SelectionRequest: Equatable, Sendable {
     public var players: [Player]
     public var ownClub: String?
     public var importance: Importance
-    public var isNextFixture: Bool
+    /// Players banned from this fixture (`Bans.missed`); a player's own `isBanned` is not read.
+    public var banned: Set<PlayerID>
     /// Players the manager has fixed in a slot for this fixture.
     public var overrides: [SlotID: PlayerID]
     /// Players the manager has ruled out of this fixture.
@@ -25,12 +26,12 @@ public struct SelectionRequest: Equatable, Sendable {
     /// Players the manager has marked to sell whom this fixture leaves out unless he chooses them.
     public var sold: Set<PlayerID> = []
 
-    public init(tactic: Tactic, players: [Player], ownClub: String?, importance: Importance, isNextFixture: Bool,
+    public init(tactic: Tactic, players: [Player], ownClub: String?, importance: Importance, banned: Set<PlayerID> = [],
                 overrides: [SlotID: PlayerID], rejected: Set<PlayerID>, adjustments: [PlayerID: [Adjustment]] = [:],
                 slotAdjustments: [PlayerID: [SlotID: [Adjustment]]] = [:], fitnessIsProjected: Bool = false,
                 pointScale: PointScale? = nil) {
         self.tactic = tactic; self.players = players; self.ownClub = ownClub; self.importance = importance
-        self.isNextFixture = isNextFixture; self.overrides = overrides; self.rejected = rejected
+        self.banned = banned; self.overrides = overrides; self.rejected = rejected
         self.adjustments = adjustments; self.slotAdjustments = slotAdjustments; self.fitnessIsProjected = fitnessIsProjected
         self.pointScale = pointScale
     }
@@ -406,17 +407,17 @@ public struct LineupSelector: Sendable {
     /// A risk rule's exclusion, else `.rejected` if the manager rejected him, else `.markedToSell`, else nil.
     private func exclusion(for player: Player, _ request: SelectionRequest) throws -> Exclusion? {
         try Self.exclusion(for: player, ownClub: request.ownClub, importance: request.importance,
-                       isNextFixture: request.isNextFixture, rejected: request.rejected, sold: request.sold, parameters: parameters)
+                       isBannedHere: request.banned.contains(player.id), rejected: request.rejected, sold: request.sold, parameters: parameters)
     }
 
     /// Why the selector keeps a player out of a fixture whatever his value: a risk rule's exclusion, else `.rejected` if
     /// the manager rejected him, else `.markedToSell` if he is in `sold`, else nil. The planner asks the same before it chooses the successors to favour.
-    static func exclusion(for player: Player, ownClub: String?, importance: Importance, isNextFixture: Bool,
+    static func exclusion(for player: Player, ownClub: String?, importance: Importance, isBannedHere: Bool,
                           rejected: Set<PlayerID>, sold: Set<PlayerID> = [],
                           parameters: EngineParameters) throws -> Exclusion? {
         let loan = LoanStatus.of(player, ownClub: ownClub)
         if let ruled = try RiskRules.exclusion(for: player, loan: loan, importance: importance,
-                                           isNextFixture: isNextFixture, parameters: parameters) {
+                                           isBannedHere: isBannedHere, parameters: parameters) {
             return ruled
         }
         if rejected.contains(player.id) { return .rejected }

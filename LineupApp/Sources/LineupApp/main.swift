@@ -108,10 +108,11 @@
 //                                              stronger side with no pick selected, so the whole game plan
 //                                              part shows ("match-gameplan-…"). With three of the first
 //                                              eleven banned it is drawn on the first fixture, which leaves
-//                                              them out ("match-bans-…"); and, once the owner has said their
-//                                              bans are not for that match, on it ("match-bans-off-…") and on
-//                                              the second fixture, which then leaves them out
-//                                              ("match-bans-next-…").
+//                                              them out and asks where ("match-bans-…"); and, once the owner
+//                                              has said where two of them are banned, on the first fixture
+//                                              ("match-bans-said-…") and on the second, a league match
+//                                              ("match-bans-next-…"). The list of competitions is drawn on its
+//                                              own ("match-ban-list-…").
 //                                              The advisor screens ("elevens-…", "rest-…", "training-…",
 //                                              "removal-…") are drawn on the sample, empty ("<screen>-empty-…")
 //                                              and with a primary tactic that has a problem
@@ -330,7 +331,7 @@ enum SampleState {
     case pastedFixtures, pastedSeason, refusedFixturePaste
     case duringRefresh, afterRefreshWithFailures, withoutAccessibility, holiday
     case duringOpponentsFetch, afterOpponentsFetch
-    case afterConfirmingFirst, midSeason, earlierSeason, summer, bans, bansNotForTheFirst, choices, missedFixture, missedEleven, missedElevenWhileStopped, twoMatchesOnOneDay
+    case afterConfirmingFirst, midSeason, earlierSeason, summer, bans, bansSaid, choices, missedFixture, missedEleven, missedElevenWhileStopped, twoMatchesOnOneDay
     case jadedPlayers, nobodyNeedingRest, beforeRetraining, retrainingUnderWay, retrainingBehind, nothingToRetrain, loanee
     case individualTrainingSet, retrainingRecord, squadPlan
     case differingSuggestion
@@ -366,7 +367,7 @@ enum SampleState {
         case .earlierSeason: return try SampleData.modelWithEarlierSeason(repositoryRoot: url)
         case .summer: return try SampleData.modelInTheSummer(repositoryRoot: url)
         case .bans: return try SampleData.modelWithBans(repositoryRoot: url)
-        case .bansNotForTheFirst: return try SampleData.modelWithBans(repositoryRoot: url, notForTheFirstMatch: true)
+        case .bansSaid: return try SampleData.modelWithBans(repositoryRoot: url, placed: true)
         case .missedFixture: return try SampleData.modelWithMissedFixture(repositoryRoot: url)
         case .missedEleven: return try SampleData.modelWithMissedEleven(repositoryRoot: url)
         case .missedElevenWhileStopped: return try SampleData.modelWithMissedElevenWhileThePlanIsStopped(repositoryRoot: url)
@@ -465,16 +466,21 @@ let narrowWindow = CGSize(width: 800, height: 700)
     try ScreenPictures.write(model: prone, to: directory,
                              size: CGSize(width: Theme.Layout.minimumWindow.width, height: Theme.Layout.minimumWindow.height * 4),
                              variant: "floor-small", screens: [.matchSelection])
-    // Three of the first eleven banned: left out of the first fixture, with the button that says their bans are not
-    // for it; then after pressing it, on the first fixture, where they are picked, and on the second, where they are
-    // left out.
-    try ScreenPictures.write(model: sampleModel(root, .bans), to: directory, size: size, variant: "bans",
+    // Three of the first eleven banned: left out of the first fixture, each with the field that asks where he is banned;
+    // then with two of them answered, on the first fixture and on the second, a league match one of them misses. Tall
+    // enough to show the lines under the left-out list.
+    let bansSize = CGSize(width: size.width, height: tall.height)
+    try ScreenPictures.write(model: sampleModel(root, .bans), to: directory, size: bansSize, variant: "bans",
                              screens: [.matchSelection])
-    let bansOff = sampleModel(root, .bansNotForTheFirst)
-    try ScreenPictures.write(model: bansOff, to: directory, size: size, variant: "bans-off", screens: [.matchSelection])
-    if let second = bansOff.fixtures.dropFirst().first {
-        try ScreenPictures.write(model: bansOff, to: directory, size: size, variant: "bans-next", screens: [.matchSelection],
+    let bansSaid = sampleModel(root, .bansSaid)
+    try ScreenPictures.write(model: bansSaid, to: directory, size: bansSize, variant: "bans-said", screens: [.matchSelection])
+    if let second = bansSaid.fixtures.dropFirst().first {
+        try ScreenPictures.write(model: bansSaid, to: directory, size: bansSize, variant: "bans-next", screens: [.matchSelection],
                                  matchStart: MatchStart(fixture: second.id))
+    }
+    if let player = bansSaid.players.first(where: { $0.name == SampleData.bannedNames[0] }) {
+        try ScreenPictures.writeBanList(name: "match-ban-list", player: player.name, draft: bansSaid.banDraft(for: player.id),
+                                        to: directory)
     }
     let missed = sampleModel(root, .missedFixture)
     guard let early = missed.fixtures.first else { fail("The sample model has no fixtures.") }

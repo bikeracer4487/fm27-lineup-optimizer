@@ -47,14 +47,15 @@ import Testing
 
     /// A request for `players` on the sample tactic. Its fitness factors are read on `PointScale.tenth` unless `scale`
     /// says otherwise, so a tired player's factor is 1 less a tenth of his cost in attribute points; nil leaves the
-    /// selector to measure the scale on `players`.
+    /// selector to measure the scale on `players`. Every player marked banned is banned from it unless `banned` says.
     func request(
-        _ players: [Player], importance: Importance = .medium, isNextFixture: Bool = true,
+        _ players: [Player], importance: Importance = .medium, banned: Set<PlayerID>? = nil,
         overrides: [SlotID: PlayerID] = [:], rejected: Set<PlayerID> = [], ownClub: String? = "Oxford City",
         scale: PointScale? = .tenth
     ) -> SelectionRequest {
         SelectionRequest(tactic: tactic, players: players, ownClub: ownClub, importance: importance,
-                         isNextFixture: isNextFixture, overrides: overrides, rejected: rejected, pointScale: scale)
+                         banned: banned ?? Set(players.filter(\.isBanned).map(\.id)), overrides: overrides,
+                         rejected: rejected, pointScale: scale)
     }
 
     func pick(_ lineup: Lineup, _ slot: SlotID) -> Pick? { lineup.picks.first { $0.slot == slot } }
@@ -310,7 +311,7 @@ import Testing
         let ownClub = PointScaleFixture.ownClub
         var players = try PointScaleFixture.capturedSquad()
         func request(_ scale: PointScale?) -> SelectionRequest {
-            SelectionRequest(tactic: tactic, players: players, ownClub: ownClub, importance: .medium, isNextFixture: true,
+            SelectionRequest(tactic: tactic, players: players, ownClub: ownClub, importance: .medium,
                              overrides: [:], rejected: [], pointScale: scale)
         }
         // Three outfield starters of the eleven picked today, tired.
@@ -597,16 +598,16 @@ import Testing
         #expect(pick(fit, .ST_C)?.player == id("Striker"))
     }
 
-    @Test func aBannedPlayerMissesOnlyTheNextFixture() throws {
+    @Test func aBannedPlayerMissesOnlyTheFixtureHeIsBannedFrom() throws {
         let cover = Player.fixture(name: "Cover Striker", familiarity: [.striker: 11])
         let players = changing("Striker", in: squad(cover)) { $0.isBanned = true }
 
-        let next = try selector.select(request(players, isNextFixture: true))
+        let next = try selector.select(request(players))
         #expect(pick(next, .ST_C)?.player == id("Cover Striker"))
         #expect(next.omissions.first?.cause == .excluded(.banned))
         #expect(next.omissions.first?.reason == "Left out: banned for this fixture")
 
-        let later = try selector.select(request(players, isNextFixture: false))
+        let later = try selector.select(request(players, banned: []))
         #expect(pick(later, .ST_C)?.player == id("Striker"))
         #expect(later.omissions.isEmpty)
     }

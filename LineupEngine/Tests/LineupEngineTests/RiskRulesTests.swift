@@ -3,10 +3,10 @@ import Testing
 
 @Suite struct RiskRulesTests {
     private func exclusion(
-        _ player: Player, loan: LoanStatus = .own, importance: Importance = .medium, isNextFixture: Bool = true,
+        _ player: Player, loan: LoanStatus = .own, importance: Importance = .medium, isBannedHere: Bool = false,
         parameters: EngineParameters = .fm27
     ) throws -> Exclusion? {
-        try RiskRules.exclusion(for: player, loan: loan, importance: importance, isNextFixture: isNextFixture, parameters: parameters)
+        try RiskRules.exclusion(for: player, loan: loan, importance: importance, isBannedHere: isBannedHere, parameters: parameters)
     }
 
     /// A player at a condition and an Injury Proneness, everything else the fixture's.
@@ -39,8 +39,8 @@ import Testing
 
     @Test func aBanOnlyCountsForTheNextFixture() throws {
         let player = Player.fixture(isBanned: true)
-        #expect(try exclusion(player, isNextFixture: true) == .banned)
-        #expect(try exclusion(player, isNextFixture: false) == nil)
+        #expect(try exclusion(player, isBannedHere: true) == .banned)
+        #expect(try exclusion(player, isBannedHere: false) == nil)
         #expect(RiskRules.canBeOverridden(.banned))
     }
 

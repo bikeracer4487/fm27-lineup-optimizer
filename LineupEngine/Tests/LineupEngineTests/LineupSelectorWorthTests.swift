@@ -93,7 +93,7 @@ extension LineupSelectorTests {
 
         // A ban counts only in the fixture it is served in, as for the selector.
         let banned = changing("Striker", in: squad()) { $0.isBanned = true }
-        let served = request(banned, isNextFixture: true), later = request(banned, isNextFixture: false)
+        let served = request(banned), later = request(banned, banned: [])
         #expect(try selector.worth(of: try player("Striker", in: served), in: try assignment(.ST_C), served).exclusion == .banned)
         #expect(try selector.worth(of: try player("Striker", in: later), in: try assignment(.ST_C), later).exclusion == nil)
     }

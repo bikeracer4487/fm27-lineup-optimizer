@@ -40,30 +40,24 @@ public struct StoredFixture: Identifiable, Equatable, Codable, Sendable {
     public var opponentStrength: OpponentStrength?
     /// What the last pasted squad of the opponent's showed; nil until one was pasted. The opponent's players are not kept.
     public var opponentReading: OpponentReading?
-    /// Whether a ban counts in this match, as the owner said; nil until he says, when it counts in every match but a
-    /// friendly (`bansApplyHere`). FMRTE shows that a player is banned, not which matches the ban is for.
-    public var bansApply: Bool?
     /// Where the match is played; nil until the owner says, as for a fixture saved before venues were kept.
     public var venue: Venue?
-
-    /// Whether a ban counts in this match: the owner's word, else every match but a friendly.
-    public var bansApplyHere: Bool { bansApply ?? (competition != .friendly) }
 
     public init(
         id: FixtureID, date: Day, opponent: String, importance: Importance, tacticID: UUID? = nil,
         overrides: [SlotID: PlayerID] = [:], rejected: Set<PlayerID> = [], lastPlanned: PlannedEleven? = nil,
         competition: Competition? = nil, opponentStrength: OpponentStrength? = nil,
-        opponentReading: OpponentReading? = nil, bansApply: Bool? = nil, venue: Venue? = nil
+        opponentReading: OpponentReading? = nil, venue: Venue? = nil
     ) {
         self.id = id; self.date = date; self.opponent = opponent; self.importance = importance
         self.tacticID = tacticID; self.overrides = overrides; self.rejected = rejected; self.lastPlanned = lastPlanned
         self.competition = competition; self.opponentStrength = opponentStrength
-        self.opponentReading = opponentReading; self.bansApply = bansApply; self.venue = venue
+        self.opponentReading = opponentReading; self.venue = venue
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, date, opponent, importance, tacticID, overrides, rejected, lastPlanned, competition, opponentStrength, opponentReading
-        case bansApply, venue
+        case venue
     }
 
     public init(from decoder: any Decoder) throws {
@@ -82,8 +76,6 @@ public struct StoredFixture: Identifiable, Equatable, Codable, Sendable {
         opponentStrength = try c.decodeIfPresent(OpponentStrength.self, forKey: .opponentStrength)
         // A fixture saved before squads could be pasted has no reading.
         opponentReading = try c.decodeIfPresent(OpponentReading.self, forKey: .opponentReading)
-        // A fixture saved before the owner could say where bans count says nothing.
-        bansApply = try c.decodeIfPresent(Bool.self, forKey: .bansApply)
         // A fixture saved before venues were kept says nothing; a value that is neither home nor away fails the file.
         venue = try c.decodeIfPresent(Venue.self, forKey: .venue)
     }
@@ -102,8 +94,30 @@ public struct StoredFixture: Identifiable, Equatable, Codable, Sendable {
         try c.encodeIfPresent(competition, forKey: .competition)
         try c.encodeIfPresent(opponentStrength, forKey: .opponentStrength)
         try c.encodeIfPresent(opponentReading, forKey: .opponentReading)
-        try c.encodeIfPresent(bansApply, forKey: .bansApply)
         try c.encodeIfPresent(venue, forKey: .venue)
+    }
+}
+
+/// Where a banned player is banned, as the owner said, and the matches played since that he missed through it.
+public struct StoredBan: Equatable, Codable, Sendable {
+    /// The matches he was to miss in each competition when it was entered; empty for a ban in none of the club's.
+    public var matches: BanCounts
+    /// The confirmed matches that count towards it.
+    public var servedIn: [Competition: Set<FixtureID>]
+    public var enteredOn: Day
+
+    public init(matches: BanCounts, servedIn: [Competition: Set<FixtureID>] = [:], enteredOn: Day) {
+        self.matches = matches; self.servedIn = servedIn; self.enteredOn = enteredOn
+    }
+
+    /// The matches still to miss in each competition with any left.
+    public var left: BanCounts {
+        var left: BanCounts = [:]
+        for (competition, count) in matches {
+            let remaining = count - (servedIn[competition]?.count ?? 0)
+            if remaining > 0 { left[competition] = remaining }
+        }
+        return left
     }
 }
 

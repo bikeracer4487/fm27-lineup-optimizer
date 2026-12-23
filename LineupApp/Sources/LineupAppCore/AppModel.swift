@@ -113,6 +113,8 @@ public struct AppEnvironment: Sendable {
     /// The players the owner has marked to sell or to loan out. Changed only through `setMark(_:for:)` and
     /// `dropSpentMarks()`.
     public internal(set) var marks: [PlayerID: SaleMark]
+    /// Where each banned player is banned, as the owner said. Changed only in `AppModel+Bans`, which saves it.
+    public internal(set) var bans: [PlayerID: StoredBan]
     /// The league table, its format and the day it was pasted. Changed only through `pasteLeagueTable()`,
     /// `removeLeagueTable()` and `setLeagueFormatDraft(_:)`, which save it; none of them plans.
     public internal(set) var league: LeagueState
@@ -266,6 +268,7 @@ public struct AppEnvironment: Sendable {
         let drafts = store.load(.drafts, as: [StoredTactic].self, otherwise: [])
         let training = store.load(.training, as: TrainingState.self, otherwise: TrainingState())
         let marks = store.load(.marks, as: [PlayerID: SaleMark].self, otherwise: [:])
+        let bans = store.load(.bans, as: [PlayerID: StoredBan].self, otherwise: [:])
         let league = store.load(.league, as: LeagueState.self, otherwise: LeagueState())
         let fitness = store.load(.fitness, as: FitnessState.self, otherwise: FitnessState())
         let scouting = store.load(.scouting, as: ScoutingState.self, otherwise: ScoutingState())
@@ -291,6 +294,7 @@ public struct AppEnvironment: Sendable {
         self.squad = squad.value
         self.training = training.value
         self.marks = marks.value
+        self.bans = bans.value
         self.league = league.value
         self.fitness = fitness.value
         self.scouting = scouting.value
@@ -307,7 +311,7 @@ public struct AppEnvironment: Sendable {
             : drafts.value.filter { saved[$0.id] != nil && saved[$0.id] != $0.tactic }
         self.tacticDrafts = Dictionary(kept.map { ($0.id, TacticDraft($0.tactic)) }, uniquingKeysWith: { first, _ in first })
         self.notices = [settings.notice, tactics.notice, fixtures.notice, history.notice, squad.notice, drafts.notice,
-                        training.notice, marks.notice, league.notice, fitness.notice, scouting.notice,
+                        training.notice, marks.notice, bans.notice, league.notice, fitness.notice, scouting.notice,
                         contracts.notice, loans.notice, loanCandidates.notice, leaguesNotice]
             .compactMap { $0 }.map(Notice.init(text:))
         self.lastImport = nil
@@ -319,6 +323,7 @@ public struct AppEnvironment: Sendable {
                                             (.squad, squad.replaceOnDisk),
                                             (.drafts, drafts.replaceOnDisk || kept.count != drafts.value.count),
                                             (.training, training.replaceOnDisk), (.marks, marks.replaceOnDisk),
+                                            (.bans, bans.replaceOnDisk),
                                             (.league, league.replaceOnDisk), (.fitness, fitness.replaceOnDisk),
                                             (.scouting, scouting.replaceOnDisk),
                                             (.contracts, contracts.replaceOnDisk), (.loans, loans.replaceOnDisk),
@@ -362,6 +367,7 @@ public struct AppEnvironment: Sendable {
             case .drafts: try store.save(savedDrafts, to: .drafts)
             case .training: try store.save(training, to: .training)
             case .marks: try store.save(marks, to: .marks)
+            case .bans: try store.save(bans, to: .bans)
             case .league: try store.save(league, to: .league)
             case .fitness: try store.save(fitness, to: .fitness)
             case .scouting: try store.save(scouting, to: .scouting)
