@@ -61,7 +61,7 @@ usage: lineup-cli select --grids <fmrte config or grids snapshot> --tactic <tact
        sentences) before the importances, and the table sets the situation of the next league fixtures it has matches
        left for, --as-of being the day it was pasted; a league match against a side the club is battling is worth more.
        --fixtures is a JSON array of {"id", "date", "opponent", "importance", "overrides"?: {"<slot>": "<player key>"},
-       "rejected"?: ["<player key>"], "competition"?: "league|cup|minorCup|friendly",
+       "rejected"?: ["<player key>"], "competition"?: "league|championsLeague|europaLeague|conferenceLeague|faCup|carabaoCup|cup|minorCup|friendly",
        "opponentStrength"?: "muchStronger|stronger|similar|weaker|muchWeaker",
        "venue"?: "home|away"}. plan ignores competition, opponentStrength and venue; no command prints the game-plan
        advice, so venue is read only into the fixture. --history is a JSON array of confirmed lineups:

@@ -124,6 +124,8 @@ public enum AdvisorText {
         case .championsLeague: "Champions League"
         case .europaLeague: "Europa League"
         case .conferenceLeague: "Conference League"
+        case .faCup: "FA Cup"
+        case .carabaoCup: "Carabao Cup"
         case .cup: "Cup"
         case .minorCup: "Minor cup"
         case .friendly: "Friendly"

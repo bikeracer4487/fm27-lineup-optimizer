@@ -315,7 +315,8 @@ import Testing
     @Test func theCompetitionAndOpponentMenusStartWithNotSetThenTheEnginesNames() {
         #expect(FixtureDraft.competitionChoices.map(\.value) == [nil] + Competition.allCases.map(Optional.some))
         #expect(FixtureDraft.competitionChoices.map(\.title) == ["Not set", "League", "Champions League", "Europa League",
-                                                                 "Conference League", "Cup", "Minor cup", "Friendly"])
+                                                                 "Conference League", "FA Cup", "Carabao Cup", "Cup", "Minor cup",
+                                                                 "Friendly"])
         #expect(FixtureDraft.competitionChoices.dropFirst().map(\.title) == Competition.allCases.map { AdvisorText.name($0) })
         #expect(FixtureDraft.opponentChoices.map(\.value) == [nil] + OpponentStrength.allCases.map(Optional.some))
         #expect(FixtureDraft.opponentChoices.map(\.title)

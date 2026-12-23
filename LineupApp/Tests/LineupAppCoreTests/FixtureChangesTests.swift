@@ -183,8 +183,35 @@ import Testing
             == expected(updated: [.init(before: before, after: moved(before, to: "2033-10-27"))]))
     }
 
+    /// Matches saved before the two cups were told apart (23 December 2026) are "Cup".
+    @Test func aMatchSavedAsCupTakesItsOwnCupFromThePaste() {
+        var before = saved("2034-03-11", "Leeds", .home, .cup)
+        before.overrides = [.GK: PlayerID(key: "a")]
+        var after = before
+        after.competition = .faCup
+        #expect(changes([row("2034-03-11", "Leeds", .home, "English FA Cup Fifth Round")], [before])
+            == expected(updated: [.init(before: before, after: after)]))
+        after = moved(before, to: "2034-03-14")
+        after.competition = .carabaoCup
+        #expect(changes([row("2034-03-14", "Leeds", .home, "Carabao Cup Semi Final")], [before])
+            == expected(updated: [.init(before: before, after: after)]))
+    }
+
+    @Test func aConfirmedMatchSavedAsCupDoesNotDiffer() {
+        let before = saved("2033-10-26", "Stockport", .away, .cup)
+        #expect(changes([row("2033-10-26", "Stockport", .away, "Carabao Cup Fourth Round")], [before], confirmed: [before])
+            == expected())
+    }
+
+    @Test func oneCupIsNotTakenForTheOther() {
+        let before = saved("2034-01-08", "Leeds", .home, .faCup)
+        let other = row("2034-01-11", "Leeds", .home, "Carabao Cup Semi Final")
+        #expect(changes([other], [before])
+            == expected(added: [.init(row: other, competition: .carabaoCup)], removed: [before]))
+    }
+
     @Test func aNeutralMatchHasNoVenue() {
-        let before = saved("2034-05-27", "Chelsea", .home, .cup)
+        let before = saved("2034-05-27", "Chelsea", .home, .faCup)
         var after = before
         after.venue = nil
         #expect(changes([row("2034-05-27", "Chelsea", nil, "English FA Cup Final")], [before])

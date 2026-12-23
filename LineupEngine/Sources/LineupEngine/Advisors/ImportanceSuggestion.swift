@@ -150,6 +150,8 @@ public enum ImportanceAdvisor {
         case .championsLeague: (value, name) = (rules.championsLeagueBase, "Champions League match")
         case .europaLeague: (value, name) = (rules.europaLeagueBase, "Europa League match")
         case .conferenceLeague: (value, name) = (rules.conferenceLeagueBase, "Conference League match")
+        case .faCup: (value, name) = (rules.cupBase, "FA Cup match")
+        case .carabaoCup: (value, name) = (rules.cupBase, "Carabao Cup match")
         case .cup: (value, name) = (rules.cupBase, "Cup match")
         case .minorCup: (value, name) = (rules.minorCupBase, "Minor cup match")
         case .friendly: (value, name) = (rules.friendlyBase, "Friendly")

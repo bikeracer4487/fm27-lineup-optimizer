@@ -192,9 +192,10 @@ import Testing
     // MARK: European matches
 
     @Test func theCompetitionsAreListedWithEuropeAfterTheLeague() {
-        #expect(Competition.allCases == [.league, .championsLeague, .europaLeague, .conferenceLeague, .cup, .minorCup, .friendly])
+        #expect(Competition.allCases == [.league, .championsLeague, .europaLeague, .conferenceLeague, .faCup, .carabaoCup, .cup,
+                                         .minorCup, .friendly])
         #expect(Competition.allCases.map(AdvisorText.name) == ["League", "Champions League", "Europa League",
-                                                              "Conference League", "Cup", "Minor cup", "Friendly"])
+                                                              "Conference League", "FA Cup", "Carabao Cup", "Cup", "Minor cup", "Friendly"])
         #expect(Competition.championsLeague.rawValue == "championsLeague")
         #expect(Competition(rawValue: "cup") == .cup && Competition(rawValue: "minorCup") == .minorCup)
     }

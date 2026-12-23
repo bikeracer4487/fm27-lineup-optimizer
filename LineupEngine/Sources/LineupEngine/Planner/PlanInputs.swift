@@ -14,8 +14,10 @@ public struct FixtureID: Hashable, Codable, Sendable {
 
 /// The kind of competition a fixture belongs to; the importance suggestion starts from it.
 /// The three European competitions stand after the league, in the order a menu lists them (13 December 2026).
-public enum Competition: String, Codable, CaseIterable, Sendable {
-    case league, championsLeague, europaLeague, conferenceLeague, cup, minorCup, friendly
+/// The FA Cup and the Carabao Cup are apart because a player is banned in one and not the other (23 December 2026);
+/// `cup` is any other cup, and every cup match saved before then.
+public enum Competition: String, Codable, CodingKeyRepresentable, CaseIterable, Sendable {
+    case league, championsLeague, europaLeague, conferenceLeague, faCup, carabaoCup, cup, minorCup, friendly
 }
 
 /// Where the club stands in the league, which sets how much a league match is worth; the owner says which.

@@ -84,7 +84,7 @@ public struct FixtureSheet: Equatable, Sendable {
         if let league, PlayerID.normalise(name) == PlayerID.normalise(league) { return .league }
         let starts: [(String, Competition)] = [
             ("UEFA Champions League", .championsLeague), ("UEFA Europa League", .europaLeague),
-            ("UEFA Conference League", .conferenceLeague), ("English FA Cup", .cup), ("Carabao Cup", .cup),
+            ("UEFA Conference League", .conferenceLeague), ("English FA Cup", .faCup), ("Carabao Cup", .carabaoCup),
             ("English Community Shield", .cup), ("Friendly", .friendly),
         ]
         return starts.first { name.hasPrefix($0.0) }?.1

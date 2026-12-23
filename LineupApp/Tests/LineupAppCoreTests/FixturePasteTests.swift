@@ -166,7 +166,7 @@ import Testing
         _ = save(t, "2027-05-15", "Opponent A", .home, .cup)
         paste(t, "Sat 22 May 2027,Opponent A,Neutral,English FA Cup Final")
         #expect(t.model.fixtureReview?.groups.map(\.lines)
-            == [["Opponent A (home), Cup: Sat 15 May to Sat 22 May, becomes Opponent A (neutral), Cup"]])
+            == [["Opponent A (home), Cup: Sat 15 May to Sat 22 May, becomes Opponent A (neutral), FA Cup"]])
     }
 
     @Test func aMatchLeftOutIsNamed() throws {

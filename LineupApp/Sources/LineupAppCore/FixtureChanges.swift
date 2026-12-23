@@ -113,8 +113,7 @@ public struct FixtureChanges: Equatable, Sendable {
                 var after = fixture
                 after.date = pasted.row.date
                 after.venue = pasted.row.venue
-                after.competition = pasted.sameCompetition(as: fixture) ? fixture.competition ?? pasted.competition
-                    : pasted.competition
+                after.competition = pasted.competition(replacing: fixture)
                 if after != fixture { updated.append(Update(before: fixture, after: after)) }
             }
         }
@@ -160,12 +159,21 @@ public struct FixtureChanges: Equatable, Sendable {
 
         func isAgainst(_ fixture: StoredFixture) -> Bool { PlayerID.normalise(fixture.opponent) == name }
 
-        /// Whether the competitions can be one: the same, one of them not said, or a cup the owner has called minor,
-        /// which the game's name cannot tell.
+        /// Whether the competitions can be one: the same, one of them not said, a cup the owner has called minor, which
+        /// the game's name cannot tell, or a match saved as "Cup" before the FA Cup and the Carabao Cup were apart.
         func sameCompetition(as fixture: StoredFixture) -> Bool {
             competition == nil || fixture.competition == nil || competition == fixture.competition
-                || (competition == .cup && fixture.competition == .minorCup)
+                || (isACup && (fixture.competition == .minorCup || fixture.competition == .cup))
         }
+
+        /// The competition the fixture has after the paste: its own where the two can be one, except that a match saved
+        /// as "Cup" takes the cup the paste names.
+        func competition(replacing fixture: StoredFixture) -> Competition? {
+            guard sameCompetition(as: fixture), let saved = fixture.competition else { return competition }
+            return saved == .cup ? competition ?? saved : saved
+        }
+
+        private var isACup: Bool { competition == .faCup || competition == .carabaoCup || competition == .cup }
 
         /// The same opponent, and nothing said on both sides that differs.
         func agrees(with fixture: StoredFixture) -> Bool {

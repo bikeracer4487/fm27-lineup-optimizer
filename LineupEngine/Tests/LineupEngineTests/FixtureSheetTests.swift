@@ -72,9 +72,9 @@ import Testing
         ("UEFA Champions League Final", .championsLeague),
         ("UEFA Europa League League Phase", .europaLeague),
         ("UEFA Conference League League Phase", .conferenceLeague),
-        ("Carabao Cup Quarter Final", .cup),
-        ("English FA Cup Third Round", .cup),
-        ("English FA Cup Final", .cup),
+        ("Carabao Cup Quarter Final", .carabaoCup),
+        ("English FA Cup Third Round", .faCup),
+        ("English FA Cup Final", .faCup),
         ("English Community Shield", .cup),
         ("Friendly", .friendly),
     ]) func namesTheCompetition(name: String, expected: Competition) {

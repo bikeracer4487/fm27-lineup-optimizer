@@ -64,6 +64,8 @@ import Testing
         #expect(conference.reasons.first == "Conference League match: 50" && conference.importance == .medium)
         // The cup's and the league's are as they were, and the league's situation does not touch a European match.
         #expect(try suggest(fixture(competition: .cup)).reasons.first == "Cup match: 60")
+        #expect(try suggest(fixture(competition: .faCup)).reasons.first == "FA Cup match: 60")
+        #expect(try suggest(fixture(competition: .carabaoCup)).reasons.first == "Carabao Cup match: 60")
         #expect(try suggest(fixture(competition: .championsLeague), situation: .nothingToPlayFor).reasons.first
             == "Champions League match: 90")
         // Against a weaker side it is a medium match, as any base is scaled.
@@ -79,7 +81,7 @@ import Testing
     }
 
     @Test func theSituationDoesNotTouchOtherCompetitions() throws {
-        for competition in [Competition.cup, .minorCup, .friendly, nil] {
+        for competition in [Competition.faCup, .carabaoCup, .cup, .minorCup, .friendly, nil] {
             let usual = try suggest(fixture(competition: competition))
             for situation in LeagueSituation.allCases {
                 #expect(try suggest(fixture(competition: competition), situation: situation) == usual)
