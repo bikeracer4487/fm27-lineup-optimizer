@@ -71,20 +71,25 @@ import Testing
 
     // MARK: Tactic
 
-    @Test func aFixtureWithoutItsOwnTacticShowsThePrimary() throws {
+    @Test func thePrimaryTacticIsNamedOrSaidToBeMissing() throws {
         let t = try TestModel()
-        let id = t.model.addFixture(date: day("2026-11-14"), opponent: "A", importance: .low)
-        #expect(t.model.tacticText(for: try #require(t.model.fixtures.first)) == "No tactic yet")
         #expect(t.model.primaryTacticText == "No tactic yet")
         t.model.addTactic(named: "4-2-3-1")
-        let cup = t.model.addTactic(named: "Cup 4-4-2")
-        #expect(t.model.tacticText(for: try #require(t.model.fixtures.first)) == "Primary: 4-2-3-1")
+        t.model.addTactic(named: "Cup 4-4-2")
         #expect(t.model.primaryTacticText == "Primary: 4-2-3-1")
+    }
 
-        var fixture = try #require(t.model.fixtures.first { $0.id == id })
-        fixture.tacticID = cup
-        t.model.update(fixture)
-        #expect(t.model.tacticText(for: fixture) == "Cup 4-4-2")
+    // MARK: Competition
+
+    @Test func theTableNamesAFixturesCompetitionOrSaysItIsNotSet() throws {
+        let t = try TestModel()
+        t.model.addFixture(date: day("2026-11-14"), opponent: "A", importance: .low)
+        var fixture = try #require(t.model.fixtures.first)
+        #expect(t.model.competitionText(for: fixture) == "Not set")
+        fixture.competition = .championsLeague
+        #expect(t.model.competitionText(for: fixture) == "Champions League")
+        fixture.competition = .league
+        #expect(t.model.competitionText(for: fixture) == "League")
     }
 
     // MARK: Editing

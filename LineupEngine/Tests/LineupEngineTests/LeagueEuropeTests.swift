@@ -126,6 +126,49 @@ import Testing
         #expect(r.lines.map(\.line.kind) == [.title, .championsLeague, .europaLeague, .conferenceLeague, .relegation])
     }
 
+    // MARK: A place held and not yet certain in the last ten matches (the owner's rule, 23 December 2026)
+
+    /// The owner's table of 30 April 2034: third with four left, 9 points off the title and 8 clear of fifth, who can
+    /// still pass him. Neither gap is within 6 points or a point a match.
+    private let thirdInApril = [75, 72, 66, 64, 58, 56, 55, 52, 51, 49, 47, 45, 43, 39, 37, 35, 33, 30, 25, 20]
+
+    @Test func aChampionsLeaguePlaceHeldAndNotCertainIsContentionInTheRunIn() throws {
+        let r = try read(thirdInApril, played: 34, me: 3)
+        #expect(r.lines.map(\.state) == [.far, .far, .far, .safe, .safe])
+        #expect(r.situation == .inContention)
+        #expect(r.decidedBy?.line.kind == .championsLeague && r.decidedBy?.gap == 8)
+        #expect(AdvisorText.standingLines(r).contains("League matches read as In contention: your Champions League place is "
+            + "8 points clear with 4 matches left, but not certain yet (this tool's estimate)."))
+        #expect(AdvisorText.leagueBaseReason(r)
+            == "League match, your Champions League place is 8 points clear with 4 matches left, but not certain yet")
+    }
+
+    @Test func aTitleHeldAndNotCertainIsContentionInTheRunIn() throws {
+        let r = try read([76, 68, 50, 49, 40, 39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28, 20, 18, 16], played: 34, me: 1)
+        #expect(r.situation == .inContention && r.decidedBy?.line.kind == .title && r.decidedBy?.state == .far)
+    }
+
+    @Test func aHeldPlaceOnceCertainNoLongerCounts() throws {
+        // Fifth can reach 65 only, so the Champions League place is safe; the title, 9 away, is chased and not held.
+        var points = thirdInApril
+        points[4] = 53; points[5] = 52; points[6] = 52
+        let r = try read(points, played: 34, me: 3)
+        #expect(r.lines.first { $0.line.kind == .championsLeague }?.state == .safe)
+        #expect(r.lines.first { $0.line.kind == .title }?.state == .far)
+        #expect(r.situation == .midTable)
+    }
+
+    @Test func aEuropaLeaguePlaceHeldFarClearDoesNotCount() throws {
+        let r = try read([90, 88, 86, 84, 66, 65, 57, 56, 40, 39, 38, 37, 36, 35, 34, 33, 32, 20, 18, 16], played: 34, me: 5)
+        #expect(r.lines.first { $0.line.kind == .europaLeague }.map { $0.isAbove && $0.state == .far } == true)
+        #expect(r.situation == .midTable)
+    }
+
+    @Test func whichKindsOfHeldPlaceCount() {
+        #expect(Set(LeagueLineKind.allCases.filter(\.countsWhenHeldInTheRunIn))
+            == [.title, .championsLeague, .promotion, .playOff])
+    }
+
     @Test func whichKindsOfLineMakeTheRunInTheTopLevel() {
         let top = LeagueLineKind.allCases.filter(\.makesTheRunInTheTopLevel)
         #expect(Set(top) == [.title, .championsLeague, .promotion, .playOff, .relegation])

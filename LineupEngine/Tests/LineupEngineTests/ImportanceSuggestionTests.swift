@@ -96,7 +96,7 @@ import Testing
     @Test func theReasonNamesAnyOtherSituation() throws {
         #expect(try suggest(fixture(), situation: .titleRaceOrRelegationFight).reasons.first
                 == "League match, title race or relegation fight: 100")
-        #expect(try suggest(fixture(), situation: .midTable).reasons.first == "League match, mid-table: 60")
+        #expect(try suggest(fixture(), situation: .midTable).reasons.first == "League match, nothing close: 60")
         #expect(try suggest(fixture(), situation: .nothingToPlayFor).reasons.first == "League match, nothing to play for: 20")
     }
 
@@ -435,7 +435,7 @@ import Testing
     @Test func aChoiceByHandWinsOverTheTable() throws {
         let s = try suggest(fixture(), situation: .midTable, league: context("this"))
         #expect(s.score == 60)
-        #expect(s.reasons.first == "League match, mid-table: 60")
+        #expect(s.reasons.first == "League match, nothing close: 60")
     }
 
     @Test func aFixtureTheTableDoesNotSpeakForIsReadWithoutIt() throws {

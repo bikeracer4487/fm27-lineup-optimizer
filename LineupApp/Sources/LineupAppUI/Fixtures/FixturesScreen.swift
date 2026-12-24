@@ -18,7 +18,7 @@ public struct FixturesStart: Sendable {
 /// While there are fixtures, the league situation's menu sits at the heading's trailing edge. The table opens scrolled
 /// so the next match with no lineup confirmed is in the middle. Matches from before the days the advice reads are left
 /// out, and a line under the column headings says how many, with a button to show them. The rows always fit the board:
-/// the opponent, tactic, state and suggestion wrap, and when there is still no room, Edit and Delete go on a line of
+/// the opponent, competition, state and suggestion wrap, and when there is still no room, Edit and Delete go on a line of
 /// their own under each fixture.
 ///
 /// "Paste fixtures" beside "Add fixture" takes a season copied from the game: a card in the table's place says what it
@@ -128,7 +128,7 @@ public struct FixturesScreen: View {
                 heading("Date").frame(width: Theme.Column.fixtureDate, alignment: .leading)
                 heading("Opponent").frame(minWidth: Theme.Column.opponentMinimum, maxWidth: .infinity, alignment: .leading)
                 heading("Importance").frame(width: Theme.Column.importance, alignment: .leading)
-                heading("Tactic").frame(minWidth: Theme.Column.tacticMinimum, maxWidth: .infinity, alignment: .leading)
+                heading(FixtureDraft.competitionLabel).frame(minWidth: Theme.Column.competitionMinimum, maxWidth: .infinity, alignment: .leading)
                 heading("State").frame(width: Theme.Column.fixtureState, alignment: .leading)
                 if actionsBeside {
                     Color.clear.frame(width: Theme.Column.fixtureActions, height: 0)
@@ -192,7 +192,7 @@ public struct FixturesScreen: View {
     }
 }
 
-/// One fixture's row: date, opponent, importance with the suggestion under it, tactic, state and, when they fit, Edit
+/// One fixture's row: date, opponent, importance with the suggestion under it, competition, state and, when they fit, Edit
 /// and Delete. A suggestion's reasons, once shown, sit under the row starting at the importance note's left edge and
 /// wrap before the row's end; where that leaves too little room they take the row's whole width.
 private struct FixtureRow: View {
@@ -236,10 +236,10 @@ private struct FixtureRow: View {
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.space)).minX } action: {
                     importanceLeading = $0
                 }
-                Text(model.tacticText(for: fixture))
+                Text(model.competitionText(for: fixture))
                     .lineLimit(Theme.Table.wrappedLines)
                     .padding(.trailing, Theme.Spacing.s)
-                    .frame(minWidth: Theme.Column.tacticMinimum, maxWidth: .infinity, alignment: .leading)
+                    .frame(minWidth: Theme.Column.competitionMinimum, maxWidth: .infinity, alignment: .leading)
                 stateText(model.state(of: fixture))
                     .lineLimit(Theme.Table.wrappedLines)
                     .frame(width: Theme.Column.fixtureState, alignment: .leading)

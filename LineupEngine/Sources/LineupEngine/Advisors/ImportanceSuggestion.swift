@@ -144,7 +144,7 @@ public enum ImportanceAdvisor {
             switch situation {
             case .titleRaceOrRelegationFight: (value, name) = (rules.leagueTitleRaceBase, "League match, title race or relegation fight")
             case .inContention: (value, name) = (rules.leagueBase, "League match")
-            case .midTable: (value, name) = (rules.leagueMidTableBase, "League match, mid-table")
+            case .midTable: (value, name) = (rules.leagueMidTableBase, "League match, nothing close")
             case .nothingToPlayFor: (value, name) = (rules.leagueNothingToPlayForBase, "League match, nothing to play for")
             }
         case .championsLeague: (value, name) = (rules.championsLeagueBase, "Champions League match")

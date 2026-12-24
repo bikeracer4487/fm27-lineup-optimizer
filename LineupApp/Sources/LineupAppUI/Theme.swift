@@ -959,7 +959,7 @@ public enum Theme {
         public static let fixtureDate: CGFloat = 104
         public static let opponentMinimum: CGFloat = 110
         public static let importance: CGFloat = 146
-        public static let tacticMinimum: CGFloat = 110
+        public static let competitionMinimum: CGFloat = 110
         public static let fixtureState: CGFloat = 104
         public static let fixtureActions: CGFloat = 150
         /// A fixture's suggestion reasons start under its importance note unless that leaves them less than this; then

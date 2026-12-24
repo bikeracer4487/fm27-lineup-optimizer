@@ -143,7 +143,7 @@ public enum AdvisorText {
         switch situation {
         case .titleRaceOrRelegationFight: "Title race or relegation fight"
         case .inContention: "In contention"
-        case .midTable: "Mid-table"
+        case .midTable: "Nothing close"
         case .nothingToPlayFor: "Nothing to play for"
         }
     }

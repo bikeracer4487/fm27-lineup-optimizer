@@ -175,7 +175,7 @@ import LineupEngine
         try t.pasteLeagueTable()
         #expect(t.model.settings.leagueSituation == .midTable)
         #expect(t.model.leagueSituationSelection == .midTable)
-        #expect(t.model.suggestions[ids[0]]?.reasons.first == "League match, mid-table: 60")
+        #expect(t.model.suggestions[ids[0]]?.reasons.first == "League match, nothing close: 60")
     }
 
     @Test func aLaterPasteOrFormatChangeLeavesTheMenuAlone() throws {

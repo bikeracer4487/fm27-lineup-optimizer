@@ -44,12 +44,12 @@ extension AdvisorText {
         guard let situation = reading.situation else { return "League match" }
         switch situation {
         case .midTable:
-            guard let held = farLineHeld(reading) else { return "League match, nothing within reach" }
+            guard let held = farLineHeld(reading) else { return "League match, no open place within \(points(reading.margin))" }
             return "League match, " + decidedText(held, reading, withMatchesWhenClose: false)
         case .nothingToPlayFor: return "League match, nothing left to settle"
         case .titleRaceOrRelegationFight, .inContention:
             guard let decided = reading.decidedBy else { return "League match" }
-            return "League match, " + decidedText(decided, reading, withMatchesWhenClose: false)
+            return "League match, " + decidedText(decided, reading, withMatchesWhenClose: false) + notCertain(decided)
         }
     }
 
@@ -127,7 +127,9 @@ extension AdvisorText {
         switch reading.basis {
         case .derived:
             return "The places and points are the table's own. The margin of \(points(rules.marginPoints)) is your rule "
-                + "(\(rules.marginPointsLastMatch) with one match left). Which lines are within reach or far, and the "
+                + "(\(rules.marginPointsLastMatch) with one match left), and so is counting a title, Champions League, "
+                + "promotion or play-off place you hold as at stake in the last \(rules.heldPlaceInLastMatches) matches until it is certain. "
+                + "Which lines are within reach or far, and the "
                 + "\u{00D7}\(String(format: "%.1f", rules.battlingFactor)) for a side within the margin, are this tool's "
                 + "estimate, with no test behind them."
         case .carriedOverFM26: return "The lines and the margin use FM26-era numbers."
@@ -244,6 +246,11 @@ extension AdvisorText {
         }
     }
 
+    /// Added when a place he holds counts only because it is not yet certain, its gap being a wide one.
+    private static func notCertain(_ decided: LineReading) -> String {
+        decided.isAbove && decided.state == .far ? ", but not certain yet" : ""
+    }
+
     /// The highest line a club in mid-table is far above (promotion first, relegation last), so the words say what he
     /// holds rather than that nothing is within reach; nil when he is far above none.
     private static func farLineHeld(_ reading: LeagueReading) -> LineReading? {
@@ -255,12 +262,14 @@ extension AdvisorText {
         switch situation {
         case .nothingToPlayFor: return "\(head): nothing can change for you."
         case .midTable:
-            guard let held = farLineHeld(reading) else { return "\(head): nothing is within reach (this tool's estimate)." }
-            return "\(head): \(decidedText(held, reading, withMatchesWhenClose: true)), and nothing else is within reach "
-                + "(this tool's estimate)."
+            guard let held = farLineHeld(reading) else {
+                return "\(head): no place still open is within \(points(reading.margin)) (this tool's estimate)."
+            }
+            return "\(head): \(decidedText(held, reading, withMatchesWhenClose: true)), and no other place still open is "
+                + "within \(points(reading.margin)) (this tool's estimate)."
         case .titleRaceOrRelegationFight, .inContention:
             guard let decided = reading.decidedBy else { return "\(head) (this tool's estimate)." }
-            return "\(head): \(decidedText(decided, reading, withMatchesWhenClose: true)) (this tool's estimate)."
+            return "\(head): \(decidedText(decided, reading, withMatchesWhenClose: true))\(notCertain(decided)) (this tool's estimate)."
         }
     }
 }

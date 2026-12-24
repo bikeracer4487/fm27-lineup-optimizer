@@ -260,12 +260,9 @@ extension AppModel {
         primaryTactic.map { "Primary: \($0.tactic.name)" } ?? "No tactic yet"
     }
 
-    /// The fixture's own tactic by name, else the primary as `primaryTacticText` writes it.
-    public func tacticText(for fixture: StoredFixture) -> String {
-        if let id = fixture.tacticID, let own = tactics.first(where: { $0.id == id }) {
-            return own.tactic.name
-        }
-        return primaryTacticText
+    /// The fixture's competition by name, or that none is set.
+    public func competitionText(for fixture: StoredFixture) -> String {
+        fixture.competition.map { AdvisorText.name($0) } ?? FixtureDraft.notSet
     }
 
     /// A new fixture on the day after the last fixture from today on, or today in the game when there is none.

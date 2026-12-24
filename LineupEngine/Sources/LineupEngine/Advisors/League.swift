@@ -11,6 +11,9 @@ public struct LeagueStandingRules: Sendable, Equatable {
     /// A close title, Champions League, promotion, play-off or relegation line (`LeagueLineKind
     /// .makesTheRunInTheTopLevel`) is the top situation only with this many matches left or fewer.
     public var topLevelInLastMatches: Int
+    /// A place he holds and is not yet certain of (`LeagueLineKind.countsWhenHeldInTheRunIn`) makes league matches in
+    /// contention, however far behind the next side is, with this many matches left or fewer.
+    public var heldPlaceInLastMatches: Int
     /// Sides within the margin are counted as battled only with this many matches left or fewer.
     public var battlingInLastMatches: Int
     /// What a match against a side he is battling is worth, as a multiple of its ordinary importance.
@@ -19,11 +22,13 @@ public struct LeagueStandingRules: Sendable, Equatable {
     public var pointsForDraw: Int
 
     public init(marginPoints: Int, marginPointsLastMatch: Int, reachPointsPerMatch: Int, topLevelInLastMatches: Int,
-                battlingInLastMatches: Int, battlingFactor: Double, pointsForWin: Int, pointsForDraw: Int) {
+                heldPlaceInLastMatches: Int, battlingInLastMatches: Int, battlingFactor: Double, pointsForWin: Int,
+                pointsForDraw: Int) {
         self.marginPoints = marginPoints
         self.marginPointsLastMatch = marginPointsLastMatch
         self.reachPointsPerMatch = reachPointsPerMatch
         self.topLevelInLastMatches = topLevelInLastMatches
+        self.heldPlaceInLastMatches = heldPlaceInLastMatches
         self.battlingInLastMatches = battlingInLastMatches
         self.battlingFactor = battlingFactor
         self.pointsForWin = pointsForWin
@@ -55,6 +60,16 @@ public enum LeagueLineKind: String, Codable, CaseIterable, Sendable {
         switch self {
         case .title, .championsLeague, .promotion, .playOff, .relegation: true
         case .bye, .europaLeague, .conferenceLeague: false
+        }
+    }
+
+    /// Whether a place of this kind that he holds keeps league matches in contention in the last matches until it is
+    /// certain (the owner's rule of 23 December 2026). Staying up is left out: a side far above the drop is not fighting
+    /// it, though arithmetic takes weeks to say so.
+    public var countsWhenHeldInTheRunIn: Bool {
+        switch self {
+        case .title, .championsLeague, .promotion, .playOff: true
+        case .bye, .europaLeague, .conferenceLeague, .relegation: false
         }
     }
 }
@@ -244,6 +259,7 @@ public enum League {
         for (name, value) in [("marginPoints", rules.marginPoints), ("marginPointsLastMatch", rules.marginPointsLastMatch),
                               ("reachPointsPerMatch", rules.reachPointsPerMatch),
                               ("topLevelInLastMatches", rules.topLevelInLastMatches),
+                              ("heldPlaceInLastMatches", rules.heldPlaceInLastMatches),
                               ("battlingInLastMatches", rules.battlingInLastMatches)] where value < 0 {
             found.append("leagueStandingRules \(name) is \(value), not 0 or more")
         }
@@ -324,6 +340,9 @@ public enum League {
         var decidedBy: LineReading?
         if left > 0 {
             let settled = readings.allSatisfy { $0.state == .safe || $0.state == .outOfReach }
+            let heldOpen = left > rules.heldPlaceInLastMatches ? [] : readings.filter {
+                $0.isAbove && $0.state == .far && $0.line.kind.countsWhenHeldInTheRunIn
+            }
             let topClose = readings.filter { $0.state == .close && $0.line.kind.makesTheRunInTheTopLevel }
             if settled {
                 situation = .nothingToPlayFor
@@ -334,6 +353,9 @@ public enum League {
                 situation = .inContention
                 let close = readings.filter { $0.state == .close }
                 decidedBy = nearest(close.isEmpty ? readings.filter { $0.state == .withinReach } : close)
+            } else if !heldOpen.isEmpty {
+                situation = .inContention
+                decidedBy = nearest(heldOpen)
             } else {
                 situation = .midTable
             }

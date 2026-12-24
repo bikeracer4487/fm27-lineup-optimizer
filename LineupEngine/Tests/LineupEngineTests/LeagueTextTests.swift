@@ -125,7 +125,7 @@ import Testing
         #expect(within.contains("League matches read as In contention: a play-off place is 9 points away with 9 matches left "
                                 + "(this tool's estimate)."))
         let mid = try lines([("A", 1, 40), ("B", 1, 38), ("C", 1, 30), ("D", 1, 28), ("Me", 1, 15), ("F", 1, 2)], noDrop)
-        #expect(mid.contains("League matches read as Mid-table: nothing is within reach (this tool's estimate)."))
+        #expect(mid.contains("League matches read as Nothing close: no place still open is within 6 points (this tool's estimate)."))
         let nothing = try lines(settled)
         #expect(nothing.contains("League matches read as Nothing to play for: nothing can change for you."))
         #expect(!nothing.joined().contains("estimate"))
@@ -133,20 +133,37 @@ import Testing
 
     /// Five matches left: Me 20 (1st), B 13, C 12, D 5, E 4, F 0. B is 7 points behind, over the margin of 6 and the 5
     /// within reach, so the promotion line is far; so is the play-off line (D, 15 behind); the drop is safe, since only
-    /// three sides can reach 20. Nothing is close or within reach: Mid-table.
+    /// three sides can reach 20. He holds promotion and it is not certain, so it counts in the last ten matches.
     private let clear: [(String, played: Int, points: Int)] =
         [("Me", 5, 20), ("B", 5, 13), ("C", 5, 12), ("D", 5, 5), ("E", 5, 4), ("F", 5, 0)]
     /// The six-team format with nobody relegated, so a club in mid-table is above no line.
     private let noDrop = LeagueFormat(promoted: 1, playOffs: 2, relegated: 0)
 
-    @Test func aClubFarClearOfALineSaysWhatHeHolds() throws {
+    @Test func aPromotionPlaceHeldAndNotCertainIsInContentionInTheRunIn() throws {
         let r = try reading(clear)
-        #expect(r.situation == .midTable)
         #expect(r.lines.map(\.state) == [.far, .far, .safe])
+        #expect(r.situation == .inContention && r.decidedBy?.line.kind == .promotion)
+        #expect(AdvisorText.leagueBaseReason(r)
+            == "League match, your promotion place is 7 points clear with 5 matches left, but not certain yet")
+    }
+
+    /// Eight teams, 14 matches: eleven left with three played, ten with four. B is 13 behind.
+    private func clearOfEight(played: Int) -> [(String, played: Int, points: Int)] {
+        [("Me", 40), ("B", 27), ("C", 26), ("D", 25), ("E", 24), ("F", 23), ("G", 22), ("H", 21)].map { ($0.0, played, $0.1) }
+    }
+
+    @Test func aHeldPlaceCountsFromTheLastTenMatches() throws {
+        let ten = try reading(clearOfEight(played: 4))
+        #expect(ten.matchesLeft == 10 && ten.situation == .inContention)
+    }
+
+    @Test func aClubFarClearOfALineSaysWhatHeHolds() throws {
+        let r = try reading(clearOfEight(played: 3))
+        #expect(r.matchesLeft == 11 && r.situation == .midTable)
         #expect(AdvisorText.standingLines(r).contains(
-            "League matches read as Mid-table: your promotion place is 7 points clear with 5 matches left, and nothing else is "
-                + "within reach (this tool's estimate)."))
-        #expect(AdvisorText.leagueBaseReason(r) == "League match, your promotion place is 7 points clear with 5 matches left")
+            "League matches read as Nothing close: your promotion place is 13 points clear with 11 matches left, and no other "
+                + "place still open is within 6 points (this tool's estimate)."))
+        #expect(AdvisorText.leagueBaseReason(r) == "League match, your promotion place is 13 points clear with 11 matches left")
     }
 
     @Test func aMidTableClubFarAboveTheDropAloneIsToldSo() throws {
@@ -155,11 +172,11 @@ import Testing
         #expect(AdvisorText.leagueBaseReason(r) == "League match, the drop is 13 points clear with 9 matches left")
     }
 
-    @Test func aMidTableClubAboveNoFarLineSaysNothingIsWithinReach() throws {
+    @Test func aMidTableClubAboveNoFarLineSaysNoPlaceIsClose() throws {
         let r = try reading([("A", 1, 40), ("B", 1, 38), ("C", 1, 30), ("D", 1, 28), ("Me", 1, 15), ("F", 1, 2)], noDrop)
         #expect(r.situation == .midTable && r.lines.allSatisfy { !$0.isAbove })
-        #expect(AdvisorText.standingLines(r).last == "League matches read as Mid-table: nothing is within reach (this tool's estimate).")
-        #expect(AdvisorText.leagueBaseReason(r) == "League match, nothing within reach")
+        #expect(AdvisorText.standingLines(r).last == "League matches read as Nothing close: no place still open is within 6 points (this tool's estimate).")
+        #expect(AdvisorText.leagueBaseReason(r) == "League match, no open place within 6 points")
     }
 
     @Test func negativePointsAreWrittenWithATrueMinus() throws {
@@ -179,7 +196,7 @@ import Testing
     @Test func theBaseReasonsFollowTheSituation() throws {
         #expect(AdvisorText.leagueBaseReason(try reading(reach)) == "League match, a play-off place is 9 points away with 9 matches left")
         let mid = try reading([("A", 1, 40), ("B", 1, 38), ("C", 1, 30), ("D", 1, 28), ("Me", 1, 15), ("F", 1, 2)], noDrop)
-        #expect(AdvisorText.leagueBaseReason(mid) == "League match, nothing within reach")
+        #expect(AdvisorText.leagueBaseReason(mid) == "League match, no open place within 6 points")
         #expect(AdvisorText.leagueBaseReason(try reading(settled)) == "League match, nothing left to settle")
     }
 
@@ -242,7 +259,7 @@ import Testing
                 == "The table has 1 match left, so it is used for your next league fixture; the 1 after it is read without it.")
         #expect(AdvisorText.notInTheTable("Buxton FC") == "Buxton FC is not in the league table.")
         #expect(AdvisorText.handChoiceLine(byHand: .midTable, table: .inContention)
-                == "You have set league matches to Mid-table; the table reads In contention. Your choice is used.")
+                == "You have set league matches to Nothing close; the table reads In contention. Your choice is used.")
         #expect(AdvisorText.fromTheTable(.inContention) == "From the table (In contention)")
         #expect(AdvisorText.fromTheTable(nil) == "From the table")
         #expect(!AdvisorText.orderWorkedOutLine.isEmpty && !AdvisorText.noFormatLine.isEmpty && !AdvisorText.noTableLines.isEmpty)
@@ -264,13 +281,14 @@ import Testing
 
     @Test func theEvidenceNoteSaysWhatTheReadingRestsOn() throws {
         #expect(AdvisorText.leagueEvidenceNote(try owners(), rules: EngineParameters.fm27.leagueStandingRules.value)
-                == "The places and points are the table's own. The margin of 6 points is your rule (3 with one match left). "
+                == "The places and points are the table's own. The margin of 6 points is your rule (3 with one match left), and so is counting a "
+                + "title, Champions League, promotion or play-off place you hold as at stake in the last 10 matches until it is certain. "
                 + "Which lines are within reach or far, and the \u{00D7}1.2 for a side within the margin, are this tool's "
                 + "estimate, with no test behind them.")
         // One match left: the reading's margin is 3, and the note still names the rule's 6.
         let last = try reading(settled)
         #expect(last.margin == 3)
         #expect(AdvisorText.leagueEvidenceNote(last, rules: EngineParameters.fm27.leagueStandingRules.value)
-                .contains("The margin of 6 points is your rule (3 with one match left)."))
+                .contains("The margin of 6 points is your rule (3 with one match left)"))
     }
 }

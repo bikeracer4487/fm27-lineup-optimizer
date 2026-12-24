@@ -51,7 +51,7 @@ import Testing
 
     @Test func eachLeagueSituationHasItsName() {
         #expect(LeagueSituation.allCases.map { AdvisorText.name($0) }
-                == ["Title race or relegation fight", "In contention", "Mid-table", "Nothing to play for"])
+                == ["Title race or relegation fight", "In contention", "Nothing close", "Nothing to play for"])
     }
 
     @Test func aSuggestionNamesItsImportance() {

@@ -197,7 +197,11 @@ import Testing
         #expect(within.situation == .inContention)
         let far = try read(league(left: 9, gapToPlayOff: 10), owners)
         #expect(far.lines.first { $0.line.kind == .playOff }?.state == .far)
-        #expect(far.situation == .midTable)
+        // Held and not certain in the last ten matches, so it still counts; ten away and chased, it does not.
+        #expect(far.situation == .inContention && far.decidedBy?.state == .far)
+        let chased = try read(table([("A", played: 1, points: 40), ("B", 1, 39), ("C", 1, 38), ("Me", 1, 28), ("E", 1, 10), ("F", 1, 2)]), six)
+        #expect(chased.matchesLeft == 9 && chased.lines.first { $0.line.kind == .playOff }?.gap == 10)
+        #expect(chased.situation == .midTable)
     }
 
     @Test func theNearestLineDecides() throws {

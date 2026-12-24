@@ -1581,15 +1581,17 @@ public struct EngineParameters: Sendable {
                     + "about 1 in 20. The size of the ground is not pasted, so one step is a guess, not a measure"),
             leagueStandingRules: Parameter(
                 LeagueStandingRules(marginPoints: 6, marginPointsLastMatch: 3, reachPointsPerMatch: 1,
-                                    topLevelInLastMatches: 10, battlingInLastMatches: 10, battlingFactor: 1.2,
-                                    pointsForWin: 3, pointsForDraw: 1),
+                                    topLevelInLastMatches: 10, heldPlaceInLastMatches: 10, battlingInLastMatches: 10,
+                                    battlingFactor: 1.2, pointsForWin: 3, pointsForDraw: 1),
                 .derived,
                 source: "the weakest of its numbers. The margin of 6 points, and 3 with one match left, are the owner's rule "
                     + "of 19 November 2026 (two wins; one win in the last match). One point a match for a line to be within "
                     + "reach, and the factor of 1.2 on a match against a side he is battling, are this tool's estimate with "
                     + "no test behind them. The last ten matches are carried over from the old app's table "
                     + "(scoring_parameters.py, where 100 was given only in the last ten league matches), and are used both "
-                    + "for the top situation and, by the owner's later rule, for the sides he is battling. Three points for "
+                    + "for the top situation and, by the owner's later rule, for the sides he is battling. Counting a held title, "
+                    + "Champions League, promotion or play-off place as at stake in the last ten matches until it is certain is "
+                    + "the owner's rule of 23 December 2026. Three points for "
                     + "a win and one for a draw are the game's rule"),
             jadednessTrendRules: Parameter(
                 JadednessTrendRules(windowDays: 42, longestGapDays: 14, fewestOwnIntervals: 3, fewestSharedIntervals: 5,
