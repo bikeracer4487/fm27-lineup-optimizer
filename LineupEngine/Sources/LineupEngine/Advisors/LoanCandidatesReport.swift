@@ -6,7 +6,7 @@ public struct LoanCandidate: Equatable, Sendable {
     public let club: LoanBidClub
     /// The loan tier of its league; nil when its reputation is not known.
     public let tier: Int?
-    /// Nil when its league is not running.
+    /// Nil when its league is not running, or it has none and its games cannot be assumed.
     public let games: LoanGames?
     /// Why it cannot suit him; nil when it may, or he is not held.
     public internal(set) var unsuitable: LoanUnsuitable?
@@ -225,8 +225,8 @@ extension LoanCandidates {
                               leagues: LoanLeagueCatalog, asOf: Day, parameters: EngineParameters) throws
         -> (candidate: LoanCandidate, atMost: Double?) {
         let rules = parameters.loanOutRules.value
-        let games = LoanGames.read(bid: bid, player: details, club: club, asOf: asOf, rules: rules.candidates.value)
-        let tier = try club.league.flatMap { try self.tier(of: $0, leagues: leagues, rules: rules) }
+        let games = LoanGames.read(bid: bid, player: details, club: club, asOf: asOf, rules: rules)
+        let tier = try self.tier(of: club, leagues: leagues, rules: rules)
         var unsuitable: LoanUnsuitable?
         var share: LoanShare?
         var problem: String?
@@ -257,12 +257,13 @@ extension LoanCandidates {
                 atMost = grows(games.startsAMonth(share: rules.fit.value.shares.firstClear)).ability
             }
             if games == nil {
-                unsuitable = .leagueNotRunning
+                unsuitable = club.league != nil || club.isBelowNorthAndSouth ? .leagueNotRunning
+                    : club.nation == nil ? .nationNotKnown : .noRecordAbroad
             } else if let likely = growth?.ability ?? atMost, let staying, likely + LoanOut.startsNoise < staying.ability {
                 unsuitable = .growsLessThanStaying(likely: likely, staying: staying.ability, asFirstChoice: growth == nil)
             }
         }
-        let isAbroad = englandOnly && club.league?.nation.map { $0 != "England" } ?? false
+        let isAbroad = englandOnly && (club.league?.nation ?? club.nation).map { $0 != "England" } ?? false
         return (LoanCandidate(bid: bid, club: club, tier: tier, games: games, unsuitable: unsuitable, share: share,
                               startsAMonth: starts, growth: growth, staying: staying, isOutsideEngland: isAbroad, problem: problem),
                 atMost)

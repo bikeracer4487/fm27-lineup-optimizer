@@ -16,12 +16,19 @@ public struct LoanCandidateRules: Equatable, Codable, Sendable {
     public var leastMonths: Double
     /// A club is recommended with the best when his likely growth there is less than this much under it.
     public var acceptWithin: Double
+    /// The league starts a month of a clear first choice at an English club the game gives no league.
+    public var noLeagueStartsAMonth: Double
+    /// The first and last months of such a club's season.
+    public var noLeagueFromMonth: Int
+    public var noLeagueToMonth: Int
 
     public init(regularShare: Double, irregularShare: Double, leastLeagueGames: Int, newArrivalDays: Int,
-                stageGapDays: Int, leastFormationShare: Double, leastMonths: Double, acceptWithin: Double) {
+                stageGapDays: Int, leastFormationShare: Double, leastMonths: Double, acceptWithin: Double,
+                noLeagueStartsAMonth: Double, noLeagueFromMonth: Int, noLeagueToMonth: Int) {
         self.regularShare = regularShare; self.irregularShare = irregularShare
         self.leastLeagueGames = leastLeagueGames; self.newArrivalDays = newArrivalDays
         self.stageGapDays = stageGapDays; self.leastFormationShare = leastFormationShare; self.leastMonths = leastMonths
-        self.acceptWithin = acceptWithin
+        self.acceptWithin = acceptWithin; self.noLeagueStartsAMonth = noLeagueStartsAMonth
+        self.noLeagueFromMonth = noLeagueFromMonth; self.noLeagueToMonth = noLeagueToMonth
     }
 }

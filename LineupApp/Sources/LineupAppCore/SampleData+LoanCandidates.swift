@@ -27,7 +27,9 @@ extension SampleData {
     }
 
     // The first player's bids, by the club's place among the 121: each of these is one of his.
-    private static let abroadClub = 20, secondStageClub = 40, lastSeasonClub = 60, fewGamesClub = 80, notRunningClub = 100
+    private static let abroadClub = 20, secondStageClub = 40, lastSeasonClub = 60, fewGamesClub = 80, notRunningClub = 100, noLeagueClub = 120
+    /// One of the second player's.
+    private static let noLeagueAbroadClub = 101
     private static let fetchedClubs = [0, 13, 20, 40, 60, 80, 120, 1, 21, 41, 2, 22]
 
     /// The sample model with 153 bids from 121 clubs on 20 of its players, and twelve of the clubs' squads fetched: every
@@ -72,7 +74,7 @@ extension SampleData {
         }
         func his(_ club: Int) -> LoanCandidate? { first.bids.first { $0.club.id == 1000 + club } }
         guard case .recommended = first.best, his(secondStageClub)?.games?.likely ?? 0 > 0, his(lastSeasonClub)?.games?.fromLastSeason == true,
-              his(fewGamesClub)?.unsuitable != nil, his(notRunningClub)?.unsuitable == .leagueNotRunning,
+              his(fewGamesClub)?.unsuitable != nil, his(notRunningClub)?.unsuitable == .leagueNotRunning, his(noLeagueClub)?.games?.assumed != nil,
               report.leftOut.contains(where: { !$0.alreadyThere }), report.players.contains(where: { $0.best == .nothingFetched }) else {
             throw SampleDataError(description: "The sample's bids do not read as meant: \(first.name) \(first.best), "
                 + first.bids.map { "\($0.club.id) \(String(describing: $0.unsuitable)) \(String(describing: $0.startsAMonth)) \($0.problem ?? "")" }
@@ -129,6 +131,11 @@ extension SampleData {
         case notRunningClub:
             club.fixtures = []
             club.league = LoanBidLeague(id: 31, name: "Spanish Fourth Division", nation: "Spain", reputation: 82, scheduled: false)
+        case noLeagueClub, noLeagueAbroadClub:
+            club.fixtures = []
+            club.league = nil
+            club.leagueGamesPlayed = nil
+            club.nation = index == noLeagueClub ? "England" : "Spain"
         default: break
         }
         club.starts = loanMenNames.enumerated().map { place, man in

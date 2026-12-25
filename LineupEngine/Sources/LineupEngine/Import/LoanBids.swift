@@ -53,6 +53,8 @@ public struct LoanBidPlayer: Equatable, Codable, Sendable {
 public struct LoanBidClub: Equatable, Codable, Sendable {
     public var id: Int
     public var name: String
+    /// Nil when the game did not say, as in files older than Loan Scout 0.1.3.
+    public var nation: String?
     /// Nil when the game has no league for the club.
     public var league: LoanBidLeague?
     public var leagueGamesPlayed: Int?
@@ -65,10 +67,10 @@ public struct LoanBidClub: Equatable, Codable, Sendable {
     /// The club's players and their league starts this season.
     public var starts: [LoanBidStarter]
 
-    public init(id: Int, name: String, league: LoanBidLeague? = nil, leagueGamesPlayed: Int? = nil,
+    public init(id: Int, name: String, nation: String? = nil, league: LoanBidLeague? = nil, leagueGamesPlayed: Int? = nil,
                 inPossession: [LoanBidFormation] = [], outOfPossession: [LoanBidFormation] = [],
                 fixtures: [LoanBidFixture] = [], lastSeason: [Day] = [], starts: [LoanBidStarter] = []) {
-        self.id = id; self.name = name; self.league = league; self.leagueGamesPlayed = leagueGamesPlayed
+        self.id = id; self.name = name; self.nation = nation; self.league = league; self.leagueGamesPlayed = leagueGamesPlayed
         self.inPossession = inPossession; self.outOfPossession = outOfPossession; self.fixtures = fixtures
         self.lastSeason = lastSeason; self.starts = starts
     }

@@ -166,6 +166,68 @@ import Testing
         #expect(try report([bid(1, 7)], clubs, squads: [:]).players[0].best == .noneSuitable)
     }
 
+    // MARK: Clubs the game gives no league
+
+    func noLeague(_ id: Int, nation: String?) -> LoanBidClub {
+        var one = club(id, games: 0)
+        one.league = nil
+        one.nation = nation
+        return one
+    }
+
+    /// Ability 70 is the lowest league's the game names, in whose loans the league made no difference.
+    func low(age: Int = 17, squad: Squad = .u21) -> Player {
+        var player = own(1, "A. Smith")
+        player.currentAbility = 70; player.potentialAbility = 110; player.age = age; player.squad = squad
+        return player
+    }
+
+    @Test func anEnglishClubWithNoLeagueIsJudgedByGrowth() throws {
+        let clubs = [noLeague(5, nation: "England")]
+        let unread = try report([bid(1, 5)], clubs, squads: [:], own: [low()])
+        #expect(unread.players[0].bids[0].unsuitable == nil && unread.clubsToFetch == [5])
+        let weaker = squad(5).map { man in var man = man; man.currentAbility = 50; return man }
+        let one = try report([bid(1, 5)], clubs, squads: [5: weaker], own: [low()]).players[0]
+        #expect(one.best == .recommended([5]) && one.bids[0].tier == 7)
+        #expect(abs(one.bids[0].startsAMonth! - 4) < 1e-9)
+        #expect(abs(one.bids[0].growth!.ability - 117 / 30.4375 * (-0.29 + 0.029 * 40 + 4 * 0.18)) < 1e-9)
+        #expect(!one.bids[0].isOutsideEngland)
+    }
+
+    @Test func anEnglishClubWithNoLeagueIsStillRuledOutWhenStayingIsBetter() throws {
+        // At 17 the U18s grow him 0.75 a month without a start, and go on to the end of May.
+        let one = try report([bid(1, 5)], [noLeague(5, nation: "England")], squads: [:], own: [low(squad: .u18)]).players[0].bids[0]
+        guard case .growsLessThanStaying(_, _, true)? = one.unsuitable else { Issue.record("Staying grows him more"); return }
+    }
+
+    @Test func aClubWithNoLeagueAbroadOrOfNoKnownNationIsRuledOut() throws {
+        func reason(_ nation: String?) throws -> LoanUnsuitable? {
+            try report([bid(1, 5)], [noLeague(5, nation: nation)], squads: [:], own: [low()]).players[0].bids[0].unsuitable
+        }
+        #expect(try reason("Spain") == .noRecordAbroad)
+        #expect(try reason(nil) == .nationNotKnown)
+        let abroad = try report([bid(1, 5)], [noLeague(5, nation: "Spain")], squads: [:], own: [low()], englandOnly: [.fmrte(1)])
+        #expect(abroad.players[0].bids[0].isOutsideEngland)
+    }
+
+    @Test func theWordsForAClubWithNoLeague() throws {
+        #expect(AdvisorText.loanUnsuitable(.noRecordAbroad)
+            == "The game gives it no league, and there is no record of how players grow at such clubs outside England.")
+        #expect(AdvisorText.loanUnsuitable(.nationNotKnown)
+            == "The game gives it no league, and the bids do not say its nation. Gather them again with Loan Scout 0.1.3 or later.")
+        let one = try report([bid(1, 5)], [noLeague(5, nation: "England")], squads: [:], own: [low()]).players[0].bids[0]
+        let games = try #require(one.games)
+        #expect(AdvisorText.loanLeague(one) == "Below Enterprise North/South")
+        #expect(AdvisorText.loanGamesLeft(games) == "assumed")
+        #expect(AdvisorText.loanGamesByCompetition(games) == "The game gives no matches for its league. A clear first choice is "
+            + "assumed to start 4.0 a month, over 3.8 months, as your players have at this level.")
+        #expect(AdvisorText.loanGamesNote(games) == nil)
+        let named = try report([bid(1, 5), bid(1, 6)], [club(5), club(6, reputation: nil)], squads: [:]).players[0].bids
+        #expect(named.map(AdvisorText.loanLeague) == ["League 5, 89", "League 6"])
+        let abroad = try report([bid(1, 5)], [noLeague(5, nation: "Spain")], squads: [:]).players[0].bids[0]
+        #expect(AdvisorText.loanLeague(abroad) == nil)
+    }
+
     // MARK: Staying
 
     @Test func aClubThatWouldGrowHimLessThanStayingIsRuledOut() throws {

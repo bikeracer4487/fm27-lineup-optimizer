@@ -4,13 +4,16 @@ import Foundation
 /// 2026-12-09-fm27-leagues-as-the-game-names-them-design.md), and the name each became, so that a name stored under
 /// the old table (a club's league in a season, "Established at", a loan's league) can be moved to the new one.
 public enum LeagueNames {
+    /// The regional leagues under Enterprise North and South, which the game does not run and gives no name.
+    public static let belowNorthAndSouth = "Below Enterprise North/South"
+
     /// Old name → the game's name, as the design's "was" column gives them. No new name is itself an old one, so a
     /// name moved once stays.
     public static let renamed: [String: String] = [
         "Enterprise National League": "Enterprise National",
         "Enterprise National League North": "Enterprise North",
         "Enterprise National League South": "Enterprise South",
-        "below the National League North and South": "Below Enterprise North/South",
+        "below the National League North and South": belowNorthAndSouth,
         "LaLiga": "First Division (Spain)",
         "Ligue 1": "Ligue 1 McDonald's",
         "Liga Portugal": "Premier League (Portugal)",

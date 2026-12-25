@@ -258,7 +258,7 @@ public struct LoanOutRules: Sendable {
         tiers: Parameter(
             LoanTierRules(tierLeagues: [["Premier League"], ["Sky Bet Championship"], ["Sky Bet League One"],
                                         ["Sky Bet League Two"], ["Enterprise National"],
-                                        ["Enterprise North", "Enterprise South"], ["Below Enterprise North/South"]]),
+                                        ["Enterprise North", "Enterprise South"], [LeagueNames.belowNorthAndSouth]]),
             .derived,
             source: "one tier for each English league in the table, so that the league above a player's own is the tier "
                 + "above (docs/superpowers/specs/2026-12-15-fm27-loans-by-the-games-lines-design.md, approach B, the "
@@ -334,10 +334,13 @@ public struct LoanOutRules: Sendable {
                 + "regularStarterShare's"),
         candidates: Parameter(
             LoanCandidateRules(regularShare: 0.7, irregularShare: 0.4, leastLeagueGames: 10, newArrivalDays: 90,
-                               stageGapDays: 30, leastFormationShare: 10, leastMonths: 1, acceptWithin: 1),
+                               stageGapDays: 30, leastFormationShare: 10, leastMonths: 1, acceptWithin: 1,
+                               noLeagueStartsAMonth: 4, noLeagueFromMonth: 8, noLeagueToMonth: 4),
             .derived,
             source: "this tool's estimate (docs/superpowers/specs/2026-12-22-fm27-loan-candidates-design.md, Part 3), not "
-                + "yet checked against how often loaned players start; acceptWithin is the owner's, 22 December 2026"),
+                + "yet checked against how often loaned players start; acceptWithin is the owner's, 22 December 2026; a club with "
+                + "no league: 22 loans in the owner's save started 4.3 a month, August to April, rounded down "
+                + "(docs/Research/fm27-loans-below-enterprise-north-south-in-the-save.md)"),
         growth: Parameter(
             LoanGrowthRules(perStart: 0.18, perStartALevel: 0.05, mostStarts: 4, youngToAge: 18, youngBase: -0.29,
                             olderBase: -0.66, perRoom: 0.029, atHomeFirstTeam: 0.25, atHomeU21: 0.2, atHomeU18: 0.75),

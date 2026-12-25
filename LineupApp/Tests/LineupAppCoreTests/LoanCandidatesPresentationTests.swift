@@ -47,11 +47,20 @@ import LineupEngine
         #expect(first.rows.filter(\.isRecommended).allSatisfy { $0.reason == nil })
     }
 
+    @Test func aClubTheGameGivesNoLeagueShowsWhatIsAssumed() throws {
+        let sheet = try sample().sheet
+        let row = try #require((sheet.players[0].rows + sheet.players[0].unsuitable).first { $0.club == 1120 })
+        #expect(row.league == "Below Enterprise North/South" && row.games == "assumed" && row.starts != "–")
+        #expect(row.detail.contains { $0.hasPrefix("The game gives no matches for its league. ") })
+        let abroad = try #require(sheet.players[1].unsuitable.first { $0.club == 1101 })
+        #expect(abroad.league == "–" && abroad.games == "–" && abroad.reason == AdvisorText.loanUnsuitable(.noRecordAbroad))
+    }
+
     @Test func clubsOutsideEnglandAreFlaggedForThoseKeptThere() throws {
         let (model, sheet) = try sample()
         let first = sheet.players[0], bids = try #require(model.loanCandidatesReport?.players[0].bids)
         for row in first.rows + first.unsuitable {
-            let nation = bids.first { $0.club.id == row.club }?.club.league?.nation
+            let club = bids.first { $0.club.id == row.club }?.club, nation = club?.league?.nation ?? club?.nation
             #expect(row.caution == (nation == "England" ? nil : AdvisorText.loanNotInEngland))
         }
         #expect(first.rows.contains { $0.caution != nil } && first.rows.contains { $0.caution == nil })

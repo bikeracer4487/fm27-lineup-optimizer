@@ -697,3 +697,11 @@ The research is in `docs/Research/fm27-individual-training-focuses-and-roles.md`
 - **Change:** each bid's likely growth over the loan, from his age, his room, his starts and the league, orders the bids that give 3 starts a month.
 - **Taken further the same day (the owner):** likely growth alone orders the bids, with no bar on starts, and a club is ruled out only when he would likely grow less there than by staying (section 3), or when its league is not running.
 - **Reopen** when another season's loans are in: measure the two levels below and above again, and compare expected growth with what the loans gave.
+
+**Source:** `docs/Research/fm27-loans-below-enterprise-north-south-in-the-save.md` (22 loans, 145 months; the owner's question of 24 December 2026).
+
+**P55. Loan candidates: judge an English club with no league as below Enterprise North/South.** Taken up and built on 24 December 2026.
+- **Before:** a club the game gives no league was ruled out as "not running", which was all or most of the bids for the least able players.
+- **Evidence:** under 84, players grew there as in Enterprise North/South (0.02 a month apart, se 0.34), on 4.3 starts a month.
+- **Change:** 4 starts a month are assumed for a clear first choice, August to April, and the club is ruled out only when staying would grow him more. Clubs abroad with no league stay ruled out, for want of a record.
+- **Reopen** when loans abroad at that level are in, or if Chatham's five poor loans are seen again elsewhere.

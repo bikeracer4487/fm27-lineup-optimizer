@@ -119,7 +119,7 @@ extension AppModel {
         for club in clubs {
             let same = byName[PlayerID.normalise(club.name)] ?? []
             guard same.count > 1 else { asked.append(club); continue }
-            let sentence = AdvisorText.loanClubsOfOneName(club.name, nations: Set(same.compactMap { $0.league?.nation }).sorted())
+            let sentence = AdvisorText.loanClubsOfOneName(club.name, nations: Set(same.compactMap { $0.league?.nation ?? $0.nation }).sorted())
             if !notFetched.contains(sentence) { notFetched.append(sentence) }
         }
 

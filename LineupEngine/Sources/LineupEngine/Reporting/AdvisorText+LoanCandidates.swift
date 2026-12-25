@@ -5,6 +5,10 @@ extension AdvisorText {
     public static func loanUnsuitable(_ reason: LoanUnsuitable) -> String {
         switch reason {
         case .leagueNotRunning: "Its league is not running in your save."
+        case .noRecordAbroad:
+            "The game gives it no league, and there is no record of how players grow at such clubs outside England."
+        case .nationNotKnown:
+            "The game gives it no league, and the bids do not say its nation. Gather them again with Loan Scout 0.1.3 or later."
         case .growsLessThanStaying(let likely, let staying, let asFirstChoice):
             (asFirstChoice ? "Even as first choice his likely growth is " : "Likely growth ")
                 + "\(loanGrowthFigure(likely)), less than the \(loanGrowthFigure(staying)) of staying with you."
@@ -12,8 +16,15 @@ extension AdvisorText {
         }
     }
 
-    /// "20"; "2 (14 more likely)"; "46 (from last season)".
+    /// "Sky Bet League One, 110"; "Below Enterprise North/South" for an English club with no league; nil when not known.
+    public static func loanLeague(_ one: LoanCandidate) -> String? {
+        if one.club.isBelowNorthAndSouth { return LeagueNames.belowNorthAndSouth }
+        return one.club.league.map { [$0.name, $0.reputation.map(String.init)].compactMap { $0 }.joined(separator: ", ") }
+    }
+
+    /// "20"; "2 (14 more likely)"; "46 (from last season)"; "assumed" when there are none to count.
     public static func loanGamesLeft(_ games: LoanGames) -> String {
+        if games.assumed != nil { return "assumed" }
         if games.fromLastSeason { return "\(games.scheduled) (from last season)" }
         return games.likely > 0 ? "\(games.scheduled) (\(games.likely) more likely)" : "\(games.scheduled)"
     }
@@ -182,6 +193,10 @@ extension AdvisorText {
 
     /// "Games counted: FA Cup 1, Sky Bet League One 20."
     public static func loanGamesByCompetition(_ games: LoanGames) -> String {
+        if let assumed = games.assumed {
+            return "The game gives no matches for its league. A clear first choice is assumed to start "
+                + "\(oneDecimal(assumed.starts)) a month, over \(oneDecimal(games.months)) months, as your players have at this level."
+        }
         guard !games.byCompetition.isEmpty else { return "No games are arranged yet." }
         return "Games counted: " + games.byCompetition.map { "\($0.name) \($0.count)" }.joined(separator: ", ")
             + ", over \(oneDecimal(games.months)) months."

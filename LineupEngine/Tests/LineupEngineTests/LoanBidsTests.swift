@@ -47,6 +47,11 @@ import Testing
         #expect(luton.starts == [LoanBidStarter(id: 900001, name: "Tom Invented", league: 13)])
     }
 
+    @Test func aClubsNationIsReadAndAnOlderFileHasNone() throws {
+        #expect(try LoanBids.decode(file()).clubs[0].nation == nil)
+        #expect(try LoanBids.decode(changingLuton { $0["nation"] = "England" }).clubs[0].nation == "England")
+    }
+
     @Test func absentStaysAbsent() throws {
         let bids = try LoanBids.decode(file())
         #expect(bids.bids[3].canPlayInCups == nil)

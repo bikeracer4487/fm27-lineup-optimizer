@@ -7,7 +7,7 @@ public struct LoanCandidateRow: Equatable, Sendable, Identifiable {
     public let id: String
     public let club: Int
     public let name: String
-    /// "Sky Bet League One, 110".
+    /// "Sky Bet League One, 110", or a dash when the game gives none.
     public let league: String
     public let games: String
     /// "3.5", "not fetched", or a dash when a squad fetched gives no figure.
@@ -154,12 +154,11 @@ public enum LoanCandidatesPresentation {
 
     private static func row(_ one: LoanCandidate, of player: LoanCandidatePlayer,
                             squad: LoanCandidateSquad?) -> LoanCandidateRow {
-        let league = one.club.league
         let starts = one.startsAMonth.map(AdvisorText.loanStartsFigure)
             ?? (squad == nil && one.unsuitable == nil ? AdvisorText.loanSquadNotFetched : none)
         return LoanCandidateRow(
             id: "\(player.id)-\(one.club.id)", club: one.club.id, name: one.club.name,
-            league: league.map { [$0.name, $0.reputation.map(String.init)].compactMap { $0 }.joined(separator: ", ") } ?? none,
+            league: AdvisorText.loanLeague(one) ?? none,
             games: one.games.map(AdvisorText.loanGamesLeft) ?? none, starts: starts,
             growth: one.growth.map { AdvisorText.loanGrowthFigure($0.ability) } ?? none,
             squad: squad.map { DayText.dayAndMonth($0.day) } ?? none, isRecommended: one.isRecommended,

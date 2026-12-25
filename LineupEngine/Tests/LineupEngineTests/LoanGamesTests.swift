@@ -24,8 +24,9 @@ import Testing
                       ends: ends.map(day))
     }
 
-    func club(_ league: LoanBidLeague?, fixtures: [LoanBidFixture] = [], lastSeason: [Day] = []) -> LoanBidClub {
-        LoanBidClub(id: 677, name: "Luton", league: league, fixtures: fixtures, lastSeason: lastSeason)
+    func club(_ league: LoanBidLeague?, fixtures: [LoanBidFixture] = [], lastSeason: [Day] = [],
+              nation: String? = nil) -> LoanBidClub {
+        LoanBidClub(id: 677, name: "Luton", nation: nation, league: league, fixtures: fixtures, lastSeason: lastSeason)
     }
 
     func bid(cups: Bool? = true, ends: String? = nil) -> LoanBid {
@@ -34,7 +35,7 @@ import Testing
 
     func read(_ club: LoanBidClub, bid: LoanBid? = nil, playedIn: [Int]? = [], asOf: Day? = nil) -> LoanGames? {
         LoanGames.read(bid: bid ?? self.bid(), player: LoanBidPlayer(id: 1, playedIn: playedIn), club: club,
-                       asOf: asOf ?? january, rules: rules.candidates.value)
+                       asOf: asOf ?? january, rules: rules)
     }
 
     var ordinary: LoanBidClub {
@@ -150,7 +151,42 @@ import Testing
         #expect(read(club(league(scheduled: false, ends: nil), fixtures: matches(2, from: "2034-01-18", kind: .cup))) == nil)
     }
 
+    // MARK: A club the game gives no league
+
+    @Test func anEnglishClubWithNoLeagueIsAssumedItsGames() throws {
+        let july = try #require(read(club(nil, nation: "England"), asOf: day("2034-07-08")))
+        #expect(july.assumed != nil && july.scheduled == 0 && !july.fromLastSeason && july.byCompetition.isEmpty)
+        #expect(abs(july.months - 272 / 30.4375) < 1e-9)      // 1 August to 30 April
+        // A clear first choice starts 4 a month, others in proportion.
+        #expect(abs(july.startsAMonth(share: 0.8) - 4) < 1e-9 && abs(july.startsAMonth(share: 0.4) - 2) < 1e-9)
+        // Its cups, friendlies and last season in a league that ran change nothing.
+        #expect(read(club(nil, fixtures: matches(3, from: "2034-08-07", kind: .cup), lastSeason: wholeSeason, nation: "England"),
+                     asOf: day("2034-07-08")) == july)
+        #expect(read(club(nil, nation: "England"), asOf: day("2034-06-10")) == july)
+    }
+
+    @Test func theAssumedGamesRunFromTodayToTheLoansEnd() throws {
+        #expect(abs(try #require(read(club(nil, nation: "England"))).months - 117 / 30.4375) < 1e-9)      // 3 January to 30 April
+        #expect(abs(try #require(read(club(nil, nation: "England"), bid: bid(ends: "2034-03-01"))).months - 57 / 30.4375) < 1e-9)
+        #expect(read(club(nil, nation: "England"), asOf: day("2034-05-10")) == nil)
+    }
+
+    @Test func onlyAnEnglishClubIsAssumedItsGames() {
+        #expect(read(club(nil, nation: "Spain"), asOf: day("2034-07-08")) == nil)
+        #expect(read(club(nil), asOf: day("2034-07-08")) == nil)
+        // A league the game names, but does not run, is no assumption.
+        #expect(read(club(league(scheduled: false, ends: nil), nation: "England")) == nil)
+    }
+
     // MARK: Its tier
+
+    @Test func anEnglishClubWithNoLeagueIsBelowNorthAndSouth() throws {
+        func tier(_ club: LoanBidClub) throws -> Int? { try LoanCandidates.tier(of: club, leagues: leagues, rules: rules) }
+        #expect(try tier(club(nil, nation: "England")) == 7)
+        #expect(rules.tiers.value.tierLeagues[6] == [LeagueNames.belowNorthAndSouth])
+        #expect(try tier(club(nil, nation: "Spain")) == nil && tier(club(nil)) == nil)
+        #expect(try tier(club(league(), nation: "England")) == 3)
+    }
 
     let leagues = try! LoanLeagueCatalog.bundled()
 
