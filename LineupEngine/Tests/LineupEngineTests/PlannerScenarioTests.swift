@@ -23,10 +23,11 @@ import Testing
 
     func plan(_ fixtures: [Fixture], _ players: [Player], retraining: [Retraining] = [],
               settings: PlanSettings = .standard, marks: [PlayerID: SaleMark] = [:],
-              advisedToLeave: Set<PlayerID> = [], rates: [PlayerID: JadednessRates] = [:]) throws -> Plan {
+              advisedToLeave: Set<PlayerID> = [], rates: [PlayerID: JadednessRates] = [:],
+              plannedFirstEleven: [PlayerID: Set<Position>]? = nil) throws -> Plan {
         try planner.plan(PlanRequest(fixtures: fixtures, players: players, ownClub: "Oxford City", asOf: day0,
                                      confirmed: [], retraining: retraining, marks: marks, advisedToLeave: advisedToLeave,
-                                     rates: rates, settings: settings))
+                                     rates: rates, settings: settings, plannedFirstEleven: plannedFirstEleven))
     }
 
     func id(_ slot: SlotID, _ tier: String = "first") -> PlayerID { PlannerFixture.id(slot, tier) }
@@ -842,14 +843,30 @@ import Testing
         #expect(atLow.player == player.id)
         #expect(atLow.reasons.contains { $0.hasPrefix("Retraining at left back (familiarity 12)") })
 
-        // A medium fixture favours him only once he is rated 10 there.
-        let medium = try retrainingPlan(.medium, familiarity: 9)
-        #expect(pick(medium, .D_L)?.player == id(.D_L))
-        #expect(!starters(medium).contains(player.id))
+        // A high fixture does not favour him.
+        let high = try retrainingPlan(.high, familiarity: 9)
+        #expect(pick(high, .D_L)?.player == id(.D_L))
+        #expect(!starters(high).contains(player.id))
 
         let later = try retrainingPlan(.medium, familiarity: 17)
         let atMedium = try #require(pick(later, .D_L))
         #expect(atMedium.player == player.id)
         #expect(atMedium.reasons.contains { $0.hasPrefix("Retraining at left back (familiarity 17)") })
+    }
+
+    /// The owner's case of 25 December 2026: a player at 15 at his new position, bound for the second eleven, was picked
+    /// over a better one at 4 whom the squad plan has in the first.
+    @Test func inAMediumFixtureThePlansFirstElevenPlayerIsPickedOverAnotherLearningTheSamePlace() throws {
+        let bound = Player.fixture(name: "Bound for the first", all: 15, familiarity: [.defenderLeft: 4])
+        let other = Player.fixture(name: "Further on", all: 15, familiarity: [.defenderLeft: 15])
+        let players = try PlannerFixture.squad(first: 14, second: 12) + [bound, other]
+        let retraining = [bound, other].map { Retraining(player: $0.id, position: .defenderLeft, acceptedOn: day0) }
+        func starter(_ planned: [PlayerID: Set<Position>]?) throws -> PlayerID? {
+            pick(try plan([fixture("f", .medium, day: 0)], players, retraining: retraining, plannedFirstEleven: planned).fixtures[0],
+                 .D_L)?.player
+        }
+        #expect(try starter([bound.id: [.defenderLeft]]) == bound.id)
+        #expect(try starter([other.id: [.defenderLeft]]) == other.id)
+        #expect(try starter(nil) == other.id)   // favoured alike, the one who is better there today
     }
 }

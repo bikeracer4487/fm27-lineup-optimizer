@@ -263,7 +263,7 @@ import Testing
                      "successorFactorLow", "successorFactorMedium", "successorsFavouredAtMedium", "successorCloseOnlyUpToAge",
                      "shopWindowFactor",
                      "retrainingLines",
-                     "retrainingFactorLow", "retrainingFactorMedium", "spentFocusReturnDrop", "stabilityAnchorRun", "stabilityAnchorBonus", "stabilityRecentBonus"]
+                     "retrainingFactorLow", "retrainingFactorMedium", "retrainingFactorMediumOutsideFirst", "spentFocusReturnDrop", "stabilityAnchorRun", "stabilityAnchorBonus", "stabilityRecentBonus"]
         for name in names {
             #expect(listed[name] != nil, "\(name) is not listed")
             #expect(!(listed[name]?.source.isEmpty ?? true), "\(name) has no source")

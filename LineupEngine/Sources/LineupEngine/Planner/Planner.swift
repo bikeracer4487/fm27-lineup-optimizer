@@ -34,16 +34,20 @@ public struct PlanRequest: Sendable {
     /// The matches each banned player still misses, as the owner said; a banned player with no entry misses the first
     /// fixture that takes bans (`Bans.missed`).
     public var bans: [PlayerID: BanCounts]
+    /// The players the squad plan has in its first eleven, each with the positions his place there uses
+    /// (`SquadPlan.firstElevenPositions`): in a medium fixture one learning such a position is favoured more than any
+    /// other player who is retraining. Nil when no squad plan is known, and every retraining is then favoured in full.
+    public var plannedFirstEleven: [PlayerID: Set<Position>]?
 
     public init(fixtures: [Fixture], players: [Player], ownClub: String?, asOf: Day, confirmed: [ConfirmedLineup],
                 played: [ConfirmedLineup] = [], retraining: [Retraining], marks: [PlayerID: SaleMark] = [:],
                 advisedToLeave: Set<PlayerID> = [], rates: [PlayerID: JadednessRates] = [:],
                 justPlayed: Set<PlayerID> = [], settings: PlanSettings, growth: GrowthContext = .unknown,
-                bans: [PlayerID: BanCounts] = [:]) {
+                bans: [PlayerID: BanCounts] = [:], plannedFirstEleven: [PlayerID: Set<Position>]? = nil) {
         self.fixtures = fixtures; self.players = players; self.ownClub = ownClub; self.asOf = asOf
         self.confirmed = confirmed; self.played = played; self.retraining = retraining; self.marks = marks
         self.advisedToLeave = advisedToLeave; self.rates = rates; self.justPlayed = justPlayed; self.settings = settings
-        self.growth = growth; self.bans = bans
+        self.growth = growth; self.bans = bans; self.plannedFirstEleven = plannedFirstEleven
     }
 }
 
@@ -192,7 +196,8 @@ public struct Planner: Sendable {
                                       ownClub: request.ownClub, history: history, tiers: tiersByFixture[index], retraining: retraining,
                                       marks: request.marks, stability: settings.stability,
                                       outlooks: outlooksByFixture[index], development: settings.development,
-                                      advisedToLeave: request.advisedToLeave)
+                                      advisedToLeave: request.advisedToLeave,
+                                      plannedFirstEleven: request.plannedFirstEleven)
             // In an ordinary match only the closest successors are favoured; in a lesser one any successor is. Only
             // players the selector could pick for this fixture take a place among them.
             switch fixture.importance {

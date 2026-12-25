@@ -271,12 +271,13 @@ extension AppModel {
         let parameters = planParameters
         // Kept for the advice, which is made from the same request until something changes.
         planRemoval = removalForPlan()
+        planFirstEleven = plannedFirstEleven()
         let request = PlanRequest(
             fixtures: withinReach.compactMap(fixtureForPlanner),   // every one has a tactic: checked above
             players: players, ownClub: ownClub, asOf: asOf, confirmed: history.map(\.lineup),
             played: countedSinceImport(players).map(\.lineup), retraining: retrainingForPlan, marks: marks,
             advisedToLeave: planRemoval?.part.removal.advisedToLeave ?? [], rates: fitnessTrends.pairs, justPlayed: justPlayed, settings: settings.plan,
-            growth: growthContext, bans: banCounts)
+            growth: growthContext, bans: banCounts, plannedFirstEleven: planFirstEleven)
         let plan: Plan
         do {
             plan = try Planner(catalog: catalog, profile: profile, parameters: parameters).plan(request)

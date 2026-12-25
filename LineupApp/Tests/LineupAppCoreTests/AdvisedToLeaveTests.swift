@@ -101,6 +101,8 @@ import Testing
 
     @Test func whenTheAdviceCannotBeWorkedOutThePlanIsMadeWithNobodyLeftOut() throws {
         let model = try sample()
+        // Nobody retraining: that favour reads the squad plan, which stops with the advice (the test below).
+        model.changeTraining { $0.accepted = [] }
         let before = picks(model)
         let favoured = try #require(before.first(where: isFavoured))
         // A player with no Controversy: Player Removal cannot read him, and the planner does not need it.
@@ -114,6 +116,37 @@ import Testing
         // The plan is made, the same as before, the favoured young player still favoured.
         #expect(picks(model) == before)
         #expect(picks(model).contains { $0.player == favoured.player && isFavoured($0) })
+    }
+
+    /// Every retraining is favoured in full in a medium fixture while no squad plan can be worked out (25 December 2026).
+    @Test func whenTheAdviceCannotBeWorkedOutEveryRetrainingIsFavouredInFull() throws {
+        let model = try sample()
+        func factors() -> Set<Double> {
+            var found: Set<Double> = []
+            for plan in model.fixturePlans where plan.fixture.importance == .medium {
+                for (_, slots) in plan.selection?.slotAdjustments ?? [:] {
+                    for adjustment in slots.values.joined() where adjustment.kind == .retraining { found.insert(adjustment.factor) }
+                }
+            }
+            return found
+        }
+        // Turned down at every place, those retraining are out of the plan's first eleven at what they learn.
+        let slots = try #require(model.primaryTactic).tactic.assignments(catalog: model.catalog).map(\.slot)
+        model.changeTraining { state in
+            for retraining in state.accepted {
+                for slot in slots { state.planTurnedDown.insert(SquadPlanChoice(player: retraining.player, slot: slot)) }
+            }
+        }
+        try #require(!model.retrainingForPlan.isEmpty && model.planFirstEleven != nil)
+        #expect(factors().contains(1.04))
+        let other = try #require(model.squad.book.allPlayers.first { $0.squad == .firstTeam })
+        edit(model, other.id) { $0.attributes[.controversy] = nil }
+        guard case .failed = model.adviceState else {
+            Issue.record("expected the advice to stop, got \(model.adviceState)")
+            return
+        }
+        #expect(model.planFirstEleven == nil)
+        #expect(factors() == [1.08])
     }
 
     @Test func withDevelopmentAtZeroWhoIsAdvisedToLeaveIsNotWorkedOut() throws {

@@ -13,13 +13,19 @@ extension AppModel {
     private func contractsReport() -> (advice: AdvisorsReport, report: Result<ContractsReport, any Error>)? {
         guard case .ready(let advice) = adviceState, let primary = primaryTactic else { return nil }
         return (advice, Result {
-            try Contracts.report(
-                players: squad.book.allPlayers, ownClub: ownClub, marks: marks, removal: advice.removal,
-                elevens: advice.elevens, depth: advice.depth, tactic: primary.tactic,
-                dismissed: Set(contracts.dismissed.keys), wanted: Set(contracts.wanted.keys),
-                today: settings.currentDate, catalog: catalog, profile: profile, parameters: planParameters,
-                growth: growthContext, withSold: advice.withSold)
+            try contractsReport(tactic: primary.tactic, removal: advice.removal, elevens: advice.elevens,
+                                depth: advice.depth, withSold: advice.withSold)
         })
+    }
+
+    /// The same from those parts of the advice alone, which the plan has worked out before the advice is read.
+    func contractsReport(tactic: Tactic, removal: RemovalReport, elevens: ElevensReport, depth: DepthReport,
+                         withSold: SquadView?) throws -> ContractsReport {
+        try Contracts.report(
+            players: squad.book.allPlayers, ownClub: ownClub, marks: marks, removal: removal, elevens: elevens,
+            depth: depth, tactic: tactic, dismissed: Set(contracts.dismissed.keys), wanted: Set(contracts.wanted.keys),
+            today: settings.currentDate, catalog: catalog, profile: profile, parameters: planParameters,
+            growth: growthContext, withSold: withSold)
     }
 
     /// The Contracts screen for the primary tactic: the engine's list (`contractsReport`), each listed player with his
@@ -145,7 +151,7 @@ extension AppModel {
         guard action() else { return }
         adviceCache?.scoutingNeeds = [:]
         adviceCache?.candidates = [:]
-        adviceCache?.squadPlan = [:]
+        squadPlanChanged()
         lastContractsAction = environment.now()
     }
 

@@ -22,15 +22,18 @@ public struct RuleContext: Sendable {
     /// The players Player Removal advises to move on (`RemovalReport.advisedToLeave`), as the planner is handed them:
     /// neither development favour goes to them.
     public var advisedToLeave: Set<PlayerID> = []
+    /// `PlanRequest.plannedFirstEleven`: nil when no squad plan is known.
+    public var plannedFirstEleven: [PlayerID: Set<Position>]? = nil
 
     public init(importance: Importance, date: Day, assignments: [SlotAssignment], ownClub: String?, history: StartHistory,
                 tiers: SquadTiers, retraining: [Retraining], marks: [PlayerID: SaleMark] = [:], stability: Double,
                 outlooks: [PlayerID: Outlook] = [:], development: Double = 1, successorsFavoured: Set<PlayerID>? = nil,
-                advisedToLeave: Set<PlayerID> = []) {
+                advisedToLeave: Set<PlayerID> = [], plannedFirstEleven: [PlayerID: Set<Position>]? = nil) {
         self.importance = importance; self.date = date; self.assignments = assignments; self.ownClub = ownClub
         self.history = history; self.tiers = tiers; self.retraining = retraining; self.marks = marks
         self.stability = stability; self.outlooks = outlooks; self.development = development
         self.successorsFavoured = successorsFavoured; self.advisedToLeave = advisedToLeave
+        self.plannedFirstEleven = plannedFirstEleven
     }
 }
 
@@ -337,28 +340,39 @@ public enum ImportanceRules {
                            reason: "Marked to loan out: favoured for minutes, an untested way to bring offers (×\(Display.twoDecimals(factor)))")]
     }
 
+    /// The favour for match experience at a slot that uses a position he is learning. In a medium fixture it is
+    /// `retrainingFactorMedium` for a player the squad plan has in its first eleven at a place that uses the position,
+    /// and for everyone when no plan is known; `retrainingFactorMediumOutsideFirst` for anyone else (the owner's
+    /// request of 25 December 2026). A low or sharpness fixture favours everyone alike.
     private static func retraining(_ player: Player, _ assignment: SlotAssignment, _ context: RuleContext,
                                    _ parameters: EngineParameters) -> [Adjustment] {
         let from: Int
-        let factor: Double
+        let usual: Double
+        // For a player outside the plan's first eleven; the usual factor where that makes no difference.
+        let outside: Double
         switch context.importance {
         case .high: return []
         case .medium:
             from = parameters.retrainingLines.value.fromMedium
-            factor = parameters.retrainingFactorMedium.value
+            usual = parameters.retrainingFactorMedium.value
+            outside = parameters.retrainingFactorMediumOutsideFirst.value
         case .low, .sharpness:
             from = parameters.retrainingLines.value.fromLow
-            factor = parameters.retrainingFactorLow.value
+            usual = parameters.retrainingFactorLow.value
+            outside = usual
         }
-        guard factor != 1 else { return [] }
         var found: [(position: Position, adjustment: Adjustment)] = []
         for item in context.retraining where item.player == player.id
             && (item.position == assignment.ipPosition || item.position == assignment.oopPosition) {
             guard let familiarity = player.familiarity[item.position],
                   familiarity >= from, familiarity < parameters.retrainingLines.value.until else { continue }
+            let isPlanned = context.plannedFirstEleven?[player.id]?.contains(item.position) ?? false
+            let factor = isPlanned || context.plannedFirstEleven == nil ? usual : outside
+            guard factor != 1 else { continue }
+            let planned = isPlanned && usual != outside ? ", where the squad plan has him in the first eleven" : ""
             found.append((item.position, Adjustment(
                 kind: .retraining, factor: factor,
-                reason: "Retraining at \(PositionText.plain(item.position)) (familiarity \(familiarity)): favoured for match experience there (×\(Display.twoDecimals(factor)))")))
+                reason: "Retraining at \(PositionText.plain(item.position)) (familiarity \(familiarity))\(planned): favoured for match experience there (×\(Display.twoDecimals(factor)))")))
         }
         // Retraining at both of the slot's positions favours him once: the higher factor, then the lower position.
         let kept = found.min { a, b in

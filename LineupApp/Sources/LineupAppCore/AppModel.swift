@@ -221,6 +221,8 @@ public struct AppEnvironment: Sendable {
     /// What the last plan worked out of the advice, with what it was worked out for; nil before the first plan, with the
     /// Development setting at 0 and when it could not be worked out. The advice uses it only for an equal request.
     @ObservationIgnored var planRemoval: PlanRemoval?
+    /// Whom the last plan was told the squad plan has in its first eleven (`plannedFirstEleven`).
+    @ObservationIgnored var planFirstEleven: [PlayerID: Set<Position>]?
     /// How many times the advice has used `planRemoval` and not worked the elevens and Player Removal out again.
     @ObservationIgnored var timesAdviceUsedThePlansRemoval = 0
     /// How many times the advice, and the elevens of a tactic other than the primary, have been worked out.
@@ -395,6 +397,7 @@ public struct AppEnvironment: Sendable {
     func replan() {
         timesPlanned += 1
         planRemoval = nil   // the plan sets it again when it works Player Removal out
+        planFirstEleven = nil   // and this, when it hands it to the planner
         planState = rememberingElevens(workedOutPlan())
         adviceCache = nil
         loanCandidatesCache = nil

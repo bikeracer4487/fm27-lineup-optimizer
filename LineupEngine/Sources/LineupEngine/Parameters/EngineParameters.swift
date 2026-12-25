@@ -730,8 +730,11 @@ public struct EngineParameters: Sendable {
     public var retrainingLines: Parameter<RetrainingLines>
     /// Factor on a retrainee's value in a low or sharpness fixture.
     public var retrainingFactorLow: Parameter<Double>
-    /// Factor on a retrainee's value in a medium fixture.
+    /// Factor on a retrainee's value in a medium fixture, where the squad plan has him in its first eleven at the
+    /// position or no plan is known.
     public var retrainingFactorMedium: Parameter<Double>
+    /// The same for any other retrainee when the squad plan is known.
+    public var retrainingFactorMediumOutsideFirst: Parameter<Double>
     /// How far, in displayed points, one attribute of a focus the owner has moved on from must fall below where it
     /// stood that day for the focus to be offered again.
     public var spentFocusReturnDrop: Parameter<Int>
@@ -892,7 +895,8 @@ public struct EngineParameters: Sendable {
             + "chooses who learns a position and asked that Match Selection follow it; the lines carried over from FM26 (10, "
             + "15 and 18) dated from when a rating under 10 was unplayable, and FM27 Match Lab's Studies 35 and 38 found any "
             + "rating playable at a cost of at most 0.75 attribute points (0.90 by Studies 47 and 48, 13 December 2026). This design's call of "
-            + "2 December 2026, the owner's to change"
+            + "2 December 2026, the owner's to change. The medium line went from 10 to 1 on 25 December 2026 at the owner's "
+            + "request: a first-eleven player rated 4 at his new position lost his place to a lesser one rated 15 there"
         let sharpnessNeedSource = "docs/Research/match-sharpness.md"
         func steps(_ pairs: [(Int, Double)]) -> [ConsecutiveStartStep] { pairs.map { ConsecutiveStartStep(starts: $0.0, factor: $0.1) } }
         return EngineParameters(
@@ -1253,10 +1257,15 @@ public struct EngineParameters: Sendable {
                 1.03, .derived,
                 source: "this design's size, a tie-breaker: no test in any version shows that playing a player brings offers "
                     + "(docs/Research/fm27-playing-time-and-transfer-interest.md, docs/Research/fm27-selling-and-loans.md)"),
-            retrainingLines: Parameter(RetrainingLines(fromLow: 1, fromMedium: 10, until: 20), .derived,
+            retrainingLines: Parameter(RetrainingLines(fromLow: 1, fromMedium: 1, until: 20), .derived,
                                        source: retrainingLinesSource),
             retrainingFactorLow: Parameter(1.15, .carriedOverFM26, source: retrainingSource),
             retrainingFactorMedium: Parameter(1.08, .carriedOverFM26, source: retrainingSource),
+            retrainingFactorMediumOutsideFirst: Parameter(
+                1.04, .derived,
+                source: "half of retrainingFactorMedium's favour, for a player learning a position who is not in the squad plan's "
+                    + "first eleven there: the owner asked on 25 December 2026 that the favour follow the plan. The size is an "
+                    + "estimate, the owner's to change"),
             spentFocusReturnDrop: Parameter(
                 2, .derived,
                 source: "docs/superpowers/specs/2026-12-05-fm27-individual-training-moves-loans-and-spent-focuses-design.md: "

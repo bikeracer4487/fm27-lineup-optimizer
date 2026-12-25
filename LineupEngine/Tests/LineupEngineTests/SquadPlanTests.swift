@@ -70,6 +70,30 @@ import Testing
     func first(_ slot: SlotID) -> String { PlannerFixture.name(slot, "first") }
     func second(_ slot: SlotID) -> String { PlannerFixture.name(slot, "second") }
 
+    // MARK: - Whom the planner favours in full
+
+    @Test func theFirstElevensPositionsAreThoseOfEachPlayersSlotInBothPhases() throws {
+        let report = try plan(try squad())
+        let found = try SquadPlan.firstElevenPositions([report], tactic: tactic, catalog: catalog)
+        #expect(Set(found.keys) == Set(report.first.map(\.player)))
+        for place in report.first {
+            let at = try assignment(place.slot)
+            #expect(found[place.player] == [at.ipPosition, at.oopPosition], "\(place.slot)")
+        }
+        #expect(report.second.allSatisfy { found[$0.player] == nil })
+        #expect(try SquadPlan.firstElevenPositions([], tactic: tactic, catalog: catalog).isEmpty)
+    }
+
+    @Test func aPlayerInTheFirstElevenOfOnlyOneHorizonCounts() throws {
+        let kid = kid(potential: 135), players = try squad() + [kid]
+        let one = try plan(players, seasons: 1), two = try plan(players, seasons: 2)
+        func found(_ reports: [SquadPlanReport]) throws -> Set<Position>? {
+            try SquadPlan.firstElevenPositions(reports, tactic: tactic, catalog: catalog)[kid.id]
+        }
+        #expect(try found([one]) == nil)
+        #expect(try found([one, two])?.contains(.defenderLeft) == true)
+    }
+
     // MARK: - Growth and decline
 
     private func kid(potential: Int) -> Player {

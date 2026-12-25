@@ -14,24 +14,27 @@ import Testing
                  retraining: [Retraining] = [], marks: [PlayerID: SaleMark] = [:], stability: Double = 0,
                  ownClub: String? = "Oxford City", outlooks: [PlayerID: Outlook] = [:],
                  development: Double = 1, successorsFavoured: Set<PlayerID>? = nil,
-                 advisedToLeave: Set<PlayerID> = []) -> RuleContext {
+                 advisedToLeave: Set<PlayerID> = [],
+                 plannedFirstEleven: [PlayerID: Set<Position>]? = nil) -> RuleContext {
         RuleContext(importance: importance, date: date, assignments: assignments, ownClub: ownClub,
                     history: StartHistory(history), tiers: tiers ?? SquadTiers(first: [:], second: [:], ratings: [:]),
                     retraining: retraining, marks: marks, stability: stability, outlooks: outlooks,
-                    development: development, successorsFavoured: successorsFavoured, advisedToLeave: advisedToLeave)
+                    development: development, successorsFavoured: successorsFavoured, advisedToLeave: advisedToLeave,
+                    plannedFirstEleven: plannedFirstEleven)
     }
 
     func run(_ player: Player, _ importance: Importance, history: [ConfirmedLineup] = [], tiers: SquadTiers? = nil,
              retraining: [Retraining] = [], marks: [PlayerID: SaleMark] = [:], stability: Double = 0,
              ownClub: String? = "Oxford City", outlooks: [PlayerID: Outlook] = [:], development: Double = 1,
              successorsFavoured: Set<PlayerID>? = nil, advisedToLeave: Set<PlayerID> = [],
-             parameters: EngineParameters? = nil)
+             plannedFirstEleven: [PlayerID: Set<Position>]? = nil, parameters: EngineParameters? = nil)
         -> (everySlot: [Adjustment], bySlot: [SlotID: [Adjustment]]) {
         ImportanceRules.adjustments(
             for: player,
             context: context(importance, history: history, tiers: tiers, retraining: retraining, marks: marks,
                              stability: stability, ownClub: ownClub, outlooks: outlooks, development: development,
-                             successorsFavoured: successorsFavoured, advisedToLeave: advisedToLeave),
+                             successorsFavoured: successorsFavoured, advisedToLeave: advisedToLeave,
+                             plannedFirstEleven: plannedFirstEleven),
             parameters: parameters ?? self.parameters)
     }
 
@@ -637,7 +640,7 @@ import Testing
             == [successor(1.15, "On course to pass Smith at left back: favoured for matches there (×1.15)")])
         // With retraining's familiarity outside its range there is no retraining favour, and the successor's stands.
         #expect(asRetrainingSuccessor(retrainee(20), .low)[.D_L]?.map(\.kind) == [.successor])
-        #expect(asRetrainingSuccessor(retrainee(9), .medium)[.D_L]?.map(\.kind) == [.successor])
+        #expect(asRetrainingSuccessor(retrainee(20), .medium)[.D_L]?.map(\.kind) == [.successor])
     }
 
     @Test func aRetrainingSuccessorGetsWhicheverTotalIsLargerAndNeverAllThree() {
@@ -700,11 +703,15 @@ import Testing
         let a = run(won.a, .medium, retraining: retrain(won.a, .defenderLeft), outlooks: won.found,
                     successorsFavoured: [won.b.id, won.c.id])
         #expect(a.bySlot[.D_L]?.map(\.kind) == [.retraining])
-        // Familiarity 9 is below the medium retraining range: no retraining favour, so he takes his place as before.
-        let stands = players(9)
+        // At 20 he has learnt it: no retraining favour, so he takes his place as before.
+        let stands = players(20)
         let standsContext = context(.medium, retraining: retrain(stands.a, .defenderLeft), outlooks: stands.found)
         #expect(ImportanceRules.successors(players: [stands.a, stands.b, stands.c], context: standsContext,
                                            parameters: parameters) == [stands.a.id, stands.b.id])
+        // Outside the squad plan's first eleven retraining's 1.04 is under the successor's 1.05: he takes his place too.
+        let outside = context(.medium, retraining: retrain(won.a, .defenderLeft), outlooks: won.found, plannedFirstEleven: [:])
+        #expect(ImportanceRules.successors(players: [won.a, won.b, won.c], context: outside, parameters: parameters)
+            == [won.a.id, won.b.id])
         // A retraining at a slot he is no successor at leaves his place alone.
         let elsewhere = context(.medium, retraining: retrain(won.a, .defenderRight), outlooks: won.found)
         #expect(ImportanceRules.successors(players: [won.a, won.b, won.c], context: elsewhere, parameters: parameters)
@@ -1019,21 +1026,50 @@ import Testing
         #expect(slot(run(p, .sharpness, retraining: retrain(p, .defenderLeft)), .D_L, .retraining)?.factor == 1.15)
     }
 
-    @Test func theMediumBandStartsHigher() {
+    @Test func heIsFavouredFromAnyRatingUntilHeIsNatural() {
         func factor(_ f: Int, _ importance: Importance = .medium) -> Double? {
             let p = Player.fixture(familiarity: [.defenderLeft: f])
             return slot(run(p, importance, retraining: retrain(p, .defenderLeft)), .D_L, .retraining)?.factor
         }
-        // A medium fixture favours him once he is rated 10 there; a low one from any rating; both until he is natural.
-        #expect(factor(9) == nil)
-        #expect(factor(10) == 1.08)
+        // A medium fixture and a low one both favour him from any rating (25 December 2026) until he is natural.
+        #expect(factor(1) == 1.08)
+        #expect(factor(4) == 1.08)
         #expect(factor(19) == 1.08)
         #expect(factor(20) == nil)
         #expect(factor(1, .low) == 1.15)
         #expect(factor(19, .low) == 1.15)
         #expect(factor(20, .low) == nil)
         #expect(factor(12, .high) == nil)
-        #expect(EngineParameters.fm27.retrainingLines.value == RetrainingLines(fromLow: 1, fromMedium: 10, until: 20))
+        #expect(EngineParameters.fm27.retrainingLines.value == RetrainingLines(fromLow: 1, fromMedium: 1, until: 20))
+        // The medium line still counts where it is set.
+        var higher = parameters
+        higher.retrainingLines = Parameter(RetrainingLines(fromLow: 1, fromMedium: 10, until: 20), .derived, source: "test")
+        let p = Player.fixture(familiarity: [.defenderLeft: 9])
+        #expect(slot(run(p, .medium, retraining: retrain(p, .defenderLeft), parameters: higher), .D_L, .retraining) == nil)
+        #expect(slot(run(p, .low, retraining: retrain(p, .defenderLeft), parameters: higher), .D_L, .retraining)?.factor == 1.15)
+    }
+
+    @Test func inAMediumFixtureTheSquadPlansFirstElevenIsFavouredMore() {
+        let p = Player.fixture(familiarity: [.defenderLeft: 4])
+        func found(_ importance: Importance, _ planned: [PlayerID: Set<Position>]?) -> Adjustment? {
+            slot(run(p, importance, retraining: retrain(p, .defenderLeft), plannedFirstEleven: planned), .D_L, .retraining)
+        }
+        let first = found(.medium, [p.id: [.defenderLeft]])
+        #expect(first?.factor == 1.08)
+        #expect(first?.reason == "Retraining at left back (familiarity 4), where the squad plan has him in the first eleven: favoured for match experience there (×1.08)")
+        // Not in the plan's first eleven, or in it only at a place that does not use the position: favoured less.
+        for planned: [PlayerID: Set<Position>] in [[:], [p.id: [.striker]]] {
+            #expect(found(.medium, planned)?.factor == 1.04)
+            #expect(found(.medium, planned)?.reason == "Retraining at left back (familiarity 4): favoured for match experience there (×1.04)")
+        }
+        // With no squad plan known, in full.
+        #expect(found(.medium, nil)?.factor == 1.08)
+        #expect(found(.medium, nil)?.reason == "Retraining at left back (familiarity 4): favoured for match experience there (×1.08)")
+        // A low fixture favours both alike, and a high one neither.
+        for planned: [PlayerID: Set<Position>] in [[:], [p.id: [.defenderLeft]]] {
+            #expect(found(.low, planned)?.factor == 1.15)
+            #expect(found(.high, planned) == nil)
+        }
     }
 
     @Test func anOutOfPossessionPositionCounts() {

@@ -270,6 +270,7 @@ extension EngineParameters {
             #expect(broken { $0.shopWindowFactor = Parameter(bad, .derived, source: "test") } == ["shopWindowFactor \(reason)"])
             #expect(broken { $0.retrainingFactorLow = Parameter(bad, .derived, source: "test") } == ["retrainingFactorLow \(reason)"])
             #expect(broken { $0.retrainingFactorMedium = Parameter(bad, .derived, source: "test") } == ["retrainingFactorMedium \(reason)"])
+            #expect(broken { $0.retrainingFactorMediumOutsideFirst = Parameter(bad, .derived, source: "test") } == ["retrainingFactorMediumOutsideFirst \(reason)"])
             #expect(broken {
                 $0.loanedInFactor = Parameter($0.loanedInFactor.value.merging([.low: bad]) { _, new in new }, .derived, source: "test")
             } == ["loanedInFactor for low \(reason)"])

@@ -223,6 +223,7 @@ public enum FitnessModel {
                               ("shopWindowFactor", parameters.shopWindowFactor.value),
                               ("retrainingFactorLow", parameters.retrainingFactorLow.value),
                               ("retrainingFactorMedium", parameters.retrainingFactorMedium.value),
+                              ("retrainingFactorMediumOutsideFirst", parameters.retrainingFactorMediumOutsideFirst.value),
                               ("sharpnessNeedStrengthLow", parameters.sharpnessNeedStrengthLow.value),
                               ("sharpnessNeedStrengthBuild", parameters.sharpnessNeedStrengthBuild.value),
                               ("stabilityAnchorBonus", parameters.stabilityAnchorBonus.value),

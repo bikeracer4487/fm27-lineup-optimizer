@@ -19,6 +19,20 @@ public enum SquadPlan {
                               notBeingRenewed: notBeingRenewed)
     }
 
+    /// Each player in the first eleven of any of `reports`, made for `tactic`, with the positions his places there use in
+    /// either phase: whom the planner favours in full while he learns one of them (`PlanRequest.plannedFirstEleven`).
+    public static func firstElevenPositions(_ reports: [SquadPlanReport], tactic: Tactic,
+                                            catalog: RoleCatalog) throws -> [PlayerID: Set<Position>] {
+        let assignments = Dictionary(try tactic.assignments(catalog: catalog).map { ($0.slot, $0) },
+                                     uniquingKeysWith: { first, _ in first })
+        var found: [PlayerID: Set<Position>] = [:]
+        for place in reports.flatMap(\.first) {
+            guard let at = assignments[place.slot] else { continue }
+            found[place.player, default: []].formUnion([at.ipPosition, at.oopPosition])
+        }
+        return found
+    }
+
     /// His ability `seasons` seasons on. With a coming season in his reach estimate it is that season's ability, the
     /// last one when the estimate is shorter than the horizon. Otherwise it is his ability less the decline rule's fall
     /// for each of the seasons, begun at his age, his age plus one and so on, never below 0: the horizon counts the

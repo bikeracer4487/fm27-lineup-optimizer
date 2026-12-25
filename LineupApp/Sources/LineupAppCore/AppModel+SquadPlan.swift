@@ -17,14 +17,8 @@ extension AppModel {
         let plan: SquadPlanState
         if let primary = primaryTactic {
             do {
-                let players = squad.book.allPlayers
-                let going = SquadPlan.going(players: players, ownClub: ownClub, marks: marks,
-                                            advisedToLeave: report.removal.advisedToLeave, notBeingRenewed: notBeingRenewed)
-                plan = .ready(try SquadPlan.report(
-                    tactic: primary.tactic, players: players, ownClub: ownClub, seasons: seasons, going: going,
-                    elevens: report.elevens, accepted: retrainingForPlan, turnedDown: training.planTurnedDown,
-                    paces: training.paces, growth: growthContext, catalog: catalog, profile: profile,
-                    parameters: planParameters))
+                plan = .ready(try squadPlanReport(seasons: seasons, tactic: primary.tactic, elevens: report.elevens,
+                                                  removal: report.removal, notBeingRenewed: notBeingRenewed))
             } catch {
                 plan = .failed([ErrorDescriptions.describe(error)])
             }
@@ -33,6 +27,50 @@ extension AppModel {
         }
         adviceCache?.squadPlan[seasons] = plan
         return plan
+    }
+
+    private func squadPlanReport(seasons: Int, tactic: Tactic, elevens: ElevensReport, removal: RemovalReport,
+                                 notBeingRenewed: Set<PlayerID>) throws -> SquadPlanReport {
+        let players = squad.book.allPlayers
+        let going = SquadPlan.going(players: players, ownClub: ownClub, marks: marks,
+                                    advisedToLeave: removal.advisedToLeave, notBeingRenewed: notBeingRenewed)
+        return try SquadPlan.report(
+            tactic: tactic, players: players, ownClub: ownClub, seasons: seasons, going: going, elevens: elevens,
+            accepted: retrainingForPlan, turnedDown: training.planTurnedDown, paces: training.paces,
+            growth: growthContext, catalog: catalog, profile: profile, parameters: planParameters)
+    }
+
+    /// The players the squad plan has in its first eleven at either horizon, each with the positions of his place there,
+    /// for the planner's favour to a player who is retraining: the plan the tab shows, from the elevens, the depth and
+    /// Player Removal's report that Match Selection's plan has worked out (`planRemoval`), or from the same worked out
+    /// here with the Development setting at 0. Nil, and not worked out, when no fixture the plan covers is medium or
+    /// nobody is retraining, since only then is it read; nil when it cannot be worked out (the tab says why), and every
+    /// retraining is then favoured in full.
+    func plannedFirstEleven() -> [PlayerID: Set<Position>]? {
+        guard !retrainingForPlan.isEmpty, let asOf = planStartDay, let primary = primaryTactic else { return nil }
+        let confirmed = Set(history.map(\.lineup.fixture))
+        let covered = fixtures.filter { !confirmed.contains($0.id) && $0.date >= asOf }.prefix(max(0, settings.plan.horizon))
+        guard covered.contains(where: { $0.importance == .medium }) else { return nil }
+        do {
+            let part: AdvisorsRemovalPart
+            if let kept = planRemoval?.part {
+                part = kept
+            } else {
+                guard let request = advisorsRequest() else { return nil }
+                part = try Advisors.removalPart(request, money: squad.book.moneyStyle, catalog: catalog, profile: profile,
+                                                parameters: planParameters)
+            }
+            let notBeingRenewed = (try? contractsReport(
+                tactic: primary.tactic, removal: part.removal, elevens: part.primary.elevens, depth: part.primary.depth,
+                withSold: part.withSold))?.notBeingRenewed ?? []
+            let reports = try SquadPlan.seasonsOffered.map {
+                try squadPlanReport(seasons: $0, tactic: primary.tactic, elevens: part.primary.elevens,
+                                    removal: part.removal, notBeingRenewed: notBeingRenewed)
+            }
+            return try SquadPlan.firstElevenPositions(reports, tactic: primary.tactic, catalog: catalog)
+        } catch {
+            return nil
+        }
     }
 
     /// What the Squad plan tab shows for `seasons` seasons on.
@@ -87,8 +125,10 @@ extension AppModel {
         }
     }
 
-    /// Leaves the plan to be worked out again when next read, for every horizon.
+    /// Leaves the plan to be worked out again when next read, for every horizon, and plans the fixtures again when it
+    /// changed whom they favour for retraining.
     func squadPlanChanged() {
         adviceCache?.squadPlan = [:]
+        if case .ready = planState, plannedFirstEleven() != planFirstEleven { replan() }
     }
 }

@@ -288,6 +288,71 @@ import LineupEngine
         #expect(t.reopened().training.planTurnedDown == [stray])
     }
 
+    // MARK: Match Selection's favour for retraining (25 December 2026)
+
+    /// The captured squad with one medium fixture, the step of a first-eleven player started, and the reason he is
+    /// given at the step's slot when the owner picks him there.
+    private func favoured(_ t: TestModel) throws -> (model: AppModel, step: SquadPlanStep, reason: () -> String?) {
+        let model = try squad(t)
+        model.addFixture(date: try #require(model.planStartDay), opponent: "Fulham", importance: .medium)
+        let fixture = try #require(model.fixtures.first)
+        let step = try #require(try report(model).steps.first {
+            $0.kind == .startNow && $0.eleven == .first && !$0.tiesRetraining && $0.replaces == nil
+        })
+        later(t)
+        model.startPlanStep(step.choice, seasons: 2)
+        let id = fixture.id
+        return (model, step, {
+            model.candidates(for: step.choice.slot, in: id).first { $0.player == step.choice.player }?
+                .working.first { $0.hasPrefix("Retraining at") }
+        })
+    }
+
+    @Test func aFirstElevenStepUnderWayIsFavouredInFullInAMediumFixture() throws {
+        let t = try TestModel(), (model, step, reason) = try favoured(t)
+        let positions = try #require(model.planFirstEleven?[step.choice.player])
+        #expect(positions.contains(step.position))
+        let line = try #require(reason())
+        #expect(line.contains("where the squad plan has him in the first eleven") && line.hasSuffix("(×1.08)"))
+    }
+
+    @Test func aChangeToTheSquadPlanPlansTheFixturesAgainOnlyWhenItMovesTheFavour() throws {
+        let t = try TestModel(), (model, step, reason) = try favoured(t)
+        let planned = model.timesPlanned
+        model.squadPlanChanged()
+        #expect(model.timesPlanned == planned)
+        // Barred from every place, he is in neither eleven to learn one, and is favoured less.
+        let slots = try #require(model.primaryTactic).tactic.assignments(catalog: model.catalog).map(\.slot)
+        model.changeTraining(replanning: false) { state in
+            for slot in slots { state.planTurnedDown.insert(SquadPlanChoice(player: step.choice.player, slot: slot)) }
+        }
+        model.squadPlanChanged()
+        #expect(model.timesPlanned == planned + 1)
+        #expect(model.planFirstEleven?[step.choice.player]?.contains(step.position) != true)
+        #expect(try #require(reason()).hasSuffix("(×1.04)"))
+    }
+
+    @Test func theFavourFollowsThePlanWithDevelopmentAtNothingAndIsNotWorkedOutWhereItIsNotRead() throws {
+        let t = try TestModel(), (model, step, reason) = try favoured(t)
+        var settings = model.settings
+        settings.plan.development = 0
+        model.update(settings)
+        #expect(model.planRemoval == nil)
+        #expect(model.planFirstEleven?[step.choice.player]?.contains(step.position) == true)
+        #expect(try #require(reason()).hasSuffix("(×1.08)"))
+        // No medium fixture, then nobody retraining.
+        var fixture = model.fixtures[0]
+        fixture.importance = .low
+        model.update(fixture)
+        #expect(model.planFirstEleven == nil)
+        fixture.importance = .medium
+        model.update(fixture)
+        #expect(model.planFirstEleven != nil)
+        later(t)
+        model.stopRetraining(RetrainingChoice(player: step.choice.player, position: step.position))
+        #expect(model.planFirstEleven == nil)
+    }
+
     // MARK: What changes the plan
 
     @Test func aMarkToSellTakesAPlayerOutOfThePlan() throws {
