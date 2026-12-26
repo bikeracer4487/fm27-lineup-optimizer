@@ -85,7 +85,10 @@ extension AppModel {
         dropSpentMarks(imported: target)
         dropSpentBans(imported: target, on: date)
         recordIndividualReadings(after: target, on: date)
-        if settling { settleIndividualTraining() }
+        if settling {
+            settleIndividualTraining()
+            keepTrainingTargets()
+        }
         dropSpentContractEntries(imported: target)
         recordLoans(of: target, on: date, previous: heldBefore, squadWasHeld: squadWasHeld)
         if replanning { replan() }

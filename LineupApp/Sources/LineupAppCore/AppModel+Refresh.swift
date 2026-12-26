@@ -157,7 +157,10 @@ extension AppModel {
         }
 
         // Once for the squads together: a player moved to a squad copied later is in none between the two.
-        if squadImported { settleIndividualTraining() }
+        if squadImported {
+            settleIndividualTraining()
+            keepTrainingTargets()
+        }
 
         var leagueRead = false
         if let text = copies.texts[.leagueTable] {

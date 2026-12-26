@@ -53,7 +53,8 @@ public enum LoansPresentation {
     }
 
     public static func sheet(_ report: LoanOutReport, players: [PlayerID: Player], entries: [PlayerID: LoanOutEntry],
-                             leagues: LoanLeagueCatalog, parameters: EngineParameters) -> LoansSheet {
+                             leagues: LoanLeagueCatalog, asks: [PlayerID: LoanAsk] = [:],
+                             parameters: EngineParameters) -> LoansSheet {
         let names = leagueNames(leagues)
         let rules = parameters.loanOutRules.value
         let months = parameters.loanForMatchesMonthsAbove.value
@@ -63,7 +64,7 @@ public enum LoansPresentation {
         }
         func row(_ advice: LoanOutAdvice) -> LoansRow {
             LoansRow(id: advice.player.key, player: advice.player, title: title(advice),
-                     lines: AdvisorText.loanLines(advice, rules: rules, monthsOrFewer: months),
+                     lines: AdvisorText.loanLines(advice, rules: rules, monthsOrFewer: months, ask: asks[advice.player]),
                      loanLeague: nil)
         }
         func checkRow(_ check: LoanCheck) -> LoansRow {
@@ -137,7 +138,7 @@ extension AppModel {
         let players = Dictionary(squad.book.allPlayers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         // The entries as the advice reads them: a running loan's menu shows his club's league for the current season.
         return LoansPresentation.sheet(report.removal.loanOut, players: players, entries: loanEntries,
-                                       leagues: loanLeagues, parameters: planParameters)
+                                       leagues: loanLeagues, asks: loanAsks, parameters: planParameters)
     }
 
     /// A choice from a running loan's league menu, which sets his club's league for the current season: "Not set"

@@ -30,10 +30,14 @@ import LineupEngine
             Issue.record("the sample's advice is not ready")
             return
         }
+        let tactic = try #require(model.primaryTactic).tactic
+        let targets = try TrainingTargets.report(
+            tactic: tactic, players: model.squad.book.allPlayers, ownClub: model.ownClub, kept: model.training.targets,
+            catalog: model.catalog, profile: try RatingProfile.standard(), parameters: model.planParameters)
         let engines = try IndividualTraining.report(
-            tactic: try #require(model.primaryTactic).tactic, players: model.squad.book.allPlayers, ownClub: model.ownClub,
-            elevens: advice.elevens, accepted: model.retrainingForPlan, catalog: model.catalog,
-            training: try TrainingCatalog.fm27(), profile: try RatingProfile.standard(), parameters: model.planParameters)
+            tactic: tactic, players: model.squad.book.allPlayers, ownClub: model.ownClub,
+            elevens: advice.elevens, accepted: model.retrainingForPlan, targets: targets.targets,
+            catalog: model.catalog, training: try TrainingCatalog.fm27(), profile: try RatingProfile.standard(), parameters: model.planParameters)
         #expect(ours == engines)
         #expect(ours.advice.count == 23)
     }

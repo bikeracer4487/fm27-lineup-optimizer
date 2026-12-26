@@ -136,6 +136,13 @@ private struct LoanCandidatesPlayer: View {
                         Text([player.facts, player.bidsLabel].compactMap { $0 }.joined(separator: " · "))
                             .font(Theme.Typeface.text(Theme.TypeSize.small))
                             .foregroundStyle(Theme.Colour.mutedInk)
+                        ForEach(player.ask, id: \.self) { line in
+                            Text(line)
+                                .font(Theme.Typeface.text(Theme.TypeSize.small))
+                                .foregroundStyle(Theme.Colour.ink)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Text(player.best)

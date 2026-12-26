@@ -164,6 +164,8 @@ struct AdviceCache {
     var candidates: [UUID: CandidatesState] = [:]
     /// The individual training advice for the primary tactic.
     var individualTraining: IndividualTrainingState?
+    /// What to ask a loan club for, by player, for the primary tactic.
+    var loanAsks: [PlayerID: LoanAsk]?
     /// The retraining table and top list for the primary tactic.
     var retrainingOptions: RetrainingOptionsState?
     /// What each retraining under way is worth, for the primary tactic.

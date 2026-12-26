@@ -363,6 +363,8 @@ public struct TrainingState: Equatable, Codable, Sendable {
     /// The players and slots the owner turned down on the Squad plan tab: the plan does not have him learn the slot,
     /// or one the same to play. Its own list: a position turned down on the Retraining tab is not in it.
     public var planTurnedDown: Set<SquadPlanChoice>
+    /// Each player's training target as the last import left it, so that a near tie does not move it (26 December 2026).
+    public var targets: [PlayerID: KeptTrainingTarget]
 
     /// `accepted` is kept in `order`, as decoding keeps it, so a state equals its own round trip.
     public init(accepted: [Retraining] = [], rejected: Set<RetrainingChoice> = [],
@@ -371,7 +373,7 @@ public struct TrainingState: Equatable, Codable, Sendable {
                 individualFocusesMovedOn: [PlayerID: [SpentFocus]] = [:],
                 individualFocusesOfferedAgain: [PlayerID: [FocusOfferedAgain]] = [:],
                 past: [PastRetraining] = [], paces: RetrainingPaces = .none,
-                planTurnedDown: Set<SquadPlanChoice> = []) {
+                planTurnedDown: Set<SquadPlanChoice> = [], targets: [PlayerID: KeptTrainingTarget] = [:]) {
         self.accepted = accepted.sorted { Self.order(Self.choice($0), Self.choice($1)) }
         self.rejected = rejected; self.observations = observations; self.names = names
         self.individualSet = individualSet
@@ -380,6 +382,7 @@ public struct TrainingState: Equatable, Codable, Sendable {
         self.individualFocusesOfferedAgain = individualFocusesOfferedAgain
         self.past = past; self.paces = paces
         self.planTurnedDown = planTurnedDown
+        self.targets = targets
     }
 
     /// Takes a reading on `day` of each of `players` who is set, as `IndividualTrainingMark.record` does.
@@ -461,7 +464,7 @@ public struct TrainingState: Equatable, Codable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case accepted, rejected, observations, names, individualSet, individualPast, individualFocusesMovedOn
-        case individualFocusesOfferedAgain, past, paces, planTurnedDown
+        case individualFocusesOfferedAgain, past, paces, planTurnedDown, targets
     }
 
     public init(from decoder: any Decoder) throws {
@@ -482,6 +485,8 @@ public struct TrainingState: Equatable, Codable, Sendable {
         paces = try c.decodeIfPresent(RetrainingPaces.self, forKey: .paces) ?? .none
         // Absent from a file saved before the squad plan (20 December 2026).
         planTurnedDown = Set(try c.decodeIfPresent([SquadPlanChoice].self, forKey: .planTurnedDown) ?? [])
+        // Absent from a file saved before the training targets (26 December 2026).
+        targets = try c.decodeIfPresent([PlayerID: KeptTrainingTarget].self, forKey: .targets) ?? [:]
     }
 
     /// Every list is written in `order`, because neither a set nor a dictionary keyed by pairs has a fixed order.
@@ -500,6 +505,7 @@ public struct TrainingState: Equatable, Codable, Sendable {
         try c.encode(past, forKey: .past)
         try c.encode(paces, forKey: .paces)
         try c.encode(planTurnedDown.sorted(by: Self.order), forKey: .planTurnedDown)
+        try c.encode(targets, forKey: .targets)
     }
 
     /// By the player's key, then by the slot's place on the pitch (`SlotID.allCases`).

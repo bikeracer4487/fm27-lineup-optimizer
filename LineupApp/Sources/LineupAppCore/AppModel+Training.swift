@@ -272,6 +272,34 @@ extension AppModel {
         }
     }
 
+    /// Where each player has most potential in `tactic`, holding the targets saved at the last import.
+    private func trainingTargets(_ tactic: Tactic) throws -> TrainingTargetsReport {
+        try TrainingTargets.report(tactic: tactic, players: squad.book.allPlayers, ownClub: ownClub, kept: training.targets,
+                                   catalog: catalog, profile: profile, parameters: planParameters)
+    }
+
+    /// Saves each player's target for the primary tactic, and forgets those in no squad. Called after an import only
+    /// (after the last squad of a refresh, since the averages are of all three), so that trying another tactic moves
+    /// nobody's. With no primary tactic, or a squad the engine refuses, the saved targets stay as they are.
+    func keepTrainingTargets() {
+        guard let primary = primaryTactic, let report = try? trainingTargets(primary.tactic) else { return }
+        changeTraining(replanning: false) { $0.targets = report.targets.mapValues(\.kept) }
+    }
+
+    /// The position and role to ask a loan club for, by player. Worked out when first read after a replan, and kept
+    /// until the next. Empty while the advice is not ready, and for a squad the engine refuses: the Individual tab
+    /// says why.
+    public var loanAsks: [PlayerID: LoanAsk] {
+        guard case .ready = adviceState, let primary = primaryTactic else { return [:] }
+        if let kept = adviceCache?.loanAsks { return kept }
+        let asks = try? LoanAsk.asks(
+            tactic: primary.tactic, players: squad.book.allPlayers, ownClub: ownClub,
+            targets: trainingTargets(primary.tactic), accepted: retrainingForPlan, catalog: catalog,
+            training: trainingCatalog, profile: profile, parameters: planParameters)
+        adviceCache?.loanAsks = asks ?? [:]
+        return asks ?? [:]
+    }
+
     private func workedOutIndividualTraining(elevens: ElevensReport) -> IndividualTrainingState {
         timesIndividualTrainingWorkedOut += 1
         guard let primary = primaryTactic else {
@@ -280,7 +308,7 @@ extension AppModel {
         do {
             return .ready(try IndividualTraining.report(
                 tactic: primary.tactic, players: squad.book.allPlayers, ownClub: ownClub, elevens: elevens,
-                accepted: retrainingForPlan,
+                accepted: retrainingForPlan, targets: try trainingTargets(primary.tactic).targets,
                 movedOnFrom: training.individualFocusesMovedOn.mapValues { Set($0.map(\.focus)) },
                 catalog: catalog, training: trainingCatalog, profile: profile, parameters: planParameters))
         } catch {

@@ -32,6 +32,8 @@ public struct LoanCandidatesPlayerSection: Equatable, Sendable, Identifiable {
     public let name: String
     /// "D C, CA 88"; nil when the app does not hold him.
     public let facts: String?
+    /// The position and role to ask for, and the target he has still to learn; empty when the app does not hold him.
+    public let ask: [String]
     public let best: String
     /// Whether a club is recommended, for now or for good.
     public let hasBest: Bool
@@ -141,6 +143,7 @@ public enum LoanCandidatesPresentation {
                 let positions = Position.allCases.filter { player.familiarity[$0] ?? 0 >= bar }.map(PositionText.short)
                 return (positions + ["CA \(player.currentAbility)"]).joined(separator: ", ")
             },
+            ask: one.player.flatMap { model.loanAsks[$0.id] }.map(AdvisorText.loanAskLines) ?? [],
             best: AdvisorText.loanBest(
                 one.best,
                 clubs: suitable.filter(\.isRecommended).map {

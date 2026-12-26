@@ -47,6 +47,19 @@ import LineupEngine
         #expect(njogu.lines.first?.hasPrefix("Loan him out to grow him for a sale: ") == true)
     }
 
+    /// A player to loan out has his position and role to ask for (26 December 2026); nobody else has.
+    @Test func aPlayerToLoanOutSaysWhatToAskFor() throws {
+        let t = try listing()
+        let sheet = t.model.loansSheet(try report(t.model))
+        for row in sheet.sections[0].rows {
+            let player = try #require(row.player)
+            let ask = try #require(t.model.loanAsks[player])
+            let lines = AdvisorText.loanAskLines(ask)
+            #expect(row.lines.filter { $0.hasPrefix("Ask for: ") } == [lines[0]] && lines.allSatisfy(row.lines.contains))
+        }
+        #expect(sheet.sections.dropFirst().flatMap(\.rows).allSatisfy { !$0.lines.contains { $0.hasPrefix("Ask for: ") } })
+    }
+
     /// The established level went on 15 December 2026 (P51): a row has no menu for it, and says where to aim.
     @Test func rowsHaveNoEstablishedMenu() throws {
         let t = try listing()
@@ -67,7 +80,8 @@ import LineupEngine
         for (row, advice) in zip(sheet.sections[0].rows, report.removal.loanOut.loanOut) {
             #expect(row.player == advice.player)
             #expect(row.lines == AdvisorText.loanLines(advice, rules: parameters.loanOutRules.value,
-                                                       monthsOrFewer: parameters.loanForMatchesMonthsAbove.value))
+                                                       monthsOrFewer: parameters.loanForMatchesMonthsAbove.value,
+                                                       ask: t.model.loanAsks[advice.player]))
             #expect(row.title.hasPrefix("\(advice.name) · \(advice.age)"))
             #expect(row.title.hasSuffix("CA \(advice.ability)"))
             #expect(!row.hasControls)
