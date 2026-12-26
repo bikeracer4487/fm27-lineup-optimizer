@@ -68,7 +68,7 @@ import LineupEngine
         #expect(model.training.targets[moved.0] == report.targets[moved.0]?.kept)
     }
 
-    @Test func onlyAnImportSavesTargetsAndAPlayerInNoSquadIsForgotten() throws {
+    @Test func onlyAnImportSavesTargetsAndAPlayerBetweenSquadsKeepsHis() throws {
         let t = try TestModel()
         let model = try model(t)
         let gone = PlayerID(key: "gone")
@@ -88,7 +88,8 @@ import LineupEngine
         settings.primaryTacticID = model.tactics.first?.id
         model.update(settings)
         try t.importU21()
-        #expect(model.training.targets[gone] == nil && model.training.targets.count == before.count - 1)
+        // One paste of several: he may only have moved to a squad not pasted yet.
+        #expect(model.training.targets[gone] == before[gone] && model.training.targets.count == before.count)
     }
 
     @Test func theLoanCandidatesPlayersSayWhatToAskFor() throws {

@@ -33,6 +33,8 @@ public struct TrainingTarget: Equatable, Sendable {
     public let oopPosition: Position
     /// His rating there as a natural less the squad's average; under 0 when he is below it everywhere.
     public let aboveAverage: Double
+    /// Whether another place is now better, by no more than the margin, and this one is held.
+    public var isHeld = false
 
     public var kept: KeptTrainingTarget { KeptTrainingTarget(slot: slot, position: ipPosition) }
 }
@@ -90,7 +92,8 @@ public enum TrainingTargets {
                 guard let place = choose(places, kept: kept[player.id], for: player, margin: rules.margin) else { continue }
                 targets[player.id] = TrainingTarget(
                     slot: place.assignment.slot, ipPosition: place.assignment.ipPosition,
-                    oopPosition: place.assignment.oopPosition, aboveAverage: place.margin)
+                    oopPosition: place.assignment.oopPosition, aboveAverage: place.margin,
+                    isHeld: places.contains { $0.margin > place.margin + same })
             }
         }
         return TrainingTargetsReport(targets: targets, margins: margins)

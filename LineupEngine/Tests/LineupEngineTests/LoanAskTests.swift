@@ -53,6 +53,20 @@ import Testing
         #expect(ask3.notLearnt?.position == .defensiveMidfielder)
     }
 
+    /// The left winger of the tactic defends at left midfield: a retraining there is asked for and named as that.
+    @Test func aRetrainingOutOfPossessionIsNamedAsThePositionHeIsLearning() throws {
+        let day = Day(year: 2030, month: 1, day: 1)!
+        func learning(_ familiarity: Int) throws -> LoanAsk {
+            let him = player([.striker: 20, .attackingMidLeft: 5, .midfielderLeft: familiarity])
+            return try #require(try ask(him, accepted: [Retraining(player: him.id, position: .midfielderLeft, acceptedOn: day)]))
+        }
+        let early = try learning(4)
+        #expect(early.position == .striker && early.notLearnt == LoanAsk.NotLearnt(position: .midfielderLeft, familiarity: 4))
+        let late = try learning(12)
+        #expect(late.position == .midfielderLeft && late.notLearnt == nil)
+        #expect(catalog.roles(phase: .inPossession, at: .midfielderLeft).map(\.name).contains(try #require(late.role)))
+    }
+
     /// The tactic uses no wing-back in possession.
     @Test func aPositionTheTacticDoesNotUseIsNamedWithNoRole() throws {
         let ask = try #require(try ask(player([.wingBackLeft: 18])))

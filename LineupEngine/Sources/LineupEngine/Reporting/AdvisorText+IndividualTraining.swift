@@ -70,8 +70,12 @@ extension AdvisorText {
         let size = "\(points) \(points == 1 ? "point" : "points")"
         let standing = points == 0 ? "level with your squad's average there"
             : target.aboveAverage > 0 ? "\(size) above your squad's average there"
+            : target.isHeld ? "\(size) below your squad's average there"
             : "the least below your squad's average (\(size))"
-        let line = "Trained for \(place), where he has most potential: \(standing)."
+        // A held target is not his best place today, so it is not said to be.
+        let line = target.isHeld
+            ? "Trained for \(place), kept as his target since no other place is clearly better: \(standing)."
+            : "Trained for \(place), where he has most potential: \(standing)."
         guard let familiarity = target.familiarity else { return line }
         guard advice.ipRolePosition != advice.ipPosition else { return line + " He is \(familiarity) there now." }
         let other = PositionText.plain(advice.ipRolePosition)

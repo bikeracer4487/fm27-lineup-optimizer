@@ -705,3 +705,8 @@ The research is in `docs/Research/fm27-individual-training-focuses-and-roles.md`
 - **Evidence:** under 84, players grew there as in Enterprise North/South (0.02 a month apart, se 0.34), on 4.3 starts a month.
 - **Change:** 4 starts a month are assumed for a clear first choice, August to April, and the club is ruled out only when staying would grow him more. Clubs abroad with no league stay ruled out, for want of a record.
 - **Reopen** when loans abroad at that level are in, or if Chatham's five poor loans are seen again elsewhere.
+
+**P56. Name the position and role to agree for a loan, and train young players for their best place before they go.** Taken up and built on 26 December 2026.
+
+- Evidence: `docs/Research/fm27-agreed-loan-position-and-role.md`.
+- Open: whether the agreement shows in where a loanee plays. Agree a position on some loans and compare. The Loan Offers plugin still leaves both blank.

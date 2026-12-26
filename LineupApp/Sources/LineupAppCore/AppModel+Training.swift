@@ -278,12 +278,16 @@ extension AppModel {
                                    catalog: catalog, profile: profile, parameters: planParameters)
     }
 
-    /// Saves each player's target for the primary tactic, and forgets those in no squad. Called after an import only
-    /// (after the last squad of a refresh, since the averages are of all three), so that trying another tactic moves
-    /// nobody's. With no primary tactic, or a squad the engine refuses, the saved targets stay as they are.
-    func keepTrainingTargets() {
+    /// Saves each player's target for the primary tactic. Called after an import only (after the last squad of a refresh,
+    /// since the averages are of all three), so that trying another tactic moves nobody's. A player in no squad is
+    /// forgotten after a refresh that read all three (`forgetting`), and kept otherwise: between two pastes a player
+    /// who has moved squads can be in none. With no primary tactic, or a squad the engine refuses, the saved targets stay as they are.
+    func keepTrainingTargets(forgetting: Bool) {
         guard let primary = primaryTactic, let report = try? trainingTargets(primary.tactic) else { return }
-        changeTraining(replanning: false) { $0.targets = report.targets.mapValues(\.kept) }
+        changeTraining(replanning: false) { state in
+            let now = report.targets.mapValues(\.kept)
+            state.targets = forgetting ? now : state.targets.merging(now) { _, new in new }
+        }
     }
 
     /// The position and role to ask a loan club for, by player. Worked out when first read after a replan, and kept

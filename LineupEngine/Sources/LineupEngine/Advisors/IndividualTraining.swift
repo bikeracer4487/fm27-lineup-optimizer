@@ -106,9 +106,11 @@ public struct TrainingTargetReason: Equatable, Sendable {
     public let aboveAverage: Double
     /// His familiarity at the position the role is chosen under, while he is still learning it; nil once he has.
     public let familiarity: Int?
+    /// Whether it is held though another place is a little better (`TrainingTarget.isHeld`).
+    public let isHeld: Bool
 
-    public init(aboveAverage: Double, familiarity: Int?) {
-        self.aboveAverage = aboveAverage; self.familiarity = familiarity
+    public init(aboveAverage: Double, familiarity: Int?, isHeld: Bool = false) {
+        self.aboveAverage = aboveAverage; self.familiarity = familiarity; self.isHeld = isHeld
     }
 }
 
@@ -205,7 +207,8 @@ public enum IndividualTraining {
                 let rules = parameters.trainingTargetRules.value
                 let familiarity = player.familiarity[menu] ?? 0
                 let isLearning = menu != judged.assignment.ipPosition || familiarity < rules.learnt
-                one.target = TrainingTargetReason(aboveAverage: target.aboveAverage, familiarity: isLearning ? familiarity : nil)
+                one.target = TrainingTargetReason(aboveAverage: target.aboveAverage, familiarity: isLearning ? familiarity : nil,
+                                                  isHeld: target.isHeld)
             }
             advice.append(one)
         }

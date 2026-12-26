@@ -23,7 +23,8 @@ public struct LoanAsk: Equatable, Sendable {
     }
 
     /// What to ask for each of the club's players, those on loan here left out: the place he is trained for, once he is
-    /// `TrainingTargetRules.askFrom` at its In Possession position; until then the best by the same measure of the
+    /// `TrainingTargetRules.askFrom` at its In Possession position (at the position being learnt, for a retraining, which
+    /// may be the slot's Out of Possession one); until then the best by the same measure of the
     /// positions he is that at, and what he has still to learn. The place he is trained for is a retraining's under way,
     /// else his target. A first-team player with no retraining is not trained by target, so nothing is said of learning
     /// one. Where he knows no position the tactic uses, the one he knows best, with no role.
@@ -48,14 +49,15 @@ public struct LoanAsk: Equatable, Sendable {
             let trainedFor = retraining ?? targets.targets[player.id].flatMap { target in
                 assignments.first { $0.slot == target.slot }
             }
-            var place: SlotAssignment?
+            var place: (assignment: SlotAssignment, position: Position)?
             var notLearnt: NotLearnt?
             if let trainedFor {
-                let known = try familiarity(trainedFor.ipPosition)
+                let position = retraining == nil ? trainedFor.ipPosition : learning[player.id]?.position ?? trainedFor.ipPosition
+                let known = try familiarity(position)
                 if known >= from {
-                    place = trainedFor
+                    place = (trainedFor, position)
                 } else if retraining != nil || player.squad != .firstTeam {
-                    notLearnt = NotLearnt(position: trainedFor.ipPosition, familiarity: known)
+                    notLearnt = NotLearnt(position: position, familiarity: known)
                 }
             }
             if place == nil {
@@ -64,12 +66,12 @@ public struct LoanAsk: Equatable, Sendable {
                     guard let margin = margins[slot.slot], try familiarity(slot.ipPosition) >= from else { return nil }
                     return (slot, margin)
                 }
-                place = TrainingTargets.best(known, for: player)?.assignment
+                place = TrainingTargets.best(known, for: player).map { ($0.assignment, $0.assignment.ipPosition) }
             }
             if let place {
-                let advice = try IndividualTraining.advise(player, at: place, basis: .potential, ipRolePosition: place.ipPosition,
+                let advice = try IndividualTraining.advise(player, at: place.assignment, basis: .potential, ipRolePosition: place.position,
                                                            movedOnFrom: [], catalog: catalog, training: training, engine: engine)
-                asks[player.id] = LoanAsk(position: place.ipPosition, role: advice.ipRole.name, notLearnt: notLearnt)
+                asks[player.id] = LoanAsk(position: place.position, role: advice.ipRole.name, notLearnt: notLearnt)
             } else {
                 var best: (position: Position, familiarity: Int)?
                 for position in Position.allCases {

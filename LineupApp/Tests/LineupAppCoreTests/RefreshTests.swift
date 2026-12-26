@@ -74,6 +74,23 @@ import LineupEngine
         #expect(fmrte.clipboardRestored)
     }
 
+    /// The training targets are saved once the squads are in, and one of a player in none of them goes.
+    @Test func aRefreshSavesTheTrainingTargetsOfTheThreeSquads() async throws {
+        let (t, _, _) = try model()
+        t.model.addTactic(named: "4-2-3-1")
+        let gone = PlayerID(key: "gone")
+        t.model.changeTraining { $0.targets = [gone: KeptTrainingTarget(slot: .GK, position: .goalkeeper)] }
+        await t.model.refreshFromFMRTE(editing: { nil })
+        #expect(t.model.training.targets[gone] == nil)
+        #expect(Set(t.model.training.targets.keys) == Set(t.model.squad.book.allPlayers.map(\.id)))
+        // Worked out from all three squads together, not from the first one in.
+        let tactic = try #require(t.model.primaryTactic).tactic
+        let together = try TrainingTargets.report(
+            tactic: tactic, players: t.model.squad.book.allPlayers, ownClub: t.model.ownClub, kept: [:],
+            catalog: t.model.catalog, profile: t.model.profile, parameters: t.model.planParameters)
+        #expect(t.model.training.targets == together.targets.mapValues(\.kept))
+    }
+
     @Test func firstTeamLineCountsThoseOutOnLoan() async throws {
         let (t, _, _) = try model()
         await t.model.refreshFromFMRTE(editing: { nil })

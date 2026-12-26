@@ -72,3 +72,15 @@
 - [ ] Both packages' full tests, the pictures (looked at), the scroll check.
 - [ ] `engine.md`, `app.md`, `history.md`, `plans.md`, `proposed-changes-from-research.md`, test counts in `CLAUDE.md`.
 - [ ] Fresh review of the whole diff; fix what is real. Offer the install, then commit, push and move `main`.
+
+## What changed during the build
+
+- A target held behind a slightly better place says it is kept, and is not called his best (from the closing review).
+- A retraining at a slot's Out of Possession position is asked for, and named, as that position (from the review).
+- A single paste keeps the target of a player in no squad; a refresh that read all three squads forgets him (from the review).
+
+## Limits left
+
+- The Retraining and Squad plan tabs can still tell the owner to train a U21 or U18 player at his place in an eleven first, while the Individual tab trains him for his target.
+- Whether an agreed position shows in where a loanee starts has not been seen in play.
+- The running app was not looked at; the pictures and the scroll check were.

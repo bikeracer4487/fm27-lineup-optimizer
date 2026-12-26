@@ -87,7 +87,7 @@ extension AppModel {
         recordIndividualReadings(after: target, on: date)
         if settling {
             settleIndividualTraining()
-            keepTrainingTargets()
+            keepTrainingTargets(forgetting: false)
         }
         dropSpentContractEntries(imported: target)
         recordLoans(of: target, on: date, previous: heldBefore, squadWasHeld: squadWasHeld)

@@ -108,7 +108,18 @@ import Testing
         let squad = try PlannerFixture.squad() + [forward()]
         let target = try #require(try report(squad).targets[forward().id])
         #expect(target.kept == KeptTrainingTarget(slot: .ST_C, position: .striker))
-        #expect(try report(squad, kept: [forward().id: target.kept]).targets[forward().id] == target)
+        #expect(try report(squad, kept: [forward().id: target.kept]).targets[forward().id] == target && !target.isHeld)
+        // Held a little behind another place, it says so.
+        let slotsBehind = try report(squad).margins.sorted { $0.key.key < $1.key.key }.lazy.compactMap { id, margins in
+            margins.sorted { $0.key.rawValue < $1.key.rawValue }.first {
+                let behind = margins.values.max()! - $0.value
+                return behind > 0.01 && behind < 1
+            }.map { (id, $0.key) }
+        }
+        let (id, slot) = try #require(slotsBehind.first)
+        let position = try #require(slots.first { $0.slot == slot }).ipPosition
+        let held = try #require(try report(squad, kept: [id: KeptTrainingTarget(slot: slot, position: position)]).targets[id])
+        #expect(held.slot == slot && held.isHeld)
     }
 
     @Test func goalkeepersAreJudgedInGoalAgainstGoalkeepers() throws {

@@ -33,15 +33,19 @@ import Testing
 
     /// A U21 or U18 player's line says where he is trained for, how he stands there and what he has to learn.
     @Test func aTargetSaysHowHeStandsAgainstTheSquad() {
-        func line(_ above: Double, _ familiarity: Int?, menu: Position? = nil) -> String? {
+        func line(_ above: Double, _ familiarity: Int?, menu: Position? = nil, held: Bool = false) -> String? {
             var one = advice(slot: .M_L, basis: .potential, ipPosition: .midfielderLeft, ipRolePosition: menu)
-            one.target = TrainingTargetReason(aboveAverage: above, familiarity: familiarity)
+            one.target = TrainingTargetReason(aboveAverage: above, familiarity: familiarity, isHeld: held)
             return AdvisorText.judgedAt(one)
         }
         let start = "Trained for left midfield, where he has most potential: "
         #expect(line(3.2, 1) == start + "3 points above your squad's average there. He is 1 there now.")
         #expect(line(1, nil) == start + "1 point above your squad's average there.")
         #expect(line(-12.4, 5) == start + "the least below your squad's average (12 points). He is 5 there now.")
+        // Held behind another place: not his best, nor the least below.
+        let kept = "Trained for left midfield, kept as his target since no other place is clearly better: "
+        #expect(line(-0.6, nil, held: true) == kept + "1 point below your squad's average there.")
+        #expect(line(2, 1, held: true) == kept + "2 points above your squad's average there. He is 1 there now.")
         #expect(line(-0.3, nil) == start + "level with your squad's average there.")
         #expect(line(3, 2, menu: .defenderLeft) == start + "3 points above your squad's average there. That place defends at "
             + "left back, where he is 2: choose his In Possession role under left back.")
