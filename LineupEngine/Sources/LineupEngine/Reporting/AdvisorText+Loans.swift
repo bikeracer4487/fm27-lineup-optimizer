@@ -225,10 +225,21 @@ extension AdvisorText {
         "\(name) is no longer in the list of leagues, so it is not used."
     }
 
+    /// "Ask for: central midfield, as Midfield Playmaker.", and the target he has still to learn.
+    public static func loanAskLines(_ ask: LoanAsk) -> [String] {
+        var lines = ["Ask for: \(PositionText.plain(ask.position))\(ask.role.map { ", as \($0)" } ?? "")."]
+        if let target = ask.notLearnt {
+            lines.append("His target is \(PositionText.plain(target.position)), where he is only \(target.familiarity): train it "
+                + "before he goes, since loans hardly ever teach a position.")
+        }
+        return lines
+    }
+
     /// A row's lines, in order, for the Loans tab and the command line: to loan out, the heading, the league the game
     /// names for him, the aim with its status and starts, the fallback with its starts (and the status when there is no
-    /// aim), then the save's sentences, England and home-grown, and renewing first; better staying, the reason.
-    public static func loanLines(_ advice: LoanOutAdvice, rules: LoanOutRules, monthsOrFewer: Int) -> [String] {
+    /// aim), what to ask the club for (`ask`), then the save's sentences, England and home-grown, and renewing first; better staying, the reason.
+    public static func loanLines(_ advice: LoanOutAdvice, rules: LoanOutRules, monthsOrFewer: Int,
+                                 ask: LoanAsk? = nil) -> [String] {
         /// A tier's starts: a regular starter's in its first league with a season, then what to look for abroad when
         /// it holds a band.
         func starts(_ tier: TierOption) -> [String] {
@@ -256,6 +267,7 @@ extension AdvisorText {
                 if advice.aim == nil { lines.append(loanStatusLine) }
                 lines += starts(fallback)
             }
+            if let ask { lines += loanAskLines(ask) }
             let save = rules.save.value
             if (save.firstTeamStartsFromAge...save.firstTeamStartsToAge).contains(advice.age) { lines.append(loanFirstTeamStarts) }
             if advice.isStalled { lines.append(loanStalled) }

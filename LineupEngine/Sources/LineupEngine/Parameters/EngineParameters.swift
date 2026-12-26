@@ -867,6 +867,9 @@ public struct EngineParameters: Sendable {
     public var wageRangeRules: Parameter<WageRangeRules>
     /// How many points of ability a player is expected to lose in a season, by the age he begins it.
     public var declineRules: Parameter<DeclineRules>
+    /// When a young player's training target moves, which of its two positions is trained, and from what familiarity a
+    /// loan club is asked for a position.
+    public var trainingTargetRules: Parameter<TrainingTargetRules>
     /// What the squad plan takes off a player's rating as a natural at a slot he would have to learn, in rating points,
     /// so that he is only planned at a new position when that beats leaving him as he is by more than this: a part to
     /// start, and a part for each point of position rating he is short of natural over the slot's positions, so that
@@ -1640,6 +1643,13 @@ public struct EngineParameters: Sendable {
                 source: "docs/Research/fm27-age-decline.md: decline from about 30, steep after 31 (an FM24 test of ten "
                     + "seasons and the FM26 notes, carried over); the sizes and the two seasons are this tool's "
                     + "estimate, with no test in any version behind them"),
+            trainingTargetRules: Parameter(
+                TrainingTargetRules(margin: 1, learnt: 16, otherHalf: 10, askFrom: 10), .derived,
+                source: "docs/superpowers/specs/2026-12-26-fm27-training-by-potential-and-loan-position-design.md, the owner's "
+                    + "to change: over 55 months of the owner's imports a margin of 1 point cut changes of target from 77 to "
+                    + "10 and gave up 0.04 points on average; 12 of the 18 positions learnt at the club from under 10 stopped "
+                    + "at 16; and 2 of the 2,636 positions under 10 at the start of a loan reached 10 on it "
+                    + "(docs/Research/fm27-agreed-loan-position-and-role.md)"),
             squadPlanLearningPrice: Parameter(
                 SquadPlanLearningPrice(toStart: 0.5, perPoint: 0.1), .derived,
                 source: "this design's call of 20 December 2026 (docs/superpowers/specs/2026-12-20-fm27-squad-plan-design.md), "

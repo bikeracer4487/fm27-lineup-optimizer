@@ -4,6 +4,7 @@ extension AdvisorText {
     public static var individualTrainingLines: [String] { [
         "For each player: the focus and the two roles whose attributes are worth most to his rating at the slot named, above what an average attribute is worth to him.",
         "A focus moves a player's growth toward its attributes and does not add to it (FM27, one tester's young players). That the attributes the game's training screen marks are the ones trained is not measured, and nor is how fast anything grows; age is not counted.",
+        "Players in the U21s and U18s are trained for the place in your tactic where they have most potential: where they would rate furthest above your squad's average as naturals, or least below it, whatever they know now. The aim is to learn it before they go on loan. A retraining you chose comes first.",
         "Every player is given a named role, never \"Playing position\": the game may not count him at the position you mean, and would then train another role. The In Possession role is written with the position the game lists it under, and the Out of Possession role with its group (Goalkeepers, Defenders, Midfielders or Attackers).",
         "The game marks no attributes for an Out of Possession role. The advice takes it to train the role's attributes, as Sports Interactive's FM26 guidance has it, and keeps to the roles of his position.",
         "This app cannot read what is set in the game. Press Set when a player's training is as advised: he is then hidden until the advice for him changes, an import finds him out on loan, or he joins or leaves the club's own players by a loan (the game clears his training then). A move between your squads keeps it.",
@@ -49,6 +50,7 @@ extension AdvisorText {
             let learning = PositionText.plain(advice.ipRolePosition)
             return "Judged at \(slot), which defends at \(learning), the position he is learning: "
                 + "choose his In Possession role under \(learning)."
+        case .potential: return advice.target.map { trainedFor(advice, $0) }
         case .noOwnSlot: return "He is out of position at every slot of the tactic: judged at \(slot), where he rates best."
         case .firstEleven, .secondEleven:
             guard let learning = advice.learning else { return nil }
@@ -58,6 +60,22 @@ extension AdvisorText {
                 + "\(Int(learning.ratingIfNatural.rounded())) (\(Int(learning.ratingNow.rounded())) now)."
         case .ownSlot: return nil
         }
+    }
+
+    /// "Trained for central midfield, where he has most potential: 3 points above your squad's average there. He is 1
+    /// there now."
+    private static func trainedFor(_ advice: IndividualTrainingAdvice, _ target: TrainingTargetReason) -> String {
+        let place = PositionText.plain(advice.ipPosition)
+        let points = Int(abs(target.aboveAverage).rounded())
+        let size = "\(points) \(points == 1 ? "point" : "points")"
+        let standing = points == 0 ? "level with your squad's average there"
+            : target.aboveAverage > 0 ? "\(size) above your squad's average there"
+            : "the least below your squad's average (\(size))"
+        let line = "Trained for \(place), where he has most potential: \(standing)."
+        guard let familiarity = target.familiarity else { return line }
+        guard advice.ipRolePosition != advice.ipPosition else { return line + " He is \(familiarity) there now." }
+        let other = PositionText.plain(advice.ipRolePosition)
+        return line + " That place defends at \(other), where he is \(familiarity): choose his In Possession role under \(other)."
     }
 
     /// What the advice changes in a player the owner had set as `was`: "Changed since you set him: Focus (was

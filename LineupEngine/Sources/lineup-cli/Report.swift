@@ -96,6 +96,8 @@ enum Report {
         let training: TrainingReport
         let individual: IndividualTrainingReport
         let removal: RemovalReport
+        /// What to ask a loan club for, by player.
+        let asks: [PlayerID: LoanAsk]
         let scouting: ScoutingNeeds
         /// The League part's lines; empty when no table was given.
         let league: [String]
@@ -143,7 +145,7 @@ enum Report {
         out += training(advice.training)
         out += individualTraining(advice.individual)
         out += removal(advice.removal)
-        out += loans(advice.removal.loanOut, parameters: parameters)
+        out += loans(advice.removal.loanOut, asks: advice.asks, parameters: parameters)
         if !advice.league.isEmpty { out += ["", "=== League ==="] + advice.league.map { "  " + $0 } }
         if let suggestions = advice.suggestions { out += importance(suggestions) }
         return out.joined(separator: "\n") + "\n"
@@ -393,14 +395,14 @@ enum Report {
         return out
     }
 
-    private static func loans(_ report: LoanOutReport, parameters: EngineParameters) -> [String] {
+    private static func loans(_ report: LoanOutReport, asks: [PlayerID: LoanAsk], parameters: EngineParameters) -> [String] {
         var out = ["", "=== Loans ==="]
         let rules = parameters.loanOutRules.value, months = parameters.loanForMatchesMonthsAbove.value
         for (heading, advice) in [("Loan him out", report.loanOut), ("Better staying", report.betterStaying)] {
             out.append("\(heading) (\(advice.count))")
             for one in advice {
                 out.append("  \(pad(one.name, 22)) \(one.age)  CA \(one.ability)\(mark(one.basis))")
-                for line in AdvisorText.loanLines(one, rules: rules, monthsOrFewer: months) { out.append("        \(line)") }
+                for line in AdvisorText.loanLines(one, rules: rules, monthsOrFewer: months, ask: asks[one.player]) { out.append("        \(line)") }
             }
         }
         out.append("Out on loan (\(report.outOnLoan.count))")

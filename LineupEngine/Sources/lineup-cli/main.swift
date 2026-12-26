@@ -427,14 +427,20 @@ do {
                                                             parameters: parameters))
                 }
             }
+            // No targets are kept between runs on the command line.
+            let trainingCatalog = try TrainingCatalog.fm27()
+            let targets = try TrainingTargets.report(tactic: tactic, players: players, ownClub: ownClub, kept: [:],
+                                                     catalog: catalog, profile: profile, parameters: parameters)
             let individual = try IndividualTraining.report(
                 tactic: tactic, players: players, ownClub: ownClub, elevens: advisors.elevens, accepted: [],
-                catalog: catalog, training: try TrainingCatalog.fm27(), profile: profile, parameters: parameters)
+                targets: targets.targets, catalog: catalog, training: trainingCatalog, profile: profile, parameters: parameters)
+            let asks = try LoanAsk.asks(tactic: tactic, players: players, ownClub: ownClub, targets: targets, accepted: [],
+                                        catalog: catalog, training: trainingCatalog, profile: profile, parameters: parameters)
             output = Report.render(header, advice: Report.Advice(
                 asOf: options.asOf!, profile: profile, trainingTable: options.settings.training, history: history,
                 elevens: advisors.elevens, depth: advisors.depth, rest: advisors.rest,
                 trends: fitnessReadings == nil ? nil : advisors.trends, training: advisors.training,
-                individual: individual, removal: advisors.removal, scouting: scouting, league: leagueLines, suggestions: suggestions),
+                individual: individual, removal: advisors.removal, asks: asks, scouting: scouting, league: leagueLines, suggestions: suggestions),
                 parameters: parameters)
             // The squad plan for two seasons on: no marks, contracts or training facilities on the command line.
             let staying = SquadPlan.going(players: players, ownClub: ownClub, marks: [:],

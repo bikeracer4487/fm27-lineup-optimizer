@@ -532,4 +532,55 @@ import Testing
             #expect(his.slot == .D_L && his.basis == .retraining)
         }
     }
+
+    // MARK: - The U21s and U18s at their target (26 December 2026)
+
+    /// The first-choice centre-back with a striker's attributes, moved to `squad`, judged with targets.
+    func atTarget(_ squad: Squad, familiarity: [Position: Int] = [:], target: SlotID = .ST_C, accepted: [Retraining] = []) throws
+        -> IndividualTrainingAdvice {
+        let him = named(.D_CL, "first")
+        let players = try self.squad { p in
+            guard p.name == him else { return }
+            p.squad = squad
+            p.familiarity.merge(familiarity) { _, new in new }
+        }
+        let elevens = try Elevens.report(tactic: tactic, players: players, ownClub: "Oxford City", catalog: catalog,
+                                         profile: profile, parameters: .fm27)
+        let slot = try assignment(target)
+        let targets = Dictionary(uniqueKeysWithValues: players.map {
+            ($0.id, TrainingTarget(slot: slot.slot, ipPosition: slot.ipPosition, oopPosition: slot.oopPosition, aboveAverage: 3))
+        })
+        return try advice(try IndividualTraining.report(
+            tactic: tactic, players: players, ownClub: "Oxford City", elevens: elevens, accepted: accepted, targets: targets,
+            catalog: catalog, training: training, profile: profile, parameters: .fm27), him)
+    }
+
+    @Test func aYoungPlayerIsTrainedForHisTargetAheadOfHisElevenAndAFirstTeamPlayerIsNot() throws {
+        for squad in [Squad.u21, .u18] {
+            let one = try atTarget(squad)
+            #expect(one.slot == .ST_C && one.basis == .potential && one.ipRolePosition == .striker)
+            #expect(one.target == TrainingTargetReason(aboveAverage: 3, familiarity: 1))
+        }
+        let senior = try atTarget(.firstTeam)
+        #expect(senior.basis == .firstEleven && senior.target == nil)
+    }
+
+    @Test func aRetrainingComesBeforeTheTarget() throws {
+        let id = PlannerFixture.id(.D_CL, "first"), day = Day(year: 2030, month: 1, day: 1)!
+        let accepted = try atTarget(.u21, accepted: [Retraining(player: id, position: .defensiveMidfielder, acceptedOn: day)])
+        #expect(accepted.basis == .retraining && accepted.ipPosition == .defensiveMidfielder && accepted.target == nil)
+        let chosen = try atTarget(.u21, accepted: [Retraining(player: id, position: .defenderLeft, acceptedOn: day, chosenSlot: .D_L)])
+        #expect(chosen.basis == .chosen && chosen.slot == .D_L)
+    }
+
+    /// The left winger of the tactic defends at left midfield.
+    @Test func theInPossessionHalfIsLearntFirstThenTheOther() throws {
+        func menu(_ ip: Int, _ oop: Int) throws -> (Position, Int?) {
+            let one = try atTarget(.u21, familiarity: [.attackingMidLeft: ip, .midfielderLeft: oop], target: .AM_L)
+            return (one.ipRolePosition, one.target?.familiarity)
+        }
+        #expect(try menu(15, 1) == (.attackingMidLeft, 15))
+        #expect(try menu(16, 9) == (.midfielderLeft, 9))
+        #expect(try menu(16, 10) == (.attackingMidLeft, nil))
+    }
 }
