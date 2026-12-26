@@ -1,6 +1,6 @@
 # Training by potential, and the position and role to ask for on loan: design
 
-26 December 2026. Waiting for the owner's approval.
+26 December 2026. Approved by the owner the same day.
 
 ## Why
 
