@@ -52,6 +52,19 @@ import Testing
         #expect(try LoanBids.decode(changingLuton { $0["nation"] = "England" }).clubs[0].nation == "England")
     }
 
+    @Test func theGamesStartedInAFormationAreReadAndAnOlderFileHasNone() throws {
+        #expect(try LoanBids.decode(file()).clubs[0].inPossession[0].started == nil)
+        func started(_ games: Int) throws -> Data {
+            try changingLuton { luton in
+                var forms = luton["inPossession"] as! [Object]
+                forms[0]["started"] = games
+                luton["inPossession"] = forms
+            }
+        }
+        #expect(try LoanBids.decode(started(20)).clubs[0].inPossession[0].started == 20)
+        #expect(throws: LoanBidsError.badValue(club: "Luton", field: "started")) { try LoanBids.decode(started(-1)) }
+    }
+
     @Test func absentStaysAbsent() throws {
         let bids = try LoanBids.decode(file())
         #expect(bids.bids[3].canPlayInCups == nil)

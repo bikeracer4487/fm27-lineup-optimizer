@@ -64,7 +64,17 @@ import LineupEngine
             #expect(row.caution == (nation == "England" ? nil : AdvisorText.loanNotInEngland))
         }
         #expect(first.rows.contains { $0.caution != nil } && first.rows.contains { $0.caution == nil })
-        #expect(sheet.players.dropFirst().flatMap(\.rows).allSatisfy { $0.caution == nil })
+        #expect(sheet.players.dropFirst().flatMap { $0.rows + $0.unsuitable }.allSatisfy { $0.caution?.contains("England") != true })
+    }
+
+    @Test func aClubWithNoPlaceForHimInItsMainFormationIsFlagged() throws {
+        let sheet = try sample().sheet, winger = sheet.players[2]
+        let words = "No place for him in 4-4-2 Diamond Narrow, the formation it starts in most (16 of 16 games)."
+        let flagged = (winger.rows + winger.unsuitable).filter { $0.caution != nil }
+        #expect(Set(flagged.map(\.club)) == [1022, 1042] && flagged.allSatisfy { $0.caution == words })
+        // Said before the squad is fetched, and once it is, he is given no starts.
+        #expect(flagged.first { $0.club == 1042 }?.squad == "–")
+        #expect(flagged.first { $0.club == 1022 }?.starts == "0.0")
     }
 
     @Test func notFetchedIsSaid() throws {
@@ -78,8 +88,8 @@ import LineupEngine
 
     @Test func detailShowsFormationsRivalsAndGames() throws {
         let detail = try #require(sample().sheet.players[0].rows.first { $0.club == 1000 }).detail
-        #expect(detail.contains { $0.hasPrefix("4-2-3-1 DM AM Wide, 72% in possession: ") })
-        #expect(detail.contains { $0.hasPrefix("4-4-2, 96% out of possession: ") })
+        #expect(detail.contains { $0.hasPrefix("4-2-3-1 DM AM Wide, started in 12 of 16 games, in possession: ") })
+        #expect(detail.contains { $0.hasPrefix("4-4-2, started in 16 of 16 games, out of possession: ") })
         #expect(detail.contains { $0.hasPrefix("Likely growth: about ") })
         #expect(detail.contains { $0.hasPrefix("Staying with you: about ") })
         #expect(detail.contains { $0.hasPrefix("At ") && $0.contains("starts)") })

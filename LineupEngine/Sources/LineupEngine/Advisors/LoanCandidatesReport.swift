@@ -19,6 +19,8 @@ public struct LoanCandidate: Equatable, Sendable {
     public let staying: LoanStaying?
     /// The Loans tab keeps him in England and its league is known to be elsewhere: said, never ruled out for it.
     public let isOutsideEngland: Bool
+    /// Its main formation, when it has no place for him: said, never ruled out for it.
+    public let noPlace: LoanNoPlace?
     /// Why the fetched squad gives no figure.
     public let problem: String?
     /// His to accept: his best club, or one he would grow about as much at.
@@ -28,10 +30,10 @@ public struct LoanCandidate: Equatable, Sendable {
 
     public init(bid: LoanBid, club: LoanBidClub, tier: Int?, games: LoanGames?, unsuitable: LoanUnsuitable?,
                 share: LoanShare?, startsAMonth: Double?, growth: LoanGrowth?, staying: LoanStaying?,
-                isOutsideEngland: Bool, problem: String?) {
+                isOutsideEngland: Bool, noPlace: LoanNoPlace?, problem: String?) {
         self.bid = bid; self.club = club; self.tier = tier; self.games = games; self.unsuitable = unsuitable
         self.share = share; self.startsAMonth = startsAMonth; self.growth = growth; self.staying = staying
-        self.isOutsideEngland = isOutsideEngland; self.problem = problem
+        self.isOutsideEngland = isOutsideEngland; self.noPlace = noPlace; self.problem = problem
     }
 }
 
@@ -130,7 +132,7 @@ extension LoanCandidates {
             let hisPositions = try player.map(positions) ?? []
             plays[id] = hisPositions
             var candidates = try his.compactMap { bid in try clubs[bid.club].map { club in
-                try judge(bid, by: club, player: player, details: details[id], squad: squads[club.id], own: own, ownClub: ownClub,
+                try judge(bid, by: club, player: player, plays: hisPositions, details: details[id], squad: squads[club.id], own: own, ownClub: ownClub,
                           englandOnly: player.map { englandOnly.contains($0.id) } ?? false, leagues: leagues, asOf: asOf,
                           parameters: parameters)
             } }
@@ -220,7 +222,7 @@ extension LoanCandidates {
     }
 
     /// The bid judged, and the growth of a first choice there: nil when he is not held or the league's level is not known.
-    private static func judge(_ bid: LoanBid, by club: LoanBidClub, player: Player?, details: LoanBidPlayer?,
+    private static func judge(_ bid: LoanBid, by club: LoanBidClub, player: Player?, plays: Set<Position>, details: LoanBidPlayer?,
                               squad: [Player]?, own: [Player], ownClub: String?, englandOnly: Bool,
                               leagues: LoanLeagueCatalog, asOf: Day, parameters: EngineParameters) throws
         -> (candidate: LoanCandidate, atMost: Double?) {
@@ -265,7 +267,8 @@ extension LoanCandidates {
         }
         let isAbroad = englandOnly && (club.league?.nation ?? club.nation).map { $0 != "England" } ?? false
         return (LoanCandidate(bid: bid, club: club, tier: tier, games: games, unsuitable: unsuitable, share: share,
-                              startsAMonth: starts, growth: growth, staying: staying, isOutsideEngland: isAbroad, problem: problem),
+                              startsAMonth: starts, growth: growth, staying: staying, isOutsideEngland: isAbroad,
+                              noPlace: player == nil ? nil : noPlace(in: club, for: plays), problem: problem),
                 atMost)
     }
 

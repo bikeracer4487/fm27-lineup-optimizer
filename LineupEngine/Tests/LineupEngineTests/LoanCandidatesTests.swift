@@ -41,8 +41,8 @@ import Testing
          man(id, "Bob Rival", ability, .striker, joined: joined, injured: injured)]
     }
 
-    func form(_ positions: [Position], _ share: Double = 100, _ name: String = "F") -> LoanBidFormation {
-        LoanBidFormation(name: name, share: share, positions: positions)
+    func form(_ positions: [Position], _ share: Double = 100, _ name: String = "F", started: Int? = nil) -> LoanBidFormation {
+        LoanBidFormation(name: name, share: share, positions: positions, started: started)
     }
 
     func club(rivalStarts: Int?, games: Int? = 27, starterID: Int = 50, starterName: String = "Bob Rival",
@@ -121,6 +121,31 @@ import Testing
         #expect(read.readings.count == 1 && abs(read.share - 0.8) < 1e-9)
         let used = club(rivalStarts: 15, inPossession: [form(oneStriker, 90), form(noStriker, 10)])
         #expect(abs(try share(squad(rival: 80), used).share - 0.72) < 1e-9)
+    }
+
+    @Test func formationsAreWeightedByTheGamesStartedInThem() throws {
+        // Thun, 1 January 2035: 29% of the minutes in shapes with his position, and not one start in them.
+        let never = club(rivalStarts: 15, inPossession: [form(noStriker, 71.4, started: 20), form(oneStriker, 28.6, started: 0)])
+        let read = try share(squad(rival: 80), never)
+        #expect(read.share == 0 && read.readings.count == 1)
+        #expect(read.readings[0].started == LoanStarted(games: 20, of: 20) && read.readings[0].weight == 100)
+        let some = club(rivalStarts: 15, inPossession: [form(noStriker, 71.4, started: 5), form(oneStriker, 28.6, started: 15)])
+        #expect(abs(try share(squad(rival: 80), some).share - 0.6) < 1e-9)
+    }
+
+    @Test func minutesAreReadWhenStartsSayNothing() throws {
+        // An older file for one formation, or a season with no game started: 0.8 of the 29% of minutes.
+        for starts in [(20, nil), (nil, nil), (0, 0)] as [(Int?, Int?)] {
+            let one = club(rivalStarts: 15, inPossession: [form(noStriker, 71, started: starts.0), form(oneStriker, 29, started: starts.1)])
+            let read = try share(squad(rival: 80), one)
+            #expect(abs(read.share - 0.8 * 0.29) < 1e-9 && read.readings.allSatisfy { $0.started == nil })
+        }
+    }
+
+    @Test func aShapeWithoutTheBallGivenNoMinutesIsReadByItsStarts() throws {
+        // The game gives some clubs' only shape without the ball 0% of the minutes.
+        let one = club(rivalStarts: 15, outOfPossession: [form(noStriker, 0, started: 20)])
+        #expect(try share(squad(rival: 80), one).share == 0.65)
     }
 
     @Test func noFormationGivesNoFigure() throws {

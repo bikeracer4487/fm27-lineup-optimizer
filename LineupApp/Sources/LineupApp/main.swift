@@ -249,7 +249,9 @@
 //                                              players with 153 bids from 121 clubs, twelve squads fetched:
 //                                              closed ("loanCandidates-sample-…", also in the smallest window,
 //                                              "…-sample-small-…"), tall with its first player's bids open
-//                                              ("loanCandidates-open-…", "…-open-small-…"), while squads are
+//                                              ("loanCandidates-open-…", "…-open-small-…"), with
+//                                              a club that has no place for the player in its main
+//                                              formation ("loanCandidates-no-place-…"), while squads are
 //                                              fetched ("loanCandidates-fetching-…") and with the bids of
 //                                              another club refused ("loanCandidates-refused-…"). The
 //                                              Loans tab is drawn with two right backs on loan at one club, one
@@ -1019,6 +1021,8 @@ let narrowWindow = CGSize(width: 800, height: 700)
                              loanCandidatesStart: LoanCandidatesStart(open: .first))
     try ScreenPictures.write(model: bids, to: directory, size: CGSize(width: small.width, height: small.height * 3.5),
                              variant: "open-small", screens: [.loanCandidates], loanCandidatesStart: LoanCandidatesStart(open: .first))
+    try ScreenPictures.write(model: bids, to: directory, size: tall, variant: "no-place", screens: [.loanCandidates],
+                             loanCandidatesStart: LoanCandidatesStart(open: .noPlace))
     try ScreenPictures.write(model: sample(.fetching), to: directory, size: size, variant: "fetching", screens: [.loanCandidates])
     try ScreenPictures.write(model: sample(.refused), to: directory, size: size, variant: "refused", screens: [.loanCandidates])
     let shared: AppModel

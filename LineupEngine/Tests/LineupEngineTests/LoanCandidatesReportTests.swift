@@ -317,6 +317,38 @@ import Testing
         }
     }
 
+    @Test func aClubWhoseMainFormationHasNoPlaceForHimIsFlagged() throws {
+        let narrow = shape.map { $0 == .striker ? Position.attackingMidCentral : $0 }
+        func flag(_ forms: [LoanBidFormation], squads: [Int: [Player]] = [:]) throws -> LoanNoPlace? {
+            var one = club(5)
+            one.inPossession = forms
+            return try report([bid(1, 5)], [one], squads: squads).players[0].bids[0].noPlace
+        }
+        let without = LoanBidFormation(name: "Narrow", share: 40, positions: narrow, started: 20)
+        let with = LoanBidFormation(name: "Wide", share: 60, positions: shape, started: 0)
+        let expected = LoanNoPlace(formation: "Narrow", weight: 100, started: LoanStarted(games: 20, of: 20))
+        // Before its squad is fetched as after, and by starts rather than minutes.
+        #expect(try flag([with, without]) == expected)
+        #expect(try flag([with, without], squads: [5: squad(5)]) == expected)
+        var often = with
+        often.started = 21
+        #expect(try flag([without, often]) == nil)
+        // With no starts to go by, the most minutes.
+        var a = without, b = with
+        a.started = nil; b.started = nil
+        #expect(try flag([a, b]) == nil)
+        a.share = 71; b.share = 29
+        #expect(try flag([a, b]) == LoanNoPlace(formation: "Narrow", weight: 71, started: nil))
+        #expect(try flag([]) == nil)
+    }
+
+    @Test func theWordsForNoPlaceInItsMainFormation() {
+        #expect(AdvisorText.loanNoPlace(LoanNoPlace(formation: "4-4-2 Diamond Narrow", weight: 100, started: LoanStarted(games: 20, of: 20)))
+            == "No place for him in 4-4-2 Diamond Narrow, the formation it starts in most (20 of 20 games).")
+        #expect(AdvisorText.loanNoPlace(LoanNoPlace(formation: "4-4-2 Diamond Narrow", weight: 71.4, started: nil))
+            == "No place for him in 4-4-2 Diamond Narrow, the formation it uses most (71% of its minutes).")
+    }
+
     // MARK: What cannot be judged
 
     @Test func aBidOnAPlayerNotHeldIsListed() throws {
@@ -455,6 +487,9 @@ import Testing
             == "4-4-1-1, 100% in possession: Likely first choice at striker, 20 ahead of Man 5 10, who would take his place.")
         #expect(AdvisorText.loanStep(share.readings[0], games: 27)
             == "Man 5 10 has started 20 of the club's 27 league games, so he is put a step lower.")
+        striker.inPossession[0].started = 20
+        let started = try #require(try report([bid(1, 5)], [striker], squads: [5: squad(5)]).players[0].bids[0].share)
+        #expect(AdvisorText.loanReading(started.readings[0]).hasPrefix("4-4-1-1, started in 20 of 20 games, in possession: Likely first"))
         striker.starts[0].league = 15
         let kept = try #require(try report([bid(1, 5)], [striker], squads: [5: squad(5)]).players[0].bids[0].share)
         #expect(AdvisorText.loanStep(kept.readings[0], games: 27) == nil)
@@ -486,6 +521,10 @@ import Testing
                    AdvisorText.LoanAccepted(club: "Ajax", growth: 2.5, isOutsideEngland: true)]
         #expect(AdvisorText.loanBest(.recommended([5, 6]), clubs: two, staying: 1.2)
             == "Accept: Stevenage +3.1, Ajax +2.5 (not in England). Staying: +1.2.")
+        #expect(AdvisorText.loanBest(.recommended([5]), clubs: [
+            .init(club: "Thun", growth: 1, isOutsideEngland: true, hasNoPlace: true),
+            .init(club: "Ajax", growth: 1, isOutsideEngland: false, hasNoPlace: true)], staying: nil)
+            == "Accept: Thun +1.0 (not in England, no place in its main formation), Ajax +1.0 (no place in its main formation).")
         #expect(AdvisorText.loanBest(.bestSoFar([5]), clubs: [two[0]], staying: 1.2) == "Accept so far: Stevenage +3.1. Staying: +1.2.")
         #expect(AdvisorText.loanBest(.nothingFetched, clubs: [], staying: nil) == "Fetch a squad to see how much he would grow.")
         #expect(AdvisorText.loanBest(.noneSuitable, clubs: [], staying: nil) == "No club here suits him better than staying.")

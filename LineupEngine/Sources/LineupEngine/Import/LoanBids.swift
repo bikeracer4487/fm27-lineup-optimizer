@@ -100,9 +100,11 @@ public struct LoanBidFormation: Equatable, Codable, Sendable {
     public var share: Double
     /// Eleven, the goalkeeper first.
     public var positions: [Position]
+    /// The games it began in this formation; nil when the game did not say, as in files older than Loan Scout 0.1.4.
+    public var started: Int?
 
-    public init(name: String, share: Double, positions: [Position]) {
-        self.name = name; self.share = share; self.positions = positions
+    public init(name: String, share: Double, positions: [Position], started: Int? = nil) {
+        self.name = name; self.share = share; self.positions = positions; self.started = started
     }
 }
 
@@ -189,6 +191,7 @@ extension LoanBids {
             try require(club.league?.reputation.map { (0...200).contains($0) } ?? true, "reputation")
             try require(club.leagueGamesPlayed ?? 0 >= 0, "leagueGamesPlayed")
             try require((club.inPossession + club.outOfPossession).allSatisfy { (0...100).contains($0.share) }, "share")
+            try require((club.inPossession + club.outOfPossession).allSatisfy { $0.started ?? 0 >= 0 }, "started")
             try require(club.starts.allSatisfy { $0.league >= 0 }, "starts")
         }
         for bid in bids where !seen.contains(bid.club) { throw LoanBidsError.clubMissing(bid.club) }

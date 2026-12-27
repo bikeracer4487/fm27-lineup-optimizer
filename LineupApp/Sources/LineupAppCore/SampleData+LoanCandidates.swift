@@ -11,6 +11,9 @@ extension SampleData {
     private static let fourTwoThreeOne: [Position] = [
         .goalkeeper, .defenderLeft, .defenderCentral, .defenderCentral, .defenderRight, .defensiveMidfielder,
         .defensiveMidfielder, .attackingMidLeft, .attackingMidCentral, .attackingMidRight, .striker]
+    private static let narrowDiamond: [Position] = [
+        .goalkeeper, .defenderLeft, .defenderCentral, .defenderCentral, .defenderRight, .defensiveMidfielder,
+        .midfielderCentral, .midfielderCentral, .attackingMidCentral, .striker, .striker]
 
     /// The bids as the Loan Scout plugin's file holds them.
     static func loanBidsFile(_ bids: LoanBids) throws -> Data {
@@ -30,6 +33,8 @@ extension SampleData {
     private static let abroadClub = 20, secondStageClub = 40, lastSeasonClub = 60, fewGamesClub = 80, notRunningClub = 100, noLeagueClub = 120
     /// One of the second player's.
     private static let noLeagueAbroadClub = 101
+    /// Two of the third player's, who plays only on the wings: they start every game with nobody wide. Only the first is fetched.
+    private static let narrowClubs = [22, 42]
     private static let fetchedClubs = [0, 13, 20, 40, 60, 80, 120, 1, 21, 41, 2, 22]
 
     /// The sample model with 153 bids from 121 clubs on 20 of its players, and twelve of the clubs' squads fetched: every
@@ -108,11 +113,17 @@ extension SampleData {
             id: 1000 + index, name: name,
             league: LoanBidLeague(id: 10 + index % 4, name: league, nation: nation, reputation: reputation, scheduled: true, ends: ends),
             leagueGamesPlayed: 16,
-            inPossession: [LoanBidFormation(name: "4-2-3-1 DM AM Wide", share: 72, positions: fourTwoThreeOne),
-                           LoanBidFormation(name: "4-4-2", share: 24, positions: fourFourTwo)],
-            outOfPossession: [LoanBidFormation(name: "4-4-2", share: 96, positions: fourFourTwo)],
+            inPossession: [LoanBidFormation(name: "4-2-3-1 DM AM Wide", share: 72, positions: fourTwoThreeOne, started: 12),
+                           LoanBidFormation(name: "4-4-2", share: 24, positions: fourFourTwo, started: 4)],
+            outOfPossession: [LoanBidFormation(name: "4-4-2", share: 96, positions: fourFourTwo, started: 16)],
             fixtures: (0..<28).map { LoanBidFixture(date: date.adding(days: 1 + $0 * 6), competition: 10 + index % 4, name: league, kind: .league) }
                 + [LoanBidFixture(date: date.adding(days: 9), competition: 77, name: "FA Cup", kind: .cup)])
+        if narrowClubs.contains(index) {
+            // Wide only by changing shape during matches.
+            club.inPossession = [LoanBidFormation(name: "4-4-2 Diamond Narrow", share: 71, positions: narrowDiamond, started: 16),
+                                 LoanBidFormation(name: "4-2-3-1 DM AM Wide", share: 29, positions: fourTwoThreeOne, started: 0)]
+            club.outOfPossession = club.inPossession
+        }
         switch index {
         case secondStageClub:
             club.fixtures = Array(club.fixtures.prefix(10))

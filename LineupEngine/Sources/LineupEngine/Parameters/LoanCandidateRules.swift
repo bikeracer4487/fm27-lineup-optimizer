@@ -10,7 +10,7 @@ public struct LoanCandidateRules: Equatable, Codable, Sendable {
     public var newArrivalDays: Int
     /// A league ending more than this many days after a club's last league match may have more to draw.
     public var stageGapDays: Int
-    /// The percentage of its minutes from which a club's formation is read.
+    /// The percentage of its games begun, or of its minutes when those are not known, from which a formation is read.
     public var leastFormationShare: Double
     /// The months a loan is never taken as shorter than.
     public var leastMonths: Double

@@ -42,20 +42,34 @@ extension AdvisorText {
     /// Beside a bid from abroad for a player the Loans tab keeps in England.
     public static let loanNotInEngland = "Not in England: the Loans tab says to loan him in England only."
 
+    /// "No place for him in 4-4-2 Diamond Narrow, the formation it starts in most (20 of 20 games)."
+    public static func loanNoPlace(_ one: LoanNoPlace) -> String {
+        "No place for him in \(one.formation), the formation it "
+            + (one.started.map { "starts in most (\($0.games) of \($0.of) \($0.of == 1 ? "game" : "games"))." }
+                ?? "uses most (\(Int(one.weight.rounded()))% of its minutes).")
+    }
+
     /// One club in a player's line of those to accept.
     public struct LoanAccepted: Equatable, Sendable {
         public let club: String
         public let growth: Double
         public let isOutsideEngland: Bool
+        /// Its main formation has no place for him.
+        public let hasNoPlace: Bool
 
-        public init(club: String, growth: Double, isOutsideEngland: Bool) {
-            self.club = club; self.growth = growth; self.isOutsideEngland = isOutsideEngland
+        public init(club: String, growth: Double, isOutsideEngland: Bool, hasNoPlace: Bool = false) {
+            self.club = club; self.growth = growth; self.isOutsideEngland = isOutsideEngland; self.hasNoPlace = hasNoPlace
+        }
+
+        var flags: String {
+            let flags = (isOutsideEngland ? ["not in England"] : []) + (hasNoPlace ? ["no place in its main formation"] : [])
+            return flags.isEmpty ? "" : " (\(flags.joined(separator: ", ")))"
         }
     }
 
     /// A player's line: "Accept: Stevenage +2.3, Ajax +2.0 (not in England). Staying: +0.3." `clubs` are those of `best`.
     public static func loanBest(_ best: LoanBest, clubs: [LoanAccepted], staying: Double?) -> String {
-        let list = clubs.map { "\($0.club) \(loanGrowthFigure($0.growth))\($0.isOutsideEngland ? " (not in England)" : "")" }
+        let list = clubs.map { "\($0.club) \(loanGrowthFigure($0.growth))\($0.flags)" }
             .joined(separator: ", ") + "." + (staying.map { " Staying: \(loanGrowthFigure($0))." } ?? "")
         return switch best {
         case .recommended: "Accept: \(list)"
@@ -86,9 +100,12 @@ extension AdvisorText {
         inWords(Position.allCases.filter { position in others.contains { $0.positions.contains(position) } }.map(PositionText.plain))
     }
 
-    /// One formation as the club would treat him: "4-2-3-1, 97% in possession: Likely first choice at …".
+    /// One formation as the club would treat him: "4-2-3-1, started in 19 of 20 games, in possession: Likely first choice
+    /// at …"; "4-2-3-1, 97% in possession: …" by minutes.
     public static func loanReading(_ reading: LoanFormationReading) -> String {
-        "\(reading.formation), \(Int(reading.weight.rounded()))% \(reading.inPossession ? "in" : "out of") possession: "
+        let used = reading.started.map { "started in \($0.games) of \($0.of) \($0.of == 1 ? "game" : "games")," }
+            ?? "\(Int(reading.weight.rounded()))%"
+        return "\(reading.formation), \(used) \(reading.inPossession ? "in" : "out of") possession: "
             + loanFitPlace(reading.report.place)
     }
 

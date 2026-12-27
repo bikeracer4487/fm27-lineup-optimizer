@@ -20,8 +20,9 @@ public struct LoanCandidateRow: Equatable, Sendable, Identifiable {
     public let isRecommended: Bool
     /// Why it cannot suit him, who it is kept for, or why its squad gives no figure.
     public let reason: String?
-    /// Its league is not in England, for a player the Loans tab keeps there.
+    /// Its main formation has no place for him, or its league is not in England and the Loans tab keeps him there.
     public let caution: String?
+    public let hasNoPlace: Bool
     /// How the figure was reached and the bid's terms, shown when the row is open.
     public let detail: [String]
 }
@@ -65,6 +66,20 @@ public struct LoanCandidatesOpen: Equatable, Sendable {
             open.bids.formUnion(all ? player.rows.map(\.id) : player.rows.prefix(1).map(\.id))
         }
         open.leftOut = all
+        return open
+    }
+
+    /// The first player a club has no place for in its main formation, with that club's detail.
+    public static func noPlace(_ sheet: LoanCandidatesSheet) -> LoanCandidatesOpen {
+        var open = LoanCandidatesOpen()
+        for player in sheet.players {
+            let flagged = (player.rows + player.unsuitable).filter(\.hasNoPlace)
+            guard let first = flagged.first(where: { $0.growth != LoanCandidatesPresentation.none }) ?? flagged.first else { continue }
+            open.players = [player.id]
+            open.unsuitable = [player.id]
+            open.bids = [first.id]
+            return open
+        }
         return open
     }
 }
@@ -147,7 +162,8 @@ public enum LoanCandidatesPresentation {
             best: AdvisorText.loanBest(
                 one.best,
                 clubs: suitable.filter(\.isRecommended).map {
-                    .init(club: $0.club.name, growth: $0.growth?.ability ?? 0, isOutsideEngland: $0.isOutsideEngland)
+                    .init(club: $0.club.name, growth: $0.growth?.ability ?? 0, isOutsideEngland: $0.isOutsideEngland,
+                          hasNoPlace: $0.noPlace != nil)
                 },
                 staying: suitable.first?.staying?.ability),
             hasBest: !one.best.clubs.isEmpty, rows: rows(suitable), unsuitable: rows(unsuitable),
@@ -159,6 +175,8 @@ public enum LoanCandidatesPresentation {
                             squad: LoanCandidateSquad?) -> LoanCandidateRow {
         let starts = one.startsAMonth.map(AdvisorText.loanStartsFigure)
             ?? (squad == nil && one.unsuitable == nil ? AdvisorText.loanSquadNotFetched : none)
+        let cautions = [one.noPlace.map(AdvisorText.loanNoPlace), one.isOutsideEngland ? AdvisorText.loanNotInEngland : nil]
+            .compactMap { $0 }
         return LoanCandidateRow(
             id: "\(player.id)-\(one.club.id)", club: one.club.id, name: one.club.name,
             league: AdvisorText.loanLeague(one) ?? none,
@@ -167,7 +185,8 @@ public enum LoanCandidatesPresentation {
             squad: squad.map { DayText.dayAndMonth($0.day) } ?? none, isRecommended: one.isRecommended,
             reason: one.unsuitable.map(AdvisorText.loanUnsuitable)
                 ?? (one.keptFor.isEmpty ? one.problem : AdvisorText.loanKept(for: one.keptFor)),
-            caution: one.isOutsideEngland ? AdvisorText.loanNotInEngland : nil, detail: detail(one))
+            caution: cautions.isEmpty ? nil : cautions.joined(separator: " "), hasNoPlace: one.noPlace != nil,
+            detail: detail(one))
     }
 
     /// How much he would grow there and by staying, the formations and what who has been starting did, the order at each of his positions, the games, then the terms.

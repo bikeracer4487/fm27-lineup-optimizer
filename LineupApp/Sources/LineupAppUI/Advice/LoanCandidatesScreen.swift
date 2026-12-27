@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Which players' bids Loan candidates opens with, for the pictures and the scroll check.
 public struct LoanCandidatesStart: Sendable {
-    public enum Open: Sendable { case none, first, all }
+    public enum Open: Sendable { case none, first, all, noPlace }
     public var open: Open
 
     public init(open: Open = .none) { self.open = open }
@@ -13,6 +13,7 @@ public struct LoanCandidatesStart: Sendable {
         case .none: LoanCandidatesOpen()
         case .first: .opened(sheet(), all: false)
         case .all: .opened(sheet(), all: true)
+        case .noPlace: .noPlace(sheet())
         }
     }
 }
