@@ -97,6 +97,17 @@ import Testing
         #expect(abs(games.months - 178 / 30.4375) < 1e-9)
     }
 
+    @Test func gamesAfterTheLeaguesEndAddTheirMonths() throws {
+        // A Brazilian club read by its state championship: the national league's games come after it.
+        let state = club(league("São Paulo State", nation: "Brazil", ends: "2034-03-11"),
+                         fixtures: matches(8, from: "2034-01-14") + matches(16, from: "2034-03-18", kind: .cup))
+        let games = try #require(read(state))
+        #expect(games.scheduled == 24)
+        #expect(abs(games.months - 164 / 30.4375) < 1e-9)      // 3 January to 16 June, the last match
+        // A match left out adds no months.
+        #expect(abs(try #require(read(state, bid: bid(cups: false))).months - 67 / 30.4375) < 1e-9)
+    }
+
     @Test func aBidEndingSoonerStopsTheCount() throws {
         let games = try #require(read(club(league(), fixtures: matches(19, from: "2034-01-07")), bid: bid(ends: "2034-03-01")))
         #expect(games.scheduled == 9)

@@ -107,7 +107,8 @@ public struct LoanGames: Equatable, Sendable {
             }
             counted.append(fixture)
         }
-        let end = min(limit, league.ends ?? counted.map(\.date).max() ?? limit)
+        // Games counted after the league's end add their months, or they would be spread over too few.
+        let end = min(limit, [league.ends, counted.map(\.date).max()].compactMap { $0 }.max() ?? limit)
         // In summer the weeks before the league's first match are no part of the season he would play.
         let firstLeagueMatch = toCome.filter { $0.kind == .league }.map(\.date).min()
         let start = summer ? max(asOf, firstLeagueMatch ?? asOf) : asOf
