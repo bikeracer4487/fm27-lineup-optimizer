@@ -9,6 +9,7 @@ extension AdvisorText {
         "The game marks no attributes for an Out of Possession role. The advice takes it to train the role's attributes, as Sports Interactive's FM26 guidance has it, and keeps to the roles of his position.",
         "This app cannot read what is set in the game. Press Set when a player's training is as advised: he is then hidden until the advice for him changes, an import finds him out on loan, or he joins or leaves the club's own players by a loan (the game clears his training then). A move between your squads keeps it.",
         "When your staff recommend ending a player's individual training, as unlikely to bring further improvement, list the hidden players and press Change focus: the next best focus is advised, which may be none. A focus moved on from is offered again if one of its attributes falls by \(EngineParameters.fm27.spentFocusReturnDrop.value) or more from where it stood, as after a long injury.",
+        "A focus is also moved on from by itself, as if you had pressed Change focus, once none of its attributes has risen for \(EngineParameters.fm27.focusNoRiseDays.value) days. The days are checked at each import. They run on when you set him again with the same focus, and start again when you offer the focus again.",
     ] }
 
     /// The game's name for training the role the tactic gives the player: never advised, and said only of a record
@@ -101,6 +102,13 @@ extension AdvisorText {
     /// "Strength fell from 12 to 9 since Resistance was ended: it is offered again."
     public static func focusOfferedAgain(_ r: FocusOfferedAgain) -> String {
         "\(r.attribute.rawValue) fell from \(r.was) to \(r.now) since \(r.focus) was ended: it is offered again."
+    }
+
+    /// "No rise in Acceleration or Pace for 378 days: Quickness is ruled out for him."
+    public static func focusWithoutRise(_ focus: TrainingFocus, days: Int) -> String {
+        let names = focus.attributes.map(\.rawValue)
+        let list = names.count < 2 ? names.joined() : names.dropLast().joined(separator: ", ") + " or " + names[names.count - 1]
+        return "No rise in \(list) for \(days) days: \(focus.name) is ruled out for him."
     }
 
     /// "Moved on from Quickness and Resistance": the focuses the owner has said to move on from for a player, in the

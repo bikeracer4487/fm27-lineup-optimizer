@@ -411,3 +411,45 @@ extension IndividualTraining {
         }
     }
 }
+
+/// A player's attributes on one day.
+public struct DatedAttributes: Equatable, Sendable {
+    public let day: Day
+    public let values: [Attribute: Int]
+
+    public init(day: Day, values: [Attribute: Int]) {
+        self.day = day
+        self.values = values
+    }
+}
+
+extension IndividualTraining {
+    /// How many days up to `today` none of the focus's attributes has risen, for a player on the focus since `start`:
+    /// the days since one last passed its highest value of that time, or since `start` when none has. An attribute that
+    /// falls and comes back to where it stood has not risen.
+    ///
+    /// `readings` may be in any order and reach back before `start`: the last one on or before it is where he began, or
+    /// the first after it when there is none. Nil for a focus not in the catalogue, a start after `today`, or no
+    /// reading by `today`.
+    public static func daysWithoutRise(focus: String, readings: [DatedAttributes], since start: Day, to today: Day,
+                                       training: TrainingCatalog) -> Int? {
+        guard start <= today, let focus = training.focuses.first(where: { $0.name == focus }) else { return nil }
+        let seen = readings.filter { $0.day <= today }.sorted { $0.day < $1.day }
+        guard let first = seen.last(where: { $0.day <= start }) ?? seen.first else { return nil }
+        var highest = first.values
+        var last = start
+        for reading in seen where reading.day > max(start, first.day) {
+            for attribute in focus.attributes {
+                guard let value = reading.values[attribute] else { continue }
+                if let best = highest[attribute], value > best { last = reading.day }
+                highest[attribute] = max(value, highest[attribute] ?? value)
+            }
+        }
+        return last.days(to: today)
+    }
+
+    /// Whether `days` without a rise is long enough to move on from a focus (`focusNoRiseDays`).
+    public static func hasStoppedPaying(daysWithoutRise days: Int, parameters: EngineParameters) -> Bool {
+        days >= parameters.focusNoRiseDays.value
+    }
+}

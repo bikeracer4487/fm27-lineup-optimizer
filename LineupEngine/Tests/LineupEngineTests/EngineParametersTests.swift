@@ -263,7 +263,7 @@ import Testing
                      "successorFactorLow", "successorFactorMedium", "successorsFavouredAtMedium", "successorCloseOnlyUpToAge",
                      "shopWindowFactor",
                      "retrainingLines",
-                     "retrainingFactorLow", "retrainingFactorMedium", "retrainingFactorMediumOutsideFirst", "spentFocusReturnDrop", "stabilityAnchorRun", "stabilityAnchorBonus", "stabilityRecentBonus"]
+                     "retrainingFactorLow", "retrainingFactorMedium", "retrainingFactorMediumOutsideFirst", "spentFocusReturnDrop", "focusNoRiseDays", "stabilityAnchorRun", "stabilityAnchorBonus", "stabilityRecentBonus"]
         for name in names {
             #expect(listed[name] != nil, "\(name) is not listed")
             #expect(!(listed[name]?.source.isEmpty ?? true), "\(name) has no source")
@@ -273,6 +273,8 @@ import Testing
         #expect(listed["loanedInFactor"]?.evidence == .carriedOverFM26)
         #expect(listed["spentFocusReturnDrop"]?.evidence == .derived)
         #expect(EngineParameters.fm27.spentFocusReturnDrop.value == 2)
+        #expect(listed["focusNoRiseDays"]?.evidence == .derived)
+        #expect(EngineParameters.fm27.focusNoRiseDays.value == 365)
     }
 
     @Test func theDevelopmentFloorParametersAreListedWithEvidenceAndSource() {

@@ -1274,8 +1274,9 @@ public enum SampleData {
             var was = changed.setting
             was.focus = "Endurance"
             state.individualSet[changed.player] = IndividualTrainingMark(setting: was, squad: changed.squad)
-            // The game said Endurance was making no difference to him, and the owner said so.
-            state.individualFocusesMovedOn[changed.player] = [SpentFocus(focus: "Endurance", on: model.settings.currentDate)]
+            // Endurance had brought him no rise for over a year, so the app moved on from it.
+            state.individualFocusesMovedOn[changed.player] = [SpentFocus(focus: "Endurance", on: model.settings.currentDate,
+                                                                                  daysWithoutRise: 378)]
             let fallen = report.advice[4]
             let strength = model.squad.book.allPlayers.first { $0.id == fallen.player }?.attributes[.strength] ?? 10
             state.individualFocusesOfferedAgain[fallen.player] = [

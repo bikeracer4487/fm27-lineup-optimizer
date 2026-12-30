@@ -283,12 +283,13 @@ extension AppModel {
         case .ready(let report):
             let list = IndividualTrainingPresentation.list(report, set: training.individualSet,
                                                            movedOn: training.individualFocusesMovedOn,
-                                                           offeredAgain: training.individualFocusesOfferedAgain)
+                                                           offeredAgain: training.individualFocusesOfferedAgain,
+                                                           withoutRise: focusesWithoutRise)
             if let row = list.groups.flatMap(\.rows).first(where: { $0.id == player }) {
                 let lines = ["\(IndividualTrainingPresentation.focusLabel) \(row.focus)",
                              "\(IndividualTrainingPresentation.ipLabel) \(row.ipRole)",
                              "\(IndividualTrainingPresentation.oopLabel) \(row.oopRole)"]
-                    + [row.worthMost, row.judgedAt, row.changed].compactMap { $0 } + row.offeredAgain
+                    + [row.worthMost, row.judgedAt, row.changed, row.withoutRise].compactMap { $0 } + row.offeredAgain
                 blocks.append(PanelBlock(id: "individual", title: PlayerPanelPresentation.individualTitle, stamp: nil,
                                          lines: lines, note: nil, link: individual))
             } else if let hidden = list.hidden.first(where: { $0.id == player }) {

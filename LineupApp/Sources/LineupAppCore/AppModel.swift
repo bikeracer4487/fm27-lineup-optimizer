@@ -338,6 +338,7 @@ public struct AppEnvironment: Sendable {
         }
         dateUndatedIndividualTrainingMarks()
         fillSpentFocusValues()
+        moveOnFromFocusesWithoutRise()
         moveLoanLeaguesToClubs()
         replan()
     }

@@ -305,19 +305,22 @@ public struct IndividualTrainingMark: Equatable, Codable, Sendable {
     }
 }
 
-/// A focus the owner has said to move on from for a player, with the game's date that day: the game reported that it
-/// was making no difference to him.
+/// A focus moved on from for a player, with the game's date that day: the owner said so, the game having reported that it
+/// was making no difference to him, or none of its attributes had risen for the engine's `focusNoRiseDays`.
 public struct SpentFocus: Equatable, Codable, Sendable {
     public var focus: String
     public var on: Day
     /// The focus's attributes as they stood that day, from which a fall is measured; nil only for one moved on from
     /// before they were kept, until the next start fills them.
     public var values: [Attribute: Int]?
+    /// How many days it had gone without a rise when the app moved on from it by itself; nil when the owner did.
+    public var daysWithoutRise: Int?
 
-    public init(focus: String, on: Day, values: [Attribute: Int]? = nil) {
+    public init(focus: String, on: Day, values: [Attribute: Int]? = nil, daysWithoutRise: Int? = nil) {
         self.focus = focus
         self.on = on
         self.values = values
+        self.daysWithoutRise = daysWithoutRise
     }
 }
 
@@ -354,6 +357,9 @@ public struct TrainingState: Equatable, Codable, Sendable {
     /// For a player, the focuses moved on from that were offered again because an attribute fell, in the order found;
     /// his row says so until he is set again.
     public var individualFocusesOfferedAgain: [PlayerID: [FocusOfferedAgain]]
+    /// For a player whose set focus was offered again after it was moved on from, the day it was: the days without a rise
+    /// are counted from then, or the next import would move on from it at once.
+    public var individualFocusWaitsFrom: [PlayerID: Day]
     /// The retrainings stopped or replaced after they had been read on two days or more, in the order they ended, each
     /// with its readings: the Record tab counts them beside those under way.
     public var past: [PastRetraining]
@@ -372,6 +378,7 @@ public struct TrainingState: Equatable, Codable, Sendable {
                 individualSet: [PlayerID: IndividualTrainingMark] = [:], individualPast: [PastIndividualTraining] = [],
                 individualFocusesMovedOn: [PlayerID: [SpentFocus]] = [:],
                 individualFocusesOfferedAgain: [PlayerID: [FocusOfferedAgain]] = [:],
+                individualFocusWaitsFrom: [PlayerID: Day] = [:],
                 past: [PastRetraining] = [], paces: RetrainingPaces = .none,
                 planTurnedDown: Set<SquadPlanChoice> = [], targets: [PlayerID: KeptTrainingTarget] = [:]) {
         self.accepted = accepted.sorted { Self.order(Self.choice($0), Self.choice($1)) }
@@ -380,6 +387,7 @@ public struct TrainingState: Equatable, Codable, Sendable {
         self.individualPast = individualPast
         self.individualFocusesMovedOn = individualFocusesMovedOn
         self.individualFocusesOfferedAgain = individualFocusesOfferedAgain
+        self.individualFocusWaitsFrom = individualFocusWaitsFrom
         self.past = past; self.paces = paces
         self.planTurnedDown = planTurnedDown
         self.targets = targets
@@ -400,6 +408,24 @@ public struct TrainingState: Equatable, Codable, Sendable {
         individualPast.append(PastIndividualTraining(
             player: id, name: mark.name ?? player?.name ?? id.key, setting: mark.setting, squad: mark.squad,
             setOn: setOn, endedOn: max(day, setOn), readings: mark.readings))
+    }
+
+    /// The focus the player is set to, the day he has been on it since, and his attributes over that time: his setting's
+    /// readings and those of the settings before it with the same focus, each of which ended the day the next began (a
+    /// change of role alone is a new setting). From `individualFocusWaitsFrom` when that is later. Nil for a player
+    /// not set, set to no focus, or whose mark has no date.
+    func focusRun(of player: PlayerID) -> (focus: String, since: Day, readings: [DatedAttributes])? {
+        guard let mark = individualSet[player], var since = mark.setOn, mark.setting.focus != TrainingCatalog.noFocus else {
+            return nil
+        }
+        var readings = mark.readings
+        for past in individualPast.reversed() where past.player == player {
+            guard past.setting.focus == mark.setting.focus, past.endedOn >= since else { break }
+            since = min(since, past.setOn)
+            readings = past.readings + readings
+        }
+        if let from = individualFocusWaitsFrom[player] { since = max(since, from) }
+        return (mark.setting.focus, since, readings.map { DatedAttributes(day: $0.day, values: $0.attributes) })
     }
 
     /// By the player's key, then by the position's place in `Position.allCases`.
@@ -464,7 +490,7 @@ public struct TrainingState: Equatable, Codable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case accepted, rejected, observations, names, individualSet, individualPast, individualFocusesMovedOn
-        case individualFocusesOfferedAgain, past, paces, planTurnedDown, targets
+        case individualFocusesOfferedAgain, individualFocusWaitsFrom, past, paces, planTurnedDown, targets
     }
 
     public init(from decoder: any Decoder) throws {
@@ -480,6 +506,8 @@ public struct TrainingState: Equatable, Codable, Sendable {
         individualFocusesMovedOn = try c.decodeIfPresent([PlayerID: [SpentFocus]].self, forKey: .individualFocusesMovedOn) ?? [:]
         individualFocusesOfferedAgain = try c.decodeIfPresent([PlayerID: [FocusOfferedAgain]].self,
                                                                forKey: .individualFocusesOfferedAgain) ?? [:]
+        // Absent from a file saved before a focus was moved on from by itself (29 December 2026).
+        individualFocusWaitsFrom = try c.decodeIfPresent([PlayerID: Day].self, forKey: .individualFocusWaitsFrom) ?? [:]
         // Absent from a file saved before the retraining record (13 December 2026).
         past = try c.decodeIfPresent([PastRetraining].self, forKey: .past) ?? []
         paces = try c.decodeIfPresent(RetrainingPaces.self, forKey: .paces) ?? .none
@@ -502,6 +530,7 @@ public struct TrainingState: Equatable, Codable, Sendable {
         try c.encode(individualPast, forKey: .individualPast)
         try c.encode(individualFocusesMovedOn, forKey: .individualFocusesMovedOn)
         try c.encode(individualFocusesOfferedAgain, forKey: .individualFocusesOfferedAgain)
+        try c.encode(individualFocusWaitsFrom, forKey: .individualFocusWaitsFrom)
         try c.encode(past, forKey: .past)
         try c.encode(paces, forKey: .paces)
         try c.encode(planTurnedDown.sorted(by: Self.order), forKey: .planTurnedDown)

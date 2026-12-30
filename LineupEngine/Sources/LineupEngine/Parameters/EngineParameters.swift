@@ -738,6 +738,9 @@ public struct EngineParameters: Sendable {
     /// How far, in displayed points, one attribute of a focus the owner has moved on from must fall below where it
     /// stood that day for the focus to be offered again.
     public var spentFocusReturnDrop: Parameter<Int>
+    /// How many days a focus is kept with none of its attributes passing its highest value since the focus began, or
+    /// since the last time one did, before it is moved on from.
+    public var focusNoRiseDays: Parameter<Int>
     /// How many recent starts in one slot count as holding it.
     public var stabilityAnchorRun: Parameter<Int>
     /// Bonus, at stability 1, for having held the slot for the whole anchor run.
@@ -1275,6 +1278,12 @@ public struct EngineParameters: Sendable {
                     + "a single displayed point can be one step of the game's finer scale, and four of the owner's players lost "
                     + "one point after their message with no known injury; players' reports name a long injury as the case in "
                     + "which a spent focus pays again. This design's call of 5 December 2026, the owner's to change"),
+            focusNoRiseDays: Parameter(
+                365, .derived,
+                source: "the owner's choice of 29 December 2026. In his save's imports of December 2029 to February 2035 a "
+                    + "rise on Quickness was about as likely after 180 to 300 days without one as in the first 60; 15 of 683 "
+                    + "waits passed 300 days, and 5 of those still ended in a rise "
+                    + "(docs/Research/fm27-individual-training-focuses-and-roles.md, \"How long a focus goes without a rise\")"),
             stabilityAnchorRun: Parameter(
                 3, .derived, source: "rescaled from ui/api/stability.py (branch customizable-tactics); three matches running counts as holding a slot"),
             stabilityAnchorBonus: Parameter(

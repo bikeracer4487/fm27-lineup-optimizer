@@ -720,6 +720,129 @@ import LineupEngine
         #expect(model.training.individualFocusesOfferedAgain.isEmpty)
     }
 
+    // MARK: A focus with no rise for a year (29 December 2026)
+
+    private let day0 = TestModel.today
+
+    /// The left winger set to Quickness `days` before today with the attributes he has now, `raised` days before today
+    /// having been a point lower in Pace until then.
+    private func winger(_ model: AppModel, setFor days: Int, roseAgo: Int? = nil) throws -> Player {
+        let advice = try #require(try report(model).advice.first { $0.slot == .AM_L })
+        #expect(advice.focus.name == "Quickness")
+        let player = try #require(model.squad.book.allPlayers.first { $0.id == advice.player })
+        var before = player
+        if roseAgo != nil { before.attributes[.pace]! -= 1 }
+        var readings = [AttributeReading(before, on: day0.adding(days: -days))]
+        if let roseAgo { readings.append(AttributeReading(player, on: day0.adding(days: -roseAgo))) }
+        model.changeTraining(replanning: false) {
+            $0.individualSet[player.id] = IndividualTrainingMark(
+                setting: advice.setting, squad: advice.squad, setOn: self.day0.adding(days: -days), name: player.name,
+                readings: readings, standing: .own)
+        }
+        return player
+    }
+
+    private func importBoth(_ t: TestModel) throws {
+        try t.importFirstTeam()
+        try t.importU21()
+    }
+
+    @Test func aFocusWithNoRiseForAYearIsMovedOnFromAtTheImportAndHisRowSaysWhy() throws {
+        let t = try TestModel()
+        let model = try squad(t)
+        let player = try winger(model, setFor: 365)
+        #expect(try list(model).hiddenCount == 1)
+        try importBoth(t)
+        let spent = try #require(model.training.individualFocusesMovedOn[player.id])
+        #expect(spent == [SpentFocus(focus: "Quickness", on: day0, values: [
+            .acceleration: player.attributes[.acceleration] ?? -1, .pace: player.attributes[.pace] ?? -1], daysWithoutRise: 365)])
+        let now = IndividualTrainingPresentation.list(try report(model), set: model.training.individualSet,
+                                                      movedOn: model.training.individualFocusesMovedOn,
+                                                      withoutRise: model.focusesWithoutRise)
+        #expect(now.hiddenCount == 0)
+        let row = try #require(now.groups.flatMap(\.rows).first { $0.id == player.id })
+        #expect(row.focus != "Quickness")
+        #expect(row.withoutRise == "No rise in Acceleration or Pace for 365 days: Quickness is ruled out for him.")
+        #expect(row.spokenText.contains("No rise in Acceleration or Pace"))
+        // Another import adds nothing, and it is saved. Set with the next focus, the reason goes from his row.
+        try importBoth(t)
+        #expect(model.training.individualFocusesMovedOn[player.id] == spent)
+        #expect(t.reopened().training.individualFocusesMovedOn[player.id] == spent)
+        later(t)
+        model.markIndividualTrainingSet(player.id)
+        #expect(model.focusesWithoutRise.isEmpty)
+    }
+
+    @Test func aFocusADayShortOfAYearOrWithARiseSinceIsKept() throws {
+        for (days, rose) in [(364, nil), (800, 364)] as [(Int, Int?)] {
+            let t = try TestModel()
+            let model = try squad(t)
+            _ = try winger(model, setFor: days, roseAgo: rose)
+            try importBoth(t)
+            #expect(model.training.individualFocusesMovedOn.isEmpty, "\(days), \(String(describing: rose))")
+        }
+    }
+
+    @Test func aNewRoleWithTheSameFocusDoesNotStartTheDaysAgainAndABreakDoes() throws {
+        for (gap, focus, ruledOut) in [(0, "Quickness", true), (1, "Quickness", false), (0, "Endurance", false)] {
+            let t = try TestModel()
+            let model = try squad(t)
+            let player = try winger(model, setFor: 100)
+            var setting = try #require(model.training.individualSet[player.id]?.setting)
+            setting.focus = focus
+            setting.oopRole = "Another role"
+            model.changeTraining(replanning: false) {
+                $0.individualPast.append(PastIndividualTraining(
+                    player: player.id, name: player.name, setting: setting, squad: player.squad,
+                    setOn: self.day0.adding(days: -400), endedOn: self.day0.adding(days: -100 - gap),
+                    readings: [AttributeReading(player, on: self.day0.adding(days: -400))]))
+            }
+            try importBoth(t)
+            #expect((model.training.individualFocusesMovedOn[player.id] != nil) == ruledOut, "\(gap), \(focus)")
+        }
+    }
+
+    @Test func offeringTheFocusAgainStartsTheDaysAgain() throws {
+        let t = try TestModel()
+        let model = try squad(t)
+        let player = try winger(model, setFor: 500)
+        try importBoth(t)
+        #expect(model.training.individualFocusesMovedOn[player.id]?.count == 1)
+        later(t)
+        model.offerFocusesAgain(player.id)
+        try importBoth(t)
+        #expect(model.training.individualFocusesMovedOn.isEmpty)
+        #expect(try list(model).hiddenCount == 1)
+        #expect(t.reopened().training.individualFocusWaitsFrom == [player.id: day0])
+        // A year on from there it is moved on from again.
+        var settings = model.settings
+        settings.currentDate = day0.adding(days: 365)
+        model.update(settings)
+        try importBoth(t)
+        #expect(model.training.individualFocusesMovedOn[player.id]?.map(\.daysWithoutRise) == [365])
+    }
+
+    @Test func aFocusBackAfterAFallIsNotMovedOnFromAtTheSameImport() throws {
+        let t = try TestModel()
+        let model = try squad(t)
+        let player = try winger(model, setFor: 500)
+        model.changeTraining(replanning: false) {
+            $0.individualFocusesMovedOn[player.id] = [SpentFocus(
+                focus: "Quickness", on: self.day0, values: [.pace: (player.attributes[.pace] ?? 0) + 2], daysWithoutRise: 400)]
+        }
+        try importBoth(t)
+        #expect(model.training.individualFocusesMovedOn[player.id] == nil)
+        #expect(model.training.individualFocusesOfferedAgain[player.id]?.map(\.focus) == ["Quickness"])
+    }
+
+    @Test func aFocusWithNoRiseForAYearIsMovedOnFromAtTheStart() throws {
+        let t = try TestModel()
+        let model = try squad(t)
+        let player = try winger(model, setFor: 400)
+        #expect(model.training.individualFocusesMovedOn.isEmpty)
+        #expect(t.reopened().training.individualFocusesMovedOn[player.id]?.map(\.daysWithoutRise) == [400])
+    }
+
     // MARK: Saving
 
     @Test func whoIsSetIsSavedAndReadBack() throws {

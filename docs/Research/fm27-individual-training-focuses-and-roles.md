@@ -213,6 +213,39 @@ The owner asked whether a focus the staff say to end can become worth setting ag
 
 **What follows, and what the app does.** The messages do not mean an attribute has reached 20 or the player his potential, and nothing says what each wording means. In this save a ruled-out focus has not started paying again on its own. The owner chose on 5 December 2026 to keep a ruled-out focus out unless one of its attributes falls by 2 or more from where it stood when it was ruled out, the injury case (`docs/superpowers/specs/2026-12-05-fm27-individual-training-moves-loans-and-spent-focuses-design.md`).
 
+### How long a focus goes without a rise (measured in the owner's save, 29 December 2026)
+
+The owner had left many players on Quickness after the staff's "no longer a weakness", and asked whether it was still doing anything. Read from the app's import snapshots and individual training records, 1 December 2029 to 17 February 2035.
+
+**Pace and Acceleration together, displayed points gained per 90 days on one focus** (689 stretches of 90 days, 168 players; the number of stretches in brackets):
+
+| Age | On Quickness | On another focus |
+|---|---|---|
+| 17 or under | +0.81 (228) | +0.23 (22) |
+| 18 to 20 | +0.44 (88) | +0.07 (59) |
+| 21 to 23 | +0.40 (85) | 0.00 (53) |
+| 24 or over | +0.22 (67) | -0.03 (87) |
+
+The groups are not a controlled comparison: many of those on another focus were moved off Quickness because the staff said it had stopped.
+
+**Does a long wait mean it has stopped?** A wait runs from the start of the focus, or from the last time either attribute passed its highest value of that time, to the next such rise. 683 waits, 319 of which ended in a rise:
+
+| Days waited | Waits that got that far | Rises | Rises per 100 days |
+|---|---|---|---|
+| 0 to 60 | 677 | 146 | 0.51 |
+| 60 to 120 | 343 | 87 | 0.56 |
+| 120 to 180 | 178 | 57 | 0.84 |
+| 180 to 240 | 69 | 16 | 0.61 |
+| 240 to 300 | 26 | 8 | 0.68 |
+| over 300 | 15 | 5 | 0.35 |
+
+- **Up to 300 days a wait says nothing:** a rise is as likely as at the start.
+- **Past 300 days there is too little to tell.** The longest waits that ended in a rise were 710, 342 and 337 days.
+- **High values are thin too:** with the two attributes at 33 or more together, 3 of 11 waits ended in a rise.
+- **Not known:** which of these players had the "no longer a weakness" message, which the app does not record.
+
+The owner chose 365 days on the same day: a focus none of whose attributes has risen for that long is moved on from by itself.
+
 ## 5. The focuses and roles beside the app's attribute weights
 
 The standard rating profile's base weights (harvestgreen22's four-tactic test) for the attributes each option marks. Higher means the option marks attributes the rating values more. This says nothing about how fast an attribute grows, what it costs in ability, or the player's age.

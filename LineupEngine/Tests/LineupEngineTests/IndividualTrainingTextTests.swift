@@ -140,7 +140,7 @@ import Testing
 
     @Test func theExplanationSaysWhatTheAdviceRestsOnAndWhatItCannotSee() {
         let lines = AdvisorText.individualTrainingLines
-        #expect(lines.count == 7)
+        #expect(lines.count == 8)
         #expect(lines[6] == "When your staff recommend ending a player's individual training, as unlikely to bring further "
             + "improvement, list the hidden players and press Change focus: the next best focus is advised, which may be none. "
             + "A focus moved on from is offered again if one of its attributes falls by 2 or more from where it stood, as "

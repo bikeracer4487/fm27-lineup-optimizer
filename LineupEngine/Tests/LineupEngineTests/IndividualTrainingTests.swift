@@ -489,6 +489,63 @@ import Testing
                                                 parameters: parameters).count == 1)
     }
 
+    // MARK: - A focus with no rise (29 December 2026)
+
+    private func quick(_ day: String, _ acceleration: Int, _ pace: Int) throws -> DatedAttributes {
+        DatedAttributes(day: try #require(Day(iso: day)), values: [.acceleration: acceleration, .pace: pace, .strength: 10])
+    }
+
+    private func wait(_ readings: [DatedAttributes], focus: String = "Quickness", since: String = "2030-01-01",
+                      to: String = "2031-01-01") throws -> Int? {
+        IndividualTraining.daysWithoutRise(focus: focus, readings: readings, since: try #require(Day(iso: since)),
+                                           to: try #require(Day(iso: to)), training: training)
+    }
+
+    @Test func theDaysRunFromTheStartWithNoRiseAndFromTheLastRiseOtherwise() throws {
+        let start = try quick("2029-12-28", 12, 12)
+        #expect(try wait([start]) == 365)
+        #expect(try wait([start, quick("2030-06-01", 12, 13)]) == 214)
+        // The other attribute's rise counts as well, and the order of the readings does not.
+        #expect(try wait([quick("2030-09-01", 13, 13), start, quick("2030-06-01", 12, 13)]) == 122)
+    }
+
+    @Test func aFallMadeGoodAndAnotherAttributesRiseAreNoRise() throws {
+        #expect(try wait([quick("2029-12-28", 12, 12), quick("2030-04-01", 11, 12), quick("2030-08-01", 12, 12)]) == 365)
+        var stronger = try quick("2030-08-01", 12, 12).values
+        stronger[.strength] = 14
+        let day = try #require(Day(iso: "2030-08-01"))
+        #expect(try wait([quick("2029-12-28", 12, 12), DatedAttributes(day: day, values: stronger)]) == 365)
+    }
+
+    @Test func aRiseBeforeTheStartOrAfterTodayIsNotCounted() throws {
+        #expect(try wait([quick("2029-06-01", 11, 12), quick("2029-12-28", 12, 12), quick("2031-02-01", 13, 12)]) == 365)
+    }
+
+    @Test func withNoReadingOrNoSuchFocusThereAreNoDays() throws {
+        #expect(try wait([]) == nil)
+        #expect(try wait([quick("2031-02-01", 12, 12)]) == nil)
+        #expect(try wait([quick("2029-12-28", 12, 12)], focus: "Nonsense") == nil)
+        #expect(try wait([quick("2029-12-28", 12, 12)], since: "2031-01-02") == nil)
+    }
+
+    @Test func aFocusIsMovedOnFromAtAYearAndTheYearIsAParameter() {
+        #expect(!IndividualTraining.hasStoppedPaying(daysWithoutRise: 364, parameters: .fm27))
+        #expect(IndividualTraining.hasStoppedPaying(daysWithoutRise: 365, parameters: .fm27))
+        var parameters = EngineParameters.fm27
+        parameters.focusNoRiseDays = Parameter(300, .derived, source: "test")
+        #expect(IndividualTraining.hasStoppedPaying(daysWithoutRise: 300, parameters: parameters))
+    }
+
+    @Test func theSentenceNamesTheFocusesAttributes() throws {
+        let quickness = try #require(training.focuses.first { $0.name == "Quickness" })
+        #expect(AdvisorText.focusWithoutRise(quickness, days: 378)
+            == "No rise in Acceleration or Pace for 378 days: Quickness is ruled out for him.")
+        let throwing = try #require(training.focuses.first { $0.name == "Long Throws" })
+        #expect(AdvisorText.focusWithoutRise(throwing, days: 400)
+            == "No rise in Long Throws for 400 days: Long Throws is ruled out for him.")
+        #expect(AdvisorText.individualTrainingLines.contains { $0.contains("none of its attributes has risen for 365 days") })
+    }
+
     // MARK: - A slot the owner chose (19 December 2026)
 
     private func chosen(_ id: PlayerID, _ position: Position, _ slot: SlotID) -> Retraining {

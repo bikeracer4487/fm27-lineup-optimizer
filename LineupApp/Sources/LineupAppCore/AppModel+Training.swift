@@ -136,10 +136,15 @@ extension AppModel {
     }
 
     /// Lets every focus be advised for the player again, and drops the note on any offered again to him; nothing within
-    /// `trainingActionInterval` of the last training action.
+    /// `trainingActionInterval` of the last training action. The days without a rise of the focus he is set to start again.
     public func offerFocusesAgain(_ player: PlayerID) {
         trainingAction {
+            let today = settings.currentDate
             changeTraining(replanning: false) {
+                if let focus = $0.individualSet[player]?.setting.focus,
+                   $0.individualFocusesMovedOn[player]?.contains(where: { $0.focus == focus }) == true {
+                    $0.individualFocusWaitsFrom[player] = today
+                }
                 $0.individualFocusesMovedOn[player] = nil
                 $0.individualFocusesOfferedAgain[player] = nil
             }
@@ -183,6 +188,7 @@ extension AppModel {
         let players = Dictionary(squad.book.allPlayers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let catalog = trainingCatalog
         let parameters = planParameters
+        let today = settings.currentDate
         var adviceChanged = false
         changeTraining(replanning: false) { state in
             for (id, mark) in state.individualSet where mark.standing == nil {
@@ -190,6 +196,7 @@ extension AppModel {
             }
             state.individualFocusesMovedOn = state.individualFocusesMovedOn.filter { players[$0.key] != nil }
             state.individualFocusesOfferedAgain = state.individualFocusesOfferedAgain.filter { players[$0.key] != nil }
+            state.individualFocusWaitsFrom = state.individualFocusWaitsFrom.filter { players[$0.key] != nil }
             for (id, spent) in state.individualFocusesMovedOn.sorted(by: { $0.key.key < $1.key.key }) {
                 guard let player = players[id] else { continue }
                 let measured = spent.compactMap { focus in focus.values.map { SpentFocusValues(focus: focus.focus, values: $0) } }
@@ -199,10 +206,52 @@ extension AppModel {
                 let left = spent.filter { !back.contains($0.focus) }
                 state.individualFocusesMovedOn[id] = left.isEmpty ? nil : left
                 state.individualFocusesOfferedAgain[id, default: []].append(contentsOf: found)
+                if let focus = state.individualSet[id]?.setting.focus, back.contains(focus) {
+                    state.individualFocusWaitsFrom[id] = today
+                }
                 adviceChanged = true
             }
         }
         if adviceChanged { adviceCache?.individualTraining = nil }
+        moveOnFromFocusesWithoutRise()
+    }
+
+    /// Moves on, as Change focus does, from the focus of each set player none of whose focus's attributes has risen for
+    /// the engine's `focusNoRiseDays`, up to his squad's last import: the next best is advised and he is listed again,
+    /// with the reason on his row. A focus already moved on from is left. Called after an import, once the settings
+    /// that have ended are gone, and at the start.
+    func moveOnFromFocusesWithoutRise() {
+        let players = Dictionary(squad.book.allPlayers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let catalog = trainingCatalog
+        let parameters = planParameters
+        var spent: [(PlayerID, SpentFocus)] = []
+        for id in training.individualSet.keys.sorted(by: { $0.key < $1.key }) {
+            guard let player = players[id], let readOn = squad.importedOn[player.squad],
+                  let run = training.focusRun(of: id),
+                  training.individualFocusesMovedOn[id]?.contains(where: { $0.focus == run.focus }) != true,
+                  let days = IndividualTraining.daysWithoutRise(focus: run.focus, readings: run.readings, since: run.since,
+                                                                to: readOn, training: catalog),
+                  IndividualTraining.hasStoppedPaying(daysWithoutRise: days, parameters: parameters) else { continue }
+            spent.append((id, SpentFocus(focus: run.focus, on: settings.currentDate,
+                                         values: focusValues(run.focus, of: player.attributes), daysWithoutRise: days)))
+        }
+        guard !spent.isEmpty else { return }
+        changeTraining(replanning: false) { state in
+            for (id, focus) in spent { state.individualFocusesMovedOn[id, default: []].append(focus) }
+        }
+        adviceCache?.individualTraining = nil
+    }
+
+    /// The engine's sentence for each set player whose set focus the app moved on from by itself: why he is listed again.
+    public var focusesWithoutRise: [PlayerID: String] {
+        var lines: [PlayerID: String] = [:]
+        for (id, mark) in training.individualSet {
+            guard let spent = training.individualFocusesMovedOn[id]?.last(where: { $0.focus == mark.setting.focus }),
+                  let days = spent.daysWithoutRise,
+                  let focus = trainingCatalog.focuses.first(where: { $0.name == spent.focus }) else { continue }
+            lines[id] = AdvisorText.focusWithoutRise(focus, days: days)
+        }
+        return lines
     }
 
     /// The values of `focus`'s attributes among `attributes`.
