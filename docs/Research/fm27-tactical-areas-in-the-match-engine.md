@@ -1,13 +1,20 @@
 # FM27's eight tactical areas: what builds them and what they are worth in a match
 
+> **Correction (29 December 2026).** The thread named the eight areas one place off within each group of four, and this
+> report repeated it. The tester corrected the names on 7 December 2026 (Fm-Match-Lab, Studies 24 and 25): what the thread
+> calls Chance Creation is In-Possession Shape, Pressing Intensity is Pressing Trap, Out-of-Possession Shape is Line of
+> Engagement, Build-Up is Chance Creation, Passing Style is Build-Up, In-Possession Shape is Passing Style, Pressing Trap is
+> Out-of-Possession Shape and Line of Engagement is Pressing Intensity. The names are corrected throughout, in the thread's
+> advice too. The figures are unchanged.
+
 Date: 30 November 2026. The owner supplied a screenshot of an FM-Arena thread on tactical effectiveness, the second for research documents to refine the app. This report covers that thread. It updates sections 1.2, 1.4 and 5.1 of `fm27-tactical-effectiveness-and-roles.md`, which drew on the same tester's earlier studies (10–11 November 2026). Where the two differ, this one is newer and more exact. It changes nothing in the app by itself.
 
 ## Answer in short
 
-- **Two of the eight areas decide results.** Over a season of 38 matches, Chance Creation and Pressing Intensity are worth about 6 to 7 points each between a very low value and a very high one. Out-of-Possession Shape is worth about half that; the other five, about a point or less. [FM27-SIM]
+- **Two of the eight areas decide results.** Over a season of 38 matches, In-Possession Shape and Pressing Trap are worth about 6 to 7 points each between a very low value and a very high one. Line of Engagement is worth about half that; the other five, about a point or less. [FM27-SIM]
 - **The headline numbers do nothing measurable.** Overall Effectiveness, Player Buy-In and Next Match Info had no reliable effect on results in 80,000 simulated matches. [FM27-SIM]
 - **An area works in bands.** The bands are below 16, 16–33, 34–40, 41–50, 51–66, 67–80, 81–90 and 91–100. A change matters only when it crosses a band edge. Above about 70 little is gained, and below 41 points start to go. [FM27-CODE]
-- **The target is 51 or more in Chance Creation and Pressing Intensity for every regular starter.** Below 41 instead of just above 50 costs about 4 to 5 points a season in each of the two areas. Going on to 85–95 adds only 1 to 2 more. [FM27-SIM]
+- **The target is 51 or more in In-Possession Shape and Pressing Trap for every regular starter.** Below 41 instead of just above 50 costs about 4 to 5 points a season in each of the two areas. Going on to 85–95 adds only 1 to 2 more. [FM27-SIM]
 - **An area value is built from four parts:** a quarter of the player's tactical ability, 0.3 of his exposure to the exact settings played, a quarter of the tactic's simplicity, and 0.6 of his training number, capped at 100. The tester checked this exactly against 20,000 of the game's records. [FM27-CODE]
 - **A player new to the tactic can be 30 points lower in every area.** Exposure is what he has played, so a newcomer starts near 0 while an established starter is at 99. Moving a setting one notch costs about 3 points in that area until it has been played. [FM27-CODE]
 - **Complexity costs everyone.** Every 10 points of complexity cost 2.5 points in every area for every player. [FM27-CODE]
@@ -80,14 +87,14 @@ The change is capped at 5 either way, roughly 2 to 3 attribute points on the 1�
 
 | Area | Dice it scales |
 |---|---|
-| Chance Creation | Anticipation, Off the Ball |
-| Pressing Intensity | Anticipation, Tackling |
-| Out-of-Possession Shape | Concentration, Marking |
-| Passing Style | Decisions, Composure |
-| Pressing Trap | Decisions, Positioning |
-| Build-Up | Technique, Vision |
-| In-Possession Shape | First Touch, team cohesion |
-| Line of Engagement | Work Rate, Aggression |
+| In-Possession Shape | Anticipation, Off the Ball |
+| Pressing Trap | Anticipation, Tackling |
+| Line of Engagement | Concentration, Marking |
+| Build-Up | Decisions, Composure |
+| Out-of-Possession Shape | Decisions, Positioning |
+| Chance Creation | Technique, Vision |
+| Passing Style | First Touch, team cohesion |
+| Pressing Intensity | Work Rate, Aggression |
 
 The headline numbers scale other dice: Overall Effectiveness a morale die on dribbles and placed shots; Buy-In Sportsmanship, Teamwork and Professionalism; Next Match Info Pressure. "In 80,000 simulated matches none had a reliable effect on results."
 
@@ -97,24 +104,24 @@ In 80,000 simulated matches the tester set one area to a chosen value for every 
 
 | Area value | 8 | 25 | 37 | 45 | 58 | 73 | 85 | 95 |
 |---|---|---|---|---|---|---|---|---|
-| Chance Creation | −3.6 | −3.2 | −2.5 | 0 | +2.1 | +2.4 | +2.9 | +3.2 |
-| Pressing Intensity | −3.3 | −3.0 | −2.7 | 0 | +1.8 | +2.8 | +3.1 | +3.5 |
-| Out-of-Possession Shape | −2.3 | −1.7 | −1.2 | 0 | +0.2 | +0.8 | +1.3 | +0.9 |
-| Build-Up | −0.5 | +0.1 | −0.3 | 0 | +0.6 | +1.2 | +1.0 | +1.2 |
-| Passing Style | −0.8 | −0.5 | −0.3 | 0 | +0.3 | +0.4 | +0.5 | +0.7 |
-| In-Possession Shape | −0.6 | −0.2 | −0.2 | 0 | +0.3 | +0.3 | +0.7 | +0.5 |
-| Pressing Trap | −0.3 | −0.1 | −0.3 | 0 | +0.2 | +0.3 | +0.3 | +0.1 |
-| Line of Engagement | −1.1 | +0.2 | −0.2 | 0 | −0.4 | −0.6 | −0.8 | −0.5 |
+| In-Possession Shape | −3.6 | −3.2 | −2.5 | 0 | +2.1 | +2.4 | +2.9 | +3.2 |
+| Pressing Trap | −3.3 | −3.0 | −2.7 | 0 | +1.8 | +2.8 | +3.1 | +3.5 |
+| Line of Engagement | −2.3 | −1.7 | −1.2 | 0 | +0.2 | +0.8 | +1.3 | +0.9 |
+| Chance Creation | −0.5 | +0.1 | −0.3 | 0 | +0.6 | +1.2 | +1.0 | +1.2 |
+| Build-Up | −0.8 | −0.5 | −0.3 | 0 | +0.3 | +0.4 | +0.5 | +0.7 |
+| Passing Style | −0.6 | −0.2 | −0.2 | 0 | +0.3 | +0.3 | +0.7 | +0.5 |
+| Out-of-Possession Shape | −0.3 | −0.1 | −0.3 | 0 | +0.2 | +0.3 | +0.3 | +0.1 |
+| Pressing Intensity | −1.1 | +0.2 | −0.2 | 0 | −0.4 | −0.6 | −0.8 | −0.5 |
 
-(The post marks in bold the cells it treats as clear. The bold cells are all of Chance Creation and Pressing Intensity except their 0, Out-of-Possession Shape's 8, 25, 37 and 85, and Build-Up's 73 and 95.)
+(The post marks in bold the cells it treats as clear. The bold cells are all of In-Possession Shape and Pressing Trap except their 0, Line of Engagement's 8, 25, 37 and 85, and Chance Creation's 73 and 95.)
 
 "Why this order? An area matters as much as the attributes behind its dice." Anticipation is the only attribute with a large effect on its own, and it sits under two areas. Concentration comes next; "the rest are worth little". This agrees with the FM27 attribute tests the app's rating already uses (`fm27-attribute-weights-and-role-thresholds.md`).
 
-Line of Engagement is negative above 45 in every column. The thread does not comment on it, and the values are within the stated ±1.
+Pressing Intensity is negative above 45 in every column. The thread does not comment on it, and the values are within the stated ±1.
 
 ### What the tester advises (post #1)
 
-- Get Chance Creation and Pressing Intensity above 50 for every regular starter (a pie of 6 or more segments). Then Out-of-Possession Shape. "Leave the other five to match play."
+- Get In-Possession Shape and Pressing Trap above 50 for every regular starter (a pie of 6 or more segments). Then Line of Engagement. "Leave the other five to match play."
 - Check players, not the team pie: one starter at 30 loses while a teammate at 90 gains, and the team pie hides it. New signings and players in new positions are usually the low ones, and training is the quickest fix for them.
 - Bands, not points: 70 to 78 changes nothing; 48 to 52 does.
 - Simple tactics help everyone.
@@ -131,9 +138,9 @@ Line of Engagement is negative above 45 in every column. The thread does not com
 
 The app's ratings come from attributes and positional familiarity. Selection multiplies by condition, sharpness and jadedness, and it has a stability term for keeping a lineup together. It reads no tactical area value. None of the eight areas, tactical ability, exposure or training numbers is in the owner's FMRTE grids. Whether FMRTE27 can show them was not checked.
 
-1. **A player new to the tactic plays below his rating, but by little per match.** A newcomer can be up to 30 points lower in every area, which drops a starter from the 67–80 band to the 41–50 band. Section 4's table moves all eleven players at once. Taking one player as one eleventh of that is this report's assumption, not the thread's [CHECK]. On that assumption, 73 to 45 in Chance Creation, Pressing Intensity and Out-of-Possession Shape is worth about (2.4 + 2.8 + 0.8) / 11 ≈ 0.55 points a season, about 0.015 a match. That is far smaller than the gap in rating between most first and second choices. It does support the planner's stability term, which favours the players the team is used to. It is no reason for a large penalty on new players.
+1. **A player new to the tactic plays below his rating, but by little per match.** A newcomer can be up to 30 points lower in every area, which drops a starter from the 67–80 band to the 41–50 band. Section 4's table moves all eleven players at once. Taking one player as one eleventh of that is this report's assumption, not the thread's [CHECK]. On that assumption, 73 to 45 in In-Possession Shape, Pressing Trap and Line of Engagement is worth about (2.4 + 2.8 + 0.8) / 11 ≈ 0.55 points a season, about 0.015 a match. That is far smaller than the gap in rating between most first and second choices. It does support the planner's stability term, which favours the players the team is used to. It is no reason for a large penalty on new players.
 2. **The five attributes of tactical ability already count.** Anticipation, Decisions, Composure and Concentration are in the rating's weights, and the FM27 attribute tests rank Anticipation and Concentration highly. Versatility is hidden and not pasted. Nothing to add.
-3. **Training advice.** The Training screen advises on position retraining only. The thread gives a clear rule for tactical training: Chance Creation and Pressing Intensity at 51 or more for every regular starter, then Out-of-Possession Shape. The app cannot read the values, so it could only state the rule. The owner can read each player's pies in the game.
+3. **Training advice.** The Training screen advises on position retraining only. The thread gives a clear rule for tactical training: In-Possession Shape and Pressing Trap at 51 or more for every regular starter, then Line of Engagement. The app cannot read the values, so it could only state the rule. The owner can read each player's pies in the game.
 4. **Complexity.** A tactic's complexity costs every area for everyone. The app's tactics hold the formation and roles, not the instructions, so it cannot work out complexity. Nothing to do.
 5. **Changing a setting before a match costs about 3 points an area per notch.** This is advice for the owner in the game. The app's tactic is formation and roles, and it does not see settings.
 
