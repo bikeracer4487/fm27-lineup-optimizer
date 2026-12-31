@@ -73,24 +73,45 @@ struct RetrainingWorth {
         return changed
     }
 
+    /// `base` with this player natural at every one of `positions`, rated again at every slot: a position he learns can
+    /// also lift him at a slot that uses only a related one.
+    func values(_ base: [[Double]], candidate: Int, naturalAt positions: [Position]) throws -> [[Double]] {
+        var learnt = eligible[candidate]
+        for position in positions { learnt = Self.asNatural(learnt, at: position) }
+        var changed = base
+        for (slot, assignment) in assignments.enumerated() where mayTrain(learnt, at: assignment) {
+            changed[slot][candidate] = try engine.rating(for: learnt, in: assignment).value
+        }
+        return changed
+    }
+
     /// The first and the second eleven's total rating for these values.
     func totals(_ values: [[Double]]) -> (first: Double, second: Double) {
+        let solved = solve(values)
+        return (solved.first, solved.second)
+    }
+
+    /// The two elevens for these values: their total ratings, and the slot (its place in `assignments`) each candidate
+    /// plays at in either.
+    func solve(_ values: [[Double]]) -> (first: Double, second: Double, slotOf: [Int: Int]) {
         let firstChoice = AssignmentSolver.maximise(values: values.map { $0.map { Optional($0) } })
-        var used = Set<Int>()
+        var slotOf: [Int: Int] = [:]
         var first = 0.0
         for (slot, choice) in firstChoice.enumerated() {
             guard let choice else { continue }
             first += values[slot][choice]
-            used.insert(choice)
+            slotOf[choice] = slot
         }
+        let used = Set(slotOf.keys)
         let remaining = eligible.indices.filter { !used.contains($0) }
         let secondChoice = AssignmentSolver.maximise(values: values.map { row in remaining.map { Optional(row[$0]) } })
         var second = 0.0
         for (slot, choice) in secondChoice.enumerated() {
             guard let choice else { continue }
             second += values[slot][remaining[choice]]
+            slotOf[remaining[choice]] = slot
         }
-        return (first, second)
+        return (first, second, slotOf)
     }
 
     func totals(learnt: [RetrainingChoice]) throws -> (first: Double, second: Double) {

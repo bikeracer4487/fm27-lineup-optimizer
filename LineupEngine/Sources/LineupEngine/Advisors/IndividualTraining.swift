@@ -77,12 +77,27 @@ public struct IndividualTrainingAdvice: Equatable, Sendable {
     /// Where his place in an eleven is at a slot with a position under `depthSolidFamiliarity`: the position the role
     /// advised trains, his rating there now and as a natural (16 December 2026). nil otherwise.
     public var learning: ElevenSlotLearning? = nil
+    /// Solid at both halves of the place and not yet natural at both: the half the role trains (31 December 2026).
+    public var finishing: PlaceFinishing? = nil
     /// Where he is judged at his target: how he stands against the squad's average there. nil otherwise.
     public var target: TrainingTargetReason? = nil
 
     public var setting: TrainingSetting {
         TrainingSetting(focus: focus.name, ipRolePosition: ipRolePosition,
                         ipRole: ipRole.name, oopRole: oopRole.name)
+    }
+}
+
+/// The half of a place a player who is solid at both halves trains until he is natural at both, and the other.
+public struct PlaceFinishing: Equatable, Sendable {
+    public let position: Position
+    public let familiarity: Int
+    public let otherPosition: Position
+    public let otherFamiliarity: Int
+
+    public init(position: Position, familiarity: Int, otherPosition: Position, otherFamiliarity: Int) {
+        self.position = position; self.familiarity = familiarity
+        self.otherPosition = otherPosition; self.otherFamiliarity = otherFamiliarity
     }
 }
 
@@ -142,6 +157,9 @@ public enum IndividualTraining {
     /// `IndividualTrainingAdvice.learning`, set under that position's menu); else his best-rated own slot; else the slot he rates best at among those he is an option at
     /// (`Depth.isOption`). The earlier slot of the tactic wins a tie.
     ///
+    /// At his place in an eleven or his own slot, once solid at both halves, the role is chosen under the half that adds
+    /// more until he is natural at both (`placeFinishing`, 31 December 2026).
+    ///
     /// What an attribute is worth to him is his rating at that slot with the attribute a point higher, less his rating
     /// now; an attribute at 20 is worth 0. His trainable attributes are those of every focus he is offered and every
     /// role of the slot's two positions, and an option is worth the sum over its attributes of the attribute's worth
@@ -185,6 +203,16 @@ public enum IndividualTraining {
             case .chosen, .retraining, .potential, .ownSlot, .noOwnSlot:
                 break
             }
+            // Solid at both halves there, the half that adds more until he is natural at both.
+            var finishing: PlaceFinishing?
+            switch judged.basis {
+            case .firstEleven, .secondEleven, .ownSlot:
+                if toLearn == nil {
+                    finishing = try placeFinishing(player, at: judged.assignment, engine: engine, parameters: parameters)
+                }
+            case .chosen, .retraining, .potential, .noOwnSlot:
+                break
+            }
             // A position learned for the out-of-possession half of a slot is still set under the In Possession menu.
             let menu: Position
             switch judged.basis {
@@ -197,12 +225,13 @@ public enum IndividualTraining {
             case .potential:
                 menu = try targetMenu(player, at: judged.assignment, rules: parameters.trainingTargetRules.value)
             case .firstEleven, .secondEleven, .ownSlot, .noOwnSlot:
-                menu = toLearn?.position ?? judged.assignment.ipPosition
+                menu = toLearn?.position ?? finishing?.position ?? judged.assignment.ipPosition
             }
             var one = try advise(player, at: judged.assignment, basis: judged.basis, ipRolePosition: menu,
                                  movedOnFrom: movedOnFrom[player.id] ?? [], catalog: catalog, training: training,
                                  engine: engine)
             one.learning = toLearn
+            one.finishing = finishing
             if judged.basis == .potential, let target {
                 let rules = parameters.trainingTargetRules.value
                 let familiarity = player.familiarity[menu] ?? 0
@@ -297,6 +326,30 @@ public enum IndividualTraining {
             }
         }
         return nil
+    }
+
+    /// The half of `assignment` that adds more rating for each point of familiarity still to gain, for a player solid at
+    /// both and not natural at both; the In Possession half wins a tie. By the point and not in all: what is
+    /// left in all shrinks as he gains, and the choice would turn back before he is natural. Nil under solid at either,
+    /// natural at both, or where both halves are one position. Throws `RatingError.missingFamiliarity`.
+    static func placeFinishing(_ player: Player, at assignment: SlotAssignment, engine: RatingEngine,
+                               parameters: EngineParameters) throws -> PlaceFinishing? {
+        let place = try PlaceFamiliarity(player, at: assignment)
+        let solid = parameters.depthSolidFamiliarity.value
+        guard place.ipPosition != place.oopPosition, place.ipFamiliarity >= solid, place.oopFamiliarity >= solid,
+              !place.isNatural else { return nil }
+        let now = try engine.rating(for: player, in: assignment).value
+        func perPoint(_ position: Position) throws -> Double {
+            let short = RetrainingWorth.natural - place.familiarity(at: position)
+            guard short > 0 else { return -.infinity }
+            let natural = RetrainingWorth.asNatural(player, at: position)
+            return (try engine.rating(for: natural, in: assignment).value - now) / Double(short)
+        }
+        let trainsOut = try perPoint(place.oopPosition) > perPoint(place.ipPosition) + RetrainingWorth.gainNoise
+        let position = trainsOut ? place.oopPosition : place.ipPosition
+        let other = trainsOut ? place.ipPosition : place.oopPosition
+        return PlaceFinishing(position: position, familiarity: place.familiarity(at: position),
+                              otherPosition: other, otherFamiliarity: place.familiarity(at: other))
     }
 
     static func advise(_ player: Player, at assignment: SlotAssignment, basis: TrainingSlotBasis,

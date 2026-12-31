@@ -6,14 +6,19 @@ import LineupEngine
 public struct RecommendationCard: Identifiable, Equatable, Sendable {
     public var id: RetrainingChoice { choice }
     public let choice: RetrainingChoice
+    /// The place in the tactic a suggestion is for; nil for a recommendation for cover.
+    public let slot: SlotID?
     public let name: String
     /// "Age 22".
     public let ageText: String
-    /// The engine's words: "Learn left back".
+    /// The engine's words: "Learn left back"; a suggestion names the place in the tactic.
     public let headline: String
     /// The engine's words: "Covers left back in Sample 4-2-3-1"; nil when it names no slot.
     public let coversText: String?
-    /// His familiarity at the position now, beside `TrainingPresentation.familiarityLabel`.
+    /// The engine's words on where he plays now, how familiar he is there and what he trains; empty for a recommendation
+    /// for cover.
+    public let nowTexts: [String]
+    /// His familiarity at the position, or at the suggested place's two halves, now, beside `TrainingPresentation.familiarityLabel`.
     public let familiarityText: String
     /// The engine's reasons, as written, each with the green plus.
     public let reasons: [MarkedReason]
@@ -29,7 +34,7 @@ public struct RecommendationCard: Identifiable, Equatable, Sendable {
     public var spokenText: String {
         let parts: [String?] = [name, ageText, headline, coversText,
                                 "\(TrainingPresentation.familiarityLabel) \(familiarityText)"]
-        return (parts.compactMap { $0 } + reasons.map(\.text) + cautions.map { "Caution: \($0)" }
+        return (parts.compactMap { $0 } + nowTexts + reasons.map(\.text) + cautions.map { "Caution: \($0)" }
                 + [spokenNote].compactMap { $0 }).joined(separator: ", ")
     }
 
@@ -38,16 +43,18 @@ public struct RecommendationCard: Identifiable, Equatable, Sendable {
     /// A suggested retraining from the top list: what it would add to each eleven, in the engine's words.
     init(_ suggestion: RetrainingSuggestion) {
         choice = suggestion.choice
+        slot = suggestion.place.slot
         name = suggestion.name
         ageText = "Age \(suggestion.age)"
-        headline = AdvisorText.learn(suggestion.choice.position)
+        headline = AdvisorText.learn(suggestion.place.slot)
         coversText = nil
-        familiarityText = String(suggestion.familiarity)
-        // The engine writes a line for each player already learning the position straight after the gain: a
-        // comparison, not a gain, so it is not marked as one.
-        let rivals = suggestion.rivals.count
+        familiarityText = AdvisorText.familiarity(suggestion.place)
+        nowTexts = [AdvisorText.playsNow(suggestion.staying), AdvisorText.trainsNow(suggestion.staying)].compactMap { $0 }
+        // Straight after the gain the engine writes what staying would add, then a line for each player already
+        // learning the position: comparisons, not gains, so they are not marked as one.
+        let compared = suggestion.rivals.count + (AdvisorText.stayingLine(suggestion) == nil ? 0 : 1)
         reasons = AdvisorText.retrainingReasons(suggestion).enumerated().map { index, text in
-            MarkedReason(text: text, direction: index >= 1 && index <= rivals ? .unchanged : .raised)
+            MarkedReason(text: text, direction: index >= 1 && index <= compared ? .unchanged : .raised)
         }
         cautions = suggestion.cautions
         spokenNote = nil
@@ -57,6 +64,8 @@ public struct RecommendationCard: Identifiable, Equatable, Sendable {
 
     init(_ recommendation: RetrainingRecommendation) {
         choice = recommendation.choice
+        slot = nil
+        nowTexts = []
         name = recommendation.name
         ageText = "Age \(recommendation.age)"
         headline = AdvisorText.learn(recommendation.choice.position)
@@ -333,7 +342,7 @@ public enum TrainingPresentation {
     }
 
     /// The top list's line when no retraining would raise either eleven.
-    public static let nothingToRecommend = "No retraining would raise either eleven. Choose one yourself under Every player."
+    public static let nothingToRecommend = "No other place in the tactic would raise the elevens more than what each player is training now. Choose one yourself under Every player."
 
     private static func name(of player: PlayerID, inSquads names: [PlayerID: String], saved: [PlayerID: String]) -> String {
         names[player] ?? saved[player] ?? unnamed

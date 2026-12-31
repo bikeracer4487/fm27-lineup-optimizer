@@ -115,16 +115,56 @@ import Testing
     @Test func aSolidElevenSlotHasNoLearningLine() throws {
         let solid = EngineParameters.fm27.depthSolidFamiliarity.value
         let left = try assignment(.AM_L)
+        let his = try leftWinger(ip: 20, oop: solid)
+        #expect(his.basis == .firstEleven && his.learning == nil)
+        #expect(try leftWinger(ip: 20, oop: solid - 1).learning?.familiarity == solid - 1)
+        // Natural at both halves: nothing to say, and the slot's own menu.
+        let natural = try leftWinger(ip: 20, oop: 20)
+        #expect(natural.finishing == nil && natural.ipRolePosition == left.ipPosition && AdvisorText.judgedAt(natural) == nil)
+    }
+
+    // MARK: - The half that adds more, once solid at both (31 December 2026)
+
+    private func leftWinger(ip: Int, oop: Int) throws -> IndividualTrainingAdvice {
+        let left = try assignment(.AM_L)
         let players = try squad { p in
-            if p.name == self.named(.AM_L, "first") { p.familiarity[left.oopPosition] = solid }
+            if p.name == self.named(.AM_L, "first") {
+                p.familiarity[left.ipPosition] = ip
+                p.familiarity[left.oopPosition] = oop
+            }
         }
-        let his = try advice(try report(players), named(.AM_L, "first"))
-        #expect(his.basis == .firstEleven && his.learning == nil && his.ipRolePosition == left.ipPosition)
-        #expect(AdvisorText.judgedAt(his) == nil)
-        let under = try squad { p in
-            if p.name == self.named(.AM_L, "first") { p.familiarity[left.oopPosition] = solid - 1 }
-        }
-        #expect(try advice(try report(under), named(.AM_L, "first")).learning?.familiarity == solid - 1)
+        return try advice(try report(players), named(.AM_L, "first"))
+    }
+
+    /// The owner's report on Bailey Westbrooke: 15 in possession and 16 out of it, he was trained in possession for ever.
+    @Test func solidAtBothHalvesHeTrainsTheOneThatAddsMoreAPoint() throws {
+        let left = try assignment(.AM_L)
+        let his = try leftWinger(ip: 15, oop: 16)
+        #expect(his.learning == nil && his.ipRolePosition == left.oopPosition)
+        #expect(his.finishing == PlaceFinishing(position: left.oopPosition, familiarity: 16, otherPosition: left.ipPosition,
+                                                otherFamiliarity: 15))
+        #expect(catalog.roles(phase: .inPossession, at: left.oopPosition).map(\.name).contains(his.ipRole.name))
+        // It does not turn back as he gains, though what is left there comes to less in all.
+        for oop in 17...19 { #expect(try leftWinger(ip: 15, oop: oop).ipRolePosition == left.oopPosition) }
+        // Natural there, the other half.
+        let next = try leftWinger(ip: 15, oop: 20)
+        #expect(next.ipRolePosition == left.ipPosition && next.finishing?.position == left.ipPosition)
+        #expect(AdvisorText.judgedAt(his) == "To finish left attacking midfield, this role trains left midfield, where he is 16: "
+            + "each point there adds at least as much as one at left attacking midfield, where he is 15.")
+        #expect(AdvisorText.judgedAt(next) == "To finish left attacking midfield, this role trains left attacking midfield, "
+            + "where he is 15: he is natural at left midfield.")
+    }
+
+    @Test func underSolidAtEitherHalfThatHalfComesFirstAsBefore() throws {
+        let left = try assignment(.AM_L)
+        let his = try leftWinger(ip: 5, oop: 16)
+        #expect(his.finishing == nil && his.learning?.position == left.ipPosition && his.ipRolePosition == left.ipPosition)
+    }
+
+    @Test func aPlaceWithOnePositionInBothPhasesHasNoHalfToChoose() throws {
+        let players = try squad { p in if p.name == self.named(.D_L, "first") { p.familiarity[.defenderLeft] = 16 } }
+        let his = try advice(try report(players), named(.D_L, "first"))
+        #expect(his.finishing == nil && his.ipRolePosition == .defenderLeft)
     }
 
     @Test func aPlayerWithNoPlaceInTheElevensIsJudgedAtHisBestOwnSlot() throws {

@@ -54,13 +54,23 @@ extension AdvisorText {
         case .potential: return advice.target.map { trainedFor(advice, $0) }
         case .noOwnSlot: return "He is out of position at every slot of the tactic: judged at \(slot), where he rates best."
         case .firstEleven, .secondEleven:
-            guard let learning = advice.learning else { return nil }
+            guard let learning = advice.learning else { return finishing(advice) }
             let eleven = advice.basis == .firstEleven ? "first eleven" : "second eleven"
             return "He plays \(PositionText.plain(advice.slot)) in your \(eleven) but is \(learning.familiarity) at "
                 + "\(PositionText.plain(learning.position)): this role trains it. As a natural there he would rate "
                 + "\(Int(learning.ratingIfNatural.rounded())) (\(Int(learning.ratingNow.rounded())) now)."
-        case .ownSlot: return nil
+        case .ownSlot: return finishing(advice)
         }
+    }
+
+    /// Which half of his place the role trains, once he is solid at both; nil when there is none to choose.
+    private static func finishing(_ advice: IndividualTrainingAdvice) -> String? {
+        guard let half = advice.finishing else { return nil }
+        let place = PositionText.plain(advice.slot), position = PositionText.plain(half.position)
+        let start = "To finish \(place), this role trains \(position), where he is \(half.familiarity)"
+        let other = PositionText.plain(half.otherPosition)
+        guard half.otherFamiliarity < RetrainingWorth.natural else { return "\(start): he is natural at \(other)." }
+        return "\(start): each point there adds at least as much as one at \(other), where he is \(half.otherFamiliarity)."
     }
 
     /// "Trained for central midfield, where he has most potential: 3 points above your squad's average there. He is 1

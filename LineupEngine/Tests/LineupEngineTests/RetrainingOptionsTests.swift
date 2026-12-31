@@ -8,28 +8,33 @@ import Testing
     let profile = try! RatingProfile.standard()
 
     func report(_ players: [Player], accepted: [Retraining] = [], rejected: Set<RetrainingChoice> = [],
-                leaving: Set<PlayerID> = [], weeksToSolid: [RetrainingChoice: Int] = [:],
+                leaving: Set<PlayerID> = [], weeksToSolid: [RetrainingChoice: Int] = [:], trained: Bool = false,
                 ownClub: String? = "Oxford City") throws -> RetrainingOptionsReport {
         let elevens = try Elevens.report(tactic: tactic, players: players, ownClub: ownClub, catalog: catalog,
                                          profile: profile, parameters: .fm27)
+        let advice = trained ? try IndividualTraining.report(
+            tactic: tactic, players: players, ownClub: ownClub, elevens: elevens, accepted: accepted, catalog: catalog,
+            training: try TrainingCatalog.fm27(), profile: profile, parameters: .fm27).advice : []
         return try RetrainingOptions.report(tactic: tactic, players: players, ownClub: ownClub, elevens: elevens,
                                             accepted: accepted, rejected: rejected, leaving: leaving,
-                                            weeksToSolid: weeksToSolid, catalog: catalog, profile: profile,
+                                            weeksToSolid: weeksToSolid, trained: advice, catalog: catalog, profile: profile,
                                             parameters: .fm27)
     }
 
     // MARK: Retrainings under way are counted as finished (13 December 2026)
 
-    /// The squad with two outsiders, the first the better: what each would learn first, alone. They are rated 14 at
-    /// central midfield, one short of natural: a natural central midfielder is related to the tactic's defensive and
-    /// attacking midfield slots, where since Study 48 he fills in as if rated 10, and would then gain little by
-    /// learning another position behind a better learner.
-    private func twoOutsiders() throws -> (players: [Player], a: Player, b: Player) {
-        func stranger(_ name: String, all: Int) -> Player {
-            Player.fixture(name: name, all: all, familiarity: [.midfielderCentral: 14])
+    /// The squad with no striker, two stopgaps who play there (rated 12 and 11), and two spare left backs, natural there
+    /// and in no eleven at striker, the first the better finisher: striker is the place each would help most.
+    private func shortUpFront() throws -> (players: [Player], a: Player, b: Player) {
+        func leftBack(_ name: String, striker: Int = 1) -> Player {
+            Player.fixture(name: name, all: 12, familiarity: [.defenderLeft: 20, .striker: striker])
         }
-        let a = stranger("Outsider A", all: 17), b = stranger("Outsider B", all: 16)
-        return (try PlannerFixture.squad() + [a, b], a, b)
+        let strikers = Set([named(.ST_C, "first"), named(.ST_C, "second")])
+        let a = leftBack("Spare A")
+        var b = leftBack("Spare B")
+        b.attributes[.finishing] = 9
+        let stopgaps = [leftBack("Stopgap A", striker: 12), leftBack("Stopgap B", striker: 11)]
+        return (try PlannerFixture.squad().filter { !strikers.contains($0.name) } + stopgaps + [a, b], a, b)
     }
 
     /// Every position of the tactic but `position`, as choices of `player` to turn down, so he is judged at it alone.
@@ -39,7 +44,7 @@ import Testing
     }
 
     @Test func withNothingUnderWayASuggestionIsAsBefore() throws {
-        let (players, a, _) = try twoOutsiders()
+        let (players, a, _) = try shortUpFront()
         let r = try report(players)
         let first = try #require(r.top.first { $0.choice.player == a.id })
         #expect(!first.countsUnderWay && first.rivals.isEmpty)
@@ -48,7 +53,7 @@ import Testing
     }
 
     @Test func aRetrainingUnderWayIsCountedAsFinished() throws {
-        let (players, a, b) = try twoOutsiders()
+        let (players, a, b) = try shortUpFront()
         // Striker: the tactic has one slot for it, so a second learner cannot simply take the slot beside the first.
         let position = Position.striker
         // The second outsider judged at that one position, before and after the first is accepted for it.
@@ -61,9 +66,9 @@ import Testing
         #expect(!after.top.contains { $0.choice.player == a.id })
         // He still lifts the second eleven, but adds less on top of a better player who is taken as finished.
         let second = try #require(after.top.first { $0.choice.player == b.id })
-        #expect(second.benefit < before.benefit && second.firstElevenGain < before.firstElevenGain)
+        #expect(second.benefit < before.benefit)
         #expect(second.countsUnderWay)
-        #expect(second.rivals.map(\.name) == ["Outsider A"])
+        #expect(second.rivals.map(\.name) == ["Spare A"])
         #expect(second.rivals[0].player == a.id && second.rivals[0].ratingGap > 0 && second.rivals[0].weeksToSolid == 12)
         let reasons = AdvisorText.retrainingReasons(second)
         #expect(reasons[0].hasPrefix("With the retrainings under way finished, as a natural at striker he would "))
@@ -74,7 +79,7 @@ import Testing
     }
 
     @Test func aLearnerWhoIsLeavingIsNotCounted() throws {
-        let (players, a, b) = try twoOutsiders()
+        let (players, a, b) = try shortUpFront()
         let position = Position.striker
         let only = try allBut(position, for: b)
         let before = try #require(try report(players, rejected: only).top.first { $0.choice.player == b.id })
@@ -114,10 +119,11 @@ import Testing
         #expect(measured.familiarity == 1 && measured.weeks == Int((Double(solid - 1) / 0.2).rounded(.up)))
         #expect(measured.weeksBasis == .measured(count: 6, band: AgeBand(upToAge: 20), after: nil))
         #expect(measured.weeks != estimated.weeks)
-        #expect(AdvisorText.retrainingReasons(measured).last
-            == "About 55 weeks to be solid there, at the pace of 6 of your retrainings of players of 20 or under")
-        #expect(AdvisorText.retrainingReasons(estimated).last
-            == "About \(try #require(estimated.weeks)) weeks to be solid there, at his age and Versatility")
+        let place = "at \(PositionText.plain(measured.choice.position))"
+        #expect(AdvisorText.retrainingReasons(measured).contains(
+            "About 55 weeks to be solid \(place), at the pace of 6 of your retrainings of players of 20 or under"))
+        #expect(AdvisorText.retrainingReasons(estimated).contains(
+            "About \(try #require(estimated.weeks)) weeks to be solid \(place), at his age and Versatility"))
     }
 
     @Test func aBandWithoutFiveLeavesTheCarriedOverEstimate() throws {
@@ -131,9 +137,9 @@ import Testing
         let none = try suggestion(age: 19, paces: paces(young: 0))
         #expect(none.weeks == nil && none.weeksBasis == .measured(count: 6, band: AgeBand(upToAge: 20), after: nil))
         // The card says why it gives no weeks.
-        #expect(AdvisorText.retrainingReasons(none).last
-            == "No weeks are given: half or more of your 6 retrainings of players of 20 or under gained nothing")
-        #expect(AdvisorText.retrainingReasons(none).count == 2)
+        let reasons = AdvisorText.retrainingReasons(none)
+        #expect(reasons.contains("No weeks are given: half or more of your 6 retrainings of players of 20 or under gained nothing"))
+        #expect(!reasons.contains { $0.hasPrefix("About ") })
     }
 
     @Test func theRivalLineSaysWhoIsBetterAndHowFarOffHeIs() {
@@ -248,29 +254,84 @@ import Testing
         return (total(tiers.first), total(tiers.second))
     }
 
-    @Test func aRetrainingsBenefitIsWhatTheTwoElevensGainWithHimNaturalThere() throws {
-        // Better than everyone, and natural nowhere the tactic plays: he starts somewhere, out of position.
-        let players = try PlannerFixture.squad() + [outsider()]
-        let r = try report(players)
-        let best = try #require(r.top.first)
-        #expect(best.name == "Outsider")
-        #expect(best.benefit > 0)
-        var natural = players
-        natural[natural.count - 1].familiarity[best.choice.position] = 20
-        let before = try totals(players), after = try totals(natural)
-        #expect(abs(best.firstElevenGain - (after.first - before.first)) < 1e-9)
-        #expect(abs(best.secondElevenGain - (after.second - before.second)) < 1e-9)
-        #expect(abs(best.benefit - (best.firstElevenGain + best.secondElevenGain)) < 1e-12)
-        #expect(best.familiarity == 1)
-        #expect(!best.slots.isEmpty)
+    /// `players` with this one natural at both halves of `place`.
+    private func natural(_ players: [Player], _ id: PlayerID, at place: PlaceFamiliarity) -> [Player] {
+        players.map { player in
+            guard player.id == id else { return player }
+            var learnt = player
+            learnt.familiarity[place.ipPosition] = 20
+            learnt.familiarity[place.oopPosition] = 20
+            return learnt
+        }
     }
 
-    @Test func theListHoldsAtMostFiveLargestBenefitFirst() throws {
+    @Test func aSuggestionsGainsAreTheElevensWithHimNaturalAtThePlaceAndAtTheOneHeWouldFinish() throws {
+        // Better than everyone, and natural nowhere the tactic plays: he starts somewhere, out of position.
+        let players = try PlannerFixture.squad() + [outsider()]
+        let before = try totals(players)
+        let r = try report(players, trained: true)
+        for one in r.top {
+            let id = one.choice.player
+            let there = try totals(natural(players, id, at: one.place))
+            #expect(abs(one.firstElevenGain - (there.first - before.first)) < 1e-9)
+            #expect(abs(one.secondElevenGain - (there.second - before.second)) < 1e-9)
+            let finishes = try #require(one.staying.finishes)
+            let stayed = try totals(natural(players, id, at: finishes))
+            #expect(abs(one.staying.benefit - (stayed.first + stayed.second - before.first - before.second)) < 1e-9)
+            #expect(abs(one.advantage - (one.benefit - one.staying.benefit)) < 1e-12 && one.advantage > 0)
+        }
+    }
+
+    /// The owner's report of 31 December 2026: a suggestion to learn a position that was half of the place he had.
+    @Test func hisOwnPlaceIsNeverSuggestedEvenWhenFinishingItIsWorthMost() throws {
+        var players = try PlannerFixture.squad()
+        let index = try #require(players.firstIndex { $0.name == named(.AM_L, "first") })
+        players[index].familiarity[.attackingMidLeft] = 15
+        players[index].familiarity[.midfielderLeft] = 16
+        let before = try totals(players)
+        let finished = try totals(players.map { player in
+            var p = player
+            if p.id == players[index].id { p.familiarity[.attackingMidLeft] = 20; p.familiarity[.midfielderLeft] = 20 }
+            return p
+        })
+        #expect(finished.first > before.first)   // there is something to gain there
+        for trained in [false, true] {
+            #expect(try report(players, trained: trained).top.isEmpty)
+        }
+    }
+
+    @Test func aPlaceIsSuggestedWithWhatHeDoesNow() throws {
+        let r = try report(try PlannerFixture.squad() + [outsider()], trained: true)
+        let one = try #require(r.top.first { $0.name == "Outsider" })
+        let playsAt = try #require(one.staying.playsAt)
+        #expect(one.place.slot != playsAt.slot)
+        #expect(one.staying.training?.slot == one.staying.finishes?.slot)
+        #expect(one.choice.position == one.place.toLearn.first)
+        #expect(AdvisorText.playsNow(one.staying).contains(PositionText.plain(playsAt.slot)))
+        #expect(AdvisorText.trainsNow(one.staying)?.hasPrefix("Training for ") == true)
+    }
+
+    /// A gain he makes somewhere else is not the suggested place's.
+    @Test func hePlaysAtThePlaceOnceNaturalThere() throws {
+        let players = try PlannerFixture.squad() + (1...6).map { outsider("Outsider \($0)", all: 14 + $0) }
+        let r = try report(players, trained: true)
+        #expect(!r.top.isEmpty)
+        for one in r.top {
+            let after = try SquadTiers.compute(tactic: tactic, players: natural(players, one.choice.player, at: one.place),
+                                               ownClub: "Oxford City", catalog: catalog, profile: profile, parameters: .fm27,
+                                               ignoringInjuries: true)
+            let slot = try #require(after.slot(of: one.choice.player)?.slot)
+            let played = try assignment(slot)
+            #expect(played.ipPosition == one.place.ipPosition && played.oopPosition == one.place.oopPosition)
+        }
+    }
+
+    @Test func theListHoldsAtMostFiveTheMostBeyondStayingFirst() throws {
         let players = try PlannerFixture.squad() + (1...6).map { outsider("Outsider \($0)", all: 14 + $0) }
         let r = try report(players)
         #expect(r.top.count == 5)
-        #expect(r.top.map(\.benefit) == r.top.map(\.benefit).sorted(by: >))
-        #expect(r.top.allSatisfy { $0.benefit > 0 })
+        #expect(r.top.map(\.advantage) == r.top.map(\.advantage).sorted(by: >))
+        #expect(r.top.allSatisfy { $0.advantage > 0 })
         // A player is listed once, at the position that helps most: he learns one at a time.
         #expect(Set(r.top.map(\.choice.player)).count == 5)
     }
@@ -292,12 +353,12 @@ import Testing
         var stiff = players
         stiff[stiff.count - 1].attributes[.versatility] = 1
         #expect(try #require(try report(stiff).top.first).cautions.contains("Low Versatility: this may take 18 months or more"))
-        // Rated 10 or more there, the first caution does not apply.
-        var half = players
-        for position in Position.allCases where position != .goalkeeper { half[half.count - 1].familiarity[position] = 12 }
-        half[half.count - 1].familiarity[.midfielderCentral] = 20
-        let halfway = try #require(try report(half).top.first)
-        #expect(halfway.familiarity == 12)
+        // Rated 10 or more at both halves, the first caution does not apply.
+        var (half, spare, _) = try shortUpFront()
+        let index = try #require(half.firstIndex { $0.id == spare.id })
+        half[index].familiarity[.striker] = 10
+        let halfway = try #require(try report(half).top.first { $0.choice.player == spare.id })
+        #expect(halfway.familiarity == 10)
         #expect(!halfway.cautions.contains("He may never become natural there"))
     }
 
@@ -329,21 +390,11 @@ import Testing
         #expect(other.cautions.contains(AdvisorText.learnElevenSlotFirst(position: first, familiarity: 1, eleven: .firstEleven)))
     }
 
-    @Test func aSuggestionForThatVeryPositionIsNotCautioned() throws {
-        let players = try PlannerFixture.squad() + [outsider()]
-        let (_, under) = try outsidersPlace(players)
-        let first = try #require(under.first)
-        let him = try #require(players.last)
-        let same = try #require(try report(players, rejected: try allBut(first, for: him)).top.first { $0.choice.player == him.id })
-        #expect(same.choice.position == first)
-        #expect(!same.cautions.contains { $0.hasSuffix("learn that first.") })
-    }
-
-    @Test func aPlayerSolidAtHisElevenSlotIsNotCautioned() throws {
-        var players = try PlannerFixture.squad() + [outsider()]
-        for position in Position.allCases where position != .goalkeeper { players[players.count - 1].familiarity[position] = 12 }
-        players[players.count - 1].familiarity[.midfielderCentral] = 20
-        let suggested = try #require(try report(players).top.first { $0.name == "Outsider" })
+    /// A place that starts with the very position he lacks is not cautioned, and nor is a player solid where he plays.
+    @Test func theCautionIsOnlyForAPositionThePlaceDoesNotTeach() throws {
+        let (players, a, _) = try shortUpFront()
+        let suggested = try #require(try report(players, rejected: try allBut(.striker, for: a)).top.first { $0.choice.player == a.id })
+        #expect(suggested.choice.position == .striker)
         #expect(!suggested.cautions.contains { $0.hasSuffix("learn that first.") })
     }
 

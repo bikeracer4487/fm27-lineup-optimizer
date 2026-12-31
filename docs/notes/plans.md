@@ -100,3 +100,4 @@ Moved word for word from `CLAUDE.md` on 5 December 2026, so it is read when need
 - A focus none of whose attributes has risen for 365 days is moved on from by itself (29 December 2026; no plan or design: `docs/notes/history.md`).
 - A wage limit for each player by ability and age, those above theirs on Contracts, and Player Removal selling at twice it (30 December 2026; no plan): design `docs/superpowers/specs/2026-12-30-fm27-wage-limit-design.md`.
 - A player still developing is not sold for his wage, and the growth he has shown over the past year counts towards growing him to sell (30 December 2026; no plan or design: `docs/notes/history.md`).
+- Retraining suggestions by place in the tactic, against finishing what the player trains now, and the better half trained on the Individual tab (31 December 2026): design `docs/superpowers/specs/2026-12-31-fm27-retraining-by-place-design.md`, plan `docs/superpowers/plans/2026-12-31-fm27-retraining-by-place.md`.

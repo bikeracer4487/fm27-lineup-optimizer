@@ -101,7 +101,7 @@ private struct TrainingPartView: View {
             case .recommended(let cards, _):
                 VStack(alignment: .leading, spacing: Theme.Spacing.l) {
                     ForEach(cards) { card in
-                        RetrainingCard(card: card, accept: { model.accept(card.choice) },
+                        RetrainingCard(card: card, accept: { model.accept(card) },
                                        notHim: { model.reject(card.choice) })
                     }
                 }

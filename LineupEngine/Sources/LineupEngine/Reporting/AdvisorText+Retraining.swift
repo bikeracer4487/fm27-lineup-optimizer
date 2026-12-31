@@ -22,27 +22,77 @@ extension AdvisorText {
         return "He is \(familiarity) at \(PositionText.plain(position)), where he plays in your \(which): learn that first."
     }
 
-    /// A suggested retraining's reasons: what each eleven would gain with him natural at the position, and the estimate
-    /// of how long he would take, when there is one.
+    /// "Learn left-centre midfield": a suggestion's headline names the place in the tactic.
+    public static func learn(_ slot: SlotID) -> String { "Learn \(PositionText.plain(slot))" }
+
+    /// "1 at striker in possession, 18 at left attacking midfield out of possession"; one figure where both are the same.
+    public static func familiarity(_ place: PlaceFamiliarity) -> String {
+        guard place.ipPosition != place.oopPosition else {
+            return "\(place.ipFamiliarity) at \(PositionText.plain(place.ipPosition))"
+        }
+        return "\(place.ipFamiliarity) at \(PositionText.plain(place.ipPosition)) in possession, "
+            + "\(place.oopFamiliarity) at \(PositionText.plain(place.oopPosition)) out of possession"
+    }
+
+    /// Where a suggested player plays now and how familiar he is there: "Now left striker in your second eleven: 1 at ...".
+    public static func playsNow(_ staying: RetrainingStaying) -> String {
+        guard let place = staying.playsAt else { return "Now in neither eleven" }
+        let eleven = staying.eleven == .firstEleven ? "first eleven" : "second eleven"
+        return "Now \(PositionText.plain(place.slot)) in your \(eleven): \(familiarity(place))"
+    }
+
+    /// What the Individual tab has him training, with his familiarity there when it is not where he plays; nil with no advice.
+    public static func trainsNow(_ staying: RetrainingStaying) -> String? {
+        guard let training = staying.training else { return nil }
+        let line = "Training for \(PositionText.plain(training.slot)) on the Individual tab: "
+            + "\(ipRole(training)) and \(oopRole(training))"
+        guard let place = staying.finishes, place.slot != staying.playsAt?.slot else { return line }
+        return "\(line). He is \(familiarity(place))"
+    }
+
+    /// What finishing the place he trains for would add instead, and how much more the suggestion does; nil with no such
+    /// place.
+    public static func stayingLine(_ suggestion: RetrainingSuggestion) -> String? {
+        let staying = suggestion.staying
+        guard let place = staying.finishes else { return nil }
+        let name = PositionText.plain(place.slot)
+        if place.isNatural { return "He is natural at \(name) already, so there is nothing more to gain by staying" }
+        guard let effect = gainEffect(first: staying.firstElevenGain, second: staying.secondElevenGain) else {
+            return "Finishing \(name) instead would add nothing to either eleven"
+        }
+        let more = String(format: "%.1f", suggestion.advantage)
+        return "Finishing \(name) instead, he would \(effect): "
+            + (more == "0.0" ? "this adds a little more" : "this adds \(more) more")
+    }
+
+    /// A suggestion's reasons: what each eleven would gain with him natural at both halves of the place, what finishing
+    /// the place he trains for would add instead, those already learning the position, how long he would take when there
+    /// is an estimate, and which half comes first when he lacks both.
     public static func retrainingReasons(_ suggestion: RetrainingSuggestion) -> [String] {
-        let position = PositionText.plain(suggestion.choice.position)
+        let place = suggestion.place
+        let both = place.ipPosition == place.oopPosition ? "" : " in both phases"
         let effect = gainEffect(first: suggestion.firstElevenGain, second: suggestion.secondElevenGain)
             ?? "lift the two elevens' ratings a little"
         // With a retraining under way counted as finished, the gains are what he adds on top of it.
         let lead = suggestion.countsUnderWay ? "With the retrainings under way finished, as a natural" : "As a natural"
-        var lines = ["\(lead) at \(position) he would \(effect)"]
+        var lines = ["\(lead) at \(PositionText.plain(place.slot))\(both) he would \(effect)"]
+        if let staying = stayingLine(suggestion) { lines.append(staying) }
         lines += suggestion.rivals.map { retrainingRivalLine($0, position: suggestion.choice.position) }
-        if let weeks = weeksToSolidLine(weeks: suggestion.weeks, basis: suggestion.weeksBasis) { lines.append(weeks) }
+        let first = PositionText.plain(suggestion.choice.position)
+        if let weeks = weeksToSolidLine(weeks: suggestion.weeks, basis: suggestion.weeksBasis, at: "at \(first)") {
+            lines.append(weeks)
+        }
+        if place.toLearn.count > 1 { lines.append("He learns \(first) first, then \(PositionText.plain(place.toLearn[1]))") }
         return lines
     }
 
     /// The weeks a retraining should take to solid and whose pace that is, or why no weeks are given; nil with neither.
-    static func weeksToSolidLine(weeks: Int?, basis: WeeksBasis?) -> String? {
+    static func weeksToSolidLine(weeks: Int?, basis: WeeksBasis?, at place: String = "there") -> String? {
         switch (weeks, basis) {
         case (let weeks?, .measured(let count, let band, let after)?):
-            return "About \(weeks) \(weeks == 1 ? "week" : "weeks") to be solid there, \(measuredPace(count: count, band: band, after: after))"
+            return "About \(weeks) \(weeks == 1 ? "week" : "weeks") to be solid \(place), \(measuredPace(count: count, band: band, after: after))"
         case (let weeks?, .ownPace?), (let weeks?, .estimate?), (let weeks?, nil):
-            return "About \(weeks) \(weeks == 1 ? "week" : "weeks") to be solid there, at his age and Versatility"
+            return "About \(weeks) \(weeks == 1 ? "week" : "weeks") to be solid \(place), at his age and Versatility"
         case (nil, .measured(let count, let band, let after)?):
             // The band's middle pace is nothing: no weeks can be given, and the card says why.
             return "No weeks are given: half or more of your \(count) retrainings of players of \(name(band, after: after)) gained nothing"

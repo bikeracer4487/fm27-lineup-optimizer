@@ -286,6 +286,7 @@ extension AppModel {
                 for card in cards where card.choice.player == player {
                     let lines = [card.headline] + [card.coversText].compactMap { $0 }
                         + ["\(TrainingPresentation.familiarityLabel) \(card.familiarityText)"]
+                        + card.nowTexts
                         + card.reasons.map(\.text) + card.cautions
                     blocks.append(PanelBlock(id: "recommended-\(card.choice.position)", title: part.heading, stamp: nil,
                                              lines: lines, note: card.noteText, link: link))

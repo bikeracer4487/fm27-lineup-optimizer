@@ -1,7 +1,7 @@
 import LineupAppCore
 import SwiftUI
 
-/// One recommended retraining on a card: his name and age, what to learn, what it covers, his familiarity now, his
+/// One recommended retraining on a card: his name and age, what to learn, what it covers, his familiarity there now, where he plays and what he trains, his
 /// reasons with a green plus (how long it takes among them), his cautions, the evidence note, and the buttons to accept it or turn
 /// it down at the card's top corner, or under the words when the card is too narrow for both. The card's width decides
 /// which, never the length of its sentences, so every card on the screen has its buttons in the same place.
@@ -57,6 +57,12 @@ struct RetrainingCard: View {
                         .foregroundStyle(Theme.Colour.mutedInk)
                     Text(card.familiarityText)
                         .font(Theme.Typeface.text(Theme.TypeSize.body, weight: .bold))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                ForEach(Array(card.nowTexts.enumerated()), id: \.offset) {
+                    Text($0.element)
+                        .font(Theme.Typeface.text(Theme.TypeSize.body))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {

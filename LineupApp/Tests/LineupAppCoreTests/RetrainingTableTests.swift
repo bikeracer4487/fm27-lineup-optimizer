@@ -39,10 +39,11 @@ import LineupEngine
             Issue.record("the advice is not ready")
             return
         }
+        guard case .ready(let individual) = model.individualTraining else { Issue.record("no individual advice"); return }
         let engines = try RetrainingOptions.report(
             tactic: try #require(model.primaryTactic).tactic, players: model.squad.book.allPlayers, ownClub: model.ownClub,
             elevens: advice.elevens, accepted: model.retrainingForPlan, rejected: model.training.rejected,
-            leaving: advice.removal.advisedToLeave, catalog: model.catalog, profile: try RatingProfile.standard(), parameters: model.planParameters)
+            leaving: advice.removal.advisedToLeave, trained: individual.advice, catalog: model.catalog, profile: try RatingProfile.standard(), parameters: model.planParameters)
         #expect(try options(model) == engines)
         // Worked out once, however often it is read.
         let count = model.timesRetrainingOptionsWorkedOut
@@ -63,9 +64,10 @@ import LineupEngine
         #expect(cards.map(\.choice) == top.map(\.choice))
         #expect(cards.count <= 5)
         if let card = cards.first, let first = top.first {
-            #expect(card.headline == AdvisorText.learn(first.choice.position))
+            #expect(card.headline == AdvisorText.learn(first.place.slot) && card.slot == first.place.slot)
+            #expect(card.nowTexts.first == AdvisorText.playsNow(first.staying) && card.nowTexts.count == 2)
             #expect(card.reasons.map(\.text) == AdvisorText.retrainingReasons(first))
-            #expect(card.familiarityText == String(first.familiarity))
+            #expect(card.familiarityText == AdvisorText.familiarity(first.place))
             #expect(card.coversText == nil && card.cautions == first.cautions)
         }
         #expect((empty == nil) == !cards.isEmpty)
@@ -224,7 +226,12 @@ import LineupEngine
         let t = try TestModel()
         let model = try squad(t)
         let first = try #require(try options(model).top.first)
-        model.accept(first.choice)
+        guard case .recommended(let cards, _) = model.trainingParts[0] else { Issue.record("no recommendations"); return }
+        model.accept(try #require(cards.first))
+        // Tied to the place, so his training is worked out for it.
+        #expect(model.training.accepted.map(\.chosenSlot) == [first.place.slot])
+        guard case .ready(let individual) = model.individualTraining else { Issue.record("no individual advice"); return }
+        #expect(individual.advice.first { $0.player == first.choice.player }?.slot == first.place.slot)
         let review = try #require(model.retrainingReview.first)
         guard case .underWay(let rows) = model.trainingParts[1] else { Issue.record("no rows under way"); return }
         let lines = AdvisorText.underWayLines(review)

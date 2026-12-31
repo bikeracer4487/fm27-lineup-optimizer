@@ -273,11 +273,13 @@ import LineupEngine
         let hidden = try list(model).hidden
         #expect(hidden.count == 1)
         let row = try #require(hidden.first)
-        #expect(row.id == winger.player && row.name == winger.name && row.positionText == "AM L")
+        // The half of his place he trains (31 December 2026), not always the slot's own.
+        let position = winger.ipRolePosition.displayName
+        #expect(row.id == winger.player && row.name == winger.name && row.positionText == position)
         #expect(row.settingsText == "\(winger.focus.name) · \(AdvisorText.ipRole(winger)) · \(AdvisorText.oopRole(winger))")
         #expect(row.setOnText == "Set \(DayText.short(model.settings.currentDate))")
         #expect(row.canChangeFocus)
-        #expect(row.spokenText == "\(winger.name), AM L, \(row.settingsText), \(try #require(row.setOnText))")
+        #expect(row.spokenText == "\(winger.name), \(position), \(row.settingsText), \(try #require(row.setOnText))")
     }
 
     @Test func changingAHiddenPlayersFocusBringsHimBackWithTheNextBest() throws {

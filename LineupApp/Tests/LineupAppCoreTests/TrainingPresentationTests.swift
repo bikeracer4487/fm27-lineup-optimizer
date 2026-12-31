@@ -134,18 +134,24 @@ import Testing
 
     @Test func aCardsLineOnAPlayerAlreadyLearningThePositionIsNotMarkedAsAGain() {
         let rival = RetrainingRival(player: bob, name: "Bob", ratingGap: 1.9, weeksToSolid: 55)
+        let place = PlaceFamiliarity(slot: .ST_C, ipPosition: .striker, ipFamiliarity: 1, oopPosition: .striker, oopFamiliarity: 1)
         let suggestion = RetrainingSuggestion(
             choice: RetrainingChoice(player: alice, position: .striker), name: "Alice", age: 19, squad: .firstTeam,
-            familiarity: 1, slots: [.ST_C], firstElevenGain: 0, secondElevenGain: 3.1, weeks: 30, cautions: [],
+            place: place, firstElevenGain: 0, secondElevenGain: 3.1, weeks: 30, cautions: [],
             countsUnderWay: true, rivals: [rival])
         let card = RecommendationCard(suggestion)
         #expect(card.reasons.map(\.text) == AdvisorText.retrainingReasons(suggestion))
         #expect(card.reasons.map(\.direction) == [.raised, .unchanged, .raised])
         // With nobody learning the position every line is marked as before.
         let alone = RetrainingSuggestion(
-            choice: suggestion.choice, name: "Alice", age: 19, squad: .firstTeam, familiarity: 1, slots: [.ST_C],
+            choice: suggestion.choice, name: "Alice", age: 19, squad: .firstTeam, place: place,
             firstElevenGain: 0, secondElevenGain: 3.1, weeks: 30, cautions: [])
         #expect(RecommendationCard(alone).reasons.map(\.direction) == [.raised, .raised])
+        // What staying would add is a comparison too.
+        let compared = RetrainingSuggestion(
+            choice: suggestion.choice, name: "Alice", age: 19, squad: .firstTeam, place: place, firstElevenGain: 0,
+            secondElevenGain: 3.1, staying: RetrainingStaying(finishes: place, secondElevenGain: 1), weeks: 30, cautions: [])
+        #expect(RecommendationCard(compared).reasons.map(\.direction) == [.raised, .unchanged, .raised])
     }
 
     @Test func theProgressOfARowUsesTheOwnersPaceWhereHisAgeBandHasOne() throws {

@@ -26,12 +26,15 @@ extension AppModel {
         let options: RetrainingOptionsState
         if let primary = primaryTactic {
             do {
+                var trained: [IndividualTrainingAdvice] = []
+                if case .ready(let individual) = individualTraining { trained = individual.advice }
                 options = .ready(try RetrainingOptions.report(
                     tactic: primary.tactic, players: squad.book.allPlayers, ownClub: ownClub, elevens: report.elevens,
                     accepted: retrainingForPlan, rejected: training.rejected, leaving: report.leaving,
                     weeksToSolid: Dictionary(retrainingReview.compactMap { row in row.weeksLeft.map { (row.choice, $0) } },
                                              uniquingKeysWith: { first, _ in first }),
-                    paces: training.paces, catalog: catalog, profile: profile, parameters: planParameters))
+                    paces: training.paces, trained: trained, catalog: catalog, profile: profile,
+                    parameters: planParameters))
             } catch {
                 options = .failed([ErrorDescriptions.describe(error)])
             }
@@ -401,6 +404,19 @@ extension AppModel {
                     state.record(familiarity, for: choice, on: today)
                 }
             }
+        }
+    }
+
+    /// Accepts a card of the Retraining tab. A suggestion is for a place in the tactic, so its retraining is tied to it, as
+    /// the Squad plan's Start ties one, and the Individual tab trains him for that place; a recommendation for cover is
+    /// accepted for its position. Nothing happens for a player in no squad, or within `trainingActionInterval` of the
+    /// last training action.
+    public func accept(_ card: RecommendationCard) {
+        guard let slot = card.slot else { return accept(card.choice) }
+        trainingAction {
+            guard let player = squad.book.allPlayers.first(where: { $0.id == card.choice.player }) else { return }
+            startRetraining(of: player, learning: card.choice.position, at: slot,
+                            notice: AdvisorText.chosenTraining(name: player.name, slot: slot))
         }
     }
 
