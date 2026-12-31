@@ -44,6 +44,18 @@ public struct PanelBlock: Equatable, Identifiable, Sendable {
     /// In brackets: "(this tool's estimate)"; nil for FM27 evidence.
     public let note: String?
     public let link: PanelLink?
+    /// The agent's figure typed for him, on his wage limit's block only.
+    public var figure: PanelFigure? = nil
+}
+
+/// The field for the agent's figure in the panel, the same figure Contracts keeps, and what it says against his limit.
+public struct PanelFigure: Equatable, Sendable {
+    /// "The agent's figure, a year".
+    public let label: String
+    public let text: String
+    /// "entered Wed 25 Nov"; nil with none kept.
+    public let enteredText: String?
+    public let verdict: LimitVerdictLine?
 }
 
 public struct PanelSection: Equatable, Identifiable, Sendable {
@@ -89,6 +101,8 @@ public enum PlayerPanelPresentation {
     public static let recordTitle = "Ability"
     /// The block's title for the holiday line.
     public static let holidayTitle = "Holiday"
+    /// The block's title for his wage limit.
+    public static let wageLimitTitle = "Wage limit"
     public static let depthTitle = "Depth"
     public static let restTitle = "Rest"
     /// The block's title for his line from the Loan record.
@@ -137,7 +151,7 @@ extension AppModel {
         }
         if let report, let removal {
             add(.selling, sellingBlocks(player, report: report, removal: removal))
-            add(.contract, contractBlocks(player))
+            add(.contract, contractBlocks(player) + wageLimitBlocks(held))
             add(.training, trainingBlocks(player))
             let tactic = primaryTactic.map { "\(PanelSectionKind.matchDay.title) · \($0.tactic.name)" }
             add(.matchDay, matchDayBlocks(player, report: report), heading: tactic)
@@ -232,6 +246,26 @@ extension AppModel {
             }
             return []
         }
+    }
+
+    /// His wage limit, what he is paid against it and the agent's figure, for a player of the club's own whenever his
+    /// contract ends; nothing where no limit is given.
+    private func wageLimitBlocks(_ player: Player) -> [PanelBlock] {
+        if case .loanedIn = squad.book.loanStatus(of: player, override: settings.clubOverride) { return [] }
+        let money = squad.book.moneyStyle, parameters = planParameters
+        guard let standing = WageLimit.standing(of: player, league: settings.fmrteLeagueTab, money: money,
+                                                parameters: parameters) else { return [] }
+        let kept = contracts.figures[player.id]
+        var block = PanelBlock(id: "wage-limit", title: PlayerPanelPresentation.wageLimitTitle, stamp: nil,
+                               lines: AdvisorText.wageLimitLines(standing, money: money),
+                               note: AdvisorText.wageLimitEvidence(parameters.wageLimitRules.value),
+                               link: PanelLink(.contracts))
+        block.figure = PanelFigure(
+            label: ContractsPresentation.figureLabel(period: money.period),
+            text: ContractsPresentation.text(perWeek: kept?.perWeek, period: money.period),
+            enteredText: kept.map { AdvisorText.enteredOn($0.entered) },
+            verdict: kept.map { LimitVerdictLine(perWeek: $0.perWeek, standing: standing, parameters: parameters) })
+        return [block]
     }
 
     // MARK: Training

@@ -868,6 +868,8 @@ public struct EngineParameters: Sendable {
     public var growthRules: Parameter<GrowthRules>
     /// The numbers behind the wage range shown for a player's contract.
     public var wageRangeRules: Parameter<WageRangeRules>
+    /// The numbers behind a player's wage limit, by his ability and age.
+    public var wageLimitRules: Parameter<WageLimitRules>
     /// How many points of ability a player is expected to lose in a season, by the age he begins it.
     public var declineRules: Parameter<DeclineRules>
     /// When a young player's training target moves, which of its two positions is trained, and from what familiarity a
@@ -1645,6 +1647,18 @@ public struct EngineParameters: Sendable {
                     + "and backupShare are one author's rule of thumb on Sports Interactive's site for FM23 (30% of the "
                     + "wage budget to each of 4 key players, 7 starters and 11 backups). lastYearMonths and fewestWages "
                     + "are the design's choice of 25 November 2026"),
+            wageLimitRules: Parameter(
+                WageLimitRules(league: "Premier League", symbol: "$", measuredOn: Day(year: 2035, month: 4, day: 28)!,
+                               basePerYear: 10_896_000, baseAbility: 150, perTen: 1.635, bend: 0.985,
+                               ageShares: [WageLimitAgeShare(upToAge: 20, share: 0.446),
+                                           WageLimitAgeShare(upToAge: 23, share: 0.642),
+                                           WageLimitAgeShare(upToAge: 26, share: 0.875)],
+                               fewestAbility: 100, sellFrom: 2, laterFromAge: 30),
+                .fm27Observation,
+                source: "docs/Research/fm27-wages-by-ability-in-the-save.md: the 75th percentile of the wages of 1,665 "
+                    + "players in three leagues of the owner's save on one day, at the Premier League's level. sellFrom "
+                    + "is the owner's (30 December 2026: asked for 2 to 3 times the limit, sell); laterFromAge is where "
+                    + "declineRules begin"),
             declineRules: Parameter(
                 DeclineRules(steps: [DeclineStep(fromAge: 30, points: 3), DeclineStep(fromAge: 32, points: 6),
                                      DeclineStep(fromAge: 35, points: 9)], seasons: 2),

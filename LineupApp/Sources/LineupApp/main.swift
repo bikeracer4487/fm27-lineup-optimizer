@@ -946,6 +946,7 @@ let narrowWindow = CGSize(width: 800, height: 700)
     let loanee = sampleModel(root, .loanee)
     let problem = sampleModel(root, .tacticProblem)
     let record = readLoanRecord(sampleModel(root))
+    let limited = sample(SampleData.modelWithWageLimits)
     guard let older = plain.players.first(where: { $0.age >= 29 })?.name else { fail("The sample has nobody of 29 or over.") }
     let tall = CGSize(width: size.width, height: size.height * 2)
     let pictures: [(String, AppModel, String, CGSize)] = [
@@ -957,6 +958,8 @@ let narrowWindow = CGSize(width: 800, height: 700)
         ("panel-no-tactic", problem, older, size),
         ("panel-small", plain, older, Theme.Layout.minimumWindow),
         ("panel-loanrecord", record, "Max Treml", tall),
+        ("panel-wagelimit", limited, SampleData.contractsFigureName, tall),
+        ("panel-wagelimit-older", limited, SampleData.wageLimitAboveName, tall),
     ]
     for (variant, model, name, window) in pictures {
         try ScreenPictures.write(model: model, to: directory, size: window, variant: variant, screens: [.squad],
@@ -1045,6 +1048,17 @@ let narrowWindow = CGSize(width: 800, height: 700)
     // Tall enough for the whole list, those not being renewed and the evidence note.
     let tall = CGSize(width: size.width, height: size.height * 7.5)
     try ScreenPictures.write(model: filled, to: directory, size: tall, variant: "tall", screens: [.contracts])
+    // With wage limits, everyone else listed set aside: the limit on a row, and the players above theirs at the foot.
+    let limited = sample(SampleData.modelWithWageLimits)
+    let limitedID = samplePlayer(SampleData.contractsFigureName, in: limited)
+    if case .ready(let sheet) = limited.contractsSheet {
+        for row in sheet.rows where row.id != limitedID { limited.dismissContract(row.id) }
+    }
+    limited.setMark(.toLoanOut, for: samplePlayer(SampleData.wageLimitAboveName, in: limited))
+    try ScreenPictures.write(model: limited, to: directory, size: CGSize(width: size.width, height: size.height * 2.3),
+                             variant: "wagelimit", screens: [.contracts])
+    try ScreenPictures.write(model: limited, to: directory, size: CGSize(width: size.width, height: size.height * 4), variant: "wagelimit",
+                             screens: [.removal])
     // Taller still, for the players not recommended with their reasons.
     try ScreenPictures.write(model: filled, to: directory, size: CGSize(width: size.width, height: size.height * 8),
                              variant: "notrecommended-open", screens: [.contracts],
@@ -1191,6 +1205,7 @@ let narrowWindow = CGSize(width: 800, height: 700)
     let plain = sampleModel(root)
     let young = sampleModel(root, .youngPlayers)
     let contracts = sample(SampleData.modelWithContracts)
+    let limited = sample(SampleData.modelWithWageLimits)
     let everyContract = ContractsStart(notRecommendedOpen: true, dismissedOpen: true)
     let trends = sampleModel(root, .fallingTrends)
     let candidates = sampleModel(root, .candidates)
@@ -1219,6 +1234,7 @@ let narrowWindow = CGSize(width: 800, height: 700)
         ("removal-young-open", { RootView(model: young, showing: .removal, removalStart: RemovalStart(allOpen: true)) }),
         ("contracts-sample", { RootView(model: contracts, showing: .contracts) }),
         ("contracts-sample-open", { RootView(model: contracts, showing: .contracts, contractsStart: everyContract) }),
+        ("contracts-wagelimit", { RootView(model: limited, showing: .contracts, contractsStart: everyContract) }),
         ("rest-trend", { RootView(model: trends, showing: .rest) }),
         ("training-individual", { RootView(model: plain, showing: .training, trainingStart: TrainingStart(view: .individual)) }),
         ("training-record", { RootView(model: retrainingRecord, showing: .training, trainingStart: TrainingStart(view: .record)) }),

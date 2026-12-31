@@ -828,6 +828,10 @@ public enum SampleData {
     static let contractsLoanedRaise = 2
     /// The player the contracts sample types an agent's figure for, one the tool recommends.
     public static let contractsFigureName = "Evan Humphries"
+    /// The wage limit sample's player paid more than twice his limit.
+    public static let wageLimitDoubleName = "Kai Payne"
+    /// The wage limit sample's player of 31 paid above his limit and under twice it.
+    public static let wageLimitAboveName = "Rhys Morrish"
 
     /// The contracts sample: the first team as the owner pasted it on 23 November 2026, with FMRTE's expiry-date column
     /// and FMRTE set to dollars a month, alone in a new model with the sample 4-2-3-1, imported with today in the game
@@ -849,6 +853,31 @@ public enum SampleData {
         guard case .ready(let sheet) = model.contractsSheet,
               let row = sheet.rows.first(where: { $0.id == figure }), !row.verdictLines.isEmpty else {
             throw SampleDataError(description: "The contracts sample does not list \(contractsFigureName) with a verdict.")
+        }
+        return model
+    }
+
+    /// The contracts sample in the Premier League, with abilities and wages to match for three players: one listed
+    /// (`contractsFigureName`) within his wage limit whose agent asks 2.5 times it; `wageLimitDoubleName` paid 2.6 times
+    /// his; and `wageLimitAboveName`, 31, paid 30% above his. Everyone else is under the ability a limit is given for.
+    @MainActor public static func modelWithWageLimits(repositoryRoot: URL) throws -> AppModel {
+        let model = try modelWithContracts(repositoryRoot: repositoryRoot)
+        edit(model) { player in
+            switch player.name {
+            case contractsFigureName: (player.currentAbility, player.age, player.wagePerWeek) = (140, 28, 60_000)
+            case wageLimitDoubleName: (player.currentAbility, player.age, player.wagePerWeek) = (150, 28, 544_800)
+            case wageLimitAboveName: (player.currentAbility, player.age, player.wagePerWeek) = (145, 31, 210_600)
+            default: player.currentAbility = min(player.currentAbility, 99)
+            }
+            player.potentialAbility = max(player.potentialAbility, player.currentAbility)
+        }
+        var settings = model.settings
+        settings.fmrteLeagueTab = "Premier League"
+        model.update(settings)
+        model.setAgentFigure(text: "16500000", for: try Self.player(named: contractsFigureName, in: model))
+        guard case .ready(let sheet) = model.contractsSheet,
+              sheet.aboveLimit?.rows.map(\.name) == [wageLimitDoubleName, wageLimitAboveName] else {
+            throw SampleDataError(description: "The wage limit sample does not list its two players above their limits.")
         }
         return model
     }

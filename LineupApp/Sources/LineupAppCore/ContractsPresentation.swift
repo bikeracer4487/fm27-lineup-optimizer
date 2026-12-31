@@ -66,6 +66,45 @@ public struct ContractRow: Equatable, Identifiable, Sendable {
     /// The engine's other lines on the agent's figure against the range, in its order, the caution's sentence left out;
     /// none without a figure.
     public let verdictLines: [String]
+    /// The engine's lines on his wage limit (`AdvisorText.wageLimitLines`), for a player in the list; none where no limit
+    /// is given.
+    public var limitLines: [String] = []
+    /// What the agent's figure says against his limit; nil without a figure or a limit.
+    public var limitVerdict: LimitVerdictLine?
+}
+
+/// The engine's sentence on the agent's figure against a player's wage limit.
+public struct LimitVerdictLine: Equatable, Sendable {
+    public let text: String
+    /// Drawn as a caution: true when it says to sell him rather than pay it.
+    public let isCaution: Bool
+
+    init(perWeek: Double, standing: WageLimitStanding, parameters: EngineParameters) {
+        let verdict = WageLimit.verdict(perWeek: perWeek, limitPerWeek: standing.limitPerWeek, parameters: parameters)
+        text = AdvisorText.wageLimitVerdictLine(verdict)
+        switch verdict {
+        case .sell: isCaution = true
+        case .within, .above: isCaution = false
+        }
+    }
+}
+
+/// A player paid above his wage limit, at the foot of Contracts: who he is, how far above it he is, and the mark on him
+/// with Player Removal's choices and note.
+public struct AboveLimitRow: Equatable, Identifiable, Sendable {
+    public let id: PlayerID
+    public let name: String
+    public let detailsText: String
+    public let limitLines: [String]
+    public let mark: SaleMark?
+    public let markChoices: [MarkChoice]
+    public let markNote: String?
+}
+
+/// The last part of Contracts: the players paid above their wage limits, the furthest above first.
+public struct AboveLimitPart: Equatable, Sendable {
+    public let intro: String
+    public let rows: [AboveLimitRow]
 }
 
 /// Everything the Contracts screen shows.
@@ -95,6 +134,8 @@ public struct ContractsSheet: Equatable, Sendable {
     public let dismissed: [ContractRow]
     /// The engine's evidence note, a sentence a line.
     public let evidenceNote: [String]
+    /// The players paid above their wage limits; nil where no limits are given (`WageLimit.applies`).
+    public var aboveLimit: AboveLimitPart?
 }
 
 /// What the Contracts screen can show.
@@ -145,6 +186,8 @@ public enum ContractsPresentation {
     public static func notRenewingLabel(_ name: String) -> String { "Not renewing \(name)" }
     /// Over the line the players not being renewed are closed behind.
     public static let notRenewingHeading = "Not renewing"
+    /// Over the players paid above their wage limits.
+    public static let aboveLimitHeading = "Above their wage limit"
     public static let showAgainButton = "Show again"
     /// What VoiceOver says for a set-aside player's "Show again": "Show Dejan Tetek again".
     public static func showAgainLabel(_ name: String) -> String { "Show \(name) again" }
@@ -181,7 +224,7 @@ public enum ContractsPresentation {
     /// his reasons too; each player not recommended with his facts, standing and reasons; each player not being renewed
     /// with his facts and standing.
     static func sheet(_ report: ContractsReport, players: [PlayerID: Player],
-                      wages: [WageTier: [PlayerWage]], state: ContractsState, money: MoneyStyle,
+                      wages: [WageTier: [PlayerWage]], state: ContractsState, money: MoneyStyle, league: String? = nil,
                       parameters: EngineParameters) throws -> ContractsSheet {
         let figureLabel = figureLabel(period: money.period)
         func details(_ entry: ContractEntry) -> String {
@@ -206,7 +249,10 @@ public enum ContractsPresentation {
             case .approachable: timingIsCaution = true
             case .lastYear, .noContract: timingIsCaution = false
             }
-            return ContractRow(
+            let limit = players[entry.player].flatMap {
+                WageLimit.standing(of: $0, league: league, money: money, parameters: parameters)
+            }
+            var row = ContractRow(
                 id: entry.player, name: entry.name, detailsText: details(entry),
                 standingLine: AdvisorText.standingLine(entry), timingLine: AdvisorText.timingLine(entry),
                 timingIsCaution: timingIsCaution, worthLine: worthLine(entry),
@@ -220,6 +266,11 @@ public enum ContractsPresentation {
                 figureText: text(perWeek: figure?.perWeek, period: money.period),
                 figureEnteredText: figure.map { AdvisorText.enteredOn($0.entered) },
                 cautionVerdictLine: caution, verdictLines: verdicts.map(line))
+            if let limit {
+                row.limitLines = AdvisorText.wageLimitLines(limit, money: money)
+                row.limitVerdict = figure.map { LimitVerdictLine(perWeek: $0.perWeek, standing: limit, parameters: parameters) }
+            }
+            return row
         }
         /// A player not in the list: his facts and standing, and his reasons when `withReasons`.
         func shortRow(_ entry: ContractEntry, withReasons: Bool) -> ContractRow {
@@ -246,7 +297,24 @@ public enum ContractsPresentation {
             notRecommended: report.notRecommended.map { shortRow($0, withReasons: true) },
             dismissedLine: report.dismissed.isEmpty ? nil : AdvisorText.notRenewingLine(report.dismissed.count),
             dismissed: report.dismissed.map { shortRow($0, withReasons: false) },
-            evidenceNote: AdvisorText.contractsEvidenceNote(parameters.wageRangeRules.value))
+            evidenceNote: AdvisorText.contractsEvidenceNote(parameters.wageRangeRules.value)
+                + (WageLimit.applies(league: league, money: money, parameters: parameters)
+                    ? [AdvisorText.wageLimitEvidence(parameters.wageLimitRules.value)] : []))
+    }
+
+    /// The players paid above their limits, in the engine's order, each with the mark, the choices and the note his row
+    /// on Player Removal has.
+    static func aboveLimit(_ above: [WageLimitStanding], players: [PlayerID: Player], removal: [RemovalRow],
+                           money: MoneyStyle) -> AboveLimitPart {
+        let marks = Dictionary(removal.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return AboveLimitPart(
+            intro: above.isEmpty ? AdvisorText.nobodyAboveLimit : AdvisorText.aboveLimitIntro,
+            rows: above.compactMap { standing in
+                guard let player = players[standing.player], let row = marks[standing.player] else { return nil }
+                return AboveLimitRow(id: player.id, name: player.name, detailsText: details(of: player, money: money),
+                                     limitLines: AdvisorText.wageLimitLines(standing, money: money), mark: row.mark,
+                                     markChoices: row.markChoices, markNote: row.markNote)
+            })
     }
 
     /// His worth line, unless his reasons already give it (a player renewed at the owner's choice whose worth is under

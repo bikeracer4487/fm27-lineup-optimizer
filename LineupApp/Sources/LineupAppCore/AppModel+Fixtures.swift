@@ -101,9 +101,15 @@ extension AppModel {
         if before.plan != settings.plan || before.conditionFloor != settings.conditionFloor
             || before.trainingFacilities != settings.trainingFacilities
             || before.englishLeagueReputations != settings.englishLeagueReputations
-            || before.clubOverride != settings.clubOverride || before.primaryTacticID != settings.primaryTacticID {
+            || before.clubOverride != settings.clubOverride || before.primaryTacticID != settings.primaryTacticID
+            || givesWageLimits(before) != givesWageLimits(settings) {
             replan()
         }
+    }
+
+    /// Whether wage limits are given for the club's league in `settings`: Player Removal sells a player paid twice his.
+    private func givesWageLimits(_ settings: AppSettings) -> Bool {
+        WageLimit.applies(league: settings.fmrteLeagueTab, money: squad.book.moneyStyle, parameters: planParameters)
     }
 
     public static let leagueSituationLabel = "League situation"

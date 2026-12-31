@@ -212,7 +212,7 @@ public enum Removal {
                               retraining: [Retraining], catalog: RoleCatalog, profile: RatingProfile,
                               parameters: EngineParameters, loans: LoanOutInputs = .none,
                               growth: GrowthContext = .unknown, renewing: Set<PlayerID> = [],
-                              sold: Set<PlayerID> = []) throws -> RemovalReport {
+                              sold: Set<PlayerID> = [], league: String? = nil) throws -> RemovalReport {
         let problems = FitnessModel.problems(in: parameters)
         guard problems.isEmpty else { throw PlanError.badParameters(problems) }
         func solve(_ players: [Player]) throws -> SquadView {
@@ -226,6 +226,7 @@ public enum Removal {
                           retraining: retraining, assignments: try tactic.assignments(catalog: catalog),
                           elevens: view.elevens, depth: view.depth, parameters: parameters, loans: loans, growth: growth,
                           renewing: renewing, sold: sold, withSold: sold.isEmpty ? nil : try solve(players),
+                          league: league,
                           recalls: try LoanOut.recalls(tactic: tactic, players: staying, ownClub: ownClub,
                                                        history: history, readings: readings, asOf: asOf, catalog: catalog,
                                                        profile: profile, parameters: parameters))
@@ -242,6 +243,7 @@ public enum Removal {
                        depth depthReport: DepthReport, parameters: EngineParameters, loans: LoanOutInputs = .none,
                        growth: GrowthContext = .unknown, renewing: Set<PlayerID> = [],
                        sold: Set<PlayerID> = [], withSold: SquadView? = nil,
+                       league: String? = nil,
                        recalls: [PlayerID: LoanRecall] = [:]) throws -> RemovalReport {
         // Sorting by key makes every list, and the first error, independent of input order.
         var own: [Player] = []
@@ -328,7 +330,7 @@ public enum Removal {
             // he leaves for nothing (16 December 2026).
             let one = Self.advice(for: player, traits: traits[player.id]!, outlook: outlook, matchesHere: matchesHere,
                                   worth: worths[player.id], loan: loan, isNextWhereThin: isNextWhereThin, squad: squad,
-                                  contractRunningOut: isContractRunningOut(player), lastLoan: lastLoan, money: money,
+                                  contractRunningOut: isContractRunningOut(player), lastLoan: lastLoan, league: league, money: money,
                                   parameters: parameters)
             if advisesLeaving(one.level, one.action) {
                 leaving.insert(player.id)
@@ -349,7 +351,8 @@ public enum Removal {
             let one = Self.advice(for: player, traits: traits[player.id]!, outlook: outlooks[player.id], matchesHere: nil,
                                   worth: worths[player.id], loan: nil, isNextWhereThin: false, squad: squad,
                                   contractRunningOut: isContractRunningOut(player), loanedTo: player.loanedTo ?? "",
-                                  recall: recalls[player.id], lastLoan: lastLoan, money: money, parameters: parameters)
+                                  recall: recalls[player.id], lastLoan: lastLoan, league: league, money: money,
+                                  parameters: parameters)
             if advisesLeaving(one.level, one.action) {
                 leaving.insert(player.id)
                 wagesAtStake += player.wagePerWeek
@@ -414,7 +417,7 @@ public enum Removal {
     private static func advice(for player: Player, traits: Traits, outlook: Outlook?, matchesHere: MatchesHere?,
                                worth: RenewalWorth?, loan: LoanOutAdvice?, isNextWhereThin: Bool, squad: SquadFacts,
                                contractRunningOut: Bool = false, loanedTo: String? = nil, recall: LoanRecall? = nil,
-                               lastLoan: LastLoan? = nil, money: MoneyStyle,
+                               lastLoan: LastLoan? = nil, league: String? = nil, money: MoneyStyle,
                                parameters: EngineParameters) -> RemovalAdvice {
         let rules = parameters.removalRules.value
         var reasons = Reasons()
@@ -663,6 +666,21 @@ public enum Removal {
            !(outlook.map(isWorthDeveloping) ?? false) {
             reasons.add(0, AdvisorText.sellBeforeContractEnds)
             evidence.append(worth.basis)
+            switch level {
+            case .medium, .keep:
+                (level, action, keepReason, watchReason) = (.high, .sell, nil, nil)
+            case .high, .critical:
+                break
+            }
+        }
+
+        // Paid twice his wage limit or more (`WageLimitRules.sellFrom`): sold, whatever else would keep him, at the high
+        // level when his points would not (the owner's request of 30 December 2026: "any player over twice their
+        // respective limit"). Advice already at high or critical stands.
+        if let standing = WageLimit.standing(of: player, league: league, money: money, parameters: parameters),
+           case .sell = standing.verdict {
+            reasons.add(0, AdvisorText.paidOverLimit(standing, money: money))
+            evidence.append(parameters.wageLimitRules.evidence)
             switch level {
             case .medium, .keep:
                 (level, action, keepReason, watchReason) = (.high, .sell, nil, nil)

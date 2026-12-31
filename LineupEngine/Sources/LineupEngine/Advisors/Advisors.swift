@@ -32,6 +32,8 @@ public struct AdvisorsRequest: Equatable, Sendable {
     /// The owner's marks. Those marked to sell (`SaleMark.sold`) are left out of the elevens and the depth, and so of
     /// everything read from them; a mark to loan out changes nothing here.
     public var marks: [PlayerID: SaleMark] = [:]
+    /// The club's league by its tab in FMRTE, for the wage limits Player Removal reads; nil gives none.
+    public var league: String?
 
     public init(primary: Tactic, tactics: [Tactic], players: [Player], ownClub: String?, history: StartHistory,
                 asOf: Day, training: TrainingTable, accepted: [Retraining], rejected: Set<RetrainingChoice>,
@@ -179,7 +181,7 @@ public enum Advisors {
                            assignments: try request.primary.assignments(catalog: catalog),
                            elevens: primary.elevens, depth: primary.depth, parameters: parameters,
                            loans: request.loans, growth: request.growth, renewing: request.renewing,
-                           sold: sold, withSold: withSold,
+                           sold: sold, withSold: withSold, league: request.league,
                            recalls: try LoanOut.recalls(tactic: request.primary, players: staying,
                                                         ownClub: request.ownClub, history: request.history,
                                                         readings: request.readings, asOf: request.asOf,

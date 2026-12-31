@@ -298,21 +298,7 @@ private struct RemovalDetail: View {
                     .foregroundStyle(Theme.Colour.mutedInk)
                     .padding(.leading, Theme.Removal.pointsColumn + Theme.Spacing.m)
             }
-            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                HStack(alignment: .center, spacing: Theme.Spacing.m) {
-                    Text(RemovalPresentation.markLabel)
-                        .font(Theme.Typeface.text(Theme.TypeSize.small, weight: .semibold))
-                        .foregroundStyle(Theme.Colour.mutedInk)
-                    BoardTabs(choices: row.markChoices.map { ($0.mark, $0.title) },
-                              selection: Binding(get: { row.mark }, set: { setMark($0) }))
-                }
-                if let note = row.markNote {
-                    Text(note)
-                        .font(Theme.Typeface.text(Theme.TypeSize.small))
-                        .foregroundStyle(Theme.Colour.mutedInk)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
+            MarkControl(choices: row.markChoices, mark: row.mark, note: row.markNote, set: setMark)
             .padding(.top, Theme.Spacing.s)
             .padding(.leading, Theme.Removal.pointsColumn + Theme.Spacing.m)
         }

@@ -27,7 +27,9 @@ struct PlayerPanelView: View {
                 VStack(alignment: .leading, spacing: Theme.PlayerPanel.sectionGap) {
                     PanelHeadView(head: panel.head)
                     ForEach(panel.sections) { section in
-                        PanelSectionView(section: section) { model.follow($0, in: navigation) }
+                        PanelSectionView(section: section, setFigure: { model.setAgentFigure(text: $0, for: panel.player) }) {
+                            model.follow($0, in: navigation)
+                        }
                     }
                 }
                 .padding(Theme.PlayerPanel.padding)
@@ -104,13 +106,14 @@ private struct PanelHeadView: View {
 /// A part of the advice: its heading, then each block.
 private struct PanelSectionView: View {
     let section: PanelSection
+    let setFigure: @MainActor @Sendable (String) -> Void
     let follow: (PanelLink) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.PlayerPanel.blockGap) {
             BoardHeading(section.heading)
             ForEach(section.blocks) { block in
-                PanelBlockView(block: block, follow: follow)
+                PanelBlockView(block: block, setFigure: setFigure, follow: follow)
             }
         }
     }
@@ -119,6 +122,7 @@ private struct PanelSectionView: View {
 /// One thing a screen says about him: its title and stamp, its sentences, its note, and its link.
 private struct PanelBlockView: View {
     let block: PanelBlock
+    let setFigure: @MainActor @Sendable (String) -> Void
     let follow: (PanelLink) -> Void
 
     var body: some View {
@@ -139,6 +143,16 @@ private struct PanelBlockView: View {
             ForEach(Array(block.lines.enumerated()), id: \.offset) { line in
                 Text(line.element)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            if let figure = block.figure {
+                HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.s) {
+                    FieldLabel(text: figure.label)
+                    AmountField(label: figure.label, text: figure.text, set: setFigure)
+                }
+                if let entered = figure.enteredText {
+                    MutedLines(lines: [entered], size: Theme.TypeSize.small)
+                }
+                if let verdict = figure.verdict { LimitVerdict(line: verdict) }
             }
             if let note = block.note {
                 Text(note)

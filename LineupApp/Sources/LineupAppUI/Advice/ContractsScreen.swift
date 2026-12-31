@@ -88,6 +88,9 @@ private struct ContractsBody: View {
                 if let line = sheet.dismissedLine {
                     NotRenewing(line: line, rows: sheet.dismissed, model: model, navigation: navigation)
                 }
+                if let part = sheet.aboveLimit {
+                    AboveLimit(part: part, model: model)
+                }
                 MutedLines(lines: sheet.evidenceNote, size: Theme.TypeSize.small)
             }
             .frame(maxWidth: Theme.Contracts.columnMaximumWidth, alignment: .leading)
@@ -190,6 +193,7 @@ private struct ContractRowView: View {
                 }
                 InkLines(lines: row.tierRollLines)
                 InkLines(lines: row.guideLines)
+                InkLines(lines: row.limitLines)
                 HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.m) {
                     FieldLabel(text: row.figureLabel)
                     AmountField(label: row.figureLabel, text: row.figureText) {
@@ -204,6 +208,7 @@ private struct ContractRowView: View {
                         CautionLine(caution)
                     }
                     InkLines(lines: row.verdictLines)
+                    if let verdict = row.limitVerdict { LimitVerdict(line: verdict) }
                 }
             }
             .padding(.leading, Theme.Contracts.rowIndent)
@@ -306,6 +311,36 @@ private struct ContractIdentity: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The players paid above their wage limits, under a heading of their own, the furthest above first: each by name over his
+/// facts, then his limit and what he is paid against it, and the control that marks him, as on Player Removal.
+private struct AboveLimit: View {
+    let part: AboveLimitPart
+    let model: AppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+            BoardHeading(ContractsPresentation.aboveLimitHeading, size: Theme.TypeSize.boardTitle)
+            MutedLines(lines: [part.intro])
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(part.rows) { row in
+                    FaintRule()
+                    VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+                        ContractIdentity(name: row.name, detailsText: row.detailsText)
+                        VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+                            InkLines(lines: row.limitLines)
+                            MarkControl(choices: row.markChoices, mark: row.mark, note: row.markNote) {
+                                model.setMark($0, for: row.id)
+                            }
+                        }
+                        .padding(.leading, Theme.Contracts.rowIndent)
+                    }
+                    .padding(.vertical, Theme.Spacing.m)
+                }
+            }
+        }
     }
 }
 

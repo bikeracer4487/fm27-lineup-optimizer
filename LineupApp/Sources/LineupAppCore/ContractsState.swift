@@ -4,9 +4,12 @@ import LineupEngine
 public struct AgentFigure: Equatable, Codable, Sendable {
     public var perWeek: Double
     public var entered: Day
+    /// The day his contract ended when it was typed, by which an import tells whether he has been renewed since; nil when
+    /// it was not known, and in files from before it.
+    public var contractEnds: Day?
 
-    public init(perWeek: Double, entered: Day) {
-        self.perWeek = perWeek; self.entered = entered
+    public init(perWeek: Double, entered: Day, contractEnds: Day? = nil) {
+        self.perWeek = perWeek; self.entered = entered; self.contractEnds = contractEnds
     }
 }
 

@@ -39,9 +39,16 @@ extension AppModel {
             let report = try found.report.get()
             let wages = WageRange.tierWages(tiers: found.advice.elevens.tiers, players: players, ownClub: ownClub)
             let byID = Dictionary(players.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            return .ready(try ContractsPresentation.sheet(report, players: byID, wages: wages,
-                                                          state: contracts, money: squad.book.moneyStyle,
-                                                          parameters: parameters))
+            let money = squad.book.moneyStyle, league = settings.fmrteLeagueTab
+            var sheet = try ContractsPresentation.sheet(report, players: byID, wages: wages, state: contracts,
+                                                        money: money, league: league, parameters: parameters)
+            if WageLimit.applies(league: league, money: money, parameters: parameters) {
+                let above = WageLimit.above(players: players, ownClub: ownClub, league: league, money: money,
+                                            parameters: parameters)
+                let removal = above.isEmpty ? [] : removalSheet(found.advice).rows
+                sheet.aboveLimit = ContractsPresentation.aboveLimit(above, players: byID, removal: removal, money: money)
+            }
+            return .ready(sheet)
         } catch {
             return .failed([ErrorDescriptions.describe(error)])
         }
@@ -84,9 +91,10 @@ extension AppModel {
     /// Keeps what an agent asked for a player, typed for a year as every wage is shown; blank removes it. Nothing for a player in
     /// no squad held.
     public func setAgentFigure(text: String, for player: PlayerID) {
-        guard squad.book.allPlayers.contains(where: { $0.id == player }) else { return }
+        guard let held = squad.book.allPlayers.first(where: { $0.id == player }) else { return }
         let new = TypedNumber.value(text).map {
-            AgentFigure(perWeek: squad.book.moneyStyle.period.perWeek(Double($0)), entered: settings.currentDate)
+            AgentFigure(perWeek: squad.book.moneyStyle.period.perWeek(Double($0)), entered: settings.currentDate,
+                        contractEnds: held.contractEnds)
         }
         guard contracts.figures[player] != new else { return }
         contracts.figures[player] = new
@@ -157,7 +165,8 @@ extension AppModel {
 
     /// Drops the dismissals, the choices to renew anyway and the figures that have done their work. Called after `target` is imported, and only then:
     /// unlike a mark, no entry turns on the club's name, since neither rule below reads who is on loan. A player's
-    /// entries go when he is held and his contract no longer puts him in any part of the list (he was renewed), or
+    /// entries go when he is held and his contract no longer puts him in any part of the list (he was renewed; a figure
+    /// stays while his contract still ends on the day it did when the figure was typed), or
     /// when he is in no squad, once every squad held has been imported without him. A player with no contract is in
     /// the list, so he stays. Saves only when something is dropped; the caller plans.
     func dropSpentContractEntries(imported target: Squad) {
@@ -181,7 +190,9 @@ extension AppModel {
             if Contracts.part(of: player, today: today, parameters: parameters) == nil {
                 state.dismissed[id] = nil
                 state.wanted[id] = nil
-                state.figures[id] = nil
+                // Typed in the player panel for a player not in his last year: kept until his contract changes.
+                let typedFor = state.figures[id]?.contractEnds
+                if typedFor == nil || typedFor != player.contractEnds { state.figures[id] = nil }
             }
         }
         guard state != contracts else { return }

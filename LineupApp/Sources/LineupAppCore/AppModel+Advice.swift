@@ -105,6 +105,7 @@ extension AppModel {
             trends: fitnessTrends, justPlayed: justPlayed, growth: growthContext, loans: loanInputs,
             readings: fitness.readings, renewing: Set(contracts.wanted.keys))
         request.marks = marks
+        request.league = settings.fmrteLeagueTab
         return request
     }
 
