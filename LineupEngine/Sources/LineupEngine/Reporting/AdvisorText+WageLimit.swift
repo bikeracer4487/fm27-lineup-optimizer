@@ -20,8 +20,9 @@ extension AdvisorText {
         return percent == "0%" ? "just above" : "\(percent) above"
     }
 
-    /// His limit, what he is paid against it and, from 30, the limit at the ability expected of him later.
-    public static func wageLimitLines(_ standing: WageLimitStanding, money: MoneyStyle) -> [String] {
+    /// His limit, what he is paid against it and, from 30, the limit at the ability expected of him later; for one
+    /// still developing who is paid above it, that it is no reason to sell him.
+    public static func wageLimitLines(_ standing: WageLimitStanding, stillDeveloping: Bool = false, money: MoneyStyle) -> [String] {
         let limit = "His wage limit is \(limitFigure(standing.limitPerWeek, money)), for ability \(standing.ability) at age \(standing.age) in the \(standing.league)."
         let paid = Display.wage(perWeek: standing.paidPerWeek, money)
         let against: String
@@ -37,12 +38,20 @@ extension AdvisorText {
                 ?? "no limit is given for an ability that low"
             lines.append("In \(seasons) this tool expects his ability to be about \(later.ability) (its own estimate: no test measures decline): \(then).")
         }
+        if stillDeveloping, standing.verdict != .within { lines.append(stillDevelopingLine) }
         return lines
     }
 
-    /// What the agent's figure says against his limit.
-    public static func wageLimitVerdictLine(_ verdict: WageLimitVerdict) -> String {
+    /// Added to Player Removal's reason, and said of him wherever he is shown above his limit (`stillDevelopingLine`).
+    static let wageNotCountedWhileDeveloping = ": not counted against him while he is still developing"
+    public static let stillDevelopingLine = "He is still developing, so this is no reason to sell him: the limit is for his ability today."
+
+    /// What the agent's figure says against his limit. One still developing (`RemovalAdvice.isStillDeveloping`) is never
+    /// sold for it.
+    public static func wageLimitVerdictLine(_ verdict: WageLimitVerdict, stillDeveloping: Bool = false) -> String {
         switch verdict {
+        case .sell(let times) where stillDeveloping:
+            "The agent's figure is \(distance(times)) his wage limit, which is for his ability today. He is still developing: negotiate."
         case .within: "The agent's figure is within his wage limit."
         case .above(let times): "The agent's figure is \(distance(times)) his wage limit: negotiate."
         case .sell(let times): "The agent's figure is \(distance(times)) his wage limit: sell him rather than pay it."

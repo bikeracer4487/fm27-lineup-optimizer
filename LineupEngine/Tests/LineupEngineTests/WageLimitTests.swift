@@ -145,6 +145,47 @@ extension RemovalTests {
         #expect(try his(try limited(try players(2.5), league: nil)).action == under.action)
     }
 
+    /// The owner, 30 December 2026, of a player of 17 with ability 100 and potential 167 paid 2.5 times his limit.
+    @Test func oneStillDevelopingIsNotSoldForHisWage() throws {
+        func young(potential: Int, times: Double = 2.5) -> Player {
+            target("Prospect", age: 17, attributes: [.professionalism: 15], currentAbility: 100, potentialAbility: potential) { p in
+                p.monthsLeft = 40
+                p.wagePerWeek = times * WageLimit.perWeek(ability: 100, age: 17, rules: parameters.wageLimitRules.value)!
+            }
+        }
+        func his(_ p: Player) throws -> (RemovalAdvice, RemovalReport) {
+            let r = try limited(try settled([p]))
+            return (try #require(r.advice.first { $0.player == p.id }), r)
+        }
+        let (kept, report) = try his(young(potential: 167))
+        #expect(kept.isStillDeveloping && kept.action != .sell && !report.advisedToLeave.contains(kept.player))
+        #expect(report.stillDeveloping.contains(kept.player))
+        let line = try #require(kept.reasons.first { $0.text.contains("2.5 times his wage limit") })
+        #expect(line.points == 0 && line.text.hasSuffix(": not counted against him while he is still developing"))
+
+        // With no room left to grow he is worth no more than he is today, and is sold for it.
+        let (sold, _) = try his(young(potential: 100))
+        #expect(!sold.isStillDeveloping && sold.action == .sell)
+        #expect(sold.reasons.contains { $0.text.contains("2.5 times his wage limit") && !$0.text.contains("not counted") })
+    }
+
+    @Test func theWordsForOneStillDeveloping() throws {
+        let p = target("Prospect", age: 17, currentAbility: 100, potentialAbility: 167)
+        func lines(_ times: Double) throws -> [String] {
+            var p = p
+            p.wagePerWeek = times * WageLimit.perWeek(ability: 100, age: 17, rules: parameters.wageLimitRules.value)!
+            let money = MoneyStyle(symbol: "$", period: .yearly)
+            let s = try #require(WageLimit.standing(of: p, league: "Premier League", money: money, parameters: parameters))
+            return AdvisorText.wageLimitLines(s, stillDeveloping: true, money: money)
+        }
+        #expect(try lines(1.2).last == AdvisorText.stillDevelopingLine && lines(1.2).count == 2)
+        #expect(try lines(0.8).count == 1)
+        #expect(AdvisorText.wageLimitVerdictLine(.sell(times: 2.5), stillDeveloping: true)
+                == "The agent's figure is 2.5 times his wage limit, which is for his ability today. He is still developing: negotiate.")
+        #expect(AdvisorText.wageLimitVerdictLine(.above(times: 1.45), stillDeveloping: true)
+                == AdvisorText.wageLimitVerdictLine(.above(times: 1.45)))
+    }
+
     @Test func aPlayerOutOnLoanPaidTwiceHisLimitIsSoldToo() throws {
         let p = target("Away", age: 28, currentAbility: 150, potentialAbility: 150) { p in
             p.loanedTo = "Wallingford"; p.monthsLeft = 24

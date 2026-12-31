@@ -126,6 +126,22 @@ import Testing
         #expect(after == stalled)
     }
 
+    @Test func shownGrowthIsOverTheYearToHisLatestReading() {
+        func shown(_ readings: [FitnessReading], current: Int = 90) -> Int? {
+            Growth.shown(by: player(current: current), readings: readings, asOf: today, parameters: parameters)
+        }
+        // The reading at or before a year back, not an older or a newer one.
+        #expect(shown([reading(day(2025, 10, 1), 70), reading(day(2025, 12, 1), 80), reading(may(), 85), reading(latest(), 90)]) == 10)
+        #expect(shown([reading(day(2025, 12, 2), 80), reading(latest(), 90)]) == 10)   // none a year back: the earliest
+        #expect(shown([reading(may(), 92), reading(latest(), 90)]) == nil)
+        #expect(shown([reading(latest(), 90)]) == nil)   // one reading shows nothing
+        #expect(shown([reading(latest(), nil)]) == nil && shown([]) == nil)
+        #expect(shown([reading(day(2027, 1, 1), 50)]) == nil)
+        let kid = player(current: 90)
+        #expect(Growth.context(players: [kid], readings: [kid.id: [reading(may(), 85), reading(latest(), 90)]],
+                               trainingFacilities: nil, asOf: today, parameters: parameters).shown == [kid.id: 5])
+    }
+
     @Test func contextHoldsATrendForEveryPlayerGiven() {
         let stalled = player("A Stalled", current: 85)
         let nothing = player("B Nothing", current: 85)

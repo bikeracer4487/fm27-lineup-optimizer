@@ -106,7 +106,9 @@ extension AdvisorText {
     /// other player.
     public static func contractSaleValueLine(_ entry: ContractEntry) -> String? {
         guard let growth = entry.growingToSell else { return nil }
-        return "Still growing about \(growthFigure(growth)) a season: renew to keep his sale value up, since a contract "
+        let opening = entry.growthIsShown ? "He has grown \(shownFigure(growth)) in the past year"
+            : "Still growing about \(growthFigure(growth)) a season"
+        return "\(opening): renew to keep his sale value up, since a contract "
             + "with under 450 days left cuts his value."
     }
 

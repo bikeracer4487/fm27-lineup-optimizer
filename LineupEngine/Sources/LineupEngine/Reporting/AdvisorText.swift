@@ -353,13 +353,13 @@ public enum AdvisorText {
                 : "He is out of contract, so releasing him costs nothing"
         case .develop:
             advice.lastLoan.flatMap { whyLastLoan(action, keepReason: advice.keepReason, $0) }
-                ?? advice.growingToSell.flatMap { whyGrowingToSell(action, keepReason: advice.keepReason, growth: $0) }
+                ?? advice.growingToSell.flatMap { whyGrowingToSell(action, keepReason: advice.keepReason, growth: $0, shown: advice.growthIsShown) }
                 ?? whyDevelop(advice.keepReason, advice.matchesHere?.basis)
         case .play:
             whyPlay(advice.matchesHere?.basis, isWorthDeveloping: advice.outlook.map(Removal.isWorthDeveloping) ?? true)
         case .loanForMatches:
             advice.lastLoan.flatMap { whyLastLoan(action, keepReason: nil, $0) }
-                ?? advice.growingToSell.flatMap { whyGrowingToSell(action, keepReason: nil, growth: $0) }
+                ?? advice.growingToSell.flatMap { whyGrowingToSell(action, keepReason: nil, growth: $0, shown: advice.growthIsShown) }
                 ?? whyLoanForMatches(advice.matchesHere?.basis)
         case .terminate: "His contract is nearly over and no fee is likely to beat the cost of ending it"
         case .sell: "Selling is the way left: nothing cheaper applies"

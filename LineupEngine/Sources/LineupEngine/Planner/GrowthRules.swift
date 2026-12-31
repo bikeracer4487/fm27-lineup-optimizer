@@ -18,17 +18,20 @@ public struct GrowthRules: Equatable, Sendable {
     public var stallUpToAge: Int
     /// Readings that hold an ability are kept this many days, one a calendar month beyond the jadedness trend's window.
     public var abilityKeptDays: Int
+    /// The days a player's shown growth is counted over (`Growth.shown`): a year.
+    public var shownGrowthDays: Int
     /// A player with this Leadership or more can gain from being made captain or vice-captain before a new contract
     /// rolls his growth tier.
     public var captaincyLeadership: Int
 
     public init(caps: [Double], tierChances: [[Int]], neutralFacilities: Int, stallDays: Int, stallOffMonths: [Int],
                 stallWithinPoints: Int,
-                stallUpToAge: Int, abilityKeptDays: Int, captaincyLeadership: Int) {
+                stallUpToAge: Int, abilityKeptDays: Int, shownGrowthDays: Int, captaincyLeadership: Int) {
         self.caps = caps; self.tierChances = tierChances; self.neutralFacilities = neutralFacilities
         self.stallDays = stallDays; self.stallOffMonths = stallOffMonths
         self.stallWithinPoints = stallWithinPoints; self.stallUpToAge = stallUpToAge
-        self.abilityKeptDays = abilityKeptDays; self.captaincyLeadership = captaincyLeadership
+        self.abilityKeptDays = abilityKeptDays; self.shownGrowthDays = shownGrowthDays
+        self.captaincyLeadership = captaincyLeadership
     }
 
     /// The days from `start` up to but not including `end` that count towards a stall: all but `stallOffMonths`'s.
@@ -73,7 +76,8 @@ public struct GrowthRules: Equatable, Sendable {
         }
         for (name, value) in [("neutralFacilities", rules.neutralFacilities), ("stallDays", rules.stallDays),
                               ("stallWithinPoints", rules.stallWithinPoints), ("stallUpToAge", rules.stallUpToAge),
-                              ("abilityKeptDays", rules.abilityKeptDays)] where value < 1 {
+                              ("abilityKeptDays", rules.abilityKeptDays),
+                              ("shownGrowthDays", rules.shownGrowthDays)] where value < 1 {
             found.append("growthRules \(name) is \(value), not 1 or more")
         }
         // With every month left out no day would count, and the cutoff would never be reached.

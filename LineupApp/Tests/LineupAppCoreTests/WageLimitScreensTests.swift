@@ -115,4 +115,23 @@ import Testing
         SampleData.edit(model) { $0.wagePerWeek = 100 }
         #expect(try sheet(model).aboveLimit == AboveLimitPart(intro: AdvisorText.nobodyAboveLimit, rows: []))
     }
+
+    @Test func oneStillDevelopingIsListedButNotSoldForHisWage() throws {
+        let model = try limited()
+        let double = try id(SampleData.wageLimitDoubleName, model)
+        SampleData.edit(model) { player in
+            guard player.id == double else { return }
+            (player.age, player.currentAbility, player.potentialAbility) = (17, 110, 190)
+            player.wagePerWeek = 40_000
+            player.monthsLeft = 40; player.contractEnds = Day(year: 2031, month: 10, day: 30)
+        }
+        guard case .ready(let advice) = model.adviceState else { Issue.record("no advice"); return }
+        #expect(advice.removal.stillDeveloping.contains(double) && !advice.removal.advisedToLeave.contains(double))
+        let row = try #require(try sheet(model).aboveLimit?.rows.first { $0.id == double })
+        #expect(row.limitLines.last == AdvisorText.stillDevelopingLine)
+        model.setAgentFigure(text: "9000000", for: double)
+        let block = try #require(try block(SampleData.wageLimitDoubleName, model))
+        #expect(block.lines.last == AdvisorText.stillDevelopingLine)
+        #expect(block.figure?.verdict?.isCaution == false && block.figure?.verdict?.text.hasSuffix("still developing: negotiate.") == true)
+    }
 }

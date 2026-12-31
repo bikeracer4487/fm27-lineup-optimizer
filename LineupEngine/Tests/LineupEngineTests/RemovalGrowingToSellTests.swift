@@ -143,4 +143,37 @@ extension RemovalTests {
                 == "He is growing about \(AdvisorText.growthFigure(growth)) a season and will not make your team: "
                 + "a loan gives him the matches to grow before a sale. See Loans for where and on what terms.")
     }
+
+    /// Two of the owner's players had each grown 10 in the past year and were sold for estimates of 4.7 and 4.9 (30
+    /// December 2026).
+    @Test func growthHeHasShownCountsWhereTheEstimateFallsShort() throws {
+        func his(_ shown: Int?, potential: Int = 56, stalled: Bool = false) throws -> RemovalAdvice {
+            let p = growing(potential: potential)
+            let trends: [PlayerID: GrowthTrend] = stalled
+                ? [p.id: .stalled(GrowthStall(capShare: 0.85, isAtCap: true, since: asOf.adding(days: -200)))] : [:]
+            let context = GrowthContext(trainingFacilities: nil, trends: trends, shown: shown.map { [p.id: $0] } ?? [:])
+            let r = try Removal.report(tactic: tactic, players: try squad([p]), ownClub: "Oxford City", money: .weeklyPounds,
+                                       history: StartHistory([]), asOf: asOf, retraining: [], catalog: catalog,
+                                       profile: profile, parameters: parameters, growth: context)
+            return try #require(r.advice.first { $0.player == p.id })
+        }
+        for short in [nil, 4] {
+            let sold = try his(short)
+            try #require(sold.outlook!.estimate.nextSeasonGrowth < 5)
+            #expect(sold.growingToSell == nil && sold.action == .sell && !sold.isStillDeveloping)
+        }
+        let kept = try his(8)
+        #expect(kept.growingToSell == 8 && kept.growthIsShown && kept.isStillDeveloping && kept.level == .keep)
+        #expect(kept.action == .develop && AdvisorText.name(for: kept) == "Keep and develop to sell")
+        #expect(kept.reasons.contains {
+            $0.points == 0 && $0.text.hasSuffix(": not counted against him while he grows (8 points in the past year), to sell later")
+        })
+        #expect(AdvisorText.why(kept.action, for: kept).hasPrefix("He has grown 8 points in the past year and will not make your team: "))
+        // Only 4 points left below his potential, or stalled since: nothing to wait for.
+        #expect(try his(20, potential: 54).action == .sell)
+        #expect(try his(8, stalled: true).growingToSell == nil)
+        // The estimate is said where it is enough by itself.
+        let fast = try his(8, potential: 90)
+        #expect(fast.growingToSell != nil && !fast.growthIsShown)
+    }
 }

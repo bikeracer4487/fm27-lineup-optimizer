@@ -46,14 +46,16 @@ public struct GrowthContext: Equatable, Sendable {
     /// 1...20; nil until the owner types it.
     public let trainingFacilities: Int?
     public var trends: [PlayerID: GrowthTrend]
+    /// The points each player has grown over the past year (`Growth.shown`); none for one it is not known for.
+    public var shown: [PlayerID: Int]
     public static let unknown = GrowthContext(trainingFacilities: nil, trends: [:])
 
     /// A level outside 1 to 20 is a mistake in the caller, as an out-of-range factor is in `Adjustment` (Settings
     /// refuses one before it gets here), so it stops the program rather than being read as something else.
-    public init(trainingFacilities: Int?, trends: [PlayerID: GrowthTrend]) {
+    public init(trainingFacilities: Int?, trends: [PlayerID: GrowthTrend], shown: [PlayerID: Int] = [:]) {
         precondition(trainingFacilities.map { (1...20).contains($0) } ?? true,
                      "Training facilities must be from 1 to 20, got \(trainingFacilities ?? 0)")
-        self.trainingFacilities = trainingFacilities; self.trends = trends
+        self.trainingFacilities = trainingFacilities; self.trends = trends; self.shown = shown
     }
 }
 
@@ -138,13 +140,27 @@ public enum Growth {
         return .flat(ability: ability, was: baselineAbility, since: baseline.day)
     }
 
-    /// A trend for every player handed in, a player with no readings getting `.unknown`.
+    /// The points he has grown over the past year: his ability today less that of his reading at or before
+    /// `shownGrowthDays` before his latest, or of his earliest when they do not go back so far, so it is never more
+    /// than a year's. Nil when his readings show no growth, one reading alone among them.
+    static func shown(by player: Player, readings: [FitnessReading], asOf: Day, parameters: EngineParameters) -> Int? {
+        let known = readings.filter { $0.day <= asOf && $0.currentAbility != nil }.sorted { $0.day < $1.day }
+        guard let latest = known.last else { return nil }
+        let opens = latest.day.adding(days: -parameters.growthRules.value.shownGrowthDays)
+        guard let before = (known.last { $0.day <= opens } ?? known.first)?.currentAbility,
+              player.currentAbility > before else { return nil }
+        return player.currentAbility - before
+    }
+
+    /// The shown growth of every player it is known for, and a trend for every player handed in, a player with no readings getting `.unknown`.
     public static func context(players: [Player], readings: [PlayerID: [FitnessReading]], trainingFacilities: Int?,
                                asOf: Day, parameters: EngineParameters) -> GrowthContext {
-        var trends: [PlayerID: GrowthTrend] = [:]
+        var trends: [PlayerID: GrowthTrend] = [:], shown: [PlayerID: Int] = [:]
         for player in players.sorted(by: { $0.id.key < $1.id.key }) {
-            trends[player.id] = trend(of: player, readings: readings[player.id] ?? [], asOf: asOf, parameters: parameters)
+            let his = readings[player.id] ?? []
+            trends[player.id] = trend(of: player, readings: his, asOf: asOf, parameters: parameters)
+            shown[player.id] = Self.shown(by: player, readings: his, asOf: asOf, parameters: parameters)
         }
-        return GrowthContext(trainingFacilities: trainingFacilities, trends: trends)
+        return GrowthContext(trainingFacilities: trainingFacilities, trends: trends, shown: shown)
     }
 }

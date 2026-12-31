@@ -81,6 +81,8 @@ public struct ContractEntry: Equatable, Sendable {
     /// here or out on loan. He is recommended though under the standard or
     /// with no slot, to keep his sale value up; nil otherwise.
     public var growingToSell: Double? = nil
+    /// `growingToSell` is what he has grown over the past year, not the estimate (`RemovalAdvice.growthIsShown`).
+    public var growthIsShown = false
     /// Player Removal is developing him for the team (`RemovalAdvice.isDevelopedForTeam`) and he is under the standard
     /// or has no slot: he is recommended all the same, so he does not leave before he has grown (20 December 2026, the
     /// owner: "If a player is being developed, whether that's to play in the First or Second XI, or to sell, I need to
@@ -242,6 +244,7 @@ public enum Contracts {
                 worth: worth, results: results, reasons: reasons, isWanted: !reasons.isEmpty && wanted.contains(player.id),
                 tierRoll: tierRoll, canGainFromCaptaincy: canGainFromCaptaincy)
             entry.growingToSell = growingToSell
+            entry.growthIsShown = advice?.growthIsShown ?? false
             entry.developedForTeam = developed && hasStandard && !(worth?.meetsStandard ?? false)
             kept.append((entry, player.monthsLeft, index))
         }

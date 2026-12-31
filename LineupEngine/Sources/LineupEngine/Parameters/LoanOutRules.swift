@@ -169,8 +169,8 @@ public struct LoanOutRules: Sendable {
     public var considerToAge: Parameter<Int>
     /// The youngest age at which a player on a youth contract can be loaned out; younger, he can be sold or released.
     public var youthContractLoanFromAge: Parameter<Int>
-    /// The growth over the next season (his outlook's estimate) from which a player not worth developing here is grown
-    /// for a sale (`Removal.isGrowingToSell`).
+    /// The growth, over the next season by his outlook's estimate or over the past year by his readings, from which a
+    /// player not worth developing here is grown for a sale (`Removal.saleGrowth`).
     public var developingGrowthFrom: Parameter<Double>
     /// A stalled young player's one more loan before he is sold (`LastLoan`).
     public var lastLoan: Parameter<LastLoanRules>
@@ -300,7 +300,8 @@ public struct LoanOutRules: Sendable {
             5.0, .derived,
             source: "the owner's decision of 8 December 2026 "
                 + "(docs/superpowers/specs/2026-12-08-fm27-loans-judged-by-growth-design.md): 5 ability over a season "
-                + "usually moves a player's value; 1 or 2 is rounding"),
+                + "usually moves a player's value; 1 or 2 is rounding. The growth of the past year counts as well as the "
+                + "estimate since his decision of 30 December 2026"),
         lastLoan: Parameter(
             LastLoanRules(upToAge: 19, decideMonth: 1), .derived,
             source: "the owner's decision of 20 December 2026: a stalled player of 19 or under is loaned once more, and sold "

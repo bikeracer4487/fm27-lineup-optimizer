@@ -76,14 +76,14 @@ public struct ContractRow: Equatable, Identifiable, Sendable {
 /// The engine's sentence on the agent's figure against a player's wage limit.
 public struct LimitVerdictLine: Equatable, Sendable {
     public let text: String
-    /// Drawn as a caution: true when it says to sell him rather than pay it.
+    /// Drawn as a caution: true when it says to sell him rather than pay it, which is never said of one still developing.
     public let isCaution: Bool
 
-    init(perWeek: Double, standing: WageLimitStanding, parameters: EngineParameters) {
+    init(perWeek: Double, standing: WageLimitStanding, stillDeveloping: Bool, parameters: EngineParameters) {
         let verdict = WageLimit.verdict(perWeek: perWeek, limitPerWeek: standing.limitPerWeek, parameters: parameters)
-        text = AdvisorText.wageLimitVerdictLine(verdict)
+        text = AdvisorText.wageLimitVerdictLine(verdict, stillDeveloping: stillDeveloping)
         switch verdict {
-        case .sell: isCaution = true
+        case .sell: isCaution = !stillDeveloping
         case .within, .above: isCaution = false
         }
     }
@@ -225,7 +225,7 @@ public enum ContractsPresentation {
     /// with his facts and standing.
     static func sheet(_ report: ContractsReport, players: [PlayerID: Player],
                       wages: [WageTier: [PlayerWage]], state: ContractsState, money: MoneyStyle, league: String? = nil,
-                      parameters: EngineParameters) throws -> ContractsSheet {
+                      stillDeveloping: Set<PlayerID> = [], parameters: EngineParameters) throws -> ContractsSheet {
         let figureLabel = figureLabel(period: money.period)
         func details(_ entry: ContractEntry) -> String {
             players[entry.player].map { Self.details(of: $0, money: money) } ?? ""
@@ -267,8 +267,11 @@ public enum ContractsPresentation {
                 figureEnteredText: figure.map { AdvisorText.enteredOn($0.entered) },
                 cautionVerdictLine: caution, verdictLines: verdicts.map(line))
             if let limit {
-                row.limitLines = AdvisorText.wageLimitLines(limit, money: money)
-                row.limitVerdict = figure.map { LimitVerdictLine(perWeek: $0.perWeek, standing: limit, parameters: parameters) }
+                let developing = stillDeveloping.contains(entry.player)
+                row.limitLines = AdvisorText.wageLimitLines(limit, stillDeveloping: developing, money: money)
+                row.limitVerdict = figure.map {
+                    LimitVerdictLine(perWeek: $0.perWeek, standing: limit, stillDeveloping: developing, parameters: parameters)
+                }
             }
             return row
         }
@@ -305,14 +308,16 @@ public enum ContractsPresentation {
     /// The players paid above their limits, in the engine's order, each with the mark, the choices and the note his row
     /// on Player Removal has.
     static func aboveLimit(_ above: [WageLimitStanding], players: [PlayerID: Player], removal: [RemovalRow],
-                           money: MoneyStyle) -> AboveLimitPart {
+                           stillDeveloping: Set<PlayerID>, money: MoneyStyle) -> AboveLimitPart {
         let marks = Dictionary(removal.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return AboveLimitPart(
             intro: above.isEmpty ? AdvisorText.nobodyAboveLimit : AdvisorText.aboveLimitIntro,
             rows: above.compactMap { standing in
                 guard let player = players[standing.player], let row = marks[standing.player] else { return nil }
                 return AboveLimitRow(id: player.id, name: player.name, detailsText: details(of: player, money: money),
-                                     limitLines: AdvisorText.wageLimitLines(standing, money: money), mark: row.mark,
+                                     limitLines: AdvisorText.wageLimitLines(
+                                        standing, stillDeveloping: stillDeveloping.contains(player.id), money: money),
+                                     mark: row.mark,
                                      markChoices: row.markChoices, markNote: row.markNote)
             })
     }

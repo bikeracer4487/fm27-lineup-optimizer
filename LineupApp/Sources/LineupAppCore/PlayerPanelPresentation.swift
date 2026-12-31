@@ -151,7 +151,8 @@ extension AppModel {
         }
         if let report, let removal {
             add(.selling, sellingBlocks(player, report: report, removal: removal))
-            add(.contract, contractBlocks(player) + wageLimitBlocks(held))
+            add(.contract, contractBlocks(player)
+                + wageLimitBlocks(held, stillDeveloping: report.removal.stillDeveloping.contains(player)))
             add(.training, trainingBlocks(player))
             let tactic = primaryTactic.map { "\(PanelSectionKind.matchDay.title) · \($0.tactic.name)" }
             add(.matchDay, matchDayBlocks(player, report: report), heading: tactic)
@@ -250,21 +251,23 @@ extension AppModel {
 
     /// His wage limit, what he is paid against it and the agent's figure, for a player of the club's own whenever his
     /// contract ends; nothing where no limit is given.
-    private func wageLimitBlocks(_ player: Player) -> [PanelBlock] {
+    private func wageLimitBlocks(_ player: Player, stillDeveloping: Bool) -> [PanelBlock] {
         if case .loanedIn = squad.book.loanStatus(of: player, override: settings.clubOverride) { return [] }
         let money = squad.book.moneyStyle, parameters = planParameters
         guard let standing = WageLimit.standing(of: player, league: settings.fmrteLeagueTab, money: money,
                                                 parameters: parameters) else { return [] }
         let kept = contracts.figures[player.id]
         var block = PanelBlock(id: "wage-limit", title: PlayerPanelPresentation.wageLimitTitle, stamp: nil,
-                               lines: AdvisorText.wageLimitLines(standing, money: money),
+                               lines: AdvisorText.wageLimitLines(standing, stillDeveloping: stillDeveloping, money: money),
                                note: AdvisorText.wageLimitEvidence(parameters.wageLimitRules.value),
                                link: PanelLink(.contracts))
         block.figure = PanelFigure(
             label: ContractsPresentation.figureLabel(period: money.period),
             text: ContractsPresentation.text(perWeek: kept?.perWeek, period: money.period),
             enteredText: kept.map { AdvisorText.enteredOn($0.entered) },
-            verdict: kept.map { LimitVerdictLine(perWeek: $0.perWeek, standing: standing, parameters: parameters) })
+            verdict: kept.map {
+                LimitVerdictLine(perWeek: $0.perWeek, standing: standing, stillDeveloping: stillDeveloping, parameters: parameters)
+            })
         return [block]
     }
 

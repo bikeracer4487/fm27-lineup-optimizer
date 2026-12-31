@@ -106,9 +106,14 @@ public struct RemovalAdvice: Equatable, Sendable {
     public let mutualCost: Int?
     /// The weakest evidence among the parameters behind this advice.
     public let basis: Evidence
-    /// His growth over the next season when he is growing to sell (`Removal.isGrowingToSell`), else nil: his reach is
-    /// not counted against him, and his advice is said as a sale's.
+    /// His growth when he is growing to sell (`Removal.saleGrowth`), else nil: his reach is not counted against him,
+    /// and his advice is said as a sale's. It is the estimate for the next season, or with `growthIsShown` the points
+    /// he has grown over the past year.
     public var growingToSell: Double? = nil
+    public var growthIsShown = false
+    /// Still developing, for the team, to sell or on a last loan, and not advised to go: what he is paid against his
+    /// wage limit, which is for his ability today, is no reason to sell him.
+    public var isStillDeveloping = false
     /// His growth has stalled and he is given one more loan before he is sold (`LastLoan`): his reach is not counted
     /// against him until its day. Nil for anyone else, one advised to go among them.
     public var lastLoan: LastLoan? = nil
@@ -168,6 +173,8 @@ public struct RemovalReport: Equatable, Sendable {
     public var advisedToLeave: Set<PlayerID>
     /// The Loans advice, from the same facts: whom to loan out, where, and how the loans running are going.
     public let loanOut: LoanOutReport
+    /// The players still developing (`RemovalAdvice.isStillDeveloping`), whom no wage limit sells.
+    public var stillDeveloping: Set<PlayerID> { Set(advice.filter(\.isStillDeveloping).map(\.player)) }
 }
 
 public enum Removal {
@@ -466,9 +473,9 @@ public enum Removal {
         let inEither = place.inEither
         // A young player who will not make the team but grows `developingGrowthFrom` or more a season is kept to grow
         // for a sale: his reach is not counted against him (the owner's decision of 15 December 2026).
-        let growingToSell = outlook.flatMap { isGrowingToSell($0, rules: parameters.loanOutRules.value)
-            ? $0.estimate.nextSeasonGrowth : nil }
+        let growingToSell = outlook.flatMap { saleGrowth($0, rules: parameters.loanOutRules.value) }
         if growingToSell != nil { evidence.append(parameters.loanOutRules.value.developingGrowthFrom.evidence) }
+        if growingToSell?.isShown == true { evidence.append(parameters.growthRules.evidence) }
         // A stalled one given one more loan is kept the same way until its day (the owner's decision of 20 December 2026).
         if lastLoan != nil { evidence.append(parameters.loanOutRules.value.lastLoan.evidence) }
         let growsForASale = growingToSell != nil || lastLoan != nil
@@ -477,7 +484,7 @@ public enum Removal {
             var reach = reachPoints(level, rules)
             if let growingToSell {
                 reach = 0
-                line += AdvisorText.notCountedWhileGrowing(growingToSell)
+                line += AdvisorText.notCountedWhileGrowing(growingToSell.points, shown: growingToSell.isShown)
             } else if let lastLoan {
                 reach = 0
                 line += AdvisorText.notCountedOnLastLoan(lastLoan)
@@ -674,14 +681,20 @@ public enum Removal {
             }
         }
 
-        // Paid twice his wage limit or more (`WageLimitRules.sellFrom`): sold, whatever else would keep him, at the high
-        // level when his points would not (the owner's request of 30 December 2026: "any player over twice their
-        // respective limit"). Advice already at high or critical stands.
+        // Paid twice his wage limit or more (`WageLimitRules.sellFrom`): sold, at the high level when his points would
+        // keep him (the owner's request of 30 December 2026: "any player over twice their respective limit"), unless he
+        // is still developing: his limit is for his ability today, and his value grows by more than his wage (the
+        // owner, the same day). Advice already at high or critical stands.
+        let stillDeveloping = growsForASale || (outlook.map(isDevelopingHere) ?? false)
         if let standing = WageLimit.standing(of: player, league: league, money: money, parameters: parameters),
            case .sell = standing.verdict {
-            reasons.add(0, AdvisorText.paidOverLimit(standing, money: money))
+            let waived = stillDeveloping && !advisesLeaving(level, action)
+            reasons.add(0, AdvisorText.paidOverLimit(standing, money: money)
+                        + (waived ? AdvisorText.wageNotCountedWhileDeveloping : ""))
             evidence.append(parameters.wageLimitRules.evidence)
             switch level {
+            case .medium where waived, .keep where waived:
+                break
             case .medium, .keep:
                 (level, action, keepReason, watchReason) = (.high, .sell, nil, nil)
             case .high, .critical:
@@ -709,7 +722,9 @@ public enum Removal {
                              isFalseProspect: isFalseProspect,
                              isMentor: isMentor, releaseCost: releaseCost, mutualCost: mutualCost,
                              basis: Evidence.weakest(evidence)!)
-        advice.growingToSell = growingToSell
+        advice.growingToSell = growingToSell?.points
+        advice.growthIsShown = growingToSell?.isShown ?? false
+        advice.isStillDeveloping = stillDeveloping && !advisesLeaving(level, action)
         advice.lastLoan = advisesLeaving(level, action) ? nil : lastLoan
         advice.loanedTo = loanedTo
         return advice
@@ -846,11 +861,30 @@ public enum Removal {
         }
     }
 
-    /// Whether a young player is growing to sell: not worth developing here, but growing `developingGrowthFrom` or
-    /// more over the next season by his outlook's estimate, allowing `LoanOut.growthNoise`. He is kept to grow for a sale (docs/superpowers/specs/2026-12-15-fm27-growing-to-sell-design.md).
+    /// Whether a young player worth developing here is still expected to grow: not one who has stalled or is at his
+    /// ceiling, who is worth developing only as he stands.
+    static func isDevelopingHere(_ outlook: Outlook) -> Bool {
+        isWorthDeveloping(outlook) && outlook.estimate.nextSeasonGrowth > 0
+    }
+
+    /// The growth that makes a young player not worth developing here one to grow for a sale: `developingGrowthFrom` or
+    /// more over the next season by his outlook's estimate, or else over the past year by his own readings, with as
+    /// much room left below his potential (the owner's decision of 30 December 2026: two players who had each grown 10
+    /// were sold for estimates of 4.7 and 4.9). Nil for anyone else; one who has stalled has no shown growth.
+    static func saleGrowth(_ outlook: Outlook, rules: LoanOutRules) -> (points: Double, isShown: Bool)? {
+        let worth = isWorthDeveloping(outlook), estimate = outlook.estimate
+        if isGrowingToSell(worthDeveloping: worth, growth: estimate.nextSeasonGrowth, rules: rules) {
+            return (estimate.nextSeasonGrowth, false)
+        }
+        guard let shown = estimate.shownGrowth,
+              isGrowingToSell(worthDeveloping: worth, growth: Double(min(shown, estimate.potential - estimate.current)),
+                              rules: rules) else { return nil }
+        return (Double(shown), true)
+    }
+
+    /// Whether a young player is growing to sell: not worth developing here, but growing enough (`saleGrowth`). He is kept to grow for a sale (docs/superpowers/specs/2026-12-15-fm27-growing-to-sell-design.md).
     static func isGrowingToSell(_ outlook: Outlook, rules: LoanOutRules) -> Bool {
-        isGrowingToSell(worthDeveloping: isWorthDeveloping(outlook), growth: outlook.estimate.nextSeasonGrowth,
-                        rules: rules)
+        saleGrowth(outlook, rules: rules) != nil
     }
 
     static func isGrowingToSell(worthDeveloping: Bool, growth: Double, rules: LoanOutRules) -> Bool {

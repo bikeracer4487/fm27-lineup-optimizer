@@ -40,13 +40,16 @@ extension AppModel {
             let wages = WageRange.tierWages(tiers: found.advice.elevens.tiers, players: players, ownClub: ownClub)
             let byID = Dictionary(players.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             let money = squad.book.moneyStyle, league = settings.fmrteLeagueTab
+            let developing = found.advice.removal.stillDeveloping
             var sheet = try ContractsPresentation.sheet(report, players: byID, wages: wages, state: contracts,
-                                                        money: money, league: league, parameters: parameters)
+                                                        money: money, league: league, stillDeveloping: developing,
+                                                        parameters: parameters)
             if WageLimit.applies(league: league, money: money, parameters: parameters) {
                 let above = WageLimit.above(players: players, ownClub: ownClub, league: league, money: money,
                                             parameters: parameters)
                 let removal = above.isEmpty ? [] : removalSheet(found.advice).rows
-                sheet.aboveLimit = ContractsPresentation.aboveLimit(above, players: byID, removal: removal, money: money)
+                sheet.aboveLimit = ContractsPresentation.aboveLimit(above, players: byID, removal: removal,
+                                                                    stillDeveloping: developing, money: money)
             }
             return .ready(sheet)
         } catch {

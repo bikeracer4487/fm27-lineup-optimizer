@@ -311,8 +311,11 @@ extension AdvisorText {
 
     /// Why a player growing to sell is kept to develop or loaned, for `why(_:for:)`: "He is growing about 9.4 a season
     /// and will not make your team: keep him growing to sell. …". Nil for any other action, or to develop with no reason.
-    public static func whyGrowingToSell(_ action: RemovalAction, keepReason: KeepReason?, growth: Double) -> String? {
-        let opening = "He is growing about \(growthFigure(growth)) a season and will not make your team: "
+    public static func whyGrowingToSell(_ action: RemovalAction, keepReason: KeepReason?, growth: Double,
+                                       shown: Bool = false) -> String? {
+        let growing = shown ? "He has grown \(shownFigure(growth)) in the past year"
+            : "He is growing about \(growthFigure(growth)) a season"
+        let opening = growing + " and will not make your team: "
         let keep = "keep him growing to sell. "
         switch action {
         case .develop:
@@ -362,9 +365,15 @@ extension AdvisorText {
 
     /// Added to the reach line of a player growing to sell, whose reach is not counted against him: ": not counted
     /// against him while he grows about 9.4 a season, to sell later".
-    static func notCountedWhileGrowing(_ growth: Double) -> String {
-        ": not counted against him while he grows about \(growthFigure(growth)) a season, to sell later"
+    /// With `shown`, the growth is his readings': ": not counted against him while he grows (10 points in the past year), to
+    /// sell later".
+    static func notCountedWhileGrowing(_ growth: Double, shown: Bool = false) -> String {
+        shown ? ": not counted against him while he grows (\(shownFigure(growth)) in the past year), to sell later"
+            : ": not counted against him while he grows about \(growthFigure(growth)) a season, to sell later"
     }
+
+    /// Growth his readings show, in whole points: "10 points".
+    static func shownFigure(_ growth: Double) -> String { "\(Int(growth)) points" }
 
     /// A growth over a season to one decimal, rounded down so a growth just under a line never reads as at it, with
     /// `LoanOut.growthNoise` so one that is at it does: "9.4".

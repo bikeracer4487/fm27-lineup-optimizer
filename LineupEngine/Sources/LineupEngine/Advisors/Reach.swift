@@ -38,6 +38,9 @@ public struct ReachEstimate: Equatable, Sendable {
     public let professionalismHoldsBack: Bool
     /// A later season's growth, before the cap at his ceiling, is lower than this season's (`seasonGrowth`).
     public let growthFallsLater: Bool
+    /// The points he has grown over the past year, as his kept readings show (`GrowthContext.shown`); nil when they do
+    /// not say, or he has stalled.
+    public var shownGrowth: Int? = nil
 
     public static func == (a: ReachEstimate, b: ReachEstimate) -> Bool {
         a.age == b.age && a.current == b.current && a.potential == b.potential
@@ -47,6 +50,7 @@ public struct ReachEstimate: Equatable, Sendable {
             && zip(a.likelyCaps, b.likelyCaps).allSatisfy { $0.share == $1.share && $0.ability == $1.ability }
             && a.assumedFacilities == b.assumedFacilities && a.stall == b.stall
             && a.professionalismHoldsBack == b.professionalismHoldsBack && a.growthFallsLater == b.growthFallsLater
+            && a.shownGrowth == b.shownGrowth
     }
 }
 
@@ -108,7 +112,8 @@ public enum Reach {
             score: limit.score, likelyCaps: limit.likelyCaps, assumedFacilities: limit.assumedFacilities,
             stall: limit.stall,
             professionalismHoldsBack: professionalism < parameters.professionalismHoldsBackBelow.value,
-            growthFallsLater: growthFallsLater)
+            growthFallsLater: growthFallsLater,
+            shownGrowth: limit.stall == nil ? context.shown[player.id] : nil)
     }
 
     private struct Limit {
