@@ -144,6 +144,40 @@ import LineupEngine
         #expect(row.hasControls)
     }
 
+    /// A loanee whose readings show no rise for two months of play: his row says so (P59, 1 January 2027). The row has
+    /// no styling of its own for it, as a loan behind its starts has none: the engine's lines carry it.
+    @Test func aLoanWithNoRiseForTwoMonthsSaysSo() throws {
+        let t = try listing()
+        let before = try #require(t.model.loansSheet(try report(t.model)).sections[1].rows.first)
+        #expect(!before.lines.contains { $0.hasPrefix("No rise in his ability") })
+        let treml = try #require(t.model.players.first { $0.name == "Max Treml" })
+        let last = try #require(t.model.fitness.readings[treml.id]?.last)
+        let earlier = FitnessReading(day: last.day.adding(days: -100), jadedness: last.jadedness, condition: last.condition,
+                                     sharpness: last.sharpness, isInjured: false, includes: [],
+                                     currentAbility: treml.currentAbility, potentialAbility: treml.potentialAbility)
+        t.model.fitness.readings[treml.id] = [earlier, last]
+        t.model.replan()
+        let report = try report(t.model)
+        let check = try #require(report.removal.loanOut.outOnLoan.first { $0.player == treml.id })
+        #expect(check.flat?.days == 100)
+        let row = try #require(t.model.loansSheet(report).sections[1].rows.first { $0.player == treml.id })
+        #expect(row.lines.contains { $0.hasPrefix("No rise in his ability for 100 days of play") })
+        #expect(row.lines == AdvisorText.loanCheckLines(check, rules: t.model.planParameters.loanOutRules.value))
+    }
+
+    /// The sample the Loans tab's picture is drawn from shows a flat loan.
+    @Test func theSharedLoanSampleShowsAFlatLoan() throws {
+        let model = try SampleData.modelWithSharedLoan(repositoryRoot: Captures.repositoryRoot)
+        guard case .ready(let report) = model.adviceState else { Issue.record("no advice"); return }
+        let rows = try #require(model.loansSheet(report).sections.first { $0.heading == "Out on loan" }).rows
+        let row = try #require(rows.first { $0.title.hasPrefix(SampleData.flatLoanName) })
+        #expect(row.lines.contains { $0.hasPrefix("No rise in his ability for 90 days of play") })
+        // He would make the first eleven, so his row already names the recall window: the flat block does not repeat it.
+        #expect(row.lines.filter { $0.contains("window") }.count == 1)
+        #expect(row.lines.contains { $0.hasPrefix("At that rate he is likely to gain about 1 more") })
+        #expect(rows.filter { $0.lines.contains { $0.hasPrefix("No rise in his ability") } }.count == 1)
+    }
+
     @Test func notConsideredIsOneRowAReason() throws {
         let t = try listing()
         let rows = try #require(t.model.loansSheet(try report(t.model)).sections.last).rows

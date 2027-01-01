@@ -223,7 +223,7 @@ extension AdvisorText {
     }
 
     /// A loan whose player has not risen for two months of play: since when, what the owner's save showed of such
-    /// spells, when he can be recalled (left out for a loan `behind` its starts, whose own line says it) and what he
+    /// spells, when he can be recalled (left out with `behind`, for a loan whose other lines already say it) and what he
     /// is likely to gain by the end of April.
     public static func loanFlatLines(_ flat: LoanFlatSpell, behind: Bool) -> [String] {
         var lines = ["No rise in his ability for \(flat.days) days of play, since \(fullDay(flat.since)). In your save a player "
@@ -247,7 +247,8 @@ extension AdvisorText {
     public static func loanCheckLines(_ check: LoanCheck, rules: LoanOutRules) -> [String] {
         var lines = (check.recallToSquad.map(loanRecallLines) ?? []) + [loanCheckLine(check)]
         if check.state == .behind, check.age <= rules.save.value.fewStartsWorseToAge { lines.append(loanFewStarts(rules: rules)) }
-        if let flat = check.flat { lines += loanFlatLines(flat, behind: check.state == .behind) }
+        // A loan behind its starts, or one to recall to the squad, has already said when he can be recalled.
+        if let flat = check.flat { lines += loanFlatLines(flat, behind: check.state == .behind || check.recallToSquad != nil) }
         lines += check.sharedWith.map { loanSharedPlace($0, club: check.club) }
         if check.leagueAssumed { lines.append(loanLeagueAssumed) }
         if check.beganAssumed { lines.append(loanBeganAssumed) }

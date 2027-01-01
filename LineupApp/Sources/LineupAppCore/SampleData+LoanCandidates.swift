@@ -182,12 +182,14 @@ extension SampleData {
     /// The two loanees `modelWithSharedLoan` sends to `sharedLoanClub`, both right backs, and their starts there.
     public static let sharedLoanNames = ["Deago Nelson", "Keegan Bloom"]
     static let sharedLoanStarts = ["Deago Nelson": 14, "Keegan Bloom": 2]
+    /// The loanee of `modelWithSharedLoan` whose readings show no rise for two months of play.
+    public static let flatLoanName = "Max Treml"
 
     /// The sample model with two of the first team's right backs on loan at Wallingford, where Max Treml, a goalkeeper,
     /// is already: one starting regularly, one behind his starts. So the Loans tab shows a running loan behind, with the
     /// window in which he can be recalled (on the sample's day in November, the one opening on 1 January), and both
     /// loans saying they share right back there; Max Treml shares no position with them, so his loan says nothing of
-    /// them.
+    /// them; his readings show no rise in ability for 90 days, so his loan is marked as flat.
     @MainActor public static func modelWithSharedLoan(repositoryRoot: URL) throws -> AppModel {
         let model = try build(repositoryRoot: repositoryRoot).model
         for name in sharedLoanNames where !model.players.contains(where: { $0.name == name }) {
@@ -198,6 +200,18 @@ extension SampleData {
             player.loanedTo = sharedLoanClub
             player.extras["StatsContainer.OverallClub.Starts"] = "\(starts)"
         }
+        // Max Treml's readings show the same ability 90 days before the import: a loan on course in its starts whose
+        // player has not risen for two months of play, marked so (1 January 2027).
+        guard let flat = model.players.first(where: { $0.name == flatLoanName }),
+              let last = model.fitness.readings[flat.id]?.last else {
+            throw SampleDataError(description: "The sample has no reading of \(flatLoanName).")
+        }
+        let earlier = FitnessReading(day: last.day.adding(days: -90), jadedness: last.jadedness, condition: last.condition,
+                                     sharpness: last.sharpness, isInjured: false, includes: [],
+                                     currentAbility: flat.currentAbility, potentialAbility: flat.potentialAbility)
+        model.fitness.readings[flat.id] = [earlier, last]
+        model.save(.fitness)
+        model.replan()
         guard case .ready(let report) = model.adviceState else {
             throw SampleDataError(description: "The shared loan sample's advice is not ready: \(model.adviceState)")
         }
@@ -206,6 +220,9 @@ extension SampleData {
               checks.contains(where: { $0.state == .behind && $0.recall != nil }) else {
             throw SampleDataError(description: "The shared loan sample's loans do not share a place with one behind: "
                                   + "\(checks.map { "\($0.name) \($0.state)" })")
+        }
+        guard report.removal.loanOut.outOnLoan.contains(where: { $0.name == flatLoanName && $0.flat != nil }) else {
+            throw SampleDataError(description: "The shared loan sample's \(flatLoanName) is not marked as flat.")
         }
         return model
     }
