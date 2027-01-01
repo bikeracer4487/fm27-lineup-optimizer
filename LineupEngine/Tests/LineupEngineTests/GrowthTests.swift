@@ -43,6 +43,24 @@ import Testing
         #expect(result == .stalled(GrowthStall(capShare: 0.75, isAtCap: false, since: may())))
     }
 
+    /// Since 1 January 2027 (P60): six months flat with more than 20 points of room is a pause, not a stall. In the
+    /// owner's save 12 of 16 such players rose 3 or more in the following year.
+    @Test func moreThanTwentyPointsOfRoomIsAPauseNotAStall() {
+        func flat(potential: Int, age: Int = 20) -> GrowthTrend {
+            trend(player(age: age, current: 100, potential: potential),
+                  [reading(may(), 100, potential: potential), reading(latest(), 100, potential: potential)])
+        }
+        #expect(flat(potential: 125) == .paused(since: may()))
+        #expect(flat(potential: 121) == .paused(since: may()))
+        // Twenty points or less is a stall, as before.
+        #expect(flat(potential: 120) == .stalled(GrowthStall(capShare: 0.85, isAtCap: true, since: may())))
+        #expect(flat(potential: 118) == .stalled(GrowthStall(capShare: 0.85, isAtCap: true, since: may())))
+        // The other conditions of a stall are asked of a pause too: over the age it is neither.
+        #expect(flat(potential: 125, age: 25) == .unknown)
+        // Under every cap he is neither, whatever his room.
+        #expect(flat(potential: 160) == .unknown)
+    }
+
     @Test func underEveryCapIsNotAStall() {
         #expect(trend(player(current: 60), [reading(may(), 60), reading(latest(), 60)]) == .unknown)
     }

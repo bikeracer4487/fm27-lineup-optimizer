@@ -45,6 +45,9 @@ import Testing
     }
 
     @Test func anUnknownTrendMakesNeitherClaim() {
+        // A pause (more than 20 points of room) promises neither a gain nor a loss.
+        #expect(AdvisorText.tierRollLines(entry(standing: .neither, tierRoll: .paused(since: Day(year: 2035, month: 5, day: 7)!)))[1]
+                == "His growth has paused, so a new roll can raise or lower his ceiling.")
         #expect(AdvisorText.tierRollLines(entry(standing: .neither, tierRoll: .unknown))
                 == [opening, "It can raise or lower his ceiling; his readings do not show whether he is growing or has stalled.", morale])
     }

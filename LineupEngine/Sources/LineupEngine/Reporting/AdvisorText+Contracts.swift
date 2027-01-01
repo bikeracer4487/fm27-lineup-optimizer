@@ -134,6 +134,8 @@ extension AdvisorText {
         case .growing(let points, let since):
             lines.append("He is growing (\(points) \(points == 1 ? "point" : "points") since \(fullDay(since))), so a new "
                          + "roll is a risk: it can lower his ceiling as well as raise it.")
+        case .paused:
+            lines.append("His growth has paused, so a new roll can raise or lower his ceiling.")
         case .unknown:
             lines.append("It can raise or lower his ceiling; his readings do not show whether he is growing or has "
                          + "stalled.")

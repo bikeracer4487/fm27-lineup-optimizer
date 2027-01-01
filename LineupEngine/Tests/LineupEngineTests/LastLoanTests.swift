@@ -7,13 +7,14 @@ import Testing
 extension LoanOutRemovalTests {
     static let july = Day(year: 2033, month: 7, day: 1)!
 
-    func reading(_ day: Day, _ ability: Int, potential: Int = 136) -> FitnessReading {
+    func reading(_ day: Day, _ ability: Int, potential: Int = 124) -> FitnessReading {
         FitnessReading(day: day, jadedness: 0, condition: 1, sharpness: 1, isInjured: false, includes: [],
                        currentAbility: ability, potentialAbility: potential)
     }
 
-    /// Cover at best here, at 106 of 136, with a contract to 30 June 2035.
-    func stalledLad(age: Int = 19, potential: Int = 136, loanedTo: String? = nil,
+    /// Cover at best here, at 106 of 124, with a contract to 30 June 2035. Since 1 January 2027 a stall asks 20 points
+    /// of room or less (P60): with the 30 he had, at 106 of 136, his growth has only paused and he gets no last loan.
+    func stalledLad(age: Int = 19, potential: Int = 124, loanedTo: String? = nil,
                     ends: Day? = Day(year: 2035, month: 6, day: 30)) -> Player {
         var lad = young("Lad", age: age, all: 10, professionalism: 15, ability: 106, potential: potential, loanedTo: loanedTo)
         lad.contractEnds = ends
@@ -37,6 +38,15 @@ extension LoanOutRemovalTests {
     /// Flat at 106 from a year before `day`.
     func flat(to day: Day) -> [FitnessReading] {
         [reading(day.adding(days: -365), 106), reading(day.adding(days: -190), 106), reading(day, 106)]
+    }
+
+    /// With more than 20 points of room his growth has paused, not stalled: he keeps his estimate and gets no last loan.
+    @Test func aLadWhoseGrowthHasOnlyPausedGetsNoLastLoan() throws {
+        let lad = stalledLad(potential: 136)
+        let readings = flat(to: Self.july).map { self.reading($0.day, 106, potential: 136) }
+        let a = try advice(lad.id, in: try lastLoanReport(lad, on: Self.july, readings: readings))
+        #expect(a.lastLoan == nil)
+        #expect(a.outlook?.estimate.stall == nil && a.outlook?.estimate.pausedSince != nil)
     }
 
     @Test func aStalledLadHereIsLoanedOnceMore() throws {
@@ -123,7 +133,7 @@ extension LoanOutRemovalTests {
 
     /// Older, with little room, or with a contract that ends sooner, he is sold as before; with no end day, his months decide.
     @Test func whoGetsNoMoreLoans() throws {
-        func result(_ lad: Player, potential: Int = 136) throws -> RemovalAdvice {
+        func result(_ lad: Player, potential: Int = 124) throws -> RemovalAdvice {
             let readings = flat(to: Self.july).map { self.reading($0.day, 106, potential: potential) }
             return try advice(lad.id, in: try lastLoanReport(lad, on: Self.july, readings: readings))
         }

@@ -82,7 +82,14 @@ extension AdvisorText {
         // His growth has stopped: no growth is expected and no cap is likely, so the working says only what stopped it.
         if let stall = estimate.stall { return "\(figures) \(stallLine(stall))" }
         return ([growthWorking(estimate)] + [estimate.roomCounted.map(roomCountedLine)].compactMap { $0 }
-                + ceilingSentences(estimate)).joined(separator: " ")
+                + ceilingSentences(estimate) + [estimate.pausedSince.map { pausedLine(since: $0) }].compactMap { $0 })
+            .joined(separator: " ")
+    }
+
+    /// For a player who has not risen for six months of play and has more than 20 points of room: his estimate stands.
+    public static func pausedLine(since: Day) -> String {
+        "His growth has paused: no rise in his readings since \(fullDay(since)). In your save three in four such players "
+            + "with more than 20 points of room rose again within a year."
     }
 
     /// For a player with more room below his potential than a season's growth counts (`GrowthRules.roomCounted`).

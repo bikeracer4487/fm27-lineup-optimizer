@@ -255,6 +255,18 @@ import Testing
         #expect(growing.stall == nil)
     }
 
+    @Test func aPausedPlayerKeepsHisEstimate() throws {
+        let player = ceilingPlayer()
+        let since = Day(year: 2026, month: 5, day: 1)!
+        let paused = try ceilingEstimate(player, facilities: 16, trends: [player.id: .paused(since: since)])
+        let plain = try ceilingEstimate(player, facilities: 16, trends: [:])
+        #expect(paused.stall == nil)
+        #expect(paused.pausedSince == since)
+        #expect(paused.ceiling == plain.ceiling && paused.bySeason == plain.bySeason)
+        #expect(paused.nextSeasonGrowth > 0)
+        #expect(plain.pausedSince == nil)
+    }
+
     @Test func potentialAtOrBelowAbilityGivesHisAbility() throws {
         for (ability, potential) in [(90, 0), (90, 80), (90, 90)] {
             let result = try ceilingEstimate(ceilingPlayer(ability: ability, potential: potential), facilities: 16)

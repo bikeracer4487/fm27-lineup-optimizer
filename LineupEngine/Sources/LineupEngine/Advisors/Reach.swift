@@ -44,6 +44,8 @@ public struct ReachEstimate: Equatable, Sendable {
     /// The room his season's growth counts (`GrowthRules.roomCounted`), when he has more than that below his
     /// potential; nil when all his room counts.
     public var roomCounted: Int? = nil
+    /// Since when he has not risen, for a player whose growth has paused (`GrowthTrend.paused`); his estimate stands.
+    public var pausedSince: Day? = nil
 
     public static func == (a: ReachEstimate, b: ReachEstimate) -> Bool {
         a.age == b.age && a.current == b.current && a.potential == b.potential
@@ -53,7 +55,7 @@ public struct ReachEstimate: Equatable, Sendable {
             && zip(a.likelyCaps, b.likelyCaps).allSatisfy { $0.share == $1.share && $0.ability == $1.ability }
             && a.assumedFacilities == b.assumedFacilities && a.stall == b.stall
             && a.professionalismHoldsBack == b.professionalismHoldsBack && a.growthFallsLater == b.growthFallsLater
-            && a.shownGrowth == b.shownGrowth && a.roomCounted == b.roomCounted
+            && a.shownGrowth == b.shownGrowth && a.roomCounted == b.roomCounted && a.pausedSince == b.pausedSince
     }
 }
 
@@ -97,6 +99,7 @@ public enum Reach {
         let limit = ceiling(of: player, personality: (professionalism, ambition, determination), growth: context,
                             parameters: parameters)
         let ceiling = limit.ceiling
+        let paused: Day? = if case .paused(let since)? = context.trends[player.id] { since } else { nil }
         var bySeason = [current]
         // The same seasons with no ceiling, to say whether a later one grows less: the cap is not a fall in his growth.
         var uncapped = current
@@ -119,7 +122,8 @@ public enum Reach {
             professionalismHoldsBack: professionalism < parameters.professionalismHoldsBackBelow.value,
             growthFallsLater: growthFallsLater,
             shownGrowth: limit.stall == nil ? context.shown[player.id] : nil,
-            roomCounted: potential - current > roomCounted ? parameters.growthRules.value.roomCounted : nil)
+            roomCounted: potential - current > roomCounted ? parameters.growthRules.value.roomCounted : nil,
+            pausedSince: paused)
     }
 
     private struct Limit {

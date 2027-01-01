@@ -25,17 +25,20 @@ public struct GrowthRules: Equatable, Sendable {
     public var captaincyLeadership: Int
     /// The most room below his potential a season's growth counts (`Reach.estimate`): more did not add to a season.
     public var roomCounted: Int
+    /// A player who meets a stall's other conditions with more room than this below his potential has paused, not
+    /// stalled (`GrowthTrend.paused`): most such players rose again.
+    public var stallRoomAtMost: Int
 
     public init(caps: [Double], tierChances: [[Int]], neutralFacilities: Int, stallDays: Int, stallOffMonths: [Int],
                 stallWithinPoints: Int,
                 stallUpToAge: Int, abilityKeptDays: Int, shownGrowthDays: Int, captaincyLeadership: Int,
-                roomCounted: Int) {
+                roomCounted: Int, stallRoomAtMost: Int) {
         self.caps = caps; self.tierChances = tierChances; self.neutralFacilities = neutralFacilities
         self.stallDays = stallDays; self.stallOffMonths = stallOffMonths
         self.stallWithinPoints = stallWithinPoints; self.stallUpToAge = stallUpToAge
         self.abilityKeptDays = abilityKeptDays; self.shownGrowthDays = shownGrowthDays
         self.captaincyLeadership = captaincyLeadership
-        self.roomCounted = roomCounted
+        self.roomCounted = roomCounted; self.stallRoomAtMost = stallRoomAtMost
     }
 
     /// The days from `start` up to but not including `end` that count towards a stall: all but `stallOffMonths`'s.
@@ -81,7 +84,7 @@ public struct GrowthRules: Equatable, Sendable {
         for (name, value) in [("neutralFacilities", rules.neutralFacilities), ("stallDays", rules.stallDays),
                               ("stallWithinPoints", rules.stallWithinPoints), ("stallUpToAge", rules.stallUpToAge),
                               ("abilityKeptDays", rules.abilityKeptDays),
-                              ("shownGrowthDays", rules.shownGrowthDays), ("roomCounted", rules.roomCounted)] where value < 1 {
+                              ("shownGrowthDays", rules.shownGrowthDays), ("roomCounted", rules.roomCounted), ("stallRoomAtMost", rules.stallRoomAtMost)] where value < 1 {
             found.append("growthRules \(name) is \(value), not 1 or more")
         }
         // With every month left out no day would count, and the cutoff would never be reached.

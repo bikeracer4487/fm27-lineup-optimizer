@@ -382,6 +382,21 @@ import Testing
                 == "Ability 90, potential 95. At 27 this tool expects no more growth.")
     }
 
+    @Test func aPausedPlayersWorkingKeepsHisGrowthAndSaysThePause() throws {
+        let since = Day(year: 2035, month: 5, day: 7)!
+        let line = "His growth has paused: no rise in his readings since 7 May 2035. In your save three in four such players "
+            + "with more than 20 points of room rose again within a year."
+        #expect(AdvisorText.pausedLine(since: since) == line)
+        let player = Player.fixture(age: 20, attributes: [.professionalism: 12, .ambition: 10, .determination: 10],
+                                    currentAbility: 100, potentialAbility: 130)
+        let context = GrowthContext(trainingFacilities: nil, trends: [player.id: .paused(since: since)])
+        let working = AdvisorText.reachWorking(try Reach.estimate(for: player, parameters: .fm27, growth: context))
+        #expect(working.hasSuffix(line))
+        #expect(working.contains("this tool expects about"))
+        let plain = AdvisorText.reachWorking(try Reach.estimate(for: player, parameters: .fm27))
+        #expect(working == plain + " " + line)
+    }
+
     @Test func reachWorkingSaysWhenOnlyFiftyPointsOfRoomCount() throws {
         func working(potential: Int) throws -> String {
             let player = Player.fixture(age: 18, attributes: [.professionalism: 12, .ambition: 10, .determination: 10],

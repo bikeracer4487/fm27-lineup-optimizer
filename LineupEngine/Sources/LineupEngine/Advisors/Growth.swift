@@ -11,6 +11,9 @@ public struct GrowthStall: Equatable, Sendable {
 public enum GrowthTrend: Equatable, Sendable {
     case stalled(GrowthStall)
     case growing(points: Int, since: Day)
+    /// Every condition of a stall but one: he has more than `GrowthRules.stallRoomAtMost` points of room below his
+    /// potential. He keeps his estimate (1 January 2027).
+    case paused(since: Day)
     case unknown
 }
 
@@ -84,6 +87,7 @@ public enum Growth {
         // A cap's product with the potential can land a hair under a whole number.
         let epsilon = 1e-9
         guard let cap = rules.caps.filter({ $0 < 1 && now >= $0 * top - slack - epsilon }).max() else { return .unknown }
+        if potential - ability > rules.stallRoomAtMost { return .paused(since: baseline.day) }
         return .stalled(GrowthStall(capShare: cap, isAtCap: abs(now - cap * top) <= slack + epsilon, since: baseline.day))
     }
 
