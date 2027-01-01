@@ -318,14 +318,19 @@ public enum Development {
     /// at a slot he is solid at (`depthSolidFamiliarity` in both phases, Depth's line) has enough, and anyone else does
     /// not: a stand-in, such as an outfield player who is the second eleven's goalkeeper, a backup, or a player the tiers
     /// did not rate. `assignments` are the tactic's.
+    ///
+    /// The fixtures in `friendlies` are not matches here: their lineups are left out of the window and of the count
+    /// back, started or not (the owner's decision of 1 January 2027: in pre-season a player was judged on friendlies
+    /// beside the end of last season). A lineup whose fixture is not named counts, whatever it was.
     /// Throws `RatingError.missingFamiliarity` for a second choice without a familiarity at his slot's positions.
     /// The parameters must have passed `FitnessModel.problems(in:)`.
     public static func matchesHere(for player: Player, assignments: [SlotAssignment], tiers: SquadTiers,
                                    history: StartHistory, readings: [FitnessReading] = [], asOf: Day,
-                                   ownClub: String? = nil, parameters: EngineParameters) throws -> MatchesHere {
+                                   ownClub: String? = nil, parameters: EngineParameters,
+                                   friendlies: Set<FixtureID> = []) throws -> MatchesHere {
         let window = parameters.matchesHereWindowDays.value
         let minimum = parameters.matchesHereMinimumConfirmed.value
-        let confirmed = history.lineups(inDays: window, endingOn: asOf, atLeast: minimum)
+        let confirmed = history.lineups(inDays: window, endingOn: asOf, atLeast: minimum, leavingOut: friendlies)
         let starts = confirmed.count { StartHistory.started(player.id, $0) }
         func startedEnough(of matches: Int) -> Bool {
             Double(starts) + roundingNoise >= parameters.matchesHereShare.value * Double(matches)

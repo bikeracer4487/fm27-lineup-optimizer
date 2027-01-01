@@ -128,6 +128,8 @@ On the Retraining tab, `TrainingPresentation.tacticalTraining` (the engine's `ta
 
 ## Pictures checked
 
+- 1 January 2027, friendlies not counted: no layout changed; Player Removal's matches line gained ", not counting friendlies". The pictures were drawn again and the scroll check run; the line was not looked at in a picture, nor the running app.
+
 - 1 January 2027, stay and play for the squad plan: `loans-tall` (new: the plain sample twice as tall, with Ewan Clark under Better staying and his two lines), `loans`, `loans-shared` and `removal-all-open`. Light and dark are the same picture for every screen, as before. The scroll check passed on 71 lists. Not seen in a picture: a planned player's row on Player Removal (Clark's is below the pictures' reach) and the favour's reason on a pick. The running app was not looked at.
 
 - 26 December 2026, training targets and what to ask a loan club for: Individual (tall), Loans, Loan candidates (sample in the smallest window, and open). The scroll check passed on 69 lists. The running app was not looked at.

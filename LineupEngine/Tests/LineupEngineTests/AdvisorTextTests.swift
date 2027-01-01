@@ -632,10 +632,10 @@ import Testing
 
     @Test func matchesHereCountedOrNot() {
         #expect(AdvisorText.matchesHere(MatchesHere(starts: 1, matches: 9, basis: .startedTooFew))
-                == "He has started 1 of the last 9 matches here.")
+                == "He has started 1 of the last 9 matches here, not counting friendlies.")
         // Some left out: he was injured or not yet at the club.
         #expect(AdvisorText.matchesHere(MatchesHere(starts: 1, matches: 6, missed: 3, basis: .startedTooFew))
-                == "He has started 1 of the last 6 matches here he could play in.")
+                == "He has started 1 of the last 6 matches here he could play in, not counting friendlies.")
         #expect(AdvisorText.matchesHere(MatchesHere(starts: 0, matches: 3, basis: .solidSecondChoice))
                 == "Too few matches he could play in are confirmed to count his starts.")
         // A first choice is counted whatever is confirmed; with nothing confirmed there is nothing to count.
@@ -697,7 +697,7 @@ import Testing
         for advice in shown {
             let lines = AdvisorText.youngLines(advice, names: names)
             #expect(lines == (try expectedLines(advice, showsMatches: true)))
-            #expect(lines.contains("He has started 1 of the last 9 matches here."))
+            #expect(lines.contains("He has started 1 of the last 9 matches here, not counting friendlies."))
         }
         // The lines in full, in their order.
         let counted = young(.play, .firstChoice)
@@ -705,7 +705,7 @@ import Testing
             AdvisorText.reachWorking(try #require(counted.outlook).estimate),
             "Needs about 14 more ability points to match Smith at left back; this tool expects about 12 a season now, fewer later. "
                 + "On course.",
-            "He has started 1 of the last 9 matches here.",
+            "He has started 1 of the last 9 matches here, not counting friendlies.",
             "He is first choice here."])
     }
 
@@ -726,7 +726,7 @@ import Testing
         for advice in hidden {
             let lines = AdvisorText.youngLines(advice, names: names)
             #expect(lines == (try expectedLines(advice, showsMatches: false)))
-            #expect(!lines.contains("He has started 1 of the last 9 matches here."))
+            #expect(!lines.contains("He has started 1 of the last 9 matches here, not counting friendlies."))
         }
         // The why still says the starts were not counted, once.
         let solid = AdvisorText.youngLines(young(.play, .solidSecondChoice), names: names)
@@ -738,7 +738,7 @@ import Testing
         let advice = young(.play, .firstChoice, smith: nil)
         let lines = AdvisorText.youngLines(advice, names: { PositionText.plain($0.position) })
         #expect(lines == [AdvisorText.reachWorking(try #require(advice.outlook).estimate),
-                          "He has started 1 of the last 9 matches here.", "He is first choice here."])
+                          "He has started 1 of the last 9 matches here, not counting friendlies.", "He is first choice here."])
     }
 
     @Test func aYoungPlayersLinesNameHisPositionThroughTheFunctionHandedIn() {

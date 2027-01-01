@@ -382,12 +382,16 @@ do {
         let profile = profiles[0]
         let parameters = EngineParameters.fm27
         let players = book.allPlayers
-        let advisors = try Advisors.report(AdvisorsRequest(
+        var advisorsRequest = AdvisorsRequest(
             primary: tactic, tactics: [tactic], players: players, ownClub: ownClub, history: StartHistory(history),
             asOf: options.asOf!, training: options.settings.training, accepted: [], rejected: [],
             trends: measuredTrends(players, parameters: parameters),
             loans: LoanOutInputs(entries: [:], leagues: try LoanLeagueCatalog.bundled()),
-            readings: readingsByPlayer),
+            readings: readingsByPlayer)
+        // A friendly among the fixtures given is not counted among a young player's matches here.
+        advisorsRequest.friendlies = Set((fixtures ?? []).filter { $0.competition == .friendly }.map(\.id))
+        let advisors = try Advisors.report(
+            advisorsRequest,
             // Money is shown as the squads given wrote it; of several, the last one given decides the period.
             money: book.moneyStyle, catalog: catalog, profile: profile, parameters: parameters)
         // The squad that stays: the command line takes no marks, so only loans in and Player Removal's advice count.

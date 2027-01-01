@@ -226,7 +226,8 @@ public enum Removal {
                               parameters: EngineParameters, loans: LoanOutInputs = .none,
                               growth: GrowthContext = .unknown, renewing: Set<PlayerID> = [],
                               sold: Set<PlayerID> = [], league: String? = nil,
-                              plannedNextSeason: [PlayerID: SlotID] = [:]) throws -> RemovalReport {
+                              plannedNextSeason: [PlayerID: SlotID] = [:],
+                              friendlies: Set<FixtureID> = []) throws -> RemovalReport {
         let problems = FitnessModel.problems(in: parameters)
         guard problems.isEmpty else { throw PlanError.badParameters(problems) }
         func solve(_ players: [Player]) throws -> SquadView {
@@ -243,8 +244,8 @@ public enum Removal {
                           league: league,
                           recalls: try LoanOut.recalls(tactic: tactic, players: staying, ownClub: ownClub,
                                                        history: history, readings: readings, asOf: asOf, catalog: catalog,
-                                                       profile: profile, parameters: parameters),
-                          plannedNextSeason: plannedNextSeason)
+                                                       profile: profile, parameters: parameters, friendlies: friendlies),
+                          plannedNextSeason: plannedNextSeason, friendlies: friendlies)
     }
 
     /// The same, from `elevens` and `depth` already worked out for the tactic and these players (`Elevens.report`
@@ -257,6 +258,8 @@ public enum Removal {
     /// `plannedNextSeason` is the squad plan's first eleven one season on (`SquadPlan.firstEleven`): a player of the
     /// club's own here who is in it is developed for the team whatever his reach says, kept from a loan to play, and
     /// never grown for a sale (docs/superpowers/specs/2026-12-31-fm27-stay-for-the-plan-design.md).
+    /// `friendlies` are the fixtures left out of the matches a young player's starts are counted over
+    /// (`Development.matchesHere`).
     static func report(players: [Player], ownClub: String?, money: MoneyStyle, history: StartHistory,
                        readings: [PlayerID: [FitnessReading]] = [:], asOf: Day, retraining: [Retraining], assignments: [SlotAssignment], elevens: ElevensReport,
                        depth depthReport: DepthReport, parameters: EngineParameters, loans: LoanOutInputs = .none,
@@ -264,7 +267,8 @@ public enum Removal {
                        sold: Set<PlayerID> = [], withSold: SquadView? = nil,
                        league: String? = nil,
                        recalls: [PlayerID: LoanRecall] = [:],
-                       plannedNextSeason: [PlayerID: SlotID] = [:]) throws -> RemovalReport {
+                       plannedNextSeason: [PlayerID: SlotID] = [:],
+                       friendlies: Set<FixtureID> = []) throws -> RemovalReport {
         // Sorting by key makes every list, and the first error, independent of input order.
         var own: [Player] = []
         var loanedIn: [Player] = []
@@ -325,7 +329,7 @@ public enum Removal {
             let matchesHere = outlook == nil ? nil
                 : try Development.matchesHere(for: player, assignments: assignments, tiers: tiers, history: history,
                                               readings: readings[player.id] ?? [], asOf: asOf, ownClub: ownClub,
-                                              parameters: parameters)
+                                              parameters: parameters, friendlies: friendlies)
             let tier = tiers.tier(of: player.id)
             var firstChoiceAt: SlotID?
             if case .first(let slot)? = tier { firstChoiceAt = slot }

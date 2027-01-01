@@ -256,7 +256,7 @@ extension AdvisorText {
         guard matches.isCounted, matches.matches > 0 else { return tooFewToCount }
         return "He has started \(matches.starts) of the last \(matches.matches) "
             + "\(matches.matches == 1 ? "match" : "matches") here"
-            + (matches.missed > 0 ? " he could play in." : ".")
+            + (matches.missed > 0 ? " he could play in" : "") + ", not counting friendlies."
     }
 
     /// The lines that show a young player's outlook and advice, in order: how his reach was worked out, where he stands

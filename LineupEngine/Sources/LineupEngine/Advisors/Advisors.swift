@@ -41,6 +41,9 @@ public struct AdvisorsRequest: Equatable, Sendable {
     public var contractsDismissed: Set<PlayerID> = []
     /// The game's day, by which Contracts reads who is in his last year; nil reads `asOf`.
     public var today: Day?
+    /// The fixtures that were friendlies: their confirmed lineups are left out of the matches a young player's starts
+    /// are counted over, for Player Removal, the Loans advice and a recall (the owner's decision of 1 January 2027).
+    public var friendlies: Set<FixtureID> = []
 
     public init(primary: Tactic, tactics: [Tactic], players: [Player], ownClub: String?, history: StartHistory,
                 asOf: Day, training: TrainingTable, accepted: [Retraining], rejected: Set<RetrainingChoice>,
@@ -193,14 +196,15 @@ public enum Advisors {
         let assignments = try request.primary.assignments(catalog: catalog)
         let recalls = try LoanOut.recalls(tactic: request.primary, players: staying, ownClub: request.ownClub,
                                           history: request.history, readings: request.readings, asOf: request.asOf,
-                                          catalog: catalog, profile: profile, parameters: parameters)
+                                          catalog: catalog, profile: profile, parameters: parameters,
+                                          friendlies: request.friendlies)
         func pass(_ planned: [PlayerID: SlotID]) throws -> RemovalReport {
             try Removal.report(players: request.players, ownClub: request.ownClub, money: money, history: request.history,
                                readings: request.readings, asOf: request.asOf, retraining: request.accepted,
                                assignments: assignments, elevens: primary.elevens, depth: primary.depth,
                                parameters: parameters, loans: request.loans, growth: request.growth,
                                renewing: request.renewing, sold: sold, withSold: withSold, league: request.league,
-                               recalls: recalls, plannedNextSeason: planned)
+                               recalls: recalls, plannedNextSeason: planned, friendlies: request.friendlies)
         }
         let first = try pass([:])
         let planned: [PlayerID: SlotID]

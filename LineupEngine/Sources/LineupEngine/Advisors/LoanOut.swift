@@ -387,9 +387,11 @@ public enum LoanOut {
     /// place within `depthCoverShare` of the slot's first choice whose second-eleven player in the elevens without him
     /// gets his matches here (`Development.matchesHere(...).isEnough`). An open second place recalls nobody. Throws what
     /// `SquadTiers.compute` and `Development.matchesHere` throw.
+    /// `friendlies` are left out of the matches the holder's starts are counted over, as `matchesHere` leaves them.
     public static func recalls(tactic: Tactic, players: [Player], ownClub: String?, history: StartHistory,
                                readings: [PlayerID: [FitnessReading]] = [:], asOf: Day, catalog: RoleCatalog,
-                               profile: RatingProfile, parameters: EngineParameters) throws -> [PlayerID: LoanRecall] {
+                               profile: RatingProfile, parameters: EngineParameters,
+                               friendlies: Set<FixtureID> = []) throws -> [PlayerID: LoanRecall] {
         let loanees = players.sorted { $0.id.key < $1.id.key }.filter {
             if case .loanedOut = LoanStatus.of($0, ownClub: ownClub) { return true }
             return false
@@ -418,7 +420,7 @@ public enum LoanOut {
                   let holder = without.second[slot].flatMap({ byID[$0] }) else { continue }
             let here = try Development.matchesHere(for: holder, assignments: assignments, tiers: without, history: history,
                                                    readings: readings[holder.id] ?? [], asOf: asOf, ownClub: ownClub,
-                                                   parameters: parameters)
+                                                   parameters: parameters, friendlies: friendlies)
             guard here.isEnough else { continue }
             found[loanee.id] = LoanRecall(slot: slot, eleven: .second, incumbent: holder.name, timing: timing)
         }

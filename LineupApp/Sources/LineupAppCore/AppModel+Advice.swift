@@ -112,6 +112,8 @@ extension AppModel {
         request.planTurnedDown = training.planTurnedDown
         request.contractsDismissed = Set(contracts.dismissed.keys)
         request.today = settings.currentDate
+        // A friendly is not a match here: its lineup is left out of the matches a young player's starts are counted over.
+        request.friendlies = Set(fixtures.filter { $0.competition == .friendly }.map(\.id))
         return request
     }
 

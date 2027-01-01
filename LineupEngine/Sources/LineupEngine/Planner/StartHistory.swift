@@ -50,11 +50,15 @@ public struct StartHistory: Equatable, Sendable {
     }
 
     /// The lineups dated in the `days` days ending on `day`, or, when they are fewer than `atLeast`, the last `atLeast`
-    /// dated on or before `day` (all of them when there are fewer), oldest first.
-    func lineups(inDays days: Int, endingOn day: Day, atLeast minimum: Int) -> [ConfirmedLineup] {
-        let window = lineups(inDays: days, endingOn: day)
+    /// dated on or before `day` (all of them when there are fewer), oldest first. The lineups of the fixtures in
+    /// `leavingOut` are passed over in both: the window is counted, and counted back, without them.
+    func lineups(inDays days: Int, endingOn day: Day, atLeast minimum: Int,
+                 leavingOut: Set<FixtureID> = []) -> [ConfirmedLineup] {
+        let kept = leavingOut.isEmpty ? lineups : lineups.filter { !leavingOut.contains($0.fixture) }
+        let first = day.adding(days: -(days - 1))
+        let window = kept.filter { $0.date >= first && $0.date <= day }
         guard window.count < minimum else { return window }
-        return Array(lineups.filter { $0.date <= day }.suffix(minimum))
+        return Array(kept.filter { $0.date <= day }.suffix(minimum))
     }
 
     /// Whether he started the lineup.
