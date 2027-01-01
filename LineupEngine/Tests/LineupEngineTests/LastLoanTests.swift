@@ -49,6 +49,24 @@ extension LoanOutRemovalTests {
         #expect(a.outlook?.estimate.stall == nil && a.outlook?.estimate.pausedSince != nil)
     }
 
+    /// A loan with no rise for two months of play carries the mark (P59); his starts are judged as without it.
+    @Test func aFlatLoanCarriesTheMarkAndItsCheckStandsAsItWas() throws {
+        let day = Day(year: 2033, month: 12, day: 25)!
+        let lad = stalledLad(loanedTo: "Barnet")
+        let flat = try lastLoanReport(lad, on: day, readings: flat(to: day))
+        let check = try #require(flat.loanOut.outOnLoan.first { $0.player == lad.id })
+        let mark = try #require(check.flat)
+        // Flat from a year before: 365 days less the 61 of June and July.
+        #expect(mark.days == 304 && mark.since == day.adding(days: -365))
+        #expect(mark.recall == LoanOut.recallTiming(on: day, rules: parameters.loanOutRules.value.recall.value))
+        let bare = try lastLoanReport(lad, on: day, readings: [])
+        let unmarked = try #require(bare.loanOut.outOnLoan.first { $0.player == lad.id })
+        #expect(unmarked.flat == nil)
+        #expect(unmarked.state == check.state && unmarked.starts == check.starts && unmarked.recall == check.recall)
+        #expect(AdvisorText.loanCheckLines(check, rules: parameters.loanOutRules.value).contains { $0.hasPrefix("No rise in his ability for 304 days of play") })
+        #expect(!AdvisorText.loanCheckLines(unmarked, rules: parameters.loanOutRules.value).contains { $0.hasPrefix("No rise") })
+    }
+
     @Test func aStalledLadHereIsLoanedOnceMore() throws {
         let lad = stalledLad()
         let report = try lastLoanReport(lad, on: Self.july, readings: flat(to: Self.july))

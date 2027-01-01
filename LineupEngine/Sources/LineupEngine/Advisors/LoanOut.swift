@@ -188,6 +188,20 @@ public struct SharedLoanPlace: Equatable, Sendable {
     }
 }
 
+/// A loan whose player has gone `GrowthRules.flatSpellDays` or more days of play without a rise in ability: a mark on
+/// his loan, whatever his starts say.
+public struct LoanFlatSpell: Equatable, Sendable {
+    public let since: Day
+    public let days: Int
+    /// What he is likely to gain by the end of the months loans are measured over, never above his room.
+    public let likelyMore: Double
+    public let recall: RecallTiming
+
+    public init(since: Day, days: Int, likelyMore: Double, recall: RecallTiming) {
+        self.since = since; self.days = days; self.likelyMore = likelyMore; self.recall = recall
+    }
+}
+
 /// A loan running: his starts at the loan club this season against what he needed by now.
 public struct LoanCheck: Equatable, Sendable {
     public let player: PlayerID
@@ -214,6 +228,9 @@ public struct LoanCheck: Equatable, Sendable {
     /// He would make an eleven here and get his games: recall him (`LoanOut.recalls`, 16 December 2026). Set by the
     /// report from the recalls its caller worked out.
     public var recallToSquad: LoanRecall? = nil
+    /// He has not risen in ability for two months of play or more (`LoanOut.flatSpell`, 1 January 2027). Set by the
+    /// report from its growth context.
+    public var flat: LoanFlatSpell? = nil
 
     public var neededByNow: Int { Int((needed * Double(seasonMonths)).rounded(.up)) }
 }
@@ -379,6 +396,22 @@ public enum LoanOut {
                          leagueUnlisted: unlisted, leagueAssumed: league == nil,
                          starts: starts, needed: needed, began: began, beganAssumed: seen == nil, seasonMonths: months,
                          state: state, recall: state == .behind ? recallTiming(on: asOf, rules: rules.recall.value) : nil)
+    }
+
+    /// The mark for a loan whose player, of `flatSpellToAge` or under and below his potential, has gone
+    /// `flatSpellDays` or more days of play without a rise: what he is likely to gain from `asOf` to the season's
+    /// `flatSpellEndsDay` at the rate for a spell of that length, and when he can be recalled. Nil for anyone else.
+    public static func flatSpell(for player: Player, spell: FlatSpell?, asOf: Day, rules: LoanOutRules,
+                                 growth: GrowthRules) -> LoanFlatSpell? {
+        guard let spell, player.age <= growth.flatSpellToAge, spell.days >= growth.flatSpellDays,
+              player.currentAbility < player.potentialAbility,
+              let rate = growth.flatSpellRates.last(where: { $0.fromDays <= spell.days }) else { return nil }
+        let season = Season(containing: asOf).startYear
+        let ends = Day(year: season + 1, month: growth.flatSpellEndsMonth, day: growth.flatSpellEndsDay)
+        let months = Double(max(ends.map { asOf.days(to: $0) } ?? 0, 0)) / LoanGames.daysAMonth
+        return LoanFlatSpell(since: spell.since, days: spell.days,
+                             likelyMore: min(rate.aMonth * months, Double(player.potentialAbility - player.currentAbility)),
+                             recall: recallTiming(on: asOf, rules: rules.recall.value))
     }
 
     /// The players of the club's own out on loan to recall (16 December 2026, the owner: "Bring them back when they

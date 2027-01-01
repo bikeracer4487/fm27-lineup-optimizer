@@ -8,6 +8,14 @@ public struct GrowthStall: Equatable, Sendable {
     public let since: Day
 }
 
+/// Since when a player has not risen in ability, and the days of play since (`Growth.flatSpell`).
+public struct FlatSpell: Equatable, Sendable {
+    public let since: Day
+    public let days: Int
+
+    public init(since: Day, days: Int) { self.since = since; self.days = days }
+}
+
 public enum GrowthTrend: Equatable, Sendable {
     case stalled(GrowthStall)
     case growing(points: Int, since: Day)
@@ -51,14 +59,17 @@ public struct GrowthContext: Equatable, Sendable {
     public var trends: [PlayerID: GrowthTrend]
     /// The points each player has grown over the past year (`Growth.shown`); none for one it is not known for.
     public var shown: [PlayerID: Int]
+    /// Since when each player has not risen (`Growth.flatSpell`); none for one with no spell to count.
+    public var flat: [PlayerID: FlatSpell]
     public static let unknown = GrowthContext(trainingFacilities: nil, trends: [:])
 
     /// A level outside 1 to 20 is a mistake in the caller, as an out-of-range factor is in `Adjustment` (Settings
     /// refuses one before it gets here), so it stops the program rather than being read as something else.
-    public init(trainingFacilities: Int?, trends: [PlayerID: GrowthTrend], shown: [PlayerID: Int] = [:]) {
+    public init(trainingFacilities: Int?, trends: [PlayerID: GrowthTrend], shown: [PlayerID: Int] = [:],
+                flat: [PlayerID: FlatSpell] = [:]) {
         precondition(trainingFacilities.map { (1...20).contains($0) } ?? true,
                      "Training facilities must be from 1 to 20, got \(trainingFacilities ?? 0)")
-        self.trainingFacilities = trainingFacilities; self.trends = trends; self.shown = shown
+        self.trainingFacilities = trainingFacilities; self.trends = trends; self.shown = shown; self.flat = flat
     }
 }
 
@@ -156,15 +167,30 @@ public enum Growth {
         return player.currentAbility - before
     }
 
+    /// Since when he has not risen, and the days of play since (June and July not counted, as for a stall): from the
+    /// first of his readings at his ability today with none lower after it, his first reading when none is lower, to
+    /// his latest. It is the Loan record's reckoning of a stalled month. Nil with fewer than two readings holding an
+    /// ability on or before `asOf`, at or above his potential, or when he has risen since his latest reading.
+    public static func flatSpell(of player: Player, readings: [FitnessReading], asOf: Day,
+                                 parameters: EngineParameters) -> FlatSpell? {
+        let known = readings.filter { $0.day <= asOf && $0.currentAbility != nil }.sorted { $0.day < $1.day }
+        guard known.count >= 2, player.currentAbility < player.potentialAbility else { return nil }
+        let first = (known.lastIndex { $0.currentAbility! < player.currentAbility }).map { $0 + 1 } ?? 0
+        guard first < known.count else { return nil }
+        let since = known[first].day
+        return FlatSpell(since: since, days: parameters.growthRules.value.stallDaysCounted(from: since, to: known[known.count - 1].day))
+    }
+
     /// The shown growth of every player it is known for, and a trend for every player handed in, a player with no readings getting `.unknown`.
     public static func context(players: [Player], readings: [PlayerID: [FitnessReading]], trainingFacilities: Int?,
                                asOf: Day, parameters: EngineParameters) -> GrowthContext {
-        var trends: [PlayerID: GrowthTrend] = [:], shown: [PlayerID: Int] = [:]
+        var trends: [PlayerID: GrowthTrend] = [:], shown: [PlayerID: Int] = [:], flat: [PlayerID: FlatSpell] = [:]
         for player in players.sorted(by: { $0.id.key < $1.id.key }) {
             let his = readings[player.id] ?? []
             trends[player.id] = trend(of: player, readings: his, asOf: asOf, parameters: parameters)
             shown[player.id] = Self.shown(by: player, readings: his, asOf: asOf, parameters: parameters)
+            flat[player.id] = flatSpell(of: player, readings: his, asOf: asOf, parameters: parameters)
         }
-        return GrowthContext(trainingFacilities: trainingFacilities, trends: trends, shown: shown)
+        return GrowthContext(trainingFacilities: trainingFacilities, trends: trends, shown: shown, flat: flat)
     }
 }

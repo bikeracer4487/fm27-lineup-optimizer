@@ -222,9 +222,32 @@ extension AdvisorText {
         return [lead, when]
     }
 
+    /// A loan whose player has not risen for two months of play: since when, what the owner's save showed of such
+    /// spells, when he can be recalled (left out for a loan `behind` its starts, whose own line says it) and what he
+    /// is likely to gain by the end of April.
+    public static func loanFlatLines(_ flat: LoanFlatSpell, behind: Bool) -> [String] {
+        var lines = ["No rise in his ability for \(flat.days) days of play, since \(fullDay(flat.since)). In your save a player "
+                     + "who had gone two months without one rose in the following month one time in five."]
+        if !behind {
+            switch flat.recall {
+            case .opensOn(let day):
+                lines.append("He can be recalled when the window opens on \(fullDay(day)), if the loan allows it.")
+            case .openUntil(let day):
+                lines.append("He can be recalled now, while the window is open until \(fullDay(day)), if the loan allows it.")
+            case .noWindowBeforeLoanEnds:
+                lines.append("No window opens before his loan ends.")
+            }
+        }
+        let more = Int(flat.likelyMore.rounded())
+        lines.append(more < 1 ? "At that rate he is not likely to gain more by the end of April."
+                     : "At that rate he is likely to gain about \(more) more by the end of April.")
+        return lines
+    }
+
     public static func loanCheckLines(_ check: LoanCheck, rules: LoanOutRules) -> [String] {
         var lines = (check.recallToSquad.map(loanRecallLines) ?? []) + [loanCheckLine(check)]
         if check.state == .behind, check.age <= rules.save.value.fewStartsWorseToAge { lines.append(loanFewStarts(rules: rules)) }
+        if let flat = check.flat { lines += loanFlatLines(flat, behind: check.state == .behind) }
         lines += check.sharedWith.map { loanSharedPlace($0, club: check.club) }
         if check.leagueAssumed { lines.append(loanLeagueAssumed) }
         if check.beganAssumed { lines.append(loanBeganAssumed) }

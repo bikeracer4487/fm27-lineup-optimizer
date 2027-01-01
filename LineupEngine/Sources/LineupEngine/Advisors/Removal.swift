@@ -392,6 +392,8 @@ public enum Removal {
                 var check = LoanOut.check(for: $0, inputs: loans, asOf: asOf, rules: parameters.loanOutRules.value)
                 check.sharedWith = try LoanOut.sharedPlaces(for: $0, among: loanedOut, parameters: parameters)
                 check.recallToSquad = recalls[$0.id]
+                check.flat = LoanOut.flatSpell(for: $0, spell: growth.flat[$0.id], asOf: asOf,
+                                               rules: parameters.loanOutRules.value, growth: parameters.growthRules.value)
                 return check
             },
             notConsidered: notConsidered)
