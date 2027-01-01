@@ -226,9 +226,9 @@
 //                                              note ("contracts-tall-…"), the same with the players not
 //                                              recommended open ("contracts-notrecommended-open-…") and with
 //                                              the players not being renewed open
-//                                              ("contracts-dismissed-open-…"), with every listed player set
-//                                              aside but the one renewed at the owner's choice, so his row is
-//                                              first ("contracts-wanted-…"), with nothing typed
+//                                              ("contracts-dismissed-open-…"; the player renewed at the
+//                                              owner's choice is the last row of the tall picture), with
+//                                              nothing typed
 //                                              ("contracts-nofigures-…", as tall), with everyone listed set
 //                                              aside, so nobody is listed and the pill has no count
 //                                              ("contracts-empty-…"; no date empties the list, since the plain
@@ -255,7 +255,8 @@
 //                                              fetched ("loanCandidates-fetching-…") and with the bids of
 //                                              another club refused ("loanCandidates-refused-…"). The
 //                                              Loans tab is drawn with two right backs on loan at one club, one
-//                                              behind his starts ("loans-shared-…").
+//                                              behind his starts ("loans-shared-…"), and tall, for the player
+//                                              kept at home for the squad plan ("loans-tall-…").
 //                                              Every screen is drawn again in a narrow window, 800 by 700
 //                                              ("<screen>-narrow-…"), and Match Selection, Tactics, Fixtures
 //                                              and the advisor screens in the smallest window
@@ -1035,6 +1036,14 @@ let narrowWindow = CGSize(width: 800, height: 700)
     // Tall enough for the loans out, under those to loan out.
     try ScreenPictures.write(model: shared, to: directory, size: CGSize(width: size.width, height: size.height * 2.5),
                              variant: "shared", screens: [.loans])
+    // The plain sample, tall enough for the player kept at home for his place in the squad plan's first eleven a
+    // season on, under Better staying.
+    let plain: AppModel
+    do { plain = try SampleData.model(repositoryRoot: URL(fileURLWithPath: root, isDirectory: true)) } catch {
+        fail("\(error)")
+    }
+    try ScreenPictures.write(model: plain, to: directory, size: CGSize(width: size.width, height: size.height * 2),
+                             variant: "tall", screens: [.loans])
 }
 
 /// The Contracts screen: see the usage at the top.
@@ -1065,18 +1074,15 @@ let narrowWindow = CGSize(width: 800, height: 700)
                              contractsStart: ContractsStart(notRecommendedOpen: true))
     try ScreenPictures.write(model: filled, to: directory, size: tall, variant: "dismissed-open", screens: [.contracts],
                              contractsStart: ContractsStart(dismissedOpen: true))
-    // The player renewed at the owner's choice is last in the list, by his worth: everyone else listed is set aside,
-    // so his row is the first on the screen.
-    let wanted = sample(SampleData.modelWithContracts)
-    let wantedID = samplePlayer(SampleData.contractsWantedName, in: wanted)
-    if case .ready(let sheet) = wanted.contractsSheet {
-        for row in sheet.rows where row.id != wantedID { wanted.dismissContract(row.id) }
+    // The player renewed at the owner's choice is last in the list, by his worth: the tall picture above shows his
+    // row. Until 31 December 2026 a picture of its own set everyone else aside to bring his row to the top; players not
+    // being renewed are now left out of the squad plan's first eleven a season on, which then takes him in, and the
+    // tool recommends him itself.
+    let wantedID = samplePlayer(SampleData.contractsWantedName, in: filled)
+    guard case .ready(let wantedSheet) = filled.contractsSheet, wantedSheet.rows.last?.id == wantedID,
+          wantedSheet.rows.last?.wantedLine != nil else {
+        fail("The contracts sample does not list \(SampleData.contractsWantedName) last, at the owner's choice.")
     }
-    guard case .ready(let wantedSheet) = wanted.contractsSheet, wantedSheet.rows.map(\.id) == [wantedID],
-          wantedSheet.rows.first?.wantedLine != nil else {
-        fail("The contracts sample does not list \(SampleData.contractsWantedName) alone, at the owner's choice.")
-    }
-    try ScreenPictures.write(model: wanted, to: directory, size: size, variant: "wanted", screens: [.contracts])
     try ScreenPictures.write(model: sample(SampleData.modelWithContractsNoFigures), to: directory, size: tall,
                              variant: "nofigures", screens: [.contracts])
     try ScreenPictures.write(model: filled, to: directory, size: Theme.Layout.minimumWindow, variant: "small",

@@ -213,7 +213,7 @@ import Testing
         var changed = rules
         changed.startsAMonth = Parameter(3.5, .derived, source: "test")
         changed.save = Parameter(LoanSaveRules(stayInTheU18sToAge: 17, fewStartsWorseToAge: 19, firstTeamStartsFromAge: 20,
-                                               firstTeamStartsToAge: 23, leagueAboveGainPerMonth: 0.3), .derived, source: "test")
+                                               firstTeamStartsToAge: 23, leagueAboveGainPerMonth: 0.3, planStartsYoungToAge: 18, planStartsYoung: 3), .derived, source: "test")
         #expect(AdvisorText.loanCheckLines(check(.behind, starts: 7, age: 19), rules: changed)
             .contains("In your save a player of 19 or under with fewer than 3.5 starts a month grew less on loan than at home."))
     }

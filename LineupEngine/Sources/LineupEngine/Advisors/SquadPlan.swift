@@ -263,6 +263,31 @@ extension SquadPlan {
                               elevens: ElevensReport, accepted: [Retraining], turnedDown: Set<SquadPlanChoice>,
                               paces: RetrainingPaces, growth: GrowthContext, catalog: RoleCatalog,
                               profile: RatingProfile, parameters: EngineParameters) throws -> SquadPlanReport {
+        try work(tactic: tactic, players: players, ownClub: ownClub, seasons: seasons, going: going, elevens: elevens,
+                 accepted: accepted, turnedDown: turnedDown, paces: paces, growth: growth, catalog: catalog,
+                 profile: profile, parameters: parameters)
+    }
+
+    /// The first eleven of the squad `seasons` seasons on, each placed player with his slot: what `report` gives as
+    /// `first`, by the same solve, with no steps, gains or notes worked out. The advice reads it one season on to keep
+    /// a player at home and favour him for starts (docs/superpowers/specs/2026-12-31-fm27-stay-for-the-plan-design.md).
+    /// Throws as `report` does; `seasons` must be one of `seasonsOffered`.
+    public static func firstEleven(tactic: Tactic, players: [Player], ownClub: String?, seasons: Int, going: [Going],
+                                   accepted: [Retraining], turnedDown: Set<SquadPlanChoice>, growth: GrowthContext,
+                                   catalog: RoleCatalog, profile: RatingProfile,
+                                   parameters: EngineParameters) throws -> [PlayerID: SlotID] {
+        let plan = try work(tactic: tactic, players: players, ownClub: ownClub, seasons: seasons, going: going,
+                            elevens: nil, accepted: accepted, turnedDown: turnedDown, paces: .none, growth: growth,
+                            catalog: catalog, profile: profile, parameters: parameters)
+        return Dictionary(plan.first.map { ($0.player, $0.slot) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// `report`, or with no `elevens` its two elevens alone: the places with `learns` as the report has it, and no
+    /// steps, nobody left out. One body, so the elevens the advice reads are the ones the tab shows.
+    private static func work(tactic: Tactic, players: [Player], ownClub: String?, seasons: Int, going: [Going],
+                             elevens: ElevensReport?, accepted: [Retraining], turnedDown: Set<SquadPlanChoice>,
+                             paces: RetrainingPaces, growth: GrowthContext, catalog: RoleCatalog,
+                             profile: RatingProfile, parameters: EngineParameters) throws -> SquadPlanReport {
         precondition(seasonsOffered.contains(seasons), "The squad plan looks 1 or 2 seasons ahead, got \(seasons)")
         try DuplicatePlayerError.check(players)
         let assignments = try tactic.assignments(catalog: catalog)
@@ -398,7 +423,7 @@ extension SquadPlan {
 
         // What each player still lacks where he plays today: a step for another position says to learn that first.
         var elevenLearning: [PlayerID: (learning: ElevenSlotLearning, eleven: TrainingSlotBasis)] = [:]
-        for (places, eleven) in [(elevens.first, TrainingSlotBasis.firstEleven), (elevens.second, .secondEleven)] {
+        for (places, eleven) in [(elevens?.first ?? [], TrainingSlotBasis.firstEleven), (elevens?.second ?? [], .secondEleven)] {
             for held in places where elevenLearning[held.player] == nil {
                 guard let player = byID[held.player], let slot = slotIndex[held.slot],
                       mayTrain(player, at: assignments[slot]),
@@ -439,6 +464,8 @@ extension SquadPlan {
                     continue
                 }
                 if eleven == .first { first.append(placed(learns: true)) } else { second.append(placed(learns: true)) }
+                // The elevens alone: no step is worked out, so nothing is solved again.
+                guard let elevens else { continue }
 
                 let learning = retraining[player.id]
                 let isTied = learning.map { learning in
@@ -519,7 +546,7 @@ extension SquadPlan {
         }
 
         let placedThen = Set((first + second).map(\.player))
-        let leftOut = (elevens.first + elevens.second).filter { !placedThen.contains($0.player) }.map {
+        let leftOut = ((elevens?.first ?? []) + (elevens?.second ?? [])).filter { !placedThen.contains($0.player) }.map {
             SquadPlanLeftOut(player: $0.player, name: $0.name, going: goingReason[$0.player])
         }
         return SquadPlanReport(tactic: tactic.name, seasons: seasons, first: first, second: second, steps: steps,

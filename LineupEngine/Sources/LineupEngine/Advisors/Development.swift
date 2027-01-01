@@ -77,6 +77,11 @@ public struct Outlook: Equatable, Sendable {
     public let level: ReachLevel?
     /// The first team's average ability he was compared with, when his level comes from it and there is one.
     public let average: Double?
+    /// His slot in the squad plan's first eleven one season on (`SquadPlan.firstEleven`), for a player at the club; nil
+    /// when he is not in it or the outlook was made without the plan. With it he is developed for the team whatever
+    /// his level says (`Removal.isWorthDeveloping`): the plan places by rating alone, and it wins for its first eleven
+    /// (the owner's decision of 31 December 2026, docs/superpowers/specs/2026-12-31-fm27-stay-for-the-plan-design.md).
+    public var plannedFirstAt: SlotID? = nil
     /// He is first choice at a slot he can play: having more positions never makes a first choice less worth developing.
     public var isFirstChoiceAtASlot: Bool { slots.contains(where: \.isFirstChoice) }
     /// His level is markedly lower and he is first choice at no slot he can play.
@@ -155,9 +160,12 @@ public enum Development {
     /// Determination, and `RatingError.missingFamiliarity` for one without a familiarity at a slot's position.
     /// `growth` is what is known of each one's growth (`Reach.estimate`).
     /// The parameters must have passed `FitnessModel.problems(in:)`.
+    /// `plannedNextSeason` is the squad plan's first eleven one season on: each player of the outlooks in it carries
+    /// his slot there (`Outlook.plannedFirstAt`); nothing else of his outlook changes.
     public static func outlooks(players: [Player], ownClub: String?, assignments: [SlotAssignment], tiers: SquadTiers,
                                 retraining: [Retraining], parameters: EngineParameters,
-                                growth: GrowthContext = .unknown) throws -> [PlayerID: Outlook] {
+                                growth: GrowthContext = .unknown,
+                                plannedNextSeason: [PlayerID: SlotID] = [:]) throws -> [PlayerID: Outlook] {
         // Sorting by key makes the first error independent of input order.
         let sorted = players.sorted { $0.id.key < $1.id.key }
         let byID = Dictionary(sorted.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -183,7 +191,9 @@ public enum Development {
                     secondChoice: second == player.id ? nil : pair.second,
                     estimates: (pair.firstEstimate, pair.secondEstimate), parameters: parameters))
             }
-            found[player.id] = outlook(player, estimate, slots, average: average, parameters: parameters)
+            var one = outlook(player, estimate, slots, average: average, parameters: parameters)
+            one.plannedFirstAt = plannedNextSeason[player.id]
+            found[player.id] = one
         }
         return found
     }

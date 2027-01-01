@@ -125,10 +125,35 @@ extension AppModel {
         }
     }
 
-    /// Leaves the plan to be worked out again when next read, for every horizon, and plans the fixtures again when it
-    /// changed whom they favour for retraining.
+    /// Leaves the plan to be worked out again when next read, for every horizon. The advice reads the plan's first
+    /// eleven one season on (its players stay at home and are favoured for starts), so what the plan is solved from is
+    /// part of the advice's request: a place turned down or allowed again, a player not renewed, today's date (by which
+    /// Contracts reads who is in his last year). When that has changed the advice is left to be worked out again. The
+    /// fixtures read two things of Player Removal, whom it advises to leave and that eleven: where it was worked out
+    /// for them from another request it is worked out for this one, and they are planned again only if either has
+    /// changed, since a plan takes three times as long as Player Removal does (1.3 s against 0.5 on the owner's squad,
+    /// 1 January 2027, and the day's buttons come here). They are also planned again when the plan changed whom they
+    /// favour for retraining.
     func squadPlanChanged() {
         adviceCache?.squadPlan = [:]
-        if case .ready = planState, plannedFirstEleven() != planFirstEleven { replan() }
+        let request = advisorsRequest()
+        guard case .ready = planState else {
+            if adviceCache != nil, advisedRequest != request { adviceNeedsWorkingOut() }
+            return
+        }
+        if let kept = planRemoval, kept.request != request {
+            guard let fresh = removalForPlan(),
+                  fresh.part.removal.advisedToLeave == kept.part.removal.advisedToLeave,
+                  fresh.part.removal.plannedNextSeason == kept.part.removal.plannedNextSeason else {
+                replan()
+                return
+            }
+            planRemoval = fresh   // the plan stands, and the advice is made from this
+        }
+        if plannedFirstEleven() != planFirstEleven {
+            replan()
+        } else if adviceCache != nil, advisedRequest != request {
+            adviceNeedsWorkingOut()
+        }
     }
 }

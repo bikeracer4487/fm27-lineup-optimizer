@@ -40,11 +40,19 @@ import LineupEngine
     @Test func theSectionsAreInOrderAndEmptyOnesLeftOut() throws {
         let t = try listing()
         let sheet = t.model.loansSheet(try report(t.model))
-        #expect(sheet.sections.map(\.title) == ["Loan him out (2)", "Out on loan (1)", "Not considered (21)"])
+        #expect(sheet.sections.map(\.title)
+                == ["Loan him out (1)", "Out on loan (1)", "Better staying (1)", "Not considered (21)"])
         // Tyrae Njogu, 19, with a reach no better than cover, grows 5 or more a season: grown to sell, and loaned out
         // under his own heading (15 December 2026).
         let njogu = try #require(sheet.sections[0].rows.first { $0.title.hasPrefix("Tyrae Njogu") })
         #expect(njogu.lines.first?.hasPrefix("Loan him out to grow him for a sale: ") == true)
+        // Ewan Clark, 23, was loaned out until 31 December 2026: the squad plan has him in its first eleven a season
+        // on, so he stays to play, with the save's sentence on first-team starts at his age.
+        let clark = try #require(sheet.sections[2].rows.first)
+        #expect(clark.title.hasPrefix("Ewan Clark"))
+        #expect(clark.lines == ["In your first eleven a season on at left attacking midfield (Squad plan): keep him and play him.",
+                                AdvisorText.loanFirstTeamStarts])
+        #expect(!clark.hasControls)
     }
 
     /// A player to loan out has his position and role to ask for (26 December 2026); nobody else has.
@@ -138,7 +146,7 @@ import LineupEngine
 
     @Test func notConsideredIsOneRowAReason() throws {
         let t = try listing()
-        let rows = t.model.loansSheet(try report(t.model)).sections[2].rows
+        let rows = try #require(t.model.loansSheet(try report(t.model)).sections.last).rows
         // Nobody in the sample is not worth developing and growing under 5, so that group is left out: Tyrae Njogu,
         // there from 13 to 15 December 2026, is grown to sell and loaned out.
         // Every sample contract has 10 months left, so those under the standard are advised to sell before it runs out

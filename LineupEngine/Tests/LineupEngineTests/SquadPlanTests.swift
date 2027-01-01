@@ -378,7 +378,7 @@ import Testing
     // MARK: - Retrainings under way
 
     /// The left wing is open, and its In Possession and Out of Possession positions differ.
-    private func winger(familiarity: [Position: Int] = [:]) throws -> (players: [Player], player: Player) {
+    func winger(familiarity: [Position: Int] = [:]) throws -> (players: [Player], player: Player) {
         let player = outsider(familiarity: familiarity)
         return (try squad(open: [.AM_L]) + [player], player)
     }

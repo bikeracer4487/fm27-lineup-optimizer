@@ -34,6 +34,13 @@ public struct AdvisorsRequest: Equatable, Sendable {
     public var marks: [PlayerID: SaleMark] = [:]
     /// The club's league by its tab in FMRTE, for the wage limits Player Removal reads; nil gives none.
     public var league: String?
+    /// The places the owner has turned down on the Squad plan tab: the plan's first eleven one season on, which keeps
+    /// a player at home, is solved without them, as the tab's plan is.
+    public var planTurnedDown: Set<SquadPlanChoice> = []
+    /// The players the owner is not renewing on Contracts ("Not renewing"): they are going, so not in that eleven.
+    public var contractsDismissed: Set<PlayerID> = []
+    /// The game's day, by which Contracts reads who is in his last year; nil reads `asOf`.
+    public var today: Day?
 
     public init(primary: Tactic, tactics: [Tactic], players: [Player], ownClub: String?, history: StartHistory,
                 asOf: Day, training: TrainingTable, accepted: [Retraining], rejected: Set<RetrainingChoice>,
@@ -172,19 +179,47 @@ public enum Advisors {
         return (primary, sold.isEmpty ? nil : try solve(request.players))
     }
 
-    /// Player Removal's report from the elevens and depth already solved.
+    /// Player Removal's report from the elevens and depth already solved, in two passes
+    /// (docs/superpowers/specs/2026-12-31-fm27-stay-for-the-plan-design.md). The first is made without the squad plan.
+    /// From it come who is going (`SquadPlan.going`: marked to sell, advised to leave, or not being renewed by
+    /// `Contracts.report`) and so the plan's first eleven one season on (`SquadPlan.firstEleven`); the second is made
+    /// with that eleven, whose players are kept at home and developed for the team. The second cannot change who is
+    /// going: a player going in the first is not in the plan, and a place in the plan only takes reasons to leave away.
+    /// With nobody in the eleven the first pass is the report. When Contracts or the plan cannot be worked out, the
+    /// advice is the first pass, as it was before the plan was read: whatever stopped them is said where they are shown.
     private static func removal(_ request: AdvisorsRequest, primary: SquadView, withSold: SquadView?, staying: [Player],
                                 sold: Set<PlayerID>, money: MoneyStyle, catalog: RoleCatalog, profile: RatingProfile,
                                 parameters: EngineParameters) throws -> RemovalReport {
-        try Removal.report(players: request.players, ownClub: request.ownClub, money: money, history: request.history,
-                           readings: request.readings, asOf: request.asOf, retraining: request.accepted,
-                           assignments: try request.primary.assignments(catalog: catalog),
-                           elevens: primary.elevens, depth: primary.depth, parameters: parameters,
-                           loans: request.loans, growth: request.growth, renewing: request.renewing,
-                           sold: sold, withSold: withSold, league: request.league,
-                           recalls: try LoanOut.recalls(tactic: request.primary, players: staying,
-                                                        ownClub: request.ownClub, history: request.history,
-                                                        readings: request.readings, asOf: request.asOf,
-                                                        catalog: catalog, profile: profile, parameters: parameters))
+        let assignments = try request.primary.assignments(catalog: catalog)
+        let recalls = try LoanOut.recalls(tactic: request.primary, players: staying, ownClub: request.ownClub,
+                                          history: request.history, readings: request.readings, asOf: request.asOf,
+                                          catalog: catalog, profile: profile, parameters: parameters)
+        func pass(_ planned: [PlayerID: SlotID]) throws -> RemovalReport {
+            try Removal.report(players: request.players, ownClub: request.ownClub, money: money, history: request.history,
+                               readings: request.readings, asOf: request.asOf, retraining: request.accepted,
+                               assignments: assignments, elevens: primary.elevens, depth: primary.depth,
+                               parameters: parameters, loans: request.loans, growth: request.growth,
+                               renewing: request.renewing, sold: sold, withSold: withSold, league: request.league,
+                               recalls: recalls, plannedNextSeason: planned)
+        }
+        let first = try pass([:])
+        let planned: [PlayerID: SlotID]
+        do {
+            let contracts = try Contracts.report(
+                players: request.players, ownClub: request.ownClub, marks: request.marks, removal: first,
+                elevens: primary.elevens, depth: primary.depth, tactic: request.primary,
+                dismissed: request.contractsDismissed, wanted: request.renewing, today: request.today ?? request.asOf,
+                catalog: catalog, profile: profile, parameters: parameters, growth: request.growth, withSold: withSold)
+            let going = SquadPlan.going(players: request.players, ownClub: request.ownClub, marks: request.marks,
+                                        advisedToLeave: first.advisedToLeave, notBeingRenewed: contracts.notBeingRenewed)
+            planned = try SquadPlan.firstEleven(
+                tactic: request.primary, players: request.players, ownClub: request.ownClub,
+                seasons: SquadPlan.seasonsOffered.first!, going: going, accepted: request.accepted,
+                turnedDown: request.planTurnedDown, growth: request.growth, catalog: catalog, profile: profile,
+                parameters: parameters)
+        } catch {
+            return first
+        }
+        return planned.isEmpty ? first : try pass(planned)
     }
 }

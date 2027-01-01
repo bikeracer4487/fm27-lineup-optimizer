@@ -408,13 +408,15 @@ import LineupEngine
             return
         }
         // Today in the game moves: the six months are counted to the day of the import, as the advice is, so nothing
-        // changes, on the context or on the advice that was worked out from it.
+        // changes on the context. The advice is worked out again all the same since 1 January 2027: it reads the squad
+        // plan's first eleven a season on, which leaves out whoever is in his last year and not being renewed by
+        // today's date.
         _ = model.adviceState
         let advised = model.timesAdvised
         moveDate(model, to: today.adding(days: 60))
         #expect(model.growthContext == context)
         _ = model.adviceState
-        #expect(model.timesAdvised == advised)
+        #expect(model.timesAdvised == advised + 1)
         moveDate(model, to: today.adding(days: -100))
         #expect(model.growthContext == context)
         // A later import takes a new reading, and the trend is read again from it.

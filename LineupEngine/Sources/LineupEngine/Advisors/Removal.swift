@@ -35,6 +35,9 @@ public enum KeepReason: String, CaseIterable, Sendable {
     case shortContract
     /// He is out on loan already: the Loans advice says how his loan is going.
     case onLoan
+    /// The squad plan has him in its first eleven one season on (`Outlook.plannedFirstAt`): kept to play here and not
+    /// loaned, whatever the leagues offer.
+    case inThePlan
 }
 
 /// How a player is needed at a slot, the first that holds: he is first choice where cover is thin, he counts as cover
@@ -173,6 +176,9 @@ public struct RemovalReport: Equatable, Sendable {
     public var advisedToLeave: Set<PlayerID>
     /// The Loans advice, from the same facts: whom to loan out, where, and how the loans running are going.
     public let loanOut: LoanOutReport
+    /// The squad plan's first eleven one season on that the report was made with: each player and his slot there.
+    /// Empty when it was made without the plan.
+    public var plannedNextSeason: [PlayerID: SlotID] = [:]
     /// The players still developing (`RemovalAdvice.isStillDeveloping`), whom no wage limit sells.
     public var stillDeveloping: Set<PlayerID> { Set(advice.filter(\.isStillDeveloping).map(\.player)) }
 }
@@ -219,7 +225,8 @@ public enum Removal {
                               retraining: [Retraining], catalog: RoleCatalog, profile: RatingProfile,
                               parameters: EngineParameters, loans: LoanOutInputs = .none,
                               growth: GrowthContext = .unknown, renewing: Set<PlayerID> = [],
-                              sold: Set<PlayerID> = [], league: String? = nil) throws -> RemovalReport {
+                              sold: Set<PlayerID> = [], league: String? = nil,
+                              plannedNextSeason: [PlayerID: SlotID] = [:]) throws -> RemovalReport {
         let problems = FitnessModel.problems(in: parameters)
         guard problems.isEmpty else { throw PlanError.badParameters(problems) }
         func solve(_ players: [Player]) throws -> SquadView {
@@ -236,7 +243,8 @@ public enum Removal {
                           league: league,
                           recalls: try LoanOut.recalls(tactic: tactic, players: staying, ownClub: ownClub,
                                                        history: history, readings: readings, asOf: asOf, catalog: catalog,
-                                                       profile: profile, parameters: parameters))
+                                                       profile: profile, parameters: parameters),
+                          plannedNextSeason: plannedNextSeason)
     }
 
     /// The same, from `elevens` and `depth` already worked out for the tactic and these players (`Elevens.report`
@@ -245,13 +253,18 @@ public enum Removal {
     /// place today and whether he must be replaced are read from it, and everyone else by the first. The caller has checked the parameters with
     /// `FitnessModel.problems(in:)`. Throws `RatingError.missingAttribute` as above, and what `Development.outlooks`,
     /// `Development.matchesHere` and `Renewal.worths` throw.
+    ///
+    /// `plannedNextSeason` is the squad plan's first eleven one season on (`SquadPlan.firstEleven`): a player of the
+    /// club's own here who is in it is developed for the team whatever his reach says, kept from a loan to play, and
+    /// never grown for a sale (docs/superpowers/specs/2026-12-31-fm27-stay-for-the-plan-design.md).
     static func report(players: [Player], ownClub: String?, money: MoneyStyle, history: StartHistory,
                        readings: [PlayerID: [FitnessReading]] = [:], asOf: Day, retraining: [Retraining], assignments: [SlotAssignment], elevens: ElevensReport,
                        depth depthReport: DepthReport, parameters: EngineParameters, loans: LoanOutInputs = .none,
                        growth: GrowthContext = .unknown, renewing: Set<PlayerID> = [],
                        sold: Set<PlayerID> = [], withSold: SquadView? = nil,
                        league: String? = nil,
-                       recalls: [PlayerID: LoanRecall] = [:]) throws -> RemovalReport {
+                       recalls: [PlayerID: LoanRecall] = [:],
+                       plannedNextSeason: [PlayerID: SlotID] = [:]) throws -> RemovalReport {
         // Sorting by key makes every list, and the first error, independent of input order.
         var own: [Player] = []
         var loanedIn: [Player] = []
@@ -274,7 +287,7 @@ public enum Removal {
             let tiers = view.elevens.tiers
             let outlooks = try Development.outlooks(players: players, ownClub: ownClub, assignments: assignments,
                                                     tiers: tiers, retraining: retraining, parameters: parameters,
-                                                    growth: growth)
+                                                    growth: growth, plannedNextSeason: plannedNextSeason)
                 .merging(try Development.outlooksOnLoan(players: players, ownClub: ownClub, assignments: assignments,
                                                         tiers: tiers, depth: view.depth.slots, retraining: retraining,
                                                         parameters: parameters, growth: growth)) { here, _ in here }
@@ -380,11 +393,13 @@ public enum Removal {
             notConsidered: notConsidered)
         let loans = loanedIn.map { review(of: $0, traits: traits[$0.id]!, squad: squad, parameters: parameters) }
 
-        return RemovalReport(
+        var report = RemovalReport(
             advice: advice.sorted { $0.score != $1.score ? $0.score > $1.score : $0.player.key < $1.player.key },
             loans: loans.sorted { $0.score != $1.score ? $0.score > $1.score : $0.player.key < $1.player.key },
             weeklyWagesAtStake: wagesAtStake, squadAverageAbility: squad.averageAbility, money: money,
             advisedToLeave: leaving, loanOut: loanReport)
+        report.plannedNextSeason = plannedNextSeason
+        return report
     }
 
     /// Whether advice at `level` with `action` moves him on: critical or high, to be released, terminated or sold.
@@ -479,6 +494,10 @@ public enum Removal {
         // A stalled one given one more loan is kept the same way until its day (the owner's decision of 20 December 2026).
         if lastLoan != nil { evidence.append(parameters.loanOutRules.value.lastLoan.evidence) }
         let growsForASale = growingToSell != nil || lastLoan != nil
+        // In the squad plan's first eleven a season on though his reach says cover at best or less: the plan wins, so
+        // his reach is not counted against him and a line says why he is developed for the team.
+        let plannedOverReach = outlook.flatMap { $0.plannedFirstAt != nil && !isWorthDevelopingByReach($0) ? $0.plannedFirstAt : nil }
+        if plannedOverReach != nil { evidence.append(parameters.squadPlanLearningPrice.evidence) }
         if let outlook, let level = outlook.level,
            var line = AdvisorText.reachLine(outlook, names: { PositionText.plain($0.position) }) {
             var reach = reachPoints(level, rules)
@@ -488,6 +507,9 @@ public enum Removal {
             } else if let lastLoan {
                 reach = 0
                 line += AdvisorText.notCountedOnLastLoan(lastLoan)
+            } else if plannedOverReach != nil {
+                reach = 0
+                line += AdvisorText.notCountedForThePlan
             }
             // Only a place in the elevens competes with his reach; on a tie, the place.
             if inEither && place.reason.points <= reach {
@@ -498,6 +520,7 @@ public enum Removal {
         } else {
             reasons.list.append(place.reason)
         }
+        if let plannedOverReach { reasons.add(0, AdvisorText.developedForThePlan(at: plannedOverReach)) }
         if outlook != nil {
             evidence += [parameters.growthPerSeason.evidence, parameters.growthProfessionalismRates.evidence,
                          parameters.ratingAbilityOffset.evidence, parameters.markedlyLowerShare.evidence]
@@ -685,12 +708,17 @@ public enum Removal {
         // keep him (the owner's request of 30 December 2026: "any player over twice their respective limit"), unless he
         // is still developing: his limit is for his ability today, and his value grows by more than his wage (the
         // owner, the same day). Advice already at high or critical stands.
-        let stillDeveloping = growsForASale || (outlook.map(isDevelopingHere) ?? false)
+        // A player of the squad plan's first eleven one season on is developed for the team, so he is not sold for his
+        // wage either: without this the second pass of the advice could sell a player the first had spared for a last
+        // loan or for growth he has shown, and he would be in the plan and advised to leave at once (the review's
+        // finding of 1 January 2027).
+        let growing = growsForASale || (outlook.map(isDevelopingHere) ?? false)
+        let stillDeveloping = growing || outlook?.plannedFirstAt != nil
         if let standing = WageLimit.standing(of: player, league: league, money: money, parameters: parameters),
            case .sell = standing.verdict {
             let waived = stillDeveloping && !advisesLeaving(level, action)
-            reasons.add(0, AdvisorText.paidOverLimit(standing, money: money)
-                        + (waived ? AdvisorText.wageNotCountedWhileDeveloping : ""))
+            let spared = growing ? AdvisorText.wageNotCountedWhileDeveloping : AdvisorText.notCountedForThePlan
+            reasons.add(0, AdvisorText.paidOverLimit(standing, money: money) + (waived ? spared : ""))
             evidence.append(parameters.wageLimitRules.evidence)
             switch level {
             case .medium where waived, .keep where waived:
@@ -758,6 +786,11 @@ public enum Removal {
         if youthContractBarsLoan {
             evidence.append(parameters.loanOutRules.value.youthContractLoanFromAge.evidence)
             return (.develop, .youthContract, nil, evidence)
+        }
+        // In the squad plan's first eleven a season on: kept to play here, whatever the leagues offer.
+        if outlook.plannedFirstAt != nil {
+            evidence.append(parameters.squadPlanLearningPrice.evidence)
+            return (.develop, .inThePlan, nil, evidence)
         }
         if let loan { evidence.append(loan.basis) }
         guard loan?.loanHimOut == true else { return (.develop, .stayingBetter, nil, evidence) }
@@ -850,10 +883,17 @@ public enum Removal {
         }
     }
 
-    /// Whether a young player is worth developing: he is first choice at a slot he can play, whatever his level at his
+    /// Whether a young player is worth developing: the squad plan has him in its first eleven one season on
+    /// (`Outlook.plannedFirstAt`), or his reach says so (`isWorthDevelopingByReach`). The one reading of it: Player
+    /// Removal, growing to sell, the Loans advice, the last loan and the planner's favours all follow.
+    static func isWorthDeveloping(_ outlook: Outlook) -> Bool {
+        outlook.plannedFirstAt != nil || isWorthDevelopingByReach(outlook)
+    }
+
+    /// Worth developing by his reach alone: he is first choice at a slot he can play, whatever his level at his
     /// other slots; his reach could pass the first choice or make the second eleven; or he has no level (no slot compares
     /// him with a first choice other than himself). Anyone else, at cover level or markedly lower, is not.
-    static func isWorthDeveloping(_ outlook: Outlook) -> Bool {
+    static func isWorthDevelopingByReach(_ outlook: Outlook) -> Bool {
         if outlook.isFirstChoiceAtASlot { return true }
         return switch outlook.level {
         case .couldPassFirst?, .couldMakeSecond?, nil: true

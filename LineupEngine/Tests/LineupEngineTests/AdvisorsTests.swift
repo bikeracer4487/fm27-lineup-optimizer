@@ -83,10 +83,25 @@ import Testing
                                      profile: profile, parameters: parameters)
         let rest = try Rest.advice(players: r.players, ownClub: r.ownClub, history: r.history, asOf: r.asOf,
                                    training: r.training, trends: r.trends, parameters: parameters)
-        let removal = try Removal.report(tactic: r.primary, players: r.players, ownClub: r.ownClub, money: money,
-                                         history: r.history, asOf: r.asOf, retraining: r.accepted,
-                                         catalog: catalog, profile: profile, parameters: parameters,
-                                         loans: r.loans, growth: r.growth, renewing: r.renewing)
+        func removal(_ planned: [PlayerID: SlotID]) throws -> RemovalReport {
+            try Removal.report(tactic: r.primary, players: r.players, ownClub: r.ownClub, money: money,
+                               history: r.history, asOf: r.asOf, retraining: r.accepted,
+                               catalog: catalog, profile: profile, parameters: parameters,
+                               loans: r.loans, growth: r.growth, renewing: r.renewing, plannedNextSeason: planned)
+        }
+        // Player Removal twice, as the advice makes it since 31 December 2026: without the squad plan, then with the
+        // plan's first eleven one season on, which rests on who the first advises to leave and who is not renewed.
+        let first = try removal([:])
+        let contracts = try Contracts.report(
+            players: r.players, ownClub: r.ownClub, marks: r.marks, removal: first, elevens: elevens, depth: depth,
+            tactic: r.primary, dismissed: r.contractsDismissed, wanted: r.renewing, today: r.today ?? r.asOf,
+            catalog: catalog, profile: profile, parameters: parameters, growth: r.growth)
+        let going = SquadPlan.going(players: r.players, ownClub: r.ownClub, marks: r.marks,
+                                    advisedToLeave: first.advisedToLeave, notBeingRenewed: contracts.notBeingRenewed)
+        let planned = try SquadPlan.firstEleven(
+            tactic: r.primary, players: r.players, ownClub: r.ownClub, seasons: 1, going: going, accepted: r.accepted,
+            turnedDown: r.planTurnedDown, growth: r.growth, catalog: catalog, profile: profile, parameters: parameters)
+        let removal = try removal(planned)
         var tactics = [r.primary]
         for t in r.tactics where !tactics.contains(t) { tactics.append(t) }
         let training = try Training.report(tactics: tactics, players: r.players, ownClub: r.ownClub, accepted: r.accepted,

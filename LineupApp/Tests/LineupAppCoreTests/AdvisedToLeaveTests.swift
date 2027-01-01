@@ -114,8 +114,18 @@ import Testing
         }
         #expect(model.advisedToLeaveForPlan.isEmpty)
         // The plan is made, the same as before, the favoured young player still favoured.
-        #expect(picks(model) == before)
-        #expect(picks(model).contains { $0.player == favoured.player && isFavoured($0) })
+        // The plan is made with the same players at the same slots, the favoured young player still favoured. The squad
+        // plan's first eleven a season on stops with the advice (31 December 2026), so a player favoured for his place
+        // in it falls back to the young player's favour; every other pick is as it was.
+        let forThePlan = "In your first eleven a season on"
+        let after = picks(model)
+        #expect(after.map(\.player) == before.map(\.player) && after.map(\.slot) == before.map(\.slot))
+        #expect(before.contains { pick in pick.adjustments.contains { $0.reason.hasPrefix(forThePlan) } })
+        #expect(!after.contains { pick in pick.adjustments.contains { $0.reason.hasPrefix(forThePlan) } })
+        for (was, now) in zip(before, after) where !was.adjustments.contains(where: { $0.reason.hasPrefix(forThePlan) }) {
+            #expect(now == was)
+        }
+        #expect(after.contains { $0.player == favoured.player && isFavoured($0) })
     }
 
     /// Every retraining is favoured in full in a medium fixture while no squad plan can be worked out (25 December 2026).

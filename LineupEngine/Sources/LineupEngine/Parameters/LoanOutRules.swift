@@ -13,14 +13,20 @@ public struct LoanSaveRules: Equatable, Sendable {
     /// Ability a month by which a loan a league above the game's league for him beat one at it, for a player the game
     /// places in the National League or above: the Loans advice's line on why it aims a league up.
     public var leagueAboveGainPerMonth: Double
+    /// Up to this age a player kept at home for the squad plan is asked `planStartsYoung` first-team starts a month:
+    /// at 18 that many grew him more than a loan with regular starts, and one or two grew him less.
+    public var planStartsYoungToAge: Int
+    public var planStartsYoung: Int
 
     public init(stayInTheU18sToAge: Int, fewStartsWorseToAge: Int, firstTeamStartsFromAge: Int, firstTeamStartsToAge: Int,
-                leagueAboveGainPerMonth: Double) {
+                leagueAboveGainPerMonth: Double, planStartsYoungToAge: Int, planStartsYoung: Int) {
         self.stayInTheU18sToAge = stayInTheU18sToAge
         self.fewStartsWorseToAge = fewStartsWorseToAge
         self.firstTeamStartsFromAge = firstTeamStartsFromAge
         self.firstTeamStartsToAge = firstTeamStartsToAge
         self.leagueAboveGainPerMonth = leagueAboveGainPerMonth
+        self.planStartsYoungToAge = planStartsYoungToAge
+        self.planStartsYoung = planStartsYoung
     }
 }
 
@@ -246,7 +252,8 @@ public struct LoanOutRules: Sendable {
                 + "docs/superpowers/specs/2026-12-14-fm27-loans-on-starts-design.md)"),
         save: Parameter(
             LoanSaveRules(stayInTheU18sToAge: 17, fewStartsWorseToAge: 17, firstTeamStartsFromAge: 19,
-                          firstTeamStartsToAge: 23, leagueAboveGainPerMonth: 0.3),
+                          firstTeamStartsToAge: 23, leagueAboveGainPerMonth: 0.3, planStartsYoungToAge: 18,
+                          planStartsYoung: 3),
             .fm27Measured,
             source: "the owner's save, \(save) section 5: at 17 the U18s grew +2.1 ability a month (28 months of 11 "
                 + "players), a loan with 3 or more starts +1.9 and one with fewer +1.0 to +1.2; at 19 to 23 one or two "
@@ -254,7 +261,10 @@ public struct LoanOutRules: Sendable {
                 + "2031/32 complete (\(byLeague)): section 6, at 17 a loan with 1 or 2 starts was 1.24 a month under the "
                 + "U18s (se 0.29) but at 18 it grew as the U21s did (+0.65 against +0.59), so the few-starts sentence "
                 + "runs to 17 (P53, 15 December 2026); section 3, from 84 a loan a league above the game's league for "
-                + "him grew +0.32 a month more than one at it (se 0.15, 24 loans against 17)"),
+                + "him grew +0.32 a month more than one at it (se 0.15, 24 loans against 17). For a player kept at home "
+                + "for the squad plan (31 December 2026): \(save) section 5, at 18 three or more first-team starts a "
+                + "month at home gave +1.5 (16 months of 5 players), one or two +0.6 and a loan with 3 or more starts "
+                + "+0.95"),
         tiers: Parameter(
             LoanTierRules(tierLeagues: [["Premier League"], ["Sky Bet Championship"], ["Sky Bet League One"],
                                         ["Sky Bet League Two"], ["Enterprise National"],

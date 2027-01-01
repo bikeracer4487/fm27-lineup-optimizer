@@ -85,7 +85,7 @@ public enum ImportanceRules {
     /// successor slots, because the floor and retraining together come to at least as much at each (`atSuccessorSlot`).
     public static func successors(players: [Player], context: RuleContext, parameters: EngineParameters) -> Set<PlayerID> {
         guard let factor = successorFactor(context, parameters) else { return [] }
-        let ranked: [(id: PlayerID, closeness: Double)] = players.compactMap { player in
+        let ranked: [(id: PlayerID, isPlanned: Bool, closeness: Double)] = players.compactMap { player in
             guard !context.advisedToLeave.contains(player.id), !isGrowingToSell(player, context, parameters) else {
                 return nil
             }
@@ -99,10 +99,16 @@ public enum ImportanceRules {
             }
             guard !slots.isEmpty, !hasHadHisMatches(player, context, parameters) else { return nil }
             let closeness = slots.map { $0.rival.rating > 0 ? $0.slot.rating / $0.rival.rating : .infinity }.max()!
-            return (player.id, closeness)
+            // Planned whatever the basis: one whose band makes him a successor at his planned slot anyway was kept at
+            // home for it all the same (the review's finding of 1 January 2027).
+            let planned = context.outlooks[player.id]?.plannedFirstAt
+            return (player.id, slots.contains { $0.slot.slot == planned }, closeness)
         }
+        // Those kept at home for the squad plan come first: they were kept to play (this design's call,
+        // docs/superpowers/specs/2026-12-31-fm27-stay-for-the-plan-design.md). Then the closest, then the lower key.
         let closestFirst = ranked.sorted { a, b in
-            a.closeness != b.closeness ? a.closeness > b.closeness : a.id.key < b.id.key
+            if a.isPlanned != b.isPlanned { return a.isPlanned }
+            return a.closeness != b.closeness ? a.closeness > b.closeness : a.id.key < b.id.key
         }
         return Set(closestFirst.prefix(max(0, parameters.successorsFavouredAtMedium.value)).map(\.id))
     }
@@ -261,11 +267,14 @@ public enum ImportanceRules {
               context.successorsFavoured?.contains(player.id) ?? true,
               !hasHadHisMatches(player, context, parameters) else { return [:] }
         var found: [SlotID: Adjustment] = [:]
-        for (slot, rival, isClose) in successorSlots(player, context, parameters) {
-            found[slot.slot] = Adjustment(
-                kind: .successor, factor: factor,
-                reason: AdvisorText.successor(isClose: isClose, passing: rival.name, at: PositionText.plain(slot.slot),
-                                              factor: factor))
+        for (slot, rival, basis) in successorSlots(player, context, parameters) {
+            let position = PositionText.plain(slot.slot)
+            let reason = switch basis {
+            case .close: AdvisorText.successor(isClose: true, passing: rival.name, at: position, factor: factor)
+            case .onCourse: AdvisorText.successor(isClose: false, passing: rival.name, at: position, factor: factor)
+            case .planned: AdvisorText.plannedSuccessor(at: slot.slot, factor: factor)
+            }
+            found[slot.slot] = Adjustment(kind: .successor, factor: factor, reason: reason)
         }
         return found
     }
@@ -289,25 +298,36 @@ public enum ImportanceRules {
     /// markedly lower; he is first choice at no slot of the tactic (he has his matches already, and a favour would only
     /// move him between slots); and his band against the slot's first choice is close, or on course for a player older
     /// than `successorCloseOnlyUpToAge`. The band already compares a first choice who is developing too at his own reach.
+    ///
+    /// A player the squad plan has in its first eleven one season on (`Outlook.plannedFirstAt`) is also a successor at
+    /// that slot, whatever his band or level, when the tactic has it, he can play it and it has a first choice who is
+    /// not him: he was kept at home to play there (docs/superpowers/specs/2026-12-31-fm27-stay-for-the-plan-design.md).
+    /// Where his band makes him one anyway, that is the basis given.
     private static func successorSlots(_ player: Player, _ context: RuleContext, _ parameters: EngineParameters)
-        -> [(slot: SlotOutlook, rival: Rival, isClose: Bool)] {
-        guard player.age <= parameters.developingUpToAge.value,
-              let outlook = context.outlooks[player.id], !outlook.isMarkedlyLower else { return [] }
+        -> [(slot: SlotOutlook, rival: Rival, basis: SuccessorBasis)] {
+        guard player.age <= parameters.developingUpToAge.value, let outlook = context.outlooks[player.id] else { return [] }
+        let planned = outlook.plannedFirstAt
+        guard !outlook.isMarkedlyLower || planned != nil else { return [] }
         let inTactic = Set(context.assignments.map(\.slot))
         let slots = outlook.slots.filter { inTactic.contains($0.slot) }
         guard !slots.contains(where: \.isFirstChoice) else { return [] }
         return slots.compactMap { slot in
             guard let rival = slot.firstChoice, let band = slot.band else { return nil }
+            let byThePlan: (slot: SlotOutlook, rival: Rival, basis: SuccessorBasis)? =
+                slot.slot == planned ? (slot, rival, .planned) : nil
             switch band {
             case .close:
-                return (slot, rival, true)
+                return (slot, rival, .close)
             case .onCourse:
-                return player.age > parameters.successorCloseOnlyUpToAge.value ? (slot, rival, false) : nil
+                return player.age > parameters.successorCloseOnlyUpToAge.value ? (slot, rival, .onCourse) : byThePlan
             case .possible, .notExpected:
-                return nil
+                return byThePlan
             }
         }
     }
+
+    /// Why a young player is a successor at a slot: his band against its first choice, or his place in the squad plan.
+    private enum SuccessorBasis { case close, onCourse, planned }
 
     /// He has started `developmentStartsPerMonth` matches in the `developmentMonthDays` days before the fixture, planned
     /// starts included: the game reads only so much match time a month, so neither development favour applies.

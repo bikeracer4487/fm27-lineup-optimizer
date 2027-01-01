@@ -106,7 +106,29 @@ extension AdvisorText {
                 + "as on a loan with regular starts, and faster than on one without: loan him only for a certain starting place."
         case .tooFewStarts:
             "No league where he would start gives a regular starter about \(bar(rules.startsAMonth.value)) starts a month."
+        case .inThePlan(let slot):
+            plannedFirstEleven(at: slot) + ": keep him and play him."
         }
+    }
+
+    /// A player's place in the squad plan's first eleven one season on, which the Loans advice, Player Removal and the
+    /// planner's favour each open a sentence with: "In your first eleven a season on at right midfield (Squad plan)".
+    public static func plannedFirstEleven(at slot: SlotID) -> String {
+        "In your first eleven a season on at \(PositionText.plain(slot)) (Squad plan)"
+    }
+
+    /// What the owner's save showed of first-team starts at home, for a player kept for the squad plan: at
+    /// `planStartsYoungToAge` or under the starts to give him (the save has first-team months at home from 18 only, so
+    /// a younger player reads the same), from `firstTeamStartsFromAge` to `firstTeamStartsToAge` the sentence loan-out
+    /// advice carries, and nothing at any other age.
+    public static func loanPlanStarts(age: Int, rules: LoanOutRules) -> String? {
+        let save = rules.save.value
+        if age <= save.planStartsYoungToAge {
+            let starts = save.planStartsYoung
+            return "In your save \(starts) or more first-team starts a month grew a player of \(save.planStartsYoungToAge) "
+                + "more than a loan with regular starts, and 1 or \(starts - 1) grew him less: give him \(starts)."
+        }
+        return (save.firstTeamStartsFromAge...save.firstTeamStartsToAge).contains(age) ? loanFirstTeamStarts : nil
     }
 
     public static func loanNotConsidered(_ reason: NotConsideredReason) -> String {
@@ -279,6 +301,7 @@ extension AdvisorText {
             }
         } else if let reason = advice.stayReason {
             lines.append(loanStayReason(reason, rules: rules))
+            if case .inThePlan = reason, let starts = loanPlanStarts(age: advice.age, rules: rules) { lines.append(starts) }
         }
         if advice.renewFirst { lines.append(loanRenewFirst(monthsOrFewer: monthsOrFewer)) }
         return lines

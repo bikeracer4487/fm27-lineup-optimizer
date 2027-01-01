@@ -52,6 +52,8 @@ public struct LoanOutProspect: Equatable, Sendable {
     /// Stalled and given one more loan (`LastLoan`): considered as a player growing to sell is. The day he must have
     /// grown by.
     public var lastLoanBy: Day? = nil
+    /// His slot in the squad plan's first eleven one season on (`Outlook.plannedFirstAt`): he stays at home to play.
+    public var plannedFirstAt: SlotID? = nil
 
     public init(worthDeveloping: Bool, couldPassFirstAt: SlotID?, isStalled: Bool = false,
                 growingToSell: Bool = false) {
@@ -72,6 +74,7 @@ public struct LoanOutProspect: Equatable, Sendable {
                   couldPassFirstAt: outlook.level == .couldPassFirst ? outlook.best?.slot : nil,
                   isStalled: outlook.estimate.stall != nil,
                   growingToSell: Removal.isGrowingToSell(outlook, rules: rules))
+        plannedFirstAt = outlook.plannedFirstAt
     }
 }
 
@@ -102,6 +105,10 @@ public enum StayReason: Equatable, Sendable {
     case inTheU18s(age: Int)
     /// No league where he would start gives a regular starter the bar.
     case tooFewStarts
+    /// In the squad plan's first eleven one season on, at `slot` (`LoanOutProspect.plannedFirstAt`): kept to play here,
+    /// whatever the leagues offer (the owner's decision of 31 December 2026,
+    /// docs/superpowers/specs/2026-12-31-fm27-stay-for-the-plan-design.md).
+    case inThePlan(slot: SlotID)
 }
 
 public struct LoanOutAdvice: Equatable, Sendable {
@@ -273,7 +280,8 @@ public enum LoanOut {
         if let nextWhereThin { return .notConsidered(.nextWhereThin(nextWhereThin)) }
         if gettingMatches { return .notConsidered(.gettingMatches) }
         if player.currentAbility >= player.potentialAbility { return .notConsidered(.atPotential) }
-        if !prospect.worthDeveloping && !prospect.growingToSell && prospect.lastLoanBy == nil { return .notConsidered(.notWorthDeveloping) }
+        if !prospect.worthDeveloping && !prospect.growingToSell && prospect.lastLoanBy == nil
+            && prospect.plannedFirstAt == nil { return .notConsidered(.notWorthDeveloping) }
         let homeGrown = homeGrown(joined: player.extras["JoinedClubDate"], age: player.age, asOf: asOf,
                                   rule: rules.homeGrown.value)
         let projected = prospect.couldPassFirstAt
@@ -312,11 +320,17 @@ public enum LoanOut {
         // The owner's save: at 17 the U18s grew a player as fast as a loan with regular starts, and faster than one
         // without, so he is better staying there whatever the leagues offer.
         let inTheU18s = player.squad == .u18 && player.age <= rules.save.value.stayInTheU18sToAge
-        let aim = inTheU18s ? nil : option(aimTier)
-        let fallback = inTheU18s || fallbackTier == aimTier ? nil : option(fallbackTier)
+        // In the squad plan's first eleven a season on he stays to play, before any other reason to stay: the plan
+        // has him learning a place a loan club would not train, and the save had first-team starts at home growing a
+        // player as much as a loan.
+        let planned = prospect.plannedFirstAt
+        let stays = inTheU18s || planned != nil
+        let aim = stays ? nil : option(aimTier)
+        let fallback = stays || fallbackTier == aimTier ? nil : option(fallbackTier)
         let loanHimOut = aim != nil || fallback != nil
         // Every tier holds its English league, so with no option left he stays for want of starts.
-        let stayReason: StayReason? = loanHimOut ? nil : inTheU18s ? .inTheU18s(age: player.age) : .tooFewStarts
+        let stayReason: StayReason? = loanHimOut ? nil
+            : planned.map { .inThePlan(slot: $0) } ?? (inTheU18s ? .inTheU18s(age: player.age) : .tooFewStarts)
 
         var advice = LoanOutAdvice(
             player: player.id, name: player.name, age: player.age, ability: player.currentAbility,
@@ -326,8 +340,8 @@ public enum LoanOut {
             renewFirst: loanHimOut && (player.monthsLeft.map { $0 <= renewAtMonthsOrFewer } ?? true),
             stayReason: stayReason, isStalled: prospect.isStalled,
             basis: Evidence.weakest(rules.all.map(\.evidence))!)
-        advice.growingToSell = prospect.growingToSell || prospect.lastLoanBy != nil
-        advice.lastLoanBy = prospect.lastLoanBy
+        advice.growingToSell = planned == nil && (prospect.growingToSell || prospect.lastLoanBy != nil)
+        advice.lastLoanBy = planned == nil ? prospect.lastLoanBy : nil
         return .advice(advice)
     }
 

@@ -85,10 +85,12 @@ extension AppModel {
             adviceCache?.suggestions = nil
         }
         // Who is in his last year moves with the date, and so who Contracts does not renew and Scouting counts as going.
+        // The squad plan leaves those out, and the advice reads its first eleven a season on (its players stay at home
+        // and are favoured for starts): `squadPlanChanged` plans again, or has the advice worked out again.
         if before.currentDate != settings.currentDate {
             adviceCache?.scoutingNeeds = [:]
             adviceCache?.candidates = [:]
-            adviceCache?.squadPlan = [:]
+            squadPlanChanged()
         }
         // The Loans advice, the Loan record and the Loan candidates tab read the leagues' reputations.
         if before.englishLeagueReputations != settings.englishLeagueReputations {

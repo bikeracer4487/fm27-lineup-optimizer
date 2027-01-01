@@ -75,6 +75,7 @@ extension AppModel {
         guard let primary = primaryTactic else { return .needsTactic([Self.noPrimaryTactic]) }
         if let sentence = unusableSentence(primary.tactic) { return .needsTactic([sentence]) }
         guard let request = advisorsRequest() else { return .needsSquad }   // never: each thing it needs is checked above
+        advisedRequest = request
         let money = squad.book.moneyStyle
         var part: AdvisorsRemovalPart?
         if let kept = planRemoval, kept.request == request, kept.money == money,
@@ -106,6 +107,11 @@ extension AppModel {
             readings: fitness.readings, renewing: Set(contracts.wanted.keys))
         request.marks = marks
         request.league = settings.fmrteLeagueTab
+        // What the squad plan's first eleven one season on is solved from, as the Squad plan tab solves it: the advice
+        // keeps its players at home (the Loans tab, Player Removal) and the plan favours them for starts.
+        request.planTurnedDown = training.planTurnedDown
+        request.contractsDismissed = Set(contracts.dismissed.keys)
+        request.today = settings.currentDate
         return request
     }
 

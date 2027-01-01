@@ -354,7 +354,7 @@ public enum AdvisorText {
         case .develop:
             advice.lastLoan.flatMap { whyLastLoan(action, keepReason: advice.keepReason, $0) }
                 ?? advice.growingToSell.flatMap { whyGrowingToSell(action, keepReason: advice.keepReason, growth: $0, shown: advice.growthIsShown) }
-                ?? whyDevelop(advice.keepReason, advice.matchesHere?.basis)
+                ?? whyDevelop(advice.keepReason, advice.matchesHere?.basis, plannedAt: advice.outlook?.plannedFirstAt)
         case .play:
             whyPlay(advice.matchesHere?.basis, isWorthDeveloping: advice.outlook.map(Removal.isWorthDeveloping) ?? true)
         case .loanForMatches:

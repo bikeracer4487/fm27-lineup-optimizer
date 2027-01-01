@@ -42,6 +42,12 @@ extension AdvisorText {
         "Young player with room to grow: favoured for minutes (×\(Display.twoDecimals(factor)))"
     }
 
+    /// The reason on the planner's favour for a player kept at home for the squad plan, at his slot in its first eleven
+    /// one season on: "In your first eleven a season on at left back (Squad plan): favoured for matches there (×1.05)".
+    public static func plannedSuccessor(at slot: SlotID, factor: Double) -> String {
+        "\(plannedFirstEleven(at: slot)): favoured for matches there (×\(Display.twoDecimals(factor)))"
+    }
+
     /// The reason on the planner's successor favour, at a slot where he is expected to pass the first choice: "On course
     /// to pass Smith at left back: favoured for matches there (×1.05)", or "Close to passing Smith at left back: …" when
     /// he is close. `position` is the slot in words; the factor is to two decimals, as the floor's is.
@@ -280,10 +286,15 @@ extension AdvisorText {
 
     /// Why a young player is kept to develop, for `why(_:for:)`. When his starts were not counted (`basis` is too few
     /// confirmed), it says he has no solid place in the elevens, not that he is not getting matches.
-    static func whyDevelop(_ reason: KeepReason?, _ basis: MatchesHereBasis?) -> String {
+    /// `plannedAt` is his slot in the squad plan's first eleven a season on, for `.inThePlan`.
+    static func whyDevelop(_ reason: KeepReason?, _ basis: MatchesHereBasis?, plannedAt: SlotID? = nil) -> String {
         let uncounted = startsNotCounted(basis)
         switch reason {
         case .stayingBetter?: return "Staying is better for his growth: see Loans."
+        case .inThePlan?:
+            // Player Removal gives the reason only with his slot; without one the place is left out.
+            return (plannedAt.map(plannedFirstEleven(at:)) ?? "In your first eleven a season on (Squad plan)")
+                + ": keep him and play him."
         case .youthContract?:
             return uncounted
                 ? "He has no solid place in the first or second eleven, and is too young to be loaned out on a youth "
@@ -324,7 +335,8 @@ extension AdvisorText {
             case .stayingBetter?: return opening + keep + "Staying is better for his growth: see Loans."
             case .shortContract?: return opening + keep + "Renew his contract before a loan."
             case .onLoan?: return opening + keep + "He is out on loan: see Loans for how his loan is going."
-            case nil: return nil
+            // A player of the plan's first eleven is never growing to sell.
+            case .inThePlan?, nil: return nil
             }
         case .loanForMatches:
             return opening + "a loan gives him the matches to grow before a sale. See Loans for where and on what terms."
@@ -345,10 +357,22 @@ extension AdvisorText {
             case .youthContract?:
                 return "His growth has stalled, and he is too young to be loaned out on a youth contract: " + sell
             case .shortContract?: return "His growth has stalled. Renew his contract before a last loan: " + sell
+            // A player of the plan's first eleven gets no last loan.
+            case .inThePlan?: return nil
             case .stayingBetter?, nil: return "His growth has stalled, and a loan would not help him (see Loans): " + sell
             }
         case .release, .terminate, .sell, .monitor, .play, .keep: return nil
         }
+    }
+
+    /// Added to the reach line of a player the squad plan has in its first eleven a season on though his reach says
+    /// cover at best or less, and to the wage line of one paid twice his limit who is not otherwise still developing.
+    static let notCountedForThePlan = ": not counted against him, as the squad plan has him in your first eleven"
+
+    /// Player Removal's line for such a player: "In your first eleven a season on at left back (Squad plan), so he is
+    /// developed for the team."
+    static func developedForThePlan(at slot: SlotID) -> String {
+        plannedFirstEleven(at: slot) + ", so he is developed for the team."
     }
 
     /// Added to the reach line of a stalled player given one more loan: ": not counted against him until 1 Jan 2034,

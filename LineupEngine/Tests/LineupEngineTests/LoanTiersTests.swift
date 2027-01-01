@@ -101,7 +101,7 @@ import Testing
         let save = all.first { $0.name == "save" }
         #expect(rules.save.value == LoanSaveRules(stayInTheU18sToAge: 17, fewStartsWorseToAge: 17,
                                                   firstTeamStartsFromAge: 19, firstTeamStartsToAge: 23,
-                                                  leagueAboveGainPerMonth: 0.3))
+                                                  leagueAboveGainPerMonth: 0.3, planStartsYoungToAge: 18, planStartsYoung: 3))
         #expect(save?.source.contains("docs/Research/fm27-loans-by-league-in-the-save.md") == true)
         #expect(save?.evidence == .fm27Measured)
         #expect(save?.source.contains("docs/Research/fm27-development-in-the-save.md") == true)
@@ -123,7 +123,7 @@ import Testing
         }
         #expect(problems {
             $0.save = Parameter(LoanSaveRules(stayInTheU18sToAge: 17, fewStartsWorseToAge: 17, firstTeamStartsFromAge: 24,
-                                              firstTeamStartsToAge: 23, leagueAboveGainPerMonth: 0.3), .derived, source: "test")
+                                              firstTeamStartsToAge: 23, leagueAboveGainPerMonth: 0.3, planStartsYoungToAge: 18, planStartsYoung: 3), .derived, source: "test")
         } == ["loanOutRules save firstTeamStartsFromAge is 24, above firstTeamStartsToAge, 23"])
     }
 
