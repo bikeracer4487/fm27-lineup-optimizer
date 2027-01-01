@@ -386,7 +386,7 @@ A season's wage over the growth section 8's line expects in it, for players of t
 FMRTE gives no value for a player. The game shows one, as a figure or a range, and on 1 January 2027 the owner sent six screenshots of a player search sorted by transfer value (`docs/new-research/value-screens/`), in the game's mid-July 2035. They hold 102 players of other clubs, 17 a screen, in six stretches of the list from $6M to $150M: age, ability, potential, world reputation, asking price, division and transfer value. Every row was read twice, by Vision on the full-size files and by eye, and the two agreed.
 
 - **Who they are:** aged 18 to 28 (half of them 21 to 24), ability 96 to 170, potential 126 to 182, reputation 2,256 to 8,317. 56 at Premier League clubs, 22 in the Championship, 24 elsewhere.
-- **Value** is taken as the middle of the range (the square root of its ends multiplied). A quarter show one figure; the usual range runs 18% above its lower end.
+- **Value** is taken as the middle of the range (the square root of its ends multiplied). 29 show one figure; the usual range runs 18% above its lower end.
 - **The fit:** the logarithm of value on ability, potential, age, age squared and the logarithm of reputation. It explains 87% of the spread. Each player predicted from the other 101 was out by a factor of 1.27 on a typical player and 1.84 on one in ten.
 
 | | Value | se |
@@ -423,7 +423,7 @@ The points of ability a player must gain in a season for his value not to fall, 
 
 His wage comes on top: each 10% of his value paid in wages over the season asks about 2.3 points more.
 
-- **To 23 the average player out-grows the fall.** At 18 to 20 the margin is 4 to 5 points; at 23 it is 2.5.
+- **To 23 the average player out-grows the fall.** At 18 to 20 the margin is 3.5 to 5.5 points; at 23 it is 2.5.
 - **From 24 he no longer does** once a wage is counted: the growth and the fall are level, and half the players of 24 and 25 gained nothing.
 - **It is the room that decides, more than the age.** A player of 23 and under closes about 27% to 32% of his room in a season, so with a wage at 5% of his value he needs about 16 points of room at 20, 13 at 22 and 11 at 23.
 
