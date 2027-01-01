@@ -246,14 +246,23 @@ extension LoanCandidates {
         let starts = share.flatMap { share in games.map { $0.startsAMonth(share: share.share) } }
         var growth: LoanGrowth?, staying: LoanStaying?, atMost: Double?
         if let player {
-            let stays = self.staying(player, bid: bid, asOf: asOf, rules: rules)
+            // One without Professionalism has no estimate, and the bid says why.
+            var professionalism = 0
+            var stays: LoanStaying?
+            do {
+                professionalism = try self.professionalism(of: player)
+                stays = try self.staying(player, bid: bid, asOf: asOf, rules: rules)
+            } catch {
+                problem = ErrorDescriptions.describe(error)
+            }
             staying = stays
-            if let games, let tier {
+            if let games, let tier, let stays {
                 // Last season's games may cover more months than are left of this one.
                 let months = games.fromLastSeason ? min(games.months, stays.months) : games.months
                 func grows(_ starts: Double) -> LoanGrowth {
-                    self.growth(age: player.age, ability: player.currentAbility, potential: player.potentialAbility, tier: tier,
-                                startsAMonth: starts, months: months, rules: rules)
+                    self.growth(age: player.age, ability: player.currentAbility, potential: player.potentialAbility,
+                                professionalism: professionalism, tier: tier, startsAMonth: starts, months: months,
+                                rules: rules)
                 }
                 growth = starts.map(grows)
                 atMost = grows(games.startsAMonth(share: rules.fit.value.shares.firstClear)).ability

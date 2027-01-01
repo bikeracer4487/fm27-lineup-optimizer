@@ -52,21 +52,37 @@ import Testing
             own: players, ownClub: "Oxford City", englandOnly: englandOnly, leagues: leagues, asOf: january, parameters: parameters)
     }
 
+    /// The estimate worked apart from the engine, with the numbers of 1 January 2027: a month at a time on the room
+    /// left, counted to 40. The fixtures' players have Professionalism 10.
+    func worked(age: Int, room: Double, professionalism: Int = 10, added: Double = 0, perStart: Double = 0.19,
+                starts: Double, months: Double) -> Double {
+        var total = 0.0, left = months
+        while left > 0 {
+            let roomLeft = room - total
+            let month = (age <= 18 ? -0.39 : -0.64) + 0.036 * min(roomLeft, 40) + 0.056 * Double(professionalism - 13)
+                + added + perStart * min(starts, 4)
+            total += min(min(left, 1) * min(max(month, 0), roomLeft), roomLeft)
+            left -= 1
+        }
+        return total
+    }
+
     // MARK: The best bid
 
     @Test func theBidHeWouldGrowMostAtIsBest() throws {
-        // A start is worth 0.23 a league up, 0.18 at his own and 0.13 one down; 18 games are 3.2 starts a month, 23 are 4.
+        // A start is worth 0.257 a league up, 0.19 at his own and 0.123 one down; 18 games are 3.2 starts a month, 23 are 4.
         func best(_ one: LoanBidClub, _ two: LoanBidClub) throws -> Int? {
             try report([bid(1, 5), bid(1, 6)], [one, two], squads: [5: squad(5), 6: squad(6)]).players[0].best.clubs.first
         }
-        // 3.2 starts a league up (0.73) beat 4 at his own (0.72).
+        // 3.2 starts a league up (0.82) beat 4 at his own (0.76).
         #expect(try best(club(5, reputation: 89, games: 18), club(6, reputation: 79, games: 23)) == 5)
-        // 4 starts at a league down (0.52) lose to 3.2 at his own (0.57), and to 3 a league up.
+        // 4 starts at a league down (0.49) lose to 3.2 at his own (0.61).
         #expect(try best(club(5, reputation: 79, games: 18), club(6, reputation: 63, games: 23)) == 5)
         // At equal starts the better league.
         #expect(try best(club(5, reputation: 63), club(6, reputation: 79)) == 6)
         // More starts at his own league than a league up gives: the more starts win.
-        #expect(try best(club(5, reputation: 89, games: 17), club(6, reputation: 79, games: 23)) == 6)
+        // 16 games are 2.8 starts: 0.73 a league up against 0.76.
+        #expect(try best(club(5, reputation: 89, games: 16), club(6, reputation: 79, games: 23)) == 6)
     }
 
     @Test func fewerThanThreeStartsCanBeBest() throws {
@@ -104,19 +120,23 @@ import Testing
 
     // MARK: How much he would grow
 
-    func growth(age: Int = 20, ability: Int = 100, potential: Int = 140, tier: Int = 4, starts: Double = 3,
-                months: Double = 5) -> LoanGrowth {
-        LoanCandidates.growth(age: age, ability: ability, potential: potential, tier: tier, startsAMonth: starts,
-                              months: months, rules: parameters.loanOutRules.value)
+    func growth(age: Int = 20, ability: Int = 100, potential: Int = 140, professionalism: Int = 13, tier: Int = 4,
+                starts: Double = 3, months: Double = 5) -> LoanGrowth {
+        LoanCandidates.growth(age: age, ability: ability, potential: potential, professionalism: professionalism, tier: tier,
+                              startsAMonth: starts, months: months, rules: parameters.loanOutRules.value)
     }
 
     @Test func growthIsHisOwnPartAndHisStarts() {
-        // 100 is League Two's, tier 4. From 19: -0.66, and 0.029 a point of room.
-        #expect(abs(growth().ability - 5 * (-0.66 + 0.029 * 40 + 3 * 0.18)) < 1e-9)
-        #expect(abs(growth(age: 18).ability - 5 * (-0.29 + 0.029 * 40 + 3 * 0.18)) < 1e-9)
-        #expect(abs(growth(tier: 3).ability - 5 * (-0.66 + 0.029 * 40 + 3 * 0.23)) < 1e-9)
-        #expect(abs(growth(tier: 5).ability - 5 * (-0.66 + 0.029 * 40 + 3 * 0.13)) < 1e-9)
-        #expect(abs(growth(tier: 6).ability - 5 * (-0.66 + 0.029 * 40 + 3 * 0.08)) < 1e-9)
+        // 100 is League Two's, tier 4. From 19: -0.64, and 0.036 a point of room to 40 (`LoanGrowthTests` has the figures).
+        func his(age: Int = 20, perStart: Double = 0.19) -> Double {
+            worked(age: age, room: 40, professionalism: 13, perStart: perStart, starts: 3, months: 5)
+        }
+        #expect(abs(growth().ability - his()) < 1e-9)
+        #expect(abs(growth(age: 18).ability - his(age: 18)) < 1e-9)
+        #expect(abs(growth(tier: 3).ability - his(perStart: 0.19 + 0.067)) < 1e-9)
+        #expect(abs(growth(tier: 5).ability - his(perStart: 0.19 - 0.067)) < 1e-9)
+        #expect(abs(growth(tier: 6).ability - his(perStart: 0.19 - 2 * 0.067)) < 1e-9)
+        #expect(abs(growth(professionalism: 17).ability - worked(age: 20, room: 40, professionalism: 17, starts: 3, months: 5)) < 1e-9)
         #expect(growth(tier: 7).perStart == growth(tier: 6).perStart)
         #expect(growth(tier: 2).perStart == growth(tier: 4).perStart)
     }
@@ -124,7 +144,7 @@ import Testing
     @Test func growthStopsAtFourStartsAtHisPotentialAndAtNothing() {
         #expect(growth(starts: 5).ability == growth(starts: 4).ability)
         #expect(growth(starts: 4).ability > growth(starts: 3.5).ability)
-        #expect(growth(age: 17, potential: 101, months: 10).ability == 1)
+        #expect(abs(growth(age: 17, potential: 101, months: 10).ability - 1) < 1e-9)
         #expect(growth(potential: 105, starts: 0).ability == 0)
         #expect(growth(ability: 100, potential: 100).ability == 0)
     }
@@ -141,12 +161,13 @@ import Testing
         func line(_ tier: Int, ability: Int = 100) -> String {
             AdvisorText.loanGrowth(growth(ability: ability, potential: ability + 40, tier: tier))
         }
-        #expect(line(4) == "Likely growth: about +5.2 ability over 5.0 months. Each start is worth about 0.18, in a league at his own level.")
-        #expect(line(3).hasSuffix("about 0.23, in a league a level above his own."))
-        #expect(line(5).hasSuffix("about 0.13, in a league a level below his own."))
-        #expect(line(6).hasSuffix("about 0.08, in a league two or more levels below his own."))
-        #expect(line(2).hasSuffix("about 0.18, as in his own league: too few loans two levels up to say more."))
-        #expect(line(7, ability: 70).hasSuffix("about 0.18. For a player of his ability the league has made no clear difference."))
+        // 1.37 in the first month, then less as his 40 points of room shrink: 6.37.
+        #expect(line(4) == "Likely growth: about +6.4 ability over 5.0 months. Each start is worth about 0.19, in a league at his own level.")
+        #expect(line(3).hasSuffix("about 0.26, in a league a level above his own."))
+        #expect(line(5).hasSuffix("about 0.12, in a league a level below his own."))
+        #expect(line(6).hasSuffix("about 0.06, in a league two or more levels below his own."))
+        #expect(line(2).hasSuffix("about 0.19, as in his own league: too few loans two levels up to say more."))
+        #expect(line(7, ability: 70).hasSuffix("about 0.19. For a player of his ability the league has made no clear difference."))
     }
 
     @Test func equalStartsGoToTheHigherReputationThenTheName() throws {
@@ -184,13 +205,16 @@ import Testing
 
     @Test func anEnglishClubWithNoLeagueIsJudgedByGrowth() throws {
         let clubs = [noLeague(5, nation: "England")]
-        let unread = try report([bid(1, 5)], clubs, squads: [:], own: [low()])
+        let unread = try report([bid(1, 5)], clubs, squads: [:], own: [low(age: 18)])
         #expect(unread.players[0].bids[0].unsuitable == nil && unread.clubsToFetch == [5])
+        // At 17 the U21s grow him as a loan would (P57): over the longer time at home he would grow more by staying.
+        let seventeen = try report([bid(1, 5)], clubs, squads: [:], own: [low(age: 17)]).players[0].bids[0]
+        guard case .growsLessThanStaying? = seventeen.unsuitable else { Issue.record("a 17-year-old in the U21s stays"); return }
         let weaker = squad(5).map { man in var man = man; man.currentAbility = 50; return man }
-        let one = try report([bid(1, 5)], clubs, squads: [5: weaker], own: [low()]).players[0]
+        let one = try report([bid(1, 5)], clubs, squads: [5: weaker], own: [low(age: 18)]).players[0]
         #expect(one.best == .recommended([5]) && one.bids[0].tier == 7)
         #expect(abs(one.bids[0].startsAMonth! - 4) < 1e-9)
-        #expect(abs(one.bids[0].growth!.ability - 117 / 30.4375 * (-0.29 + 0.029 * 40 + 4 * 0.18)) < 1e-9)
+        #expect(abs(one.bids[0].growth!.ability - worked(age: 18, room: 40, starts: 4, months: 117 / 30.4375)) < 1e-9)
         #expect(!one.bids[0].isOutsideEngland)
     }
 
@@ -231,8 +255,8 @@ import Testing
     // MARK: Staying
 
     @Test func aClubThatWouldGrowHimLessThanStayingIsRuledOut() throws {
-        // Staying in the first team without a start: 0.79 of his own and 0.25, for the 148 days to 31 May.
-        let staying = 148 / 30.4375 * (-0.66 + 0.029 * 50 + 0.25)
+        // Staying in the first-team squad without a start, for the 148 days to 31 May.
+        let staying = worked(age: 25, room: 50, added: 0.18, starts: 0, months: 148 / 30.4375)
         let found = try report([bid(1, 5), bid(1, 6)], [club(5), club(6)], squads: [5: squad(5), 6: squad(6, striker: 100)])
         let kept = found.players[0].bids[0], out = found.players[0].bids[1]
         #expect(kept.club.id == 5 && kept.unsuitable == nil && abs(kept.staying!.ability - staying) < 1e-9)
@@ -267,6 +291,19 @@ import Testing
         #expect(try report([bid(1, 5)], [club(5, reputation: 45, games: 23)], squads: [:], own: [old]).players[0].bids[0].unsuitable == nil)
     }
 
+    /// One without Professionalism has no estimate, his bids say why, and the other players' bids are rated all the same.
+    @Test func aPlayerWithoutProfessionalismIsNamedAndTheRestAreRated() throws {
+        var bare = own(1, "A. Smith")
+        bare.attributes[.professionalism] = nil
+        let other = own(2, "B. Jones")
+        let found = try report([bid(1, 5), bid(2, 5, name: "B. Jones")], [club(5)], squads: [5: squad(5)], own: [bare, other])
+        let his = try #require(found.players.first { $0.id == 1 }?.bids.first)
+        #expect(his.problem == ErrorDescriptions.describe(RatingError.missingAttribute(player: "A. Smith", attribute: .professionalism)))
+        #expect(his.growth == nil && his.staying == nil)
+        let theirs = try #require(found.players.first { $0.id == 2 }?.bids.first)
+        #expect(theirs.growth != nil && theirs.staying != nil && theirs.problem == nil)
+    }
+
     @Test func stayingCountsHisSquadAndHisStartsSoFar() throws {
         func staying(_ squad: Squad, starts: String? = nil, joined: String? = nil, asOf: Day? = nil, ends: Day? = nil,
                      age: Int = 20, loanedTo: String? = nil) -> LoanStaying {
@@ -277,16 +314,22 @@ import Testing
             player.extras["JoinedClubDate"] = joined
             var one = bid(1, 5)
             one.ends = ends
-            return LoanCandidates.staying(player, bid: one, asOf: asOf ?? january, rules: parameters.loanOutRules.value)
+            return try! LoanCandidates.staying(player, bid: one, asOf: asOf ?? january, rules: parameters.loanOutRules.value)
         }
-        let months = 148 / 30.4375, his = -0.66 + 0.029 * 50
-        #expect(abs(staying(.u21).ability - months * (his + 0.2)) < 1e-9)
-        #expect(abs(staying(.u18, age: 17).ability - months * (-0.29 + 0.029 * 50 + 0.75)) < 1e-9)
+        let months = 148 / 30.4375
+        func his(age: Int = 20, added: Double, starts: Double = 0) -> Double {
+            worked(age: age, room: 50, added: added, starts: starts, months: months)
+        }
+        #expect(abs(staying(.u21).ability - his(added: 0.02)) < 1e-9)
+        // The youth squads are worth more to a player of 17 or under.
+        #expect(abs(staying(.u21, age: 17).ability - his(age: 17, added: 0.63)) < 1e-9)
+        #expect(abs(staying(.u18, age: 17).ability - his(age: 17, added: 1.01)) < 1e-9)
         #expect(staying(.u18, age: 18).ability == staying(.u21, age: 18).ability)
+        #expect(abs(staying(.u21, age: 18).ability - his(age: 18, added: 0.02)) < 1e-9)
         // 10 starts from 1 August to 3 January, 155 days.
         let rate = 10 / (155 / 30.4375)
         #expect(abs(staying(.firstTeam, starts: "10").startsAMonth - rate) < 1e-9)
-        #expect(abs(staying(.firstTeam, starts: "10").ability - months * (his + 0.25 + 0.18 * rate)) < 1e-9)
+        #expect(abs(staying(.firstTeam, starts: "10").ability - his(added: 0.18, starts: rate)) < 1e-9)
         // Joined on 4 November: over 60 days.
         #expect(abs(staying(.firstTeam, starts: "4", joined: "11/4/2033").startsAMonth - 4 / (60 / 30.4375)) < 1e-9)
         // His starts on loan are not starts here.
@@ -384,8 +427,8 @@ import Testing
     // MARK: Which to accept
 
     @Test func everyClubWithinOneOfTheBestIsRecommended() throws {
-        // 7.3 a league up, 6.5 at his own, 5.7 a league down.
-        let clubs = [club(5), club(6, reputation: 79), club(7, reputation: 63)]
+        // 14 games are 2.5 starts a month: about 5.7 a league up, 5.0 at his own, 4.2 a league down.
+        let clubs = [club(5, games: 14), club(6, reputation: 79, games: 14), club(7, reputation: 63, games: 14)]
         let one = try report(clubs.map { bid(1, $0.id) }, clubs, squads: [5: squad(5), 6: squad(6), 7: squad(7)]).players[0]
         #expect(one.best == .recommended([5, 6]))
         #expect(one.bids.map(\.isRecommended) == [true, true, false])
@@ -395,7 +438,8 @@ import Testing
     @Test func aClubGoesToOneOfTwoOfAPosition() throws {
         // Jones has only club 5; Smith has 6 too, so together they grow most with 5 for Jones.
         let players = [own(1, "A. Smith"), own(2, "B. Jones")]
-        let clubs = [club(5), club(6, reputation: 79)]
+        // 14 games each, so the two clubs are within one point of growth of each other.
+        let clubs = [club(5, games: 14), club(6, reputation: 79, games: 14)]
         let bids = [bid(1, 5), bid(1, 6), bid(2, 5, name: "B. Jones")]
         let found = try report(bids, clubs, squads: [5: squad(5), 6: squad(6)], own: players)
         #expect(found.players.map(\.best) == [.recommended([6]), .recommended([5])])

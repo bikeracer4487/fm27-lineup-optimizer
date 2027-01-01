@@ -353,12 +353,17 @@ public struct LoanOutRules: Sendable {
                 + "no league: 22 loans in the owner's save started 4.3 a month, August to April, rounded down "
                 + "(docs/Research/fm27-loans-below-enterprise-north-south-in-the-save.md)"),
         growth: Parameter(
-            LoanGrowthRules(perStart: 0.18, perStartALevel: 0.05, mostStarts: 4, youngToAge: 18, youngBase: -0.29,
-                            olderBase: -0.66, perRoom: 0.029, atHomeFirstTeam: 0.25, atHomeU21: 0.2, atHomeU18: 0.75),
+            LoanGrowthRules(perStart: 0.19, perStartALevel: 0.067, mostStarts: 4, youngToAge: 18, youngBase: -0.39,
+                            olderBase: -0.64, perRoom: 0.036, roomCounted: 40, perProfessionalism: 0.056,
+                            professionalismFrom: 13, atHomeFirstTeam: 0.18, atHomeU21: 0.02, atHomeU21Young: 0.63,
+                            atHomeU18: 1.01),
             .fm27Measured,
-            source: "the owner's save to 3 January 2034, docs/Research/fm27-loans-below-his-own-league-in-the-save.md: 968 "
-                + "loan months, August to April; a start was worth 0.18 (se 0.03) at the game's league for him and 0.05 (se "
-                + "0.02) more or less for each league above or below, for players of 84 and up; tested on each player with "
-                + "his own months left out, 0.64 between the growth expected and seen over 134 loans. At home (section 3): "
-                + "0.25 a month more in the first team (se 0.04), 0.2 in the U21s (0.1) and 0.75 in the U18s (0.13)"))
+            source: "the owner's save to 14 July 2035, docs/Research/fm27-growth-at-home-and-on-loan-in-the-save.md "
+                + "section 6: 2,918 months of 208 players of 23 and under, home and loan, August to April; a start was worth "
+                + "0.19 (se 0.03) at the game's league for him and 0.067 (se 0.017) more or less for each league above or "
+                + "below, room counted to 40 points at 0.036 a point (se 0.003), Professionalism 0.056 a point from 13 (se "
+                + "0.011); at home against a loan: 0.18 a month more in the first-team squad (se 0.10), 0.02 in the U21s "
+                + "(0.63 at 17 or under) and 1.01 in the U18s; each season predicted from a fit on the other five, out by "
+                + "2.9 ability over 319 stays against 3.5 with the numbers of 22 December 2026 (the owner's choice of 1 "
+                + "January 2027, P57)"))
 }

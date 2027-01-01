@@ -33,7 +33,8 @@ public struct LoanStaying: Equatable, Sendable {
     }
 }
 
-/// The growth estimate's numbers: a month grows him a part of his own, by his age and room, and `perStart` for each start.
+/// The growth estimate's numbers: a month grows him a part of his own, by his age, his room (counted to `roomCounted`)
+/// and his Professionalism, and `perStart` for each start. The season is worked a month at a time, each on the room left.
 public struct LoanGrowthRules: Equatable, Codable, Sendable {
     /// Ability for each start in a month at the game's own league for him.
     public var perStart: Double
@@ -46,18 +47,30 @@ public struct LoanGrowthRules: Equatable, Codable, Sendable {
     /// A month's ability with no start and no room, for each group.
     public var youngBase: Double
     public var olderBase: Double
-    /// A month's ability for each point of room below his potential.
+    /// A month's ability for each point of room below his potential, up to `roomCounted` points.
     public var perRoom: Double
+    /// The most room a month counts: more did not add to a month.
+    public var roomCounted: Double
+    /// A month's ability for each point of Professionalism above `professionalismFrom`, taken off below it.
+    public var perProfessionalism: Double
+    public var professionalismFrom: Int
     /// A month's ability at home beyond a loan's with the same starts, by the squad he is in.
     public var atHomeFirstTeam: Double
     public var atHomeU21: Double
+    /// The same for a player of `LoanSaveRules.stayInTheU18sToAge` or under in the U21s.
+    public var atHomeU21Young: Double
     public var atHomeU18: Double
 
     public init(perStart: Double, perStartALevel: Double, mostStarts: Double, youngToAge: Int, youngBase: Double,
-                olderBase: Double, perRoom: Double, atHomeFirstTeam: Double, atHomeU21: Double, atHomeU18: Double) {
+                olderBase: Double, perRoom: Double, roomCounted: Double, perProfessionalism: Double,
+                professionalismFrom: Int, atHomeFirstTeam: Double, atHomeU21: Double, atHomeU21Young: Double,
+                atHomeU18: Double) {
         self.perStart = perStart; self.perStartALevel = perStartALevel; self.mostStarts = mostStarts
         self.youngToAge = youngToAge; self.youngBase = youngBase; self.olderBase = olderBase; self.perRoom = perRoom
-        self.atHomeFirstTeam = atHomeFirstTeam; self.atHomeU21 = atHomeU21; self.atHomeU18 = atHomeU18
+        self.roomCounted = roomCounted; self.perProfessionalism = perProfessionalism
+        self.professionalismFrom = professionalismFrom
+        self.atHomeFirstTeam = atHomeFirstTeam; self.atHomeU21 = atHomeU21; self.atHomeU21Young = atHomeU21Young
+        self.atHomeU18 = atHomeU18
     }
 }
 
@@ -87,29 +100,41 @@ extension LoanCandidates {
     }
 
     /// How much he is likely to grow in `months` at `startsAMonth` in a league of `tier`.
-    public static func growth(age: Int, ability: Int, potential: Int, tier: Int, startsAMonth: Double, months: Double,
-                              rules: LoanOutRules) -> LoanGrowth {
+    public static func growth(age: Int, ability: Int, potential: Int, professionalism: Int, tier: Int,
+                              startsAMonth: Double, months: Double, rules: LoanOutRules) -> LoanGrowth {
         let numbers = rules.growth.value
         let level = level(ability: ability, tier: tier, rules: rules)
         let perStart = perStart(level, rules: numbers)
-        return LoanGrowth(ability: grown(age: age, ability: ability, potential: potential, added: 0, perStart: perStart,
-                                         startsAMonth: startsAMonth, months: months, rules: numbers),
+        return LoanGrowth(ability: grown(age: age, room: Double(potential - ability), professionalism: professionalism,
+                                         added: 0, perStart: perStart, startsAMonth: startsAMonth, months: months,
+                                         rules: numbers),
                           months: months, perStart: perStart, level: level)
     }
 
-    /// His own part of a month, `added`, and his starts, over `months`: from nothing up to his potential.
-    private static func grown(age: Int, ability: Int, potential: Int, added: Double, perStart: Double, startsAMonth: Double,
-                              months: Double, rules: LoanGrowthRules) -> Double {
-        let room = Double(max(potential - ability, 0))
-        let month = (age <= rules.youngToAge ? rules.youngBase : rules.olderBase) + rules.perRoom * room + added
+    /// His own part of a month, `added`, and his starts, over `months`, worked a month at a time: each month counts
+    /// the room left after those before it (to `roomCounted` points), is never below nothing or above that room, and
+    /// a part month at the end counts in proportion. His age group is the one he is in now.
+    static func grown(age: Int, room: Double, professionalism: Int, added: Double, perStart: Double, startsAMonth: Double,
+                      months: Double, rules: LoanGrowthRules) -> Double {
+        guard room > 0, months > 0 else { return 0 }
+        let fixed = (age <= rules.youngToAge ? rules.youngBase : rules.olderBase)
+            + rules.perProfessionalism * Double(professionalism - rules.professionalismFrom) + added
             + perStart * min(startsAMonth, rules.mostStarts)
-        return min(max(month * months, 0), room)
+        func month(left: Double) -> Double { min(max(fixed + rules.perRoom * min(left, rules.roomCounted), 0), left) }
+        var total = 0.0
+        let whole = Int(months.rounded(.down))
+        for _ in 0..<whole { total += month(left: room - total) }
+        let part = months - Double(whole)
+        if part > 0 { total += min(part * month(left: room - total), room - total) }
+        return total
     }
 
     /// How much he is likely to grow by staying for as long as the loan `bid` offers, at the starts he has had this
-    /// season. In June and July the season to come is read, with no starts to go by from July.
-    public static func staying(_ player: Player, bid: LoanBid, asOf: Day, rules: LoanOutRules) -> LoanStaying {
+    /// season. In June and July the season to come is read, with no starts to go by from July. Throws
+    /// `RatingError.missingAttribute` for a player without Professionalism.
+    public static func staying(_ player: Player, bid: LoanBid, asOf: Day, rules: LoanOutRules) throws -> LoanStaying {
         let numbers = rules.growth.value
+        let professionalism = try Self.professionalism(of: player)
         let season = Season(containing: asOf)
         let coming = asOf.month == 6 ? season.startYear + 1 : season.startYear
         let from = max(asOf, Day(year: coming, month: 8, day: 1)!)
@@ -125,14 +150,25 @@ extension LoanCandidates {
             let to = min(asOf, Day(year: season.startYear + 1, month: 5, day: 31)!)
             starts = Double(count) / max(Double(since.days(to: to)) / LoanGames.daysAMonth, 1)
         }
+        // The youth squads are worth more to a player of 17 or under: measured to 17, and only three of the U18s'
+        // months were an older player's.
+        let young = player.age <= rules.save.value.stayInTheU18sToAge
         let added = switch player.squad {
         case .firstTeam: numbers.atHomeFirstTeam
-        case .u21: numbers.atHomeU21
-        // Measured to 17: only three of the U18s' months were an older player's.
-        case .u18: player.age <= rules.save.value.stayInTheU18sToAge ? numbers.atHomeU18 : numbers.atHomeU21
+        case .u21: young ? numbers.atHomeU21Young : numbers.atHomeU21
+        case .u18: young ? numbers.atHomeU18 : numbers.atHomeU21
         }
-        return LoanStaying(ability: grown(age: player.age, ability: player.currentAbility, potential: player.potentialAbility,
-                                          added: added, perStart: numbers.perStart, startsAMonth: starts, months: months, rules: numbers),
+        return LoanStaying(ability: grown(age: player.age, room: Double(player.potentialAbility - player.currentAbility),
+                                          professionalism: professionalism, added: added, perStart: numbers.perStart,
+                                          startsAMonth: starts, months: months, rules: numbers),
                            startsAMonth: starts, months: months)
+    }
+
+    /// His Professionalism, which the estimate counts; one without it is an error naming him.
+    static func professionalism(of player: Player) throws -> Int {
+        guard let value = player.attributes[.professionalism] else {
+            throw RatingError.missingAttribute(player: player.name, attribute: .professionalism)
+        }
+        return value
     }
 }
