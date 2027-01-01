@@ -72,6 +72,8 @@ extension AppModel {
     public func update(_ settings: AppSettings) {
         let before = self.settings
         self.settings = settings
+        // The club's number in the game is the club's: under another name it is forgotten, until a paste gives one.
+        if before.clubName != settings.clubName, settings.clubID == before.clubID { self.settings.clubID = nil }
         save(.settings)
         // The club's name decides who reads as on loan here, and a loanee holds no mark.
         if before.clubOverride != settings.clubOverride {

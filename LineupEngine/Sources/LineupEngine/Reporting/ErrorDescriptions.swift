@@ -49,6 +49,9 @@ public enum ErrorDescriptions {
         case .blank(let row, let column): "Row \(row) of the fixture list has nothing under \(column)."
         case .twoSeasons: "The fixture list runs over more than one season (a season is 1 June to 31 May); paste one season at a time."
         case .twoMatches(let day): "The fixture list has two matches on \(AdvisorText.fullDay(day)); a club plays one a day."
+        case .badID(let row, let column, let text):
+            "Row \(row) of the fixture list has \"\(text)\" under \(column), which is not a club's number."
+        case .twoClubs(let one, let other): "The fixture list gives two numbers for your own club, \(one) and \(other)."
         }
         return what + " Nothing was changed."
     }

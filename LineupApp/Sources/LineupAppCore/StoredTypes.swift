@@ -42,22 +42,26 @@ public struct StoredFixture: Identifiable, Equatable, Codable, Sendable {
     public var opponentReading: OpponentReading?
     /// Where the match is played; nil until the owner says, as for a fixture saved before venues were kept.
     public var venue: Venue?
+    /// The opponent's unique number in the game, from a pasted fixture list that gave it (Fixture Copy 0.2.0, 1 January
+    /// 2027): with it the club is opened in FMRTE when it has no tab there. Nil for a fixture typed by hand, and for one
+    /// saved before numbers were kept.
+    public var opponentID: Int?
 
     public init(
         id: FixtureID, date: Day, opponent: String, importance: Importance, tacticID: UUID? = nil,
         overrides: [SlotID: PlayerID] = [:], rejected: Set<PlayerID> = [], lastPlanned: PlannedEleven? = nil,
         competition: Competition? = nil, opponentStrength: OpponentStrength? = nil,
-        opponentReading: OpponentReading? = nil, venue: Venue? = nil
+        opponentReading: OpponentReading? = nil, venue: Venue? = nil, opponentID: Int? = nil
     ) {
         self.id = id; self.date = date; self.opponent = opponent; self.importance = importance
         self.tacticID = tacticID; self.overrides = overrides; self.rejected = rejected; self.lastPlanned = lastPlanned
         self.competition = competition; self.opponentStrength = opponentStrength
-        self.opponentReading = opponentReading; self.venue = venue
+        self.opponentReading = opponentReading; self.venue = venue; self.opponentID = opponentID
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, date, opponent, importance, tacticID, overrides, rejected, lastPlanned, competition, opponentStrength, opponentReading
-        case venue
+        case venue, opponentID
     }
 
     public init(from decoder: any Decoder) throws {
@@ -78,6 +82,8 @@ public struct StoredFixture: Identifiable, Equatable, Codable, Sendable {
         opponentReading = try c.decodeIfPresent(OpponentReading.self, forKey: .opponentReading)
         // A fixture saved before venues were kept says nothing; a value that is neither home nor away fails the file.
         venue = try c.decodeIfPresent(Venue.self, forKey: .venue)
+        // A fixture saved before the clubs' numbers were kept has none.
+        opponentID = try c.decodeIfPresent(Int.self, forKey: .opponentID)
     }
 
     /// `rejected` is written as an array in key order, because a set has no fixed order of its own.
@@ -95,6 +101,7 @@ public struct StoredFixture: Identifiable, Equatable, Codable, Sendable {
         try c.encodeIfPresent(opponentStrength, forKey: .opponentStrength)
         try c.encodeIfPresent(opponentReading, forKey: .opponentReading)
         try c.encodeIfPresent(venue, forKey: .venue)
+        try c.encodeIfPresent(opponentID, forKey: .opponentID)
     }
 }
 
@@ -177,6 +184,10 @@ public struct AppSettings: Equatable, Codable, Sendable {
     /// Each English league's reputation where the owner has typed one that differs from the bundled figure, by the
     /// league's name; nil with none typed, and in a file from before they were kept.
     public var englishLeagueReputations: [String: Int]?
+    /// The club's own unique number in the game, from a pasted fixture list that gave it: with it Refresh from FMRTE
+    /// opens the club there when it has no tab. Nil until such a paste, after the club's name changes, and in a file from
+    /// before it was kept.
+    public var clubID: Int?
 
     /// The situation the suggestions use: the owner's, or in contention until he says.
     public var situation: LeagueSituation { leagueSituation ?? .inContention }
@@ -192,6 +203,7 @@ public struct AppSettings: Equatable, Codable, Sendable {
         self.trainingFacilities = nil
         self.fmrteLeagueTab = nil
         self.englishLeagueReputations = nil
+        self.clubID = nil
     }
 }
 

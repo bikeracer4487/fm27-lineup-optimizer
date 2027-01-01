@@ -510,8 +510,8 @@ import LineupEngine
         #expect(RefreshText.opponentsFetchedCount(clubs: 1, matches: 11, from: TestModel.today,
                                                   to: TestModel.today.adding(days: 8))
                 == "1 club's squad read for 11 matches, Fri 13 Nov to Sat 21 Nov")
-        #expect(RefreshText.opponentsFetchesLine == "Fetches the squads of the coming opponents from their tabs open "
-                + "in FMRTE. Open each club's tab in FMRTE first.")
+        #expect(RefreshText.opponentsFetchesLine == "Fetches the coming opponents' squads from FMRTE, opening and closing each club whose pasted "
+                + "fixture gave its number. Open the others' tabs first.")
         #expect(RefreshText.opponentsFetchedHeading(TestModel.today) == "Opponents fetched from FMRTE, dated Fri 13 Nov")
         #expect(RefreshText.opponentsNotFetchedHeading == "Not fetched")
     }

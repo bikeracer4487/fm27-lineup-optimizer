@@ -85,8 +85,12 @@ extension AppModel {
         } else {
             opponent = .skip(reason: RefreshText.noFixture)
         }
-        return RefreshRequest(club: club, leagueTab: settings.fmrteLeagueTab, opponent: opponent,
-                              leagueTeams: RefreshRequest.leagueTeams(config: config, club: club, parameters: planParameters))
+        var request = RefreshRequest(club: club, leagueTab: settings.fmrteLeagueTab, opponent: opponent,
+                                     leagueTeams: RefreshRequest.leagueTeams(config: config, club: club, parameters: planParameters))
+        // The numbers a pasted fixture list gave: a club with no tab open in FMRTE is opened by its number, read and closed.
+        request.clubID = settings.clubID
+        request.opponentID = next?.id == editing ? nil : next?.opponentID
+        return request
     }
 
     /// The report on a fetch: the stop's one sentence, or the copies applied.

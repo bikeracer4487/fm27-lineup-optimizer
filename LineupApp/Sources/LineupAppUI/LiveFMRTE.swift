@@ -57,6 +57,9 @@ public final class LiveFMRTE: FMRTEWindow {
     static let searchResultsLimit: Duration = .seconds(5)
     static let tabOpenLimit: Duration = .seconds(8)
     static let tabCloseLimit: Duration = .seconds(5)
+    /// How many of the search's Club rows are tried for an id, in FMRTE's order, and how long the rows must stand still.
+    static let clubRowsTried = 3
+    static let resultsSettle: Duration = .milliseconds(300)
     /// No walk of the window reads more elements than this: the whole window was about 1,300 on 2 December 2026.
     static let walkLimit = 20_000
 
@@ -217,45 +220,66 @@ public final class LiveFMRTE: FMRTEWindow {
     // MARK: Opening and closing a club's tab
 
     /// Opens the club through FMRTE's search, all with FMRTE left where it is: Command-F to its process opens the
-    /// search, whose field takes the id as its text through Accessibility; the one result of type Club is selected and
-    /// given focus, and Return opens it in a new tab at the end of the strip. Nothing else opens a result: a press on
-    /// the row does nothing, and the toolbar's search box takes no text. Nil when any step fails or the id finds no
-    /// club or more than one, with the search closed again.
+    /// search, whose field takes the id as its text through Accessibility; a result of type Club is selected and given
+    /// focus, and Return opens it in a new tab at the end of the strip. Nothing else opens a result: a press on the row
+    /// does nothing, and the toolbar's search box takes no text.
+    ///
+    /// A short id also finds other clubs (915 is FC Bayern's, and is in other clubs' numbers and names): FMRTE lists
+    /// the club of that very id first (the owner's report of 1 January 2027, when the run still refused more than one
+    /// Club row). So the Club rows are tried in FMRTE's order, `clubRowsTried` at most, and the tab each opens must show
+    /// the id on its page; one that does not is closed again and the next is tried. Nil when no row's tab shows the
+    /// id or a step fails, with the search closed again.
     public func openClub(id: Int) -> Int? {
         guard let app = application() else { return nil }
-        let namesBefore = tabs()
-        let before = namesBefore.count
-        guard before > 0 else { return nil }
-        if searchInput() == nil {
-            guard Self.layoutTypes([(Self.findKey, "f")]), post(Self.findKey, command: true, to: app.pid) else { return nil }
-        }
-        guard wait(limit: Self.searchOpenLimit, until: { searchInput() != nil }), let input = searchInput() else { return nil }
         let text = String(id)
-        // Emptied first, and waited for, so results left from an earlier search are never read as this one's: the
-        // field keeps the last search's text and rows (the review's finding of 1 January 2027).
-        guard AXUIElementSetAttributeValue(input, kAXValueAttribute as CFString, "" as CFString) == .success,
-              wait(limit: Self.searchResultsLimit, until: { (searchText() ?? "").isEmpty && searchResults().isEmpty }) else {
-            closeSearch(tabsBefore: before)
-            return nil
+        for attempt in 0..<Self.clubRowsTried {
+            let namesBefore = tabs()
+            let before = namesBefore.count
+            guard before > 0 else { return nil }
+            if searchInput() == nil {
+                guard Self.layoutTypes([(Self.findKey, "f")]), post(Self.findKey, command: true, to: app.pid) else { return nil }
+            }
+            guard wait(limit: Self.searchOpenLimit, until: { searchInput() != nil }), let input = searchInput() else { return nil }
+            // Emptied first, and waited for, so results left from an earlier search are never read as this one's: the
+            // field keeps the last search's text and rows (the review's finding of 1 January 2027).
+            guard AXUIElementSetAttributeValue(input, kAXValueAttribute as CFString, "" as CFString) == .success,
+                  wait(limit: Self.searchResultsLimit, until: { (searchText() ?? "").isEmpty && searchResults().isEmpty }),
+                  AXUIElementSetAttributeValue(input, kAXValueAttribute as CFString, text as CFString) == .success,
+                  let rows = settledClubResults(for: text), rows.indices.contains(attempt) else {
+                closeSearch(tabsBefore: before)
+                return nil
+            }
+            let row = rows[attempt]
+            guard AXUIElementSetAttributeValue(row, kAXSelectedAttribute as CFString, kCFBooleanTrue) == .success,
+                  AXUIElementSetAttributeValue(row, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success,
+                  post(Self.returnKey, command: false, to: app.pid),
+                  wait(limit: Self.tabOpenLimit, until: { tabRows().count == before + 1 && searchInput() == nil }) else {
+                closeSearch(tabsBefore: before)
+                return nil
+            }
+            guard let opened = FMRTEText.openedTab(before: namesBefore, after: tabs(), showing: selectedTab()) else { return nil }
+            // The tab must be the club asked for: a club's page opens on its Information, whose first field is its
+            // unique id. Another club's is closed again, nothing is read from it, and the next row is tried.
+            if selectTab(at: opened), wait(limit: Self.selectLimit, until: { shownClubID() == text }) { return opened }
+            guard closeTab(at: opened) else { return nil }
         }
-        guard AXUIElementSetAttributeValue(input, kAXValueAttribute as CFString, text as CFString) == .success,
-              wait(limit: Self.searchResultsLimit, until: { searchText() == text && clubResults().count == 1 }),
-              let row = clubResults().first,
-              AXUIElementSetAttributeValue(row, kAXSelectedAttribute as CFString, kCFBooleanTrue) == .success,
-              AXUIElementSetAttributeValue(row, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success,
-              post(Self.returnKey, command: false, to: app.pid),
-              wait(limit: Self.tabOpenLimit, until: { tabRows().count == before + 1 && searchInput() == nil }) else {
-            closeSearch(tabsBefore: before)
-            return nil
+        return nil
+    }
+
+    /// The search's Club rows once they have stood still for `text`: the same number of them on two readings
+    /// `resultsSettle` apart, and at least one. Nil when the search shows none in time.
+    private func settledClubResults(for text: String) -> [AXUIElement]? {
+        var last = -1
+        var found: [AXUIElement] = []
+        let settled = wait(limit: Self.searchResultsLimit) {
+            guard searchText() == text else { last = -1; return false }
+            found = clubResults()
+            let same = !found.isEmpty && found.count == last
+            last = found.count
+            if !same { Thread.sleep(forTimeInterval: Self.seconds(Self.resultsSettle)) }
+            return same
         }
-        guard let opened = FMRTEText.openedTab(before: namesBefore, after: tabs(), showing: selectedTab()) else { return nil }
-        // The tab must be the club asked for: a club's page opens on its Information, whose first field is its unique
-        // id. Another club's, were the search to open one, is closed again and nothing is read from it.
-        guard selectTab(at: opened), wait(limit: Self.selectLimit, until: { shownClubID() == text }) else {
-            _ = closeTab(at: opened)
-            return nil
-        }
-        return opened
+        return settled ? found : nil
     }
 
     /// The unique id the tab showing gives: the value of the first text field of its page, on a club's Information.

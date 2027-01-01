@@ -319,6 +319,9 @@ extension AppModel {
         }
         guard var fixture = fixtures.first(where: { $0.id == id }) else { return nil }
         fixture.date = draft.date
+        // The club's number in the game is the opponent's: with another opponent typed in, it would open the club that
+        // was there before (the review's finding of 1 January 2027).
+        if PlayerID.normalise(opponent) != PlayerID.normalise(fixture.opponent) { fixture.opponentID = nil }
         fixture.opponent = opponent
         fixture.importance = draft.importance
         fixture.tacticID = draft.tacticID

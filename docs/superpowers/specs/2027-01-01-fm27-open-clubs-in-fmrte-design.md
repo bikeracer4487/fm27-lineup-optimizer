@@ -59,3 +59,43 @@ a club with no tab is opened by its id, read, and its tab closed, also when the 
 The review's findings and what was left are at the end of the plan. In short: the search is emptied before each id, the
 tab opened must show that id, and a run stops opening clubs after 3 in a row that will not open or 2 tabs that will not
 close.
+
+## The Squad screen and the fixture copy (added the same day)
+
+The owner then asked for the same on the Squad screen's buttons, for his own club and the coming opponents, and that
+the game's Copy as CSV button also copy the clubs' numbers, since fixtures and the club were known by name only.
+
+- **Fixture Copy 0.2.0** keeps copying the words on screen, and adds two columns from the game's data, "Opposition id"
+  and "Club id": the club's own fixture list (this season's and last, as Loan Scout reads a club's) gives each match's
+  two teams, and the opponent is the one that is not the club, matched to the rows by day. Two matches on a day, or a
+  match with a team missing, get no number. When the numbers cannot be read in 6 seconds the sheet is copied without
+  them and the log says why.
+- **The app** reads the two columns when the sheet has them, keeps the opponent's number on its fixture and the club's
+  in the settings, at the paste, and hands them to the fetches. The club's own tab is opened before its three squads
+  and closed after them, and must carry the club's name.
+- **Opening by name was looked at and not built.** FMRTE's search returned the right club first for every short name
+  tried ("Spurs", "Man Utd", "Newport", "OL", "SH Port", "R. Madrid"), so it can be added for fixtures with no number.
+- **Limits:** a youth side is no club in FMRTE's search; the league's tab still has to be open; the plugin's new
+  reading was not seen in the game when this was written.
+
+### What the review of this part found
+
+No crash risk in the plugin, and no way for the app to close a tab it did not open. Fixed: a fixture whose opponent is
+typed over kept the old opponent's number, and the wrong club would have been opened and read; a row of the sheet now
+takes its number only where its venue agrees with the side the club is on in the game's match of that day (a list shown
+for another team of the club's, or a date a day off, gave a row somebody else's); a failure while the numbers are read
+can no longer cost the copy; the wait is 10 seconds, not 6, since the waits for single values could add up to more; a
+club's number is taken from any of its fixtures; numbers are read only under their own columns.
+
+Left: the club's own number is cleared only when the typed club name changes, so another save's number can linger until
+the next paste (the tab opened must carry the club's name, so nothing is read from it); the number is kept at the
+paste even when the paste is then cancelled; a youth side's number may not be a club's in FMRTE.
+
+### Several clubs for one id (the owner's report, the same day)
+
+"For both FC Bayern and PSG, FMRTE searches for the team ID's and both teams are the first result returned, but both
+had about 4 total results and so neither team was ever clicked." A short id (915, 868) is also in other clubs' numbers
+and names, and the run refused more than one Club row. Since the tab opened is checked by the id on its page, the Club
+rows are now tried in FMRTE's order, three at most, and a tab that is another club's is closed again. Fixture Copy
+0.2.0 was seen working in his game by then: 50 fixtures of the season carried a number, and the club's own was read.
+

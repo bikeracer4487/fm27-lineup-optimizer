@@ -136,9 +136,9 @@ import LineupEngine
 
     @Test func theSentencesAreTheSpecsWords() {
         #expect(RefreshText.fetchesLine(opponent: "Wycombe")
-                == "Fetches the three squads, the league table and Wycombe's squad from the tabs open in FMRTE.")
+                == "Fetches the three squads, the league table and Wycombe's squad from FMRTE.")
         #expect(RefreshText.fetchesLine(opponent: nil)
-                == "Fetches the three squads and the league table from the tabs open in FMRTE.")
+                == "Fetches the three squads and the league table from FMRTE.")
         #expect(RefreshText.progressLine(.u21, index: 2, of: 5)
                 == "Fetching the U21s from FMRTE (2 of 5). "
                 + "Don't click in FMRTE, copy anything or switch to Football Manager until it's done.")

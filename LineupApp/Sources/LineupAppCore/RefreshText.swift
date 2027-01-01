@@ -37,9 +37,9 @@ public enum RefreshText {
     /// What the button fetches, naming the opponent when there is one.
     public static func fetchesLine(opponent: String?) -> String {
         if let opponent {
-            return "Fetches the three squads, the league table and \(opponent)'s squad from the tabs open in FMRTE."
+            return "Fetches the three squads, the league table and \(opponent)'s squad from FMRTE."
         }
-        return "Fetches the three squads and the league table from the tabs open in FMRTE."
+        return "Fetches the three squads and the league table from FMRTE."
     }
 
     /// The part being fetched, `index` of `count` from 1. Switching to Football Manager is named because its full-screen
@@ -126,6 +126,11 @@ public enum RefreshText {
 
     public static func noOpponentTab(_ opponent: String, on day: Day) -> String {
         "No FMRTE tab for \(opponent) is open, so their squad was not fetched for the match on \(DayText.short(day))."
+    }
+
+    /// The owner's club, which has no tab open and was not opened by its number, or whose number opened another club.
+    public static func ownClubNotOpened(_ club: String) -> String {
+        "\(club) could not be opened in FMRTE, so none of the three squads was fetched. Open the club's tab there and refresh again."
     }
 
     /// A club with no tab open that FMRTE's search did not open by its id.
@@ -259,8 +264,8 @@ public enum RefreshText {
     public static let fetchAllOpponentsTitle = "Fetch all opponents"
 
     /// What the fetch buttons do, beside them.
-    public static let opponentsFetchesLine = "Fetches the squads of the coming opponents from their tabs open in FMRTE. "
-        + "Open each club's tab in FMRTE first."
+    public static let opponentsFetchesLine = "Fetches the coming opponents' squads from FMRTE, opening and closing each club whose pasted "
+        + "fixture gave its number. Open the others' tabs first."
 
     /// The note's heading after a fetch of opponents that read at least one.
     public static func opponentsFetchedHeading(_ day: Day) -> String {

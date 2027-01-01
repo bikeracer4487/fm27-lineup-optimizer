@@ -86,10 +86,15 @@ extension AppModel {
             let key: String
             if let known = keys[name] {
                 key = known
+                // The club's number may be on a later fixture of its, where an earlier one was typed by hand.
+                if let id = fixture.opponentID, let index = clubs.firstIndex(where: { $0.club == known }), clubs[index].clubID == nil {
+                    clubs[index] = OpponentToFetch(club: known, date: clubs[index].date, clubID: id)
+                }
             } else {
                 key = fixture.opponent
                 keys[name] = key
-                clubs.append(OpponentToFetch(club: key, date: fixture.date))
+                // With the number its fixture came with, a club that has no tab open in FMRTE is opened, read and closed.
+                clubs.append(OpponentToFetch(club: key, date: fixture.date, clubID: fixture.opponentID))
             }
             entries.append(.init(fixture: fixture.id, club: key, skip: nil))
         }

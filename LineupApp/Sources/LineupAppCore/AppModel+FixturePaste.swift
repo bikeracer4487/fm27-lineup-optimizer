@@ -12,7 +12,11 @@ extension AppModel {
         fixturePasteProblem = nil
         do {
             guard let text = environment.clipboard() else { throw FixtureSheetError.wrongHeading }
-            pastedFixtures = try FixtureSheet.read(text)
+            let sheet = try FixtureSheet.read(text)
+            pastedFixtures = sheet
+            // The clubs' numbers are no change to review: they are kept at once for the fixtures the sheet already
+            // agrees with, so a paste that changes nothing still brings them.
+            keepClubNumbers(from: sheet)
         } catch {
             fixturePasteProblem = ErrorDescriptions.describe(error)
         }
@@ -41,7 +45,7 @@ extension AppModel {
         let updated = Dictionary(uniqueKeysWithValues: changes.updated.map { ($0.after.id, $0.after) })
         let added = changes.added.map {
             StoredFixture(id: FixtureID(UUID().uuidString), date: $0.row.date, opponent: $0.row.opponent, importance: .medium,
-                          competition: $0.competition, venue: $0.row.venue)
+                          competition: $0.competition, venue: $0.row.venue, opponentID: $0.row.opponentID)
         }
         fixtures = (fixtures.filter { !removed.contains($0.id) }.map { updated[$0.id] ?? $0 } + added).sorted(by: Self.dateOrder)
         if !added.isEmpty {
@@ -56,8 +60,33 @@ extension AppModel {
                 return fixture
             }
         }
+        // A fixture the paste moved to another day takes its row's number now that it is on that day.
+        keepClubNumbers(from: sheet, saving: false)
         save(.fixtures)
         replan()
+    }
+
+    /// Keeps the numbers a sheet from Fixture Copy 0.2.0 carries: the opponent's, on each saved fixture that is on a
+    /// row's day against that row's opponent, and the owner's club's, in the settings. A row without a number changes
+    /// nothing, so a number once known is not lost to a sheet copied without them. They are read by the fetches from
+    /// FMRTE alone: nothing is planned again.
+    private func keepClubNumbers(from sheet: FixtureSheet, saving: Bool = true) {
+        var numbers: [Day: (opponent: String, id: Int)] = [:]
+        for row in sheet.rows {
+            if let id = row.opponentID { numbers[row.date] = (PlayerID.normalise(row.opponent), id) }
+        }
+        var changed = false
+        for index in fixtures.indices {
+            guard let found = numbers[fixtures[index].date], found.opponent == PlayerID.normalise(fixtures[index].opponent),
+                  fixtures[index].opponentID != found.id else { continue }
+            fixtures[index].opponentID = found.id
+            changed = true
+        }
+        if changed, saving { save(.fixtures) }
+        if let club = sheet.clubID, settings.clubID != club {
+            settings.clubID = club
+            save(.settings)
+        }
     }
 
     private func changes(for sheet: FixtureSheet) -> FixtureChanges {
