@@ -224,7 +224,7 @@ Each research document says what it could not read. The gaps a recapture could f
 
 ## From the lab: FM27 Match Lab's findings (1 December 2026)
 
-The owner ran Studies 31 to 33 in FM27 Match Lab (`~/Github/Fm-Match-Lab`) and wrote each up for this app in `docs/app-findings/` there, one file per finding, naming the app's parameters. Read on 1 December 2026, with each file's "Now (app)" column checked against `EngineParameters.fm27` and found right. **Nothing here is built or decided.** The design for the first study is `docs/superpowers/specs/2026-11-30-fm27-condition-sharpness-lab-study-design.md`; its section 7 says how results change the app and which calls are the owner's.
+The owner ran Studies 31 to 33 in FM27 Match Lab (`~/Github/Fm-Match-Lab`) and wrote each up for this app in `docs/app-findings/` there, one file per finding, naming the app's parameters. Read on 1 December 2026, with each file's "Now (app)" column checked against `EngineParameters.fm27` and found right. **Decided on 1 January 2027:** the owner took up all six, with P57 whole, P58 as the room limit of 50 alone, P59 as a mark with the recall window and no recall advice, P60 at 20 points of room, P61 as rewritten below and P62; one design and one plan. None is built yet. The design for the first study is `docs/superpowers/specs/2026-11-30-fm27-condition-sharpness-lab-study-design.md`; its section 7 says how results change the app and which calls are the owner's.
 
 | # | Finding (in the lab's `docs/app-findings/`) | Study |
 |---|---|---|
@@ -711,7 +711,7 @@ The research is in `docs/Research/fm27-individual-training-focuses-and-roles.md`
 - Evidence: `docs/Research/fm27-agreed-loan-position-and-role.md`.
 - Open: whether the agreement shows in where a loanee plays. Agree a position on some loans and compare. The Loan Offers plugin still leaves both blank.
 
-**Source:** `docs/Research/fm27-growth-at-home-and-on-loan-in-the-save.md` (D5: 4,776 months from the app's kept imports, 26 January 2030 to 14 July 2035, 2,116 of them on loan; the owner's questions of 1 January 2027: how last season's loans grew against expectations, how those who stayed grew, and what would predict both well enough to choose between a loan and staying and to time a sale). P54's "reopen when another season's loans are in" is met by it. **Nothing here is built or decided.**
+**Source:** `docs/Research/fm27-growth-at-home-and-on-loan-in-the-save.md` (D5: 4,776 months from the app's kept imports, 26 January 2030 to 14 July 2035, 2,116 of them on loan; the owner's questions of 1 January 2027: how last season's loans grew against expectations, how those who stayed grew, and what would predict both well enough to choose between a loan and staying and to time a sale). P54's "reopen when another season's loans are in" is met by it. **Decided on 1 January 2027:** the owner took up all six, with P57 whole, P58 as the room limit of 50 alone, P59 as a mark with the recall window and no recall advice, P60 at 20 points of room, P61 as rewritten below and P62; one design and one plan. None is built yet.
 
 **P57. Loan candidates and the Loans advice: a growth estimate with a limit on room, Professionalism, and the U21s by age.**
 - **Now:** a month's growth is his age group's base, 0.029 for every point of room, and his starts by the league; staying adds 0.25 in the first team, 0.2 in the U21s and 0.75 in the U18s (`LoanGrowthRules`).
@@ -740,12 +740,11 @@ The research is in `docs/Research/fm27-individual-training-focuses-and-roles.md`
 - **Change:** call a player stalled only when he has 20 points of room or less; above that say his growth has paused, and keep his estimate.
 - **Open:** it is 33 players. P52's sentence ("one of seven") was about stalls of 400 days and more, which this does not contradict.
 
-**P61. Read each player's value and asking price from FMRTE at every refresh.**
-- **Now:** the app keeps ability, potential, wage and contract at each import, and no sale value. FMRTE's player grids have `Value` and `AskingPrice` columns the app's layouts do not read.
-- **Evidence (D5 sections 8 and 9):** the growth side of a sale is now measured: what a further season is likely to add, how sure that is, and what the season's wage costs for each expected point. What a point adds to a sale, and what a year of age and a year off the contract take away, is not in the record.
-- **Change:** import the two columns with each squad and keep them in the snapshots. After a season of imports, fit value on ability, age, potential, reputation and months left, and show on Player Removal, for a player growing to sell, the season's likely gain in value against the season's wage.
-- **Sooner:** an FMRTE export of a few leagues with those columns, as for the wage limit, would give the value curve at once.
-- **Until then:** Player Removal could show the growth expected next season and the wage for each expected point beside "growing to sell", which now asks only for 5 points.
+**P61. Say what a further season is worth for a player growing to sell.** Rewritten on 1 January 2027: FMRTE gives no value (the owner), so nothing is imported. He sent six screenshots of the game's transfer values instead (D5 section 10).
+- **Now:** a young player not in the plans is kept to grow for a sale when 5 points are expected next season or were gained in the last year. Nothing weighs that against his wage or his age.
+- **Evidence (D5 sections 8 to 10):** across 102 players a point of ability adds about 3.3% to value (4.2% with the reputation it brings) and a year of age takes 18% off at 18, 11% at 22 and 7% at 24. To hold his value a player must gain 4 to 5 points in a season at 18 to 20, 3 at 22 and 2 at 24, plus about 2.3 for each 10% of his value paid in wages.
+- **Change:** beside a player growing to sell, Player Removal shows the growth expected next season, the points he needs to pay his way, and the season's likely change in value less his wage; when the expected growth is under what he needs, it says to sell now.
+- **Open:** the values are a fit to other clubs' players on one day. A dozen of the owner's own players' values from the game would calibrate it; more screens (players over 28, players under $6M, contract length) would widen it; a copy-as-CSV plugin for the game's player lists, as Fixture Copy does for fixtures, would replace the screenshots.
 
 **P62. Keep the starts the app expected when a loan begins.**
 - **Evidence (D5, "What this cannot say"):** every estimate here was given the starts a player went on to get. Whether Loan candidates' expected starts are right has never been tested, because nothing keeps them.

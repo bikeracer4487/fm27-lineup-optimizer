@@ -15,7 +15,7 @@ It follows `fm27-development-in-the-save.md` (D1), `fm27-loans-by-league-in-the-
 - **Lower leagues give more starts, but not enough to make up for it.** Loans two below gave 4.4 starts a month against 3.2 at his own league, and still grew players less.
 - **The growth curve is simple.** To 23 a player closes about 27% of his remaining room each season, whatever his age. At 24 to 26 it is about 15%. From 27 nothing.
 - **A flat spell is the best warning.** After two months without a rise in season, the chance of one in the next month falls from 76% to 19%.
-- **The sale question cannot be answered yet.** The record holds growth and wages but no sale values. FMRTE's grids have Value and Asking Price columns that the app does not read.
+- **A first answer on selling.** From 102 transfer values the owner read off the game (section 10): a point of ability adds about 3% to a player's value and a year of age takes 18% off at 18, 11% at 22 and 7% at 24. To hold his value through a season a player must gain about 4 to 5 points at 18 to 20, 3 at 22 and 2 at 24, and more to pay for his wage. From 24 the average player no longer does.
 
 ## What was measured
 
@@ -379,7 +379,85 @@ A season's wage over the growth section 8's line expects in it, for players of t
 
 - **The expectation knows the group, not the man.** Westbrooke, Wright and Hidaka have not risen in 10 to 20 months, so by section 8 their expected growth is nearer nothing than the line's figure. Bromley, Clark and Tewkesbury went flat on loan last season.
 - **The cost climbs steeply at 24,** when the share of room closed halves, and for anyone within 10 points of his potential.
-- **What is missing is the other side of the sum:** what a point of ability adds to a sale, and what a year of age and a year off the contract take away. The app keeps no sale value. FMRTE's player grids have `Value` and `AskingPrice` columns which the app's layouts do not read.
+- **The other side of the sum** is what a point of ability adds to a sale and what a year of age takes away. The app keeps no sale value, and FMRTE does not give one (the owner, 1 January 2027). Section 10 measures both from values he read off the game.
+
+## 10. Transfer value, from the owner's screenshots
+
+FMRTE gives no value for a player. The game shows one, as a figure or a range, and on 1 January 2027 the owner sent six screenshots of a player search sorted by transfer value (`docs/new-research/value-screens/`), in the game's mid-July 2035. They hold 102 players of other clubs, 17 a screen, in six stretches of the list from $6M to $150M: age, ability, potential, world reputation, asking price, division and transfer value. Every row was read twice, by Vision on the full-size files and by eye, and the two agreed.
+
+- **Who they are:** aged 18 to 28 (half of them 21 to 24), ability 96 to 170, potential 126 to 182, reputation 2,256 to 8,317. 56 at Premier League clubs, 22 in the Championship, 24 elsewhere.
+- **Value** is taken as the middle of the range (the square root of its ends multiplied). A quarter show one figure; the usual range runs 18% above its lower end.
+- **The fit:** the logarithm of value on ability, potential, age, age squared and the logarithm of reputation. It explains 87% of the spread. Each player predicted from the other 101 was out by a factor of 1.27 on a typical player and 1.84 on one in ten.
+
+| | Value | se |
+|---|---|---|
+| Each point of ability | +3.3% | 0.5% |
+| Each point of potential | +2.0% | 0.4% |
+| Reputation doubled | ×1.81 | ×1.13 either way |
+| A year of age at 18 | −18% | |
+| A year of age at 20 | −14% | |
+| A year of age at 22 | −11% | |
+| A year of age at 24 | −7% | |
+| A year of age at 26 | −3% | |
+
+- **Age by groups,** at the same ability, potential and reputation, against 19 and under: 20 and 21 are worth 28% less, 22 and 23 48% less, 24 and 25 54% less, 26 to 28 62% less. The curve's flattening towards 28 is the end of the sample, not a finding: nobody here is older.
+- **Division and position:** a Championship player was worth 11% less than a Premier League one (se 10%), not clear. Three goalkeepers were worth 35% less (se 22%).
+- **The asking price follows the value:** its middle is the value's, and half lie between 7% under and 8% over.
+- **Reputation rises with ability.** In the owner's own record, over 349 seasons of players of 26 and under, each point of ability gained went with 1.0% more reputation (se 0.1%). With that, a point of ability is worth about 4.2% in value, not 3.3%.
+
+### What a season must add
+
+The points of ability a player must gain in a season for his value not to fall, reputation rising with ability as above:
+
+| Age at the season's start | Points to hold his value | What players of that age gained (section 8) |
+|---|---|---|
+| 18 | 4.7 | +10.1 |
+| 19 | 4.2 | +9.2 |
+| 20 | 3.7 | +7.3 |
+| 21 | 3.2 | +6.1 |
+| 22 | 2.7 | +7.6 |
+| 23 | 2.2 | +4.7 |
+| 24 | 1.7 | +1.8 |
+| 25 | 1.2 | +2.6 |
+| 26 | 0.7 | +1.2 |
+
+His wage comes on top: each 10% of his value paid in wages over the season asks about 2.3 points more.
+
+- **To 23 the average player out-grows the fall.** At 18 to 20 the margin is 4 to 5 points; at 23 it is 2.5.
+- **From 24 he no longer does** once a wage is counted: the growth and the fall are level, and half the players of 24 and 25 gained nothing.
+- **It is the room that decides, more than the age.** A player of 23 and under closes about 27% to 32% of his room in a season, so with a wage at 5% of his value he needs about 16 points of room at 20, 13 at 22 and 11 at 23.
+
+### The sum for some of the owner's players
+
+Value by the fit, for players it can reach (ability 100 or more, value under $160M), and the season's expected change in value less the season's wage:
+
+| Player | Age | Ability | Potential | Value by the fit | Expected growth | Needed to pay his way | Change in value | Wage | Net |
+|---|---|---|---|---|---|---|---|---|---|
+| Bailey Westbrooke | 21 | 150 | 154 | $43M | 1.5 | 5.1 | −$3.0M | $3.5M | −$6.6M |
+| Malte Ahlert | 24 | 149 | 151 | $28M | 0.3 | 3.2 | −$1.6M | $1.8M | −$3.4M |
+| Christian Wright | 23 | 144 | 149 | $26M | 1.9 | 4.5 | −$0.4M | $2.6M | −$2.9M |
+| Luke Douglas | 25 | 138 | 138 | $19M | 0 | 3.0 | −$1.0M | $1.5M | −$2.4M |
+| Ellis Errington | 24 | 126 | 142 | $10M | 2.3 | 5.7 | +$0.2M | $1.7M | −$1.5M |
+| Donte Steede-Jackson | 23 | 113 | 130 | $5M | 5.7 | 5.9 | +$0.8M | $0.8M | $0 |
+| Jody Tewkesbury | 19 | 101 | 132 | $5M | 9.5 | 5.1 | +$1.3M | $0.2M | +$1.1M |
+| Liam Bromley | 21 | 114 | 145 | $8M | 8.5 | 4.3 | +$2.0M | $0.4M | +$1.6M |
+| Rob Cann | 24 | 141 | 167 | $31M | 4.5 | 2.7 | +$3.7M | $1.3M | +$2.4M |
+| Elliott Stapley | 23 | 126 | 154 | $13M | 9.8 | 4.0 | +$4.7M | $0.9M | +$3.7M |
+| Berry Veneboer | 23 | 112 | 156 | $7M | 15.4 | 7.0 | +$5.4M | $1.6M | +$3.8M |
+| Sam Agholor | 23 | 142 | 168 | $31M | 6.4 | 3.4 | +$5.9M | $1.5M | +$4.3M |
+| Samuel Danlami | 22 | 124 | 169 | $18M | 15.7 | 3.8 | +$12.8M | $0.8M | +$12.0M |
+| Elvis Tavares | 22 | 144 | 174 | $58M | 8.7 | 3.2 | +$16.5M | $1.2M | +$15.3M |
+
+- **It counts only the sale.** A player who is in the team earns his wage on the pitch; the sum is for one who is not in the plans.
+- **The expected growth is the group's.** Cann has not risen in seven months and Bromley gained 2 last season, so their figures are likelier high than low.
+- **The values are the fit's, not the game's.** None of the owner's players is among the 102. A dozen of his own players' values read off the game would show how far the fit is out for his squad.
+
+### What this part cannot say
+
+- **102 players on one day,** picked in stretches of a list sorted by value, which narrows the spread within each stretch and may flatten the slopes a little.
+- **Contract length** is not on the screens, and it moves value.
+- **Nobody is over 28 or under $6M,** so decline and the cheapest players are not measured.
+- **The ranges** are the game's doubt about players of other clubs; the middle is this note's choice.
 
 ## What this cannot say
 
@@ -389,7 +467,7 @@ A season's wage over the growth section 8's line expects in it, for players of t
 - **The room's limit of 40 was chosen after seeing 2034/35,** although the test fitted each season from the others. Next season's loans are the clean check.
 - **A league above** has 47 loans in six seasons and 6 in the last.
 - **Decline from 27** has eight seasons behind it.
-- **Sale value** is not in the record at all.
+- **Sale value** rests on 102 players on one day, none of them the owner's, and says nothing of contract length or of ages over 28.
 - **Starts are what the players had.** What the app expected each to start before his loan was not kept, so its playing-time estimate is still untested.
 
 ## What it suggests for the app
