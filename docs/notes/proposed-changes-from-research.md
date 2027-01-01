@@ -710,3 +710,48 @@ The research is in `docs/Research/fm27-individual-training-focuses-and-roles.md`
 
 - Evidence: `docs/Research/fm27-agreed-loan-position-and-role.md`.
 - Open: whether the agreement shows in where a loanee plays. Agree a position on some loans and compare. The Loan Offers plugin still leaves both blank.
+
+**Source:** `docs/Research/fm27-growth-at-home-and-on-loan-in-the-save.md` (D5: 4,776 months from the app's kept imports, 26 January 2030 to 14 July 2035, 2,116 of them on loan; the owner's questions of 1 January 2027: how last season's loans grew against expectations, how those who stayed grew, and what would predict both well enough to choose between a loan and staying and to time a sale). P54's "reopen when another season's loans are in" is met by it. **Nothing here is built or decided.**
+
+**P57. Loan candidates and the Loans advice: a growth estimate with a limit on room, Professionalism, and the U21s by age.**
+- **Now:** a month's growth is his age group's base, 0.029 for every point of room, and his starts by the league; staying adds 0.25 in the first team, 0.2 in the U21s and 0.75 in the U18s (`LoanGrowthRules`).
+- **Evidence (D5 sections 1, 2, 3 and 6):** last season's 46 full-season loans grew 11.2 against 14.7 expected, and the shortfall was in players with more than 40 points of room and low Professionalism. Room adds nothing to a month beyond about 40. A point of Professionalism is worth 0.056 a month. The U21s are worth 0.6 a month more to a player of 17 or under than to an older one.
+- **Change:** the numbers of D5 section 6 (room counted to 40, Professionalism from 13, the U21s split at 17, the U18s at +1.0 above a loan, the first-team squad at +0.18), with the month worked through the season as his room shrinks.
+- **Tested:** each season from a fit on the other five, 319 stays. Out by 2.9 ability against 3.5 now; on last season's loans 3.1 against 4.5.
+- **What it moves:** bids for players with a lot of room are no longer overrated, a bid two leagues below ranks level with a first-team squad place without a start, and a 17-year-old in the U21s is sent out only to his own league or above.
+- **Open:** the first-team squad's worth before a start is between 0.2 and 0.45 a month; the smaller is proposed. The limit of 40 was chosen after seeing 2034/35: check it on the loans of 2035/36.
+
+**P58. A young player's season growth: count his room to 50, with one share to 23.**
+- **Now:** a season closes 0.55 of his room at 17 and under, 0.46 to 23 and 0.20 to 26, times the Professionalism factor (`growthPerSeason`, P43).
+- **Evidence (D5 section 8):** to 23, players closed about 27% of their room a season at every age; the youngest only look faster because they have the most room, and room past about 50 adds nothing to a season. At 24 to 26 the share was 15%. The app's figure ran 1.4 too high on average over 346 seasons, most of it on players with over 60 points of room.
+- **Change:** 0.32 of his room to 23 and 0.14 at 24 to 26, the room counted to 50, moved by 0.015 of it for each point of Professionalism from 13.
+- **Tested:** each season from the others: out by 4.0 against 4.3 now, and 0.2 too high against 1.4.
+- **Open:** the gain is small, and every advisor that reads a reach moves with it. A smaller change with most of the effect: keep the shares and only stop counting room at 50.
+
+**P59. Flag a flat spell in the season.**
+- **Now:** a player is called stalled after six months of play without a rise.
+- **Evidence (D5 sections 6 and 8):** a player of 23 or under who has gone two months of the season without a rise has a 19% chance of one in the next month, against 76% otherwise. His growth over the months just played cut the estimate's error from 3.2 to 2.65. Eleven of last season's loans sat flat for four months or more while starting.
+- **Change:** on the Loans tab, a loan with no rise in 60 days of the season is marked, with the recall window, and the estimate for the rest of his season reads his recent months.
+- **Open:** what to do with him. A new loan club restarted few stalled players before (D1), and 2034/35 had two moves in January: Ceballos (1 at Thun without a game, then 8 at Daegu) and Downes (1 at U. de Concepción, then nothing at Tranmere).
+
+**P60. A stall with room left is not the end.**
+- **Now:** a stalled player's ceiling is his ability, so Player Removal and the squad plan judge him as finished.
+- **Evidence (D5 section 8):** of 16 players called stalled by the app's own rule with more than 20 points of room, 12 gained 3 or more in the next year and one gained nothing. With 20 or less, 5 of 17 gained 3 or more and 8 nothing.
+- **Change:** call a player stalled only when he has 20 points of room or less; above that say his growth has paused, and keep his estimate.
+- **Open:** it is 33 players. P52's sentence ("one of seven") was about stalls of 400 days and more, which this does not contradict.
+
+**P61. Read each player's value and asking price from FMRTE at every refresh.**
+- **Now:** the app keeps ability, potential, wage and contract at each import, and no sale value. FMRTE's player grids have `Value` and `AskingPrice` columns the app's layouts do not read.
+- **Evidence (D5 sections 8 and 9):** the growth side of a sale is now measured: what a further season is likely to add, how sure that is, and what the season's wage costs for each expected point. What a point adds to a sale, and what a year of age and a year off the contract take away, is not in the record.
+- **Change:** import the two columns with each squad and keep them in the snapshots. After a season of imports, fit value on ability, age, potential, reputation and months left, and show on Player Removal, for a player growing to sell, the season's likely gain in value against the season's wage.
+- **Sooner:** an FMRTE export of a few leagues with those columns, as for the wage limit, would give the value curve at once.
+- **Until then:** Player Removal could show the growth expected next season and the wage for each expected point beside "growing to sell", which now asks only for 5 points.
+
+**P62. Keep the starts the app expected when a loan begins.**
+- **Evidence (D5, "What this cannot say"):** every estimate here was given the starts a player went on to get. Whether Loan candidates' expected starts are right has never been tested, because nothing keeps them.
+- **Change:** when a player is first seen at a loan club whose bid Loan candidates had rated, keep its expected starts and growth with his loan entry, and show them on the Loan record beside what he got.
+
+**Considered and not proposed:**
+- **A rule for clubs.** Among the 18 clubs that have had three or more of his players, results spread as chance would have them.
+- **Counting substitute appearances, Natural Fitness, Ambition, Determination, morale or jadedness.** None shows in growth at home once the rest is allowed for.
+- **Loans abroad against England.** At equal level and starts there is no clear difference (+0.10 a month, se 0.08); abroad gave fewer starts (3.1 a month against 3.8).
