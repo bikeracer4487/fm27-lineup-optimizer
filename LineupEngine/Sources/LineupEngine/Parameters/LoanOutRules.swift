@@ -190,6 +190,8 @@ public struct LoanOutRules: Sendable {
     public var candidates: Parameter<LoanCandidateRules>
     /// How much a loan is likely to grow him, by his starts and the league.
     public var growth: Parameter<LoanGrowthRules>
+    /// The fit of a player's transfer value, for what another season is worth to one who is not in the team.
+    public var sale: Parameter<SaleValueRules>
 
     public init(startsAMonth: Parameter<Double>, save: Parameter<LoanSaveRules>,
                 tiers: Parameter<LoanTierRules>, gameLeagues: Parameter<[GameLeagueLine]>,
@@ -198,7 +200,8 @@ public struct LoanOutRules: Sendable {
                 developingGrowthFrom: Parameter<Double>, lastLoan: Parameter<LastLoanRules>,
                 record: Parameter<LoanRecordRules>,
                 recall: Parameter<RecallRules>, fit: Parameter<LoanFitRules>,
-                candidates: Parameter<LoanCandidateRules>, growth: Parameter<LoanGrowthRules>) {
+                candidates: Parameter<LoanCandidateRules>, growth: Parameter<LoanGrowthRules>,
+                sale: Parameter<SaleValueRules>) {
         self.startsAMonth = startsAMonth
         self.save = save
         self.tiers = tiers
@@ -215,6 +218,7 @@ public struct LoanOutRules: Sendable {
         self.fit = fit
         self.candidates = candidates
         self.growth = growth
+        self.sale = sale
     }
 
     /// Each rule's name, evidence and source, in a fixed order.
@@ -233,7 +237,9 @@ public struct LoanOutRules: Sendable {
          ("record", record.evidence, record.source),
          ("recall", recall.evidence, recall.source),
          ("fit", fit.evidence, fit.source),
-         ("candidates", candidates.evidence, candidates.source)]
+         ("candidates", candidates.evidence, candidates.source),
+         ("growth", growth.evidence, growth.source),
+         ("sale", sale.evidence, sale.source)]
     }
 
     private static let research = "docs/Research/fm27-league-level-minutes-and-development.md"
@@ -365,5 +371,17 @@ public struct LoanOutRules: Sendable {
                 + "0.011); at home against a loan: 0.18 a month more in the first-team squad (se 0.10), 0.02 in the U21s "
                 + "(0.63 at 17 or under) and 1.01 in the U18s; each season predicted from a fit on the other five, out by "
                 + "2.9 ability over 319 stays against 3.5 with the numbers of 22 December 2026 (the owner's choice of 1 "
-                + "January 2027, P57)"))
+                + "January 2027, P57)"),
+        sale: Parameter(
+            SaleValueRules(intercept: 9.1812, perAbility: 0.0326, perPotential: 0.0203, perYear: -0.1029,
+                           perYearSquared: 0.0103, ageCentre: 23, perLogReputation: 0.8582, reputationBase: 3000,
+                           reputationPerPoint: 0.0103, fewestAbility: 100, toAge: 27, olderFromAge: 24,
+                           mostValue: 160_000_000, league: "Premier League", symbol: "$", players: 102),
+            .fm27Observation,
+            source: "102 players' transfer values read from the owner's screenshots of the game in mid-July 2035 "
+                + "(docs/Research/fm27-growth-at-home-and-on-loan-in-the-save.md, section 10): the logarithm of value fitted "
+                + "on ability, potential, age, age squared and the logarithm of world reputation, explaining 87% of the "
+                + "spread, out by a factor of 1.27 on a player left out; reputationPerPoint from 349 seasons of the owner's "
+                + "own players of 26 and under (se 0.001). Players of other clubs aged 18 to 28, ability 96 to 170, values "
+                + "$6M to $150M, on one day: shown, and read by nothing (the owner's choice of 1 January 2027, P61)"))
 }

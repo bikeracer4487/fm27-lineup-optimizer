@@ -71,7 +71,10 @@ import Testing
 
     @Test func everyRuleIsListedWithItsLabel() {
         let all = rules.all
-        #expect(all.count == 15)
+        // With the growth estimate, which the list had left out, and the sale value's fit (1 January 2027).
+        #expect(all.count == 17)
+        #expect(all.first { $0.name == "growth" }?.evidence == .fm27Measured)
+        #expect(all.first { $0.name == "sale" }?.evidence == .fm27Observation)
         #expect(all.allSatisfy { !$0.source.isEmpty })
         #expect(all.first { $0.name == "tiers" }?.evidence == .derived)
         #expect(all.first { $0.name == "youthContractLoanFromAge" }?.evidence == .fm27Observation)

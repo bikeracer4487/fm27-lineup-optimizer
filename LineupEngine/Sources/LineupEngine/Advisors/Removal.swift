@@ -125,6 +125,9 @@ public struct RemovalAdvice: Equatable, Sendable {
     /// he is needed nowhere here, is not judged on matches here, and is sold where one here would be terminated or
     /// released on a youth contract.
     public var loanedTo: String? = nil
+    /// Whether another season is likely to pay, for a player who is not in the team (`Removal.showsSale`); nil for
+    /// anyone else, and where the values were not measured. Shown, and read by nothing (1 January 2027).
+    public var sale: SaleReading? = nil
 
     /// Being developed for the team: a young player worth developing here whom the advice does not move on. He is kept
     /// under contract (Contracts), whatever he would rate over a new one.
@@ -365,7 +368,7 @@ public enum Removal {
             } else if case .notConsidered(let reason) = placement {
                 notConsidered.append(NotConsidered(player: player.id, name: player.name, reason: reason))
             }
-            advice.append(one)
+            advice.append(try withSale(one, for: player, league: league, money: money, growth: growth, parameters: parameters))
         }
         // Players out on loan: no placement, since the Loans advice checks the loan each is on (`outOnLoan` below).
         for player in loanedOut {
@@ -381,7 +384,7 @@ public enum Removal {
                 leaving.insert(player.id)
                 wagesAtStake += player.wagePerWeek
             }
-            advice.append(one)
+            advice.append(try withSale(one, for: player, league: league, money: money, growth: growth, parameters: parameters))
         }
         let byAge: (LoanOutAdvice, LoanOutAdvice) -> Bool = {
             $0.age != $1.age ? $0.age < $1.age : $0.player.key < $1.player.key
@@ -911,6 +914,39 @@ public enum Removal {
     /// ceiling, who is worth developing only as he stands.
     static func isDevelopingHere(_ outlook: Outlook) -> Bool {
         isWorthDeveloping(outlook) && outlook.estimate.nextSeasonGrowth > 0
+    }
+
+    /// Whether the sale sum is shown for a player: one growing to sell, or one of `olderFromAge` to `toAge`, and in
+    /// either case in neither eleven, not getting his matches here and not needed for cover. A player in the team earns
+    /// his wage on the pitch, whatever the sum would say of him (the owner, 1 January 2027).
+    static func showsSale(age: Int, inEitherEleven: Bool, isGrowingToSell: Bool, getsHisMatches: Bool,
+                          isNeededForCover: Bool, rules: SaleValueRules) -> Bool {
+        guard !inEitherEleven, !getsHisMatches, !isNeededForCover else { return false }
+        return isGrowingToSell || (rules.olderFromAge...rules.toAge).contains(age)
+    }
+
+    /// `advice` with the sale sum for the coming season, when it is shown for him (`showsSale`) and the values were
+    /// measured where he is (`SaleValue.reading`): at the growth his outlook expects next season, or for a player too
+    /// old for an outlook the growth `Reach.estimate` gives him. Read from what the advice already holds; nothing in
+    /// the report reads it.
+    private static func withSale(_ advice: RemovalAdvice, for player: Player, league: String?, money: MoneyStyle,
+                                 growth: GrowthContext, parameters: EngineParameters) throws -> RemovalAdvice {
+        let rules = parameters.loanOutRules.value.sale.value
+        let inEitherEleven = switch advice.tier {
+        case .first?, .second?: true
+        case .backup?, nil: false
+        }
+        guard league == rules.league, money.symbol == rules.symbol,
+              showsSale(age: player.age, inEitherEleven: inEitherEleven, isGrowingToSell: advice.growingToSell != nil,
+                        getsHisMatches: advice.matchesHere?.isEnough ?? false,
+                        isNeededForCover: advice.neededAt != nil || advice.watchReason == .neededForCover, rules: rules)
+        else { return advice }
+        let expected = try advice.outlook?.estimate.nextSeasonGrowth
+            ?? Reach.estimate(for: player, parameters: parameters, growth: growth).nextSeasonGrowth
+        var advice = advice
+        advice.sale = SaleValue.reading(for: player, expectedGrowth: expected, league: league, money: money,
+                                        parameters: parameters)
+        return advice
     }
 
     /// The growth that makes a young player not worth developing here one to grow for a sale: `developingGrowthFrom` or
