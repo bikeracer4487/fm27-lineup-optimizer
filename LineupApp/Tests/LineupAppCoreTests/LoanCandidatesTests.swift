@@ -62,6 +62,56 @@ import LineupEngine
         #expect(t.reopened().loanCandidates == t.model.loanCandidates)
     }
 
+    // MARK: What was expected of each bid (P62)
+
+    @Test func aRatedBidsExpectationWaitsInTheLoansFile() async throws {
+        let (t, _) = try model(two)
+        t.model.readLoanBids()
+        // No squad is fetched yet, so no bid has a figure of its own.
+        #expect(t.model.loans.waitingExpectations.isEmpty)
+        await t.model.fetchAllLoanSquads()
+        let report = try #require(t.model.loanCandidatesReport)
+        let rated = LoanExpectations.rated(report, on: TestModel.today)
+        #expect(!rated.isEmpty)
+        #expect(t.model.loans.waitingExpectations == rated)
+        #expect(t.reopened().loans.waitingExpectations == rated)
+    }
+
+    @Test func theLoanTakesItsExpectationThoughTheBidsWereReadAgainFirst() async throws {
+        let (t, _) = try model(two)
+        t.model.readLoanBids()
+        await t.model.fetchAllLoanSquads()
+        let pollock = try #require(t.model.players.first { $0.name == "Scott Pollock" })
+        let waiting = try #require(t.model.loans.waitingExpectations[pollock.id]?.first { $0.club == "Luton" })
+        // He accepts Luton; the bids are gathered again without him before the refresh that shows the loan.
+        try put(bids([(2, 5)], [club(5, "Luton")]), in: t, at: 200)
+        t.model.readLoanBids()
+        #expect(t.model.loans.waitingExpectations[pollock.id]?.contains { $0.club == "Luton" } == true)
+        let before = t.model.squad.book.current[.firstTeam] ?? []
+        t.model.changePlayers(of: .firstTeam) { players in
+            for index in players.indices where players[index].id == pollock.id { players[index].loanedTo = "Luton" }
+        }
+        t.model.recordLoans(of: .firstTeam, on: TestModel.today, previous: before, squadWasHeld: true)
+        var kept = waiting
+        kept.abilityAtStart = pollock.currentAbility
+        let key = ClubSeason(club: "Luton", season: Season(containing: TestModel.today))
+        #expect(t.model.loans.expectations[pollock.id] == [key: kept])
+        #expect(t.model.loans.waitingExpectations[pollock.id] == nil)
+        #expect(t.reopened().loans.expectations == t.model.loans.expectations)
+    }
+
+    @Test func aLoanNobodyRatedKeepsNothing() throws {
+        let (t, _) = try model(nil)
+        let pollock = try #require(t.model.players.first { $0.name == "Scott Pollock" })
+        let before = t.model.squad.book.current[.firstTeam] ?? []
+        t.model.changePlayers(of: .firstTeam) { players in
+            for index in players.indices where players[index].id == pollock.id { players[index].loanedTo = "Luton" }
+        }
+        t.model.recordLoans(of: .firstTeam, on: TestModel.today, previous: before, squadWasHeld: true)
+        #expect(t.model.loans.entries[pollock.id]?.loanClub == "Luton")
+        #expect(t.model.loans.expectations.isEmpty && t.model.loans.waitingExpectations.isEmpty)
+    }
+
     @Test func readingKeepsSquadsStillBidding() async throws {
         let (t, _) = try model(two)
         t.model.readLoanBids()

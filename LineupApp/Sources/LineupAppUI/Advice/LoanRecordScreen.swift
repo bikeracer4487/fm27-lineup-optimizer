@@ -233,6 +233,12 @@ private struct RecordPlayers: View {
                                         .foregroundStyle(Theme.Colour.mutedInk)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
+                                ForEach(row.expectationLines, id: \.self) { line in
+                                    Text(line)
+                                        .font(Theme.Typeface.text(Theme.TypeSize.small))
+                                        .foregroundStyle(Theme.Colour.mutedInk)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)

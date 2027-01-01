@@ -170,10 +170,13 @@ extension AppModel {
 
     /// His line from the Loan record, once it has been read, when he has loan months in it, linking to his months there.
     private func loanRecordBlocks(_ player: PlayerID) -> [PanelBlock] {
-        guard case .ready(let report) = loanRecordState,
-              let line = report.players.first(where: { $0.player == player }).flatMap(AdvisorText.loanRecordPanelLine)
+        guard case .ready(let report) = loanRecordState, let found = report.players.first(where: { $0.player == player })
         else { return [] }
-        return [PanelBlock(id: "loanRecord", title: PlayerPanelPresentation.loanRecordTitle, stamp: nil, lines: [line],
+        let lines = [AdvisorText.loanRecordPanelLine(found)].compactMap { $0 }
+            + found.expectations.map(AdvisorText.loanExpectationLine)
+        guard !lines.isEmpty
+        else { return [] }
+        return [PanelBlock(id: "loanRecord", title: PlayerPanelPresentation.loanRecordTitle, stamp: nil, lines: lines,
                            note: nil, link: PanelLink(.loanRecord))]
     }
 

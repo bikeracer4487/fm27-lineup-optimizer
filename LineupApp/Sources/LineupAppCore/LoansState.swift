@@ -7,10 +7,24 @@ public struct LoansState: Equatable, Codable, Sendable {
     /// The league each club played in each season, as the owner set it (the Loans tab's menu, the Loan record's, or
     /// his sheet). A running loan's league is its club's for the current season; an entry keeps no league of its own.
     public var clubLeagues: [ClubSeason: String] = [:]
+    /// What Loan candidates expected of each bid it last rated with the club's squad read, by player: they wait here
+    /// for the loan to show, since the bids file may be read again before it does (`LoanExpectations`).
+    public var waitingExpectations: [PlayerID: [LoanExpectation]] = [:]
+    /// What was expected of each loan that a rated bid became, by player and club-season. Never cleared, so a loan
+    /// that has ended can still be set against it on the Loan record.
+    public var expectations: [PlayerID: [ClubSeason: LoanExpectation]] = [:]
 
     public init() {}
 
-    private enum CodingKeys: String, CodingKey { case entries, clubLeagues }
+    private enum CodingKeys: String, CodingKey { case entries, clubLeagues, waitingExpectations, expectations }
+
+    /// One loan's expectation as the file holds it: a list sorted by player, then club-season.
+    private struct Expected: Codable {
+        var player: PlayerID
+        var club: String
+        var season: Season
+        var expectation: LoanExpectation
+    }
 
     /// One club league as the file holds it: a list sorted by season, then club, so the file is the same for the same
     /// leagues.
@@ -20,13 +34,17 @@ public struct LoansState: Equatable, Codable, Sendable {
         var league: String
     }
 
-    /// A file with a key missing (one from before the club leagues) reads that key as empty.
+    /// A file with a key missing (one from before the club leagues, or before the expectations) reads that key as empty.
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         entries = try values.decodeIfPresent([PlayerID: LoanOutEntry].self, forKey: .entries) ?? [:]
         let leagues = try values.decodeIfPresent([ClubLeague].self, forKey: .clubLeagues) ?? []
         clubLeagues = Dictionary(leagues.map { (ClubSeason(club: $0.club, season: $0.season), $0.league) },
                                  uniquingKeysWith: { _, last in last })
+        waitingExpectations = try values.decodeIfPresent([PlayerID: [LoanExpectation]].self, forKey: .waitingExpectations) ?? [:]
+        for one in try values.decodeIfPresent([Expected].self, forKey: .expectations) ?? [] {
+            expectations[one.player, default: [:]][ClubSeason(club: one.club, season: one.season)] = one.expectation
+        }
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -34,6 +52,12 @@ public struct LoansState: Equatable, Codable, Sendable {
         try values.encode(entries, forKey: .entries)
         try values.encode(clubLeagues.sorted { $0.key < $1.key }
             .map { ClubLeague(club: $0.key.club, season: $0.key.season, league: $0.value) }, forKey: .clubLeagues)
+        try values.encode(waitingExpectations, forKey: .waitingExpectations)
+        let kept = expectations.sorted { $0.key.key < $1.key.key }.flatMap { player, loans in
+            loans.sorted { $0.key < $1.key }
+                .map { Expected(player: player, club: $0.key.club, season: $0.key.season, expectation: $0.value) }
+        }
+        try values.encode(kept, forKey: .expectations)
     }
 
     /// Moves every stored league name (club leagues, entries' established and loan leagues) to the game's name

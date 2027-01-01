@@ -52,6 +52,19 @@ extension AppModel {
         loanCandidatesCache = nil
         loanCandidates = state
         save(.loanCandidates)
+        keepLoanExpectations()
+    }
+
+    /// After the bids or the squads fetched change: what the report now expects of each bid whose squad is read is put
+    /// with those already waiting in the loans file (`LoanExpectations.merged`), a later rating of a club's bid taking
+    /// the place of an earlier one. Kept now, not when the loan shows: the plugin's file is read again whenever the app
+    /// comes to the front, and by the refresh that shows the loan the bid may be gone. Saved only when something changed.
+    private func keepLoanExpectations() {
+        guard let bids = loanCandidates.bids, let report = loanCandidatesReport else { return }
+        let merged = LoanExpectations.merged(loans.waitingExpectations, with: LoanExpectations.rated(report, on: bids.gameDate))
+        guard merged != loans.waitingExpectations else { return }
+        loans.waitingExpectations = merged
+        save(.loans)
     }
 
     // MARK: Judging them

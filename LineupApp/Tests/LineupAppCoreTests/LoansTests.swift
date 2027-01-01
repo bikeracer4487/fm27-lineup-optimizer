@@ -61,6 +61,34 @@ import LineupEngine
     }
 
 
+    // MARK: What Loan candidates expected (P62)
+
+    private func expectation(_ club: String, abilityAtStart: Int? = nil) -> LoanExpectation {
+        LoanExpectation(club: club, startsAMonth: 3.4, growth: 9, staying: 4, months: 9, day: TestModel.today,
+                        abilityAtStart: abilityAtStart)
+    }
+
+    @Test func aLoansFileFromBeforeExpectationsOpensWithNone() throws {
+        let state = try JSONDecoder().decode(LoansState.self, from: Data(#"{"clubLeagues":[]}"#.utf8))
+        #expect(state.waitingExpectations.isEmpty && state.expectations.isEmpty && state.entries.isEmpty)
+        // And the file a model saved before holds its entries as it did.
+        let t = try listing()
+        let treml = try #require(t.model.players.first { $0.name == "Max Treml" }).id
+        #expect(t.reopened().loans.entries[treml] == t.model.loans.entries[treml])
+    }
+
+    @Test func expectationsAreSavedAndReadBack() throws {
+        let t = try listing()
+        let treml = try #require(t.model.players.first { $0.name == "Max Treml" }).id
+        t.model.loans.waitingExpectations = [treml: [expectation("Luton"), expectation("Crewe")]]
+        t.model.loans.expectations = [treml: [ClubSeason(club: "Wallingford", season: Season(startYear: 2026)):
+                                                expectation("Wallingford", abilityAtStart: 60)]]
+        t.model.save(.loans)
+        let reopened = t.reopened()
+        #expect(reopened.loans == t.model.loans)
+        #expect(!reopened.notices.contains { $0.text.contains("loans") })
+    }
+
     @Test func theLeaguesSetAreKept() throws {
         let t = try listing()
         let treml = try #require(t.model.players.first { $0.name == "Max Treml" }).id

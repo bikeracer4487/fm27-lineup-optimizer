@@ -28,6 +28,9 @@ extension SampleData {
         SampleLoan(name: "Evan Humphries", club: "Banbury United", league: nil, startsAMonth: 0),
     ]
 
+    /// The sample loanee whose loan Loan candidates had rated.
+    static let expectedLoanName = "Max Treml"
+
     /// Ability gained a month, by name; any other player one. Caleb Moir, at home, gains none, so the home group's
     /// baseline is not a whole number.
     private static let abilityAMonth = ["Max Treml": 2, "Aydin Ulas": 2, "Caleb Moir": 0]
@@ -69,6 +72,15 @@ extension SampleData {
         }
         for loan in sampleLoans {
             model.setClubLeague(loan.league, for: ClubSeason(club: loan.club, season: Season(containing: date)))
+        }
+        // What Loan candidates expected of Max Treml's loan when it was rated in July, with his ability at the first
+        // import that showed it, so the Loan record sets it against what he has had.
+        if let treml = model.players.first(where: { $0.name == expectedLoanName }), let loan = loans[expectedLoanName] {
+            let gained = (abilityAMonth[treml.name] ?? 1) * loanRecordDays.count
+            model.loans.expectations[treml.id] = [ClubSeason(club: loan.club, season: Season(containing: date)):
+                LoanExpectation(club: loan.club, startsAMonth: 3.4, growth: 14, staying: 9, months: 9.5, day: loanRecordDays[0],
+                                abilityAtStart: treml.currentAbility - gained)]
+            model.save(.loans)
         }
     }
 }

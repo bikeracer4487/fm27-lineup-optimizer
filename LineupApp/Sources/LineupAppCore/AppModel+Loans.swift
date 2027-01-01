@@ -101,14 +101,27 @@ extension AppModel {
 
     /// After an import of `target` on `day`, against `previous` (every player held before it) and whether the squad had
     /// been imported before: each loan's club and first day seen (none for a loan already running)
-    /// (`LoanOut.updatedEntries`). Saved only when something changed.
+    /// (`LoanOut.updatedEntries`), and for a loan first seen the expectation Loan candidates had of it
+    /// (`LoanExpectations.settled`). Saved only when something changed.
     func recordLoans(of target: Squad, on day: Day, previous: [Player], squadWasHeld: Bool) {
         let players = squad.book.current[target] ?? []
         let updated = LoanOut.updatedEntries(loans.entries, players: players, previous: previous,
                                              squadWasHeld: squadWasHeld, ownClub: ownClub, today: day)
-        guard updated != loans.entries else { return }
+        // A loan first seen today takes the expectation waiting for its club; waiting ones that are too old lapse.
+        let began = players.filter { player in
+            guard let entry = updated[player.id], entry.loanClub != nil, entry.loanSeen == day else { return false }
+            return entry.loanClub != loans.entries[player.id]?.loanClub
+        }
+        let settled = LoanExpectations.settled(waiting: loans.waitingExpectations, kept: loans.expectations, began: began,
+                                               today: day, rules: planParameters.loanOutRules.value.candidates.value)
+        guard updated != loans.entries || settled.waiting != loans.waitingExpectations
+            || settled.kept != loans.expectations else { return }
+        let expectationsChanged = settled.kept != loans.expectations
         loans.entries = updated
+        loans.waitingExpectations = settled.waiting
+        loans.expectations = settled.kept
         save(.loans)
+        if expectationsChanged { remakeLoanRecord() }
     }
 
     private func storeClubLeagues() {

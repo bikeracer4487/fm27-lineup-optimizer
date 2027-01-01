@@ -27,6 +27,12 @@ import LineupEngine
         // Every month line and the panel's line for a loanee are drawn from it.
         let sheet = model.loanRecordSheet(report, measure: .ability)
         #expect(sheet.players.allSatisfy { !$0.months.isEmpty && $0.summary != nil })
+        // The sample keeps what Loan candidates expected of Max Treml's loan: his row says it in the engine's words.
+        let treml = try #require(report.players.first { $0.name == "Max Treml" })
+        #expect(treml.expectations.count == 1)
+        #expect(sheet.players.first { $0.name == "Max Treml" }?.expectationLines
+                == treml.expectations.map(AdvisorText.loanExpectationLine))
+        #expect(sheet.players.filter { !$0.expectationLines.isEmpty }.count == 1)
         #expect(model.notices.isEmpty)
     }
 }

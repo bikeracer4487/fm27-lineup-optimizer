@@ -35,12 +35,16 @@ public struct LoanRecordClubSeasonRow: Equatable, Identifiable, Sendable {
     public let league: LoansMenu
 }
 
-/// A player with a loan month: the panel's line on him and each of his months, in the engine's words.
+/// A player with a loan month or an expectation of a loan: the panel's line on him, what was expected of his loans and
+/// each of his months, in the engine's words.
 public struct LoanRecordPlayerRow: Equatable, Identifiable, Sendable {
     public var id: PlayerID { player }
     public let player: PlayerID
     public let name: String
     public let summary: String?
+    /// What Loan candidates expected of his loans beside what he got, in the engine's words; none for a loan it had
+    /// not rated.
+    public let expectationLines: [String]
     public let months: [String]
 }
 
@@ -122,6 +126,7 @@ public enum LoanRecordPresentation {
         let players = report.players.map { player in
             LoanRecordPlayerRow(player: player.player, name: player.name,
                                 summary: AdvisorText.loanRecordPanelLine(player),
+                                expectationLines: player.expectations.map(AdvisorText.loanExpectationLine),
                                 months: player.months.map(AdvisorText.loanRecordMonthLine))
         }
         return LoanRecordSheet(
