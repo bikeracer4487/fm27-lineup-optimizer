@@ -18,12 +18,18 @@ import Testing
 
     func assignment(_ slot: SlotID) -> SlotAssignment { assignments.first { $0.slot == slot }! }
 
-    /// `parameters` (or the set given) with a growth step that takes half his room each season at Professionalism 20,
+    /// `parameters` (or the set given) with a growth step that takes half his room each season at Professionalism 20
+    /// and no limit on the room counted,
     /// for the tests that walk a player forward season by season: from 100 with a potential of 200 he is 150, 175,
     /// 187.5 and 193.75 in the seasons after.
     func halving(_ base: EngineParameters? = nil) -> EngineParameters {
         var q = base ?? parameters
         q.growthPerSeason = Parameter([GrowthStep(upToAge: 26, share: 0.5)], .derived, source: "test: half his room a season")
+        // These tests walk players with 100 points of room: all of it counts here, so their arithmetic is the walk's
+        // and not the limit's (`GrowthRules.roomCounted`, which `ReachTests` covers).
+        var rules = q.growthRules.value
+        rules.roomCounted = 1000
+        q.growthRules = Parameter(rules, .derived, source: "test: every point of room counted")
         return q
     }
 

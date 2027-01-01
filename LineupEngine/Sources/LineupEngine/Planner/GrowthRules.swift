@@ -23,15 +23,19 @@ public struct GrowthRules: Equatable, Sendable {
     /// A player with this Leadership or more can gain from being made captain or vice-captain before a new contract
     /// rolls his growth tier.
     public var captaincyLeadership: Int
+    /// The most room below his potential a season's growth counts (`Reach.estimate`): more did not add to a season.
+    public var roomCounted: Int
 
     public init(caps: [Double], tierChances: [[Int]], neutralFacilities: Int, stallDays: Int, stallOffMonths: [Int],
                 stallWithinPoints: Int,
-                stallUpToAge: Int, abilityKeptDays: Int, shownGrowthDays: Int, captaincyLeadership: Int) {
+                stallUpToAge: Int, abilityKeptDays: Int, shownGrowthDays: Int, captaincyLeadership: Int,
+                roomCounted: Int) {
         self.caps = caps; self.tierChances = tierChances; self.neutralFacilities = neutralFacilities
         self.stallDays = stallDays; self.stallOffMonths = stallOffMonths
         self.stallWithinPoints = stallWithinPoints; self.stallUpToAge = stallUpToAge
         self.abilityKeptDays = abilityKeptDays; self.shownGrowthDays = shownGrowthDays
         self.captaincyLeadership = captaincyLeadership
+        self.roomCounted = roomCounted
     }
 
     /// The days from `start` up to but not including `end` that count towards a stall: all but `stallOffMonths`'s.
@@ -77,7 +81,7 @@ public struct GrowthRules: Equatable, Sendable {
         for (name, value) in [("neutralFacilities", rules.neutralFacilities), ("stallDays", rules.stallDays),
                               ("stallWithinPoints", rules.stallWithinPoints), ("stallUpToAge", rules.stallUpToAge),
                               ("abilityKeptDays", rules.abilityKeptDays),
-                              ("shownGrowthDays", rules.shownGrowthDays)] where value < 1 {
+                              ("shownGrowthDays", rules.shownGrowthDays), ("roomCounted", rules.roomCounted)] where value < 1 {
             found.append("growthRules \(name) is \(value), not 1 or more")
         }
         // With every month left out no day would count, and the cutoff would never be reached.

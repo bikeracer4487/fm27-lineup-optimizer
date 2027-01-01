@@ -382,20 +382,33 @@ import Testing
                 == "Ability 90, potential 95. At 27 this tool expects no more growth.")
     }
 
+    @Test func reachWorkingSaysWhenOnlyFiftyPointsOfRoomCount() throws {
+        func working(potential: Int) throws -> String {
+            let player = Player.fixture(age: 18, attributes: [.professionalism: 12, .ambition: 10, .determination: 10],
+                                        currentAbility: 100, potentialAbility: potential)
+            return AdvisorText.reachWorking(try Reach.estimate(for: player, parameters: .fm27WithoutCeiling))
+        }
+        let sentence = "Only 50 points of his room are counted: in your save more room than that did not add to a season."
+        #expect(try working(potential: 180).contains(sentence))
+        // Exactly the limit, or under it: all his room counts and nothing is said.
+        #expect(try !working(potential: 150).contains(sentence))
+        #expect(try !working(potential: 130).contains("Only 50"))
+    }
+
     @Test func theReachWorkingSaysFewerLaterWhileALaterSeasonStillGrows() throws {
         func working(age: Int, ability: Int = 70, potential: Int = 130, professionalism: Int = 12) throws -> String {
             let player = Player.fixture(age: age, attributes: [.professionalism: professionalism, .ambition: 10, .determination: 10],
                                         currentAbility: ability, potentialAbility: potential)
             return AdvisorText.reachWorking(try Reach.estimate(for: player, parameters: .fm27WithoutCeiling))
         }
-        // Professionalism 12's factor is 9.96 / 17. At 20: 0.46 of it of his 60 of room, then a share of what is left.
+        // Professionalism 12's factor is 9.96 / 17. At 20: 0.46 of it of 50 of his 60 of room (13.5), then a share of what is left.
         #expect(try working(age: 20).hasPrefix("Ability 70, potential 130. At 20 with Professionalism 12 this tool expects about "
-                + "16 points a season now, fewer later: could reach about 118."))
+                + "13 points a season now, fewer later: could reach about 118."))
         #expect(try working(age: 23).hasPrefix("Ability 70, potential 130. At 23 with Professionalism 12 this tool expects about "
-                + "16 points a season now, fewer later: could reach about 100."))
+                + "13 points a season now, fewer later: could reach about 98."))
         // At 26 there is no later season.
         #expect(try working(age: 26).hasPrefix("Ability 70, potential 130. At 26 with Professionalism 12 this tool expects about "
-                + "7 points a season: could reach about 77."))
+                + "6 points a season: could reach about 76."))
         // Close to his potential he gains little, and still less each season.
         #expect(try working(age: 22, potential: 74).hasPrefix("Ability 70, potential 74. At 22 with Professionalism 12 this tool "
                 + "expects about 1 point a season now, fewer later: could reach about 73."))
@@ -435,7 +448,7 @@ import Testing
             return AdvisorText.reachWorking(try Reach.estimate(for: player, parameters: .fm27WithoutCeiling))
         }
         let plain = try working(ambition: 10, determination: 10)
-        #expect(plain.hasPrefix("Ability 80, potential 150. At 19 with Professionalism 15 this tool expects about 24 points a season "
+        #expect(plain.hasPrefix("Ability 80, potential 150. At 19 with Professionalism 15 this tool expects about 17 points a season "
                                 + "now, fewer later: could reach about "))
         #expect(!plain.contains("Ambition") && !plain.contains("Determination"))
         #expect(try working(ambition: 4, determination: 6) == plain)

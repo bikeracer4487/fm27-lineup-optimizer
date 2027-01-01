@@ -1629,7 +1629,7 @@ public struct EngineParameters: Sendable {
             growthRules: Parameter(
                 GrowthRules(caps: [0.70, 0.75, 0.85, 0.95, 1.00], tierChances: GrowthRules.tierTable,
                             neutralFacilities: 10, stallDays: 183, stallOffMonths: [6, 7], stallWithinPoints: 2, stallUpToAge: 24,
-                            abilityKeptDays: 400, shownGrowthDays: 365, captaincyLeadership: 9),
+                            abilityKeptDays: 400, shownGrowthDays: 365, captaincyLeadership: 9, roomCounted: 50),
                 .derived,
                 source: "the caps are FM27, read from save files by caiograco; the tier table and the score it is rolled "
                     + "on are carried over from FM24 and a video (docs/Research/fm27-progression-tier-ca-cap.md, "
@@ -1638,7 +1638,10 @@ public struct EngineParameters: Sendable {
                     + "the owner's choice of 20 December 2026, after 36 of 102 stalls called in July to September in the "
                     + "owner's save were followed by 3 or more points of growth), two points and age of 24, the neutral level of "
                     + "facilities and the 400 days a reading is kept are this tool's estimate, with no test behind them; "
-                    + "the 365 days shown growth is counted over are the owner's decision of 30 December 2026"),
+                    + "the 365 days shown growth is counted over are the owner's decision of 30 December 2026; "
+                    + "roomCounted is FM27 measured in the owner's save: room past about 50 added nothing to a season, and the "
+                    + "estimate ran 1.4 too high over 346 seasons (docs/Research/fm27-growth-at-home-and-on-loan-in-the-save.md, "
+                    + "section 8; the owner's choice of 1 January 2027)"),
             wageRangeRules: Parameter(
                 WageRangeRules(lastYearMonths: 12, approachMonths: 6, keyPlayerShare: 0.075, starterShare: 0.043,
                                backupShare: 0.027, fewestWages: 3),

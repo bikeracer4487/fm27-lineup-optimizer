@@ -41,6 +41,9 @@ public struct ReachEstimate: Equatable, Sendable {
     /// The points he has grown over the past year, as his kept readings show (`GrowthContext.shown`); nil when they do
     /// not say, or he has stalled.
     public var shownGrowth: Int? = nil
+    /// The room his season's growth counts (`GrowthRules.roomCounted`), when he has more than that below his
+    /// potential; nil when all his room counts.
+    public var roomCounted: Int? = nil
 
     public static func == (a: ReachEstimate, b: ReachEstimate) -> Bool {
         a.age == b.age && a.current == b.current && a.potential == b.potential
@@ -50,7 +53,7 @@ public struct ReachEstimate: Equatable, Sendable {
             && zip(a.likelyCaps, b.likelyCaps).allSatisfy { $0.share == $1.share && $0.ability == $1.ability }
             && a.assumedFacilities == b.assumedFacilities && a.stall == b.stall
             && a.professionalismHoldsBack == b.professionalismHoldsBack && a.growthFallsLater == b.growthFallsLater
-            && a.shownGrowth == b.shownGrowth
+            && a.shownGrowth == b.shownGrowth && a.roomCounted == b.roomCounted
     }
 }
 
@@ -61,7 +64,8 @@ extension ReachEstimate {
 
 public enum Reach {
     /// Estimates his ability after each season up to the last age in `growthPerSeason`. A season's growth is the share
-    /// for his age of his room (his potential less his ability at the season's start), times a factor for
+    /// for his age of his room (his potential less his ability at the season's start, counted to
+    /// `GrowthRules.roomCounted`), times a factor for
     /// Professionalism; each coming season takes its share of the room that is left, so his growth falls as he nears
     /// his potential. Never above his ceiling: `growth`'s stall puts it at his ability, otherwise it is read from the
     /// score of his personality and the club's training facilities (see `ceiling(of:growth:parameters:)`). Ambition
@@ -82,11 +86,12 @@ public enum Reach {
         let personality = professionalismFactor(professionalism, parameters)
 
         let steps = parameters.growthPerSeason.value
+        let roomCounted = Double(parameters.growthRules.value.roomCounted)
         let current = Double(player.currentAbility), potential = Double(player.potentialAbility)
         /// The growth of a season he starts at `age` with `ability`; none past the last step or with no room.
         func growth(atAge age: Int, from ability: Double) -> Double {
             guard let step = steps.first(where: { $0.upToAge >= age }) else { return 0 }
-            return step.share * personality * max(0, potential - ability)
+            return step.share * personality * min(max(0, potential - ability), roomCounted)
         }
         let thisSeason = growth(atAge: player.age, from: current)
         let limit = ceiling(of: player, personality: (professionalism, ambition, determination), growth: context,
@@ -113,7 +118,8 @@ public enum Reach {
             stall: limit.stall,
             professionalismHoldsBack: professionalism < parameters.professionalismHoldsBackBelow.value,
             growthFallsLater: growthFallsLater,
-            shownGrowth: limit.stall == nil ? context.shown[player.id] : nil)
+            shownGrowth: limit.stall == nil ? context.shown[player.id] : nil,
+            roomCounted: potential - current > roomCounted ? parameters.growthRules.value.roomCounted : nil)
     }
 
     private struct Limit {

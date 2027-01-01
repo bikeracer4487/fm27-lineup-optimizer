@@ -81,7 +81,13 @@ extension AdvisorText {
         let figures = "Ability \(estimate.current), potential \(estimate.potential)."
         // His growth has stopped: no growth is expected and no cap is likely, so the working says only what stopped it.
         if let stall = estimate.stall { return "\(figures) \(stallLine(stall))" }
-        return ([growthWorking(estimate)] + ceilingSentences(estimate)).joined(separator: " ")
+        return ([growthWorking(estimate)] + [estimate.roomCounted.map(roomCountedLine)].compactMap { $0 }
+                + ceilingSentences(estimate)).joined(separator: " ")
+    }
+
+    /// For a player with more room below his potential than a season's growth counts (`GrowthRules.roomCounted`).
+    static func roomCountedLine(_ counted: Int) -> String {
+        "Only \(counted) points of his room are counted: in your save more room than that did not add to a season."
     }
 
     /// The working before the ceiling's: his ability and potential, the growth this tool expects and where it leads.

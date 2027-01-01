@@ -5,9 +5,10 @@ import Testing
     /// For the growth tests, where the ceiling would only move the figures; the ceiling's tests use `fm27`.
     let parameters = EngineParameters.fm27WithoutCeiling
 
+    /// Room 45 by default, under `GrowthRules.roomCounted` (50), so the shares are read on all of it.
     private func estimate(
         age: Int = 16, professionalism: Int = 20, ambition: Int = 10, determination: Int = 10,
-        ability: Int = 55, potential: Int = 140
+        ability: Int = 55, potential: Int = 100
     ) throws -> ReachEstimate {
         let player = Player.fixture(
             age: age,
@@ -17,16 +18,35 @@ import Testing
     }
 
     @Test func aSeasonsGrowthIsTheShareOfHisRoomForHisAge() throws {
-        // Room 85 at Professionalism 20: 0.55 to 17, 0.46 to 23, 0.20 to 26, none after.
+        // Room 45 at Professionalism 20: 0.55 to 17, 0.46 to 23, 0.20 to 26, none after.
         for (age, share) in [(16, 0.55), (17, 0.55), (18, 0.46), (23, 0.46), (24, 0.20), (26, 0.20)] {
             let result = try estimate(age: age)
-            #expect(abs(result.seasonGrowth - share * 85) < 1e-9, "age \(age)")
-            #expect(abs(result.bySeason[1] - (55 + share * 85)) < 1e-9, "age \(age)")
+            #expect(abs(result.seasonGrowth - share * 45) < 1e-9, "age \(age)")
+            #expect(abs(result.bySeason[1] - (55 + share * 45)) < 1e-9, "age \(age)")
         }
         let old = try estimate(age: 27)
         #expect(old.seasonGrowth == 0)
         #expect(old.bySeason == [55])
         #expect(try estimate(age: 26).bySeason.count == 2)
+    }
+
+    @Test func seasonGrowthCountsRoomToFifty() throws {
+        // 18, ability 100 of 180: 0.46 of 50, not of his 80 (docs/Research/fm27-growth-at-home-and-on-loan-in-the-save.md, section 8).
+        #expect(abs(try estimate(age: 18, ability: 100, potential: 180).seasonGrowth - 23.0) < 1e-9)
+    }
+
+    @Test func seasonGrowthUnderFiftyIsUnchanged() throws {
+        #expect(abs(try estimate(age: 18, ability: 100, potential: 140).seasonGrowth - 18.4) < 1e-9)
+        // Exactly 50 points of room is all counted.
+        #expect(abs(try estimate(age: 18, ability: 100, potential: 150).seasonGrowth - 23.0) < 1e-9)
+    }
+
+    @Test func laterSeasonsCountTheRoomLeftToFifty() throws {
+        let result = try estimate(age: 16, ability: 60, potential: 180)
+        #expect(abs(result.bySeason[1] - 87.5) < 1e-9)    // 0.55 x 50
+        #expect(abs(result.bySeason[2] - 115.0) < 1e-9)   // 0.55 x 50 at 17
+        #expect(abs(result.bySeason[3] - 138.0) < 1e-9)   // 0.46 x 50 at 18
+        #expect(abs(result.bySeason[4] - (138.0 + 0.46 * 42)) < 1e-9)   // 42 left, all counted
     }
 
     @Test func growthFollowsHisRoomNotHisAbility() throws {
@@ -39,15 +59,17 @@ import Testing
     }
 
     @Test func eachSeasonTakesItsShareOfTheRoomThatIsLeft() throws {
-        let result = try estimate(age: 24, ability: 100, potential: 200)
+        // 40 of room, under the limit: 0.20 of 40, then of 32, then of 25.6.
+        let result = try estimate(age: 24, ability: 100, potential: 140)
         #expect(result.bySeason.count == 4)
-        for (got, want) in zip(result.bySeason, [100, 120, 136, 148.8]) { #expect(abs(got - want) < 1e-9) }
+        for (got, want) in zip(result.bySeason, [100, 108, 114.4, 119.52]) { #expect(abs(got - want) < 1e-9) }
     }
 
     /// The design's two players (docs/superpowers/specs/2026-12-14-fm27-growth-by-room-design.md, "What the owner will see").
     @Test func theDesignsTwoWorkedPlayers() throws {
         let young = try estimate(age: 16, professionalism: 13, ability: 53, potential: 114)
-        #expect(abs(young.seasonGrowth - 21.4) <= 0.05)
+        // Since 1 January 2027 only 50 of his 61 points of room count: 0.55 x 50 x 10.84 / 17 = 17.5 (it was 21.4).
+        #expect(abs(young.seasonGrowth - 17.5) <= 0.05)
         let older = try estimate(age: 24, professionalism: 13, ability: 105, potential: 145)
         #expect(abs(older.seasonGrowth - 5.1) <= 0.05)
         #expect(abs(older.reach - 118.4) <= 0.05)
@@ -57,7 +79,7 @@ import Testing
     @Test func nextSeasonGrowthIsTheFirstSeasonsGrowth() throws {
         let young = try estimate(age: 19)
         #expect(young.nextSeasonGrowth == young.bySeason[1] - young.bySeason[0])
-        #expect(abs(young.nextSeasonGrowth - 0.46 * 85) < 1e-9)
+        #expect(abs(young.nextSeasonGrowth - 0.46 * 45) < 1e-9)
         let near = try estimate(age: 19, ability: 100, potential: 102)
         #expect(abs(near.nextSeasonGrowth - 0.46 * 2) < 1e-9)
         #expect(try estimate(age: 27).nextSeasonGrowth == 0)
@@ -79,7 +101,7 @@ import Testing
         let rates: [Int: Double] = [1: 2.4, 5: 2.4 + 5.8 * 4 / 9, 10: 8.2, 15: 12.6, 20: 17]
         for (level, rate) in rates {
             let result = try estimate(age: 21, professionalism: level)
-            #expect(abs(result.seasonGrowth - 0.46 * 85 * rate / 17) < 1e-9, "Professionalism \(level)")
+            #expect(abs(result.seasonGrowth - 0.46 * 45 * rate / 17) < 1e-9, "Professionalism \(level)")
         }
     }
 
