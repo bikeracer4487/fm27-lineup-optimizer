@@ -71,9 +71,12 @@ public struct RefreshCopies: Sendable, Equatable {
 public struct OpponentToFetch: Sendable, Equatable {
     public let club: String
     public let date: Day?
+    /// The club's unique id in the game: with it, a club that has no tab open in FMRTE is opened there, read, and its
+    /// tab closed again (docs/superpowers/specs/2027-01-01-fm27-open-clubs-in-fmrte-design.md). Nil opens nothing.
+    public let clubID: Int?
 
-    public init(club: String, date: Day?) {
-        self.club = club; self.date = date
+    public init(club: String, date: Day?, clubID: Int? = nil) {
+        self.club = club; self.date = date; self.clubID = clubID
     }
 }
 
@@ -129,6 +132,12 @@ public enum RefreshFetcher {
     /// club failing on its own, and puts FMRTE's tab and sections and the clipboard back. `progress` is told each club's
     /// place from 1 before it is fetched. Synchronous and blocking: never call it on the main actor. An empty list
     /// touches nothing.
+    /// A fetch of clubs opens no more of them once this many in a row would not open (FMRTE's search has most likely
+    /// changed, and each would wait up to 18 seconds for nothing), or once this many opened tabs would not close (each
+    /// more would leave another tab in FMRTE's memory, which closing them is for). This tool's choice of 1 January 2027.
+    static let clubsNotOpenedBeforeStopping = 3
+    static let tabsNotClosedBeforeStopping = 2
+
     public static func fetchOpponents(_ clubs: [OpponentToFetch], from window: any FMRTEWindow,
                                       progress: @Sendable (_ index: Int, _ club: String) -> Void) -> OpponentsFetch {
         guard !clubs.isEmpty else { return .fetched(OpponentCopies()) }
@@ -148,7 +157,7 @@ public enum RefreshFetcher {
                 progress(offset + 1, opponent.club)
                 run.currentOpponent = opponent.club
                 do {
-                    let (text, warning) = try run.copyOpponent(opponent.club, date: opponent.date)
+                    let (text, warning) = try run.copyOpponent(opponent.club, date: opponent.date, clubID: opponent.clubID)
                     copies.texts[opponent.club] = text
                     if let warning { copies.warnings[opponent.club] = warning }
                     run.opponentCopies.append((opponent.club, text))
@@ -190,6 +199,11 @@ private struct Run {
     /// Set once a failed step found FMRTE no longer ready, its window gone most often: every part left fails with the
     /// sentence that would have stopped the run.
     var stopSentence: String?
+    /// The clubs in a row that FMRTE would not open, and the opened tabs that would not close, in a fetch of clubs.
+    var notOpenedInARow = 0
+    var tabsNotClosed = 0
+    /// Set once either passed its limit: the sentence each club left with no tab open then fails with.
+    var openingStopped: String?
 
     // MARK: The parts
 
@@ -269,12 +283,51 @@ private struct Run {
         return text
     }
 
-    /// The club's copy, with the sentence for a player count that differs from its rows.
-    mutating func copyOpponent(_ club: String, date: Day?) throws(PartFailed) -> (text: String, warning: String?) {
+    /// The club's copy, with the sentence for a player count that differs from its rows: from its tab open in FMRTE.
+    /// With no tab of its name open and an id given, the club is opened there by the id, read from the tab opened (the
+    /// id decides, whatever the tab is called), and that tab is closed again whatever the read did: a tab that was open
+    /// before is left open. The tab is found again by its name and which of that name it is, so a tab of the owner's is
+    /// never closed for it; one he closed himself meanwhile is gone, as wanted. A tab that will not close is said, on
+    /// the copy's warning or on the failure's sentence. Once `clubsNotOpenedBeforeStopping` clubs in a row would not
+    /// open, or `tabsNotClosedBeforeStopping` tabs would not close, no more clubs are opened in the run: those left with
+    /// no tab fail at once with the sentence, and those with a tab open are still read.
+    mutating func copyOpponent(_ club: String, date: Day?, clubID: Int? = nil) throws(PartFailed) -> (text: String, warning: String?) {
         let noTab = date.map { RefreshText.noOpponentTab(club, on: $0) } ?? RefreshText.noLoanClubTab(club)
-        guard let (index, tabName) = firstTab(named: club) else { throw PartFailed(sentence: noTab) }
-        try show(tabAt: index, section: RefreshFetcher.squadsSection,
-                 noTab: noTab, noSection: RefreshText.noSection(RefreshFetcher.squadsSection, tab: tabName, part: .opponent, opponent: club))
+        if let (index, _) = firstTab(named: club) { return try copySquad(ofTabAt: index, club: club, noTab: noTab) }
+        guard let clubID else { throw PartFailed(sentence: noTab) }
+        if let openingStopped { throw PartFailed(sentence: openingStopped) }
+        guard let opened = window.openClub(id: clubID), let identity = identity(ofTabAt: opened) else {
+            notOpenedInARow += 1
+            if notOpenedInARow >= RefreshFetcher.clubsNotOpenedBeforeStopping {
+                openingStopped = RefreshText.openingStopped(after: notOpenedInARow)
+            }
+            throw PartFailed(sentence: RefreshText.clubNotOpened(club))
+        }
+        notOpenedInARow = 0
+        var read: (text: String, warning: String?)?
+        var failure: PartFailed?
+        do { read = try copySquad(ofTabAt: opened, club: club, noTab: noTab) } catch { failure = error }
+        // The tab is closed: there is no section of it to put back.
+        changedSections.removeAll { $0.tab == identity }
+        var notClosed: String?
+        if let index = index(of: identity), !window.closeTab(at: index) {
+            notClosed = RefreshText.tabNotClosed(club)
+            tabsNotClosed += 1
+            if tabsNotClosed >= RefreshFetcher.tabsNotClosedBeforeStopping {
+                openingStopped = RefreshText.closingStopped(after: tabsNotClosed)
+            }
+        }
+        if let failure { throw PartFailed(sentence: [failure.sentence, notClosed].compactMap { $0 }.joined(separator: " ")) }
+        let warnings = [read!.warning, notClosed].compactMap { $0 }
+        return (read!.text, warnings.isEmpty ? nil : warnings.joined(separator: " "))
+    }
+
+    private mutating func copySquad(ofTabAt index: Int, club: String, noTab: String) throws(PartFailed)
+        -> (text: String, warning: String?) {
+        let names = window.tabs()
+        guard names.indices.contains(index) else { throw PartFailed(sentence: noTab) }
+        try show(tabAt: index, section: RefreshFetcher.squadsSection, noTab: noTab,
+                 noSection: RefreshText.noSection(RefreshFetcher.squadsSection, tab: names[index], part: .opponent, opponent: club))
         // The first row is the club's main squad.
         let noRow = RefreshText.noOpponentSquad(club)
         guard let row = window.squadRows().first else { throw PartFailed(sentence: noRow) }

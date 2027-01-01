@@ -33,6 +33,12 @@ public protocol FMRTEWindow: Sendable {
     /// Puts the kept items back, unless something other than the run wrote to the clipboard since its last copy:
     /// then leaves it and returns false.
     func restoreClipboard() -> Bool
+    /// Opens the club of that unique id in a new tab, through FMRTE's own search, and returns the new tab's index in the
+    /// strip; nil when it could not be opened, with the search left closed. A club already open gets a second tab:
+    /// the caller looks at the open tabs first.
+    func openClub(id: Int) -> Int?
+    /// Closes the tab at that index; true once it is gone.
+    func closeTab(at index: Int) -> Bool
 }
 
 /// No FMRTE: what the app's environment has until the live one is given. Every call answers "not running", empty or false.
@@ -52,10 +58,27 @@ public struct NoFMRTE: FMRTEWindow {
     public func copyGrid() -> String? { nil }
     public func keepClipboard() {}
     public func restoreClipboard() -> Bool { false }
+    public func openClub(id: Int) -> Int? { nil }
+    public func closeTab(at index: Int) -> Bool { false }
 }
 
 /// Reads FMRTE's own texts.
 public enum FMRTEText {
+    /// The index of the tab FMRTE opened, from the strip's names before and after: the one tab whose removal gives the
+    /// strip as it was, so that no other tab is ever read or closed as the club's. FMRTE adds it as the last, showing
+    /// (1 January 2027). With two of one name side by side either fits: the one showing is taken, else the later. Nil
+    /// when the strip changed otherwise, as when a tab of the owner's went as one came.
+    public static func openedTab(before: [String], after: [String], showing: Int?) -> Int? {
+        guard after.count == before.count + 1 else { return nil }
+        let fitting = after.indices.filter { index in
+            var without = after
+            without.remove(at: index)
+            return without == before
+        }
+        if let showing, fitting.contains(showing) { return showing }
+        return fitting.last
+    }
+
     /// The player count among a squad page's texts in the order shown. FMRTE writes it as four texts: "(", "27",
     /// "Players" and ")". Nil when they are not there.
     public static func playerCount(in texts: [String]) -> Int? {

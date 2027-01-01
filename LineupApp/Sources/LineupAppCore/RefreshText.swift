@@ -128,6 +128,29 @@ public enum RefreshText {
         "No FMRTE tab for \(opponent) is open, so their squad was not fetched for the match on \(DayText.short(day))."
     }
 
+    /// A club with no tab open that FMRTE's search did not open by its id.
+    public static func clubNotOpened(_ club: String) -> String {
+        "\(club) could not be opened in FMRTE. Open the club's tab there, then fetch again."
+    }
+
+    /// A club the run opened and read whose tab then would not close.
+    public static func tabNotClosed(_ club: String) -> String {
+        "\(club)'s tab in FMRTE could not be closed: close it there."
+    }
+
+    /// The clubs left with no tab open, once that many in a row would not open: FMRTE's search has most likely changed,
+    /// and each would wait its seconds for nothing.
+    public static func openingStopped(after clubs: Int) -> String {
+        "FMRTE did not open \(clubs) clubs in a row, so the clubs left with no tab open were not tried. "
+            + "Open their tabs in FMRTE, or fetch again."
+    }
+
+    /// The clubs left with no tab open, once that many opened tabs would not close.
+    public static func closingStopped(after tabs: Int) -> String {
+        "\(tabs) tabs would not close in FMRTE, so the clubs left with no tab open were not tried: each would "
+            + "leave another tab open. Close them there, then fetch again."
+    }
+
     /// The tab of a club bidding to loan a player.
     public static func noLoanClubTab(_ club: String) -> String {
         "\(club) is not open in FMRTE. Open the club's tab, then fetch again."

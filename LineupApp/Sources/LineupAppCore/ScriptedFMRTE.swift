@@ -39,6 +39,14 @@ final class ScriptedFMRTE: FMRTEWindow, Sendable {
         var ownerCopiesDuringRun = false
         var closeTab: (named: String, afterCopies: Int)?
         var windowGoesAfterCopies: Int?
+        var clubsByID: [Int: Tab] = [:]
+        var clubsThatWillNotOpen: Set<Int> = []
+        var tabsThatWillNotClose: Set<String> = []
+        var opened: [Int] = []
+        var openAttempts: [Int] = []
+        var closed: [String] = []
+        var closedIndices: [Int] = []
+        var mostTabsOpen = 0
 
         var windowGone: Bool { windowGoesAfterCopies.map { totalCopies >= $0 } ?? false }
 
@@ -98,7 +106,32 @@ final class ScriptedFMRTE: FMRTEWindow, Sendable {
         set { state.withLock { $0.windowGoesAfterCopies = newValue } }
     }
 
+    /// The clubs FMRTE can open by their unique id (`openClub(id:)`), each as the tab it opens.
+    var clubsByID: [Int: Tab] {
+        get { state.withLock { $0.clubsByID } }
+        set { state.withLock { $0.clubsByID = newValue } }
+    }
+    /// The ids `openClub(id:)` fails for, as when FMRTE's search finds no such club.
+    var clubsThatWillNotOpen: Set<Int> {
+        get { state.withLock { $0.clubsThatWillNotOpen } }
+        set { state.withLock { $0.clubsThatWillNotOpen = newValue } }
+    }
+    /// The tab names `closeTab(at:)` fails for.
+    var tabsThatWillNotClose: Set<String> {
+        get { state.withLock { $0.tabsThatWillNotClose } }
+        set { state.withLock { $0.tabsThatWillNotClose = newValue } }
+    }
+
     // MARK: Recorded
+
+    /// The ids opened by `openClub(id:)`, and the names of the tabs closed by `closeTab(at:)`, each in order.
+    var opened: [Int] { state.withLock { $0.opened } }
+    var closed: [String] { state.withLock { $0.closed } }
+    /// Every id `openClub(id:)` was asked for, opened or not, and the index of each tab closed, as it was then.
+    var openAttempts: [Int] { state.withLock { $0.openAttempts } }
+    var closedIndices: [Int] { state.withLock { $0.closedIndices } }
+    /// The most tabs open at once since the start.
+    var mostTabsOpen: Int { state.withLock { max($0.mostTabsOpen, $0.tabs.count) } }
 
     /// Reset to the first squad by every `pressRefresh`, as FMRTE may.
     var selectedRow: String? { state.withLock { $0.selectedRow } }
@@ -133,6 +166,36 @@ final class ScriptedFMRTE: FMRTEWindow, Sendable {
             state.selected = index
             state.refreshedSinceTabSelected = false
             state.tabSelections.append(index)
+            state.selectedRow = state.firstRow
+            return true
+        }
+    }
+
+    /// The new tab goes to the end of the strip and shows, as FMRTE's does.
+    func openClub(id: Int) -> Int? {
+        state.withLock { state in
+            state.openAttempts.append(id)
+            guard !state.windowGone, !state.clubsThatWillNotOpen.contains(id), let tab = state.clubsByID[id] else { return nil }
+            state.tabs.append(tab)
+            state.selected = state.tabs.count - 1
+            state.refreshedSinceTabSelected = false
+            state.selectedRow = state.firstRow
+            state.opened.append(id)
+            state.mostTabsOpen = max(state.mostTabsOpen, state.tabs.count)
+            return state.selected
+        }
+    }
+
+    /// The tab before it shows when the one showing closes, as in FMRTE.
+    func closeTab(at index: Int) -> Bool {
+        state.withLock { state in
+            guard !state.windowGone, state.tabs.indices.contains(index),
+                  !state.tabsThatWillNotClose.contains(state.tabs[index].name) else { return false }
+            state.closed.append(state.tabs[index].name)
+            state.closedIndices.append(index)
+            state.tabs.remove(at: index)
+            if state.selected >= index { state.selected = max(0, state.selected - 1) }
+            state.refreshedSinceTabSelected = false
             state.selectedRow = state.firstRow
             return true
         }

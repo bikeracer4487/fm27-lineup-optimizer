@@ -1368,9 +1368,17 @@ func runFMRTEDryRun(_ dryRun: FMRTEDryRun) -> Int32 {
 
 /// Runs a fetch of the opponents named against the real FMRTE, as "Fetch next opponents" copies them, and prints counts
 /// and sentences only, never a row: see the usage at the top. Returns the process's exit status.
-func runOpponentsDryRun(_ opponents: [String]) -> Int32 {
+///
+/// An opponent given as "name=id" carries the club's unique id, as a loan candidate's club does: with no tab of that
+/// name open, it is opened in FMRTE by the id, copied and its tab closed again.
+func runOpponentsDryRun(_ named: [String]) -> Int32 {
     let today = LiveEnvironment.today()
-    let clubs = opponents.map { OpponentToFetch(club: $0, date: today) }
+    let clubs = named.map { text -> OpponentToFetch in
+        let parts = text.split(separator: "=", maxSplits: 1).map(String.init)
+        guard parts.count == 2, let id = Int(parts[1]) else { return OpponentToFetch(club: text, date: today) }
+        return OpponentToFetch(club: parts[0], date: nil, clubID: id)
+    }
+    let opponents = clubs.map(\.club)
     let start = ContinuousClock.now
     @Sendable func seconds() -> String {
         let elapsed = (ContinuousClock.now - start).components
@@ -1383,11 +1391,14 @@ func runOpponentsDryRun(_ opponents: [String]) -> Int32 {
         return "the tab \"\(tabs[index])\", on \(fmrte.selectedSection().map { "the section \"\($0)\"" } ?? "no section")"
     }
     let before = showing()
+    let tabsBefore = fmrte.tabs()
     let fetch = RefreshFetcher.fetchOpponents(clubs, from: fmrte) { index, club in
         print("\(seconds()): fetching \(club) (\(index) of \(clubs.count))")
     }
     let took = seconds()
     print("FMRTE showed \(before) before the run, and \(showing()) after it.")
+    let tabsAfter = fmrte.tabs()
+    print("Tabs open: \(tabsBefore.count) before, \(tabsAfter.count) after\(tabsAfter == tabsBefore ? ", the same ones" : ", not the same")")
     switch fetch {
     case .stopped(let readiness):
         print("Stopped: \(RefreshText.stop(for: readiness) ?? "\(readiness)")")

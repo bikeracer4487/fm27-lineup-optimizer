@@ -95,7 +95,7 @@ public struct LoanCandidatesSheet: Equatable, Sendable {
     public let problem: String?
     /// What to do when there are no bids.
     public let hint: String?
-    /// "Fetch all (64 clubs, about 8 minutes)"; nil when none is left.
+    /// "Fetch all (64 clubs, about 10 minutes)"; nil when none is left.
     public let fetchAllTitle: String?
     /// The clubs that could take two of his players of one position, those that are recommendations first.
     public let leftOut: [String]
@@ -109,8 +109,9 @@ public enum LoanCandidatesPresentation {
     static let none = "–"
     /// How many clubs left out are listed before "Show more".
     public static let leftOutShownAtFirst = 5
-    /// A club's squad took about this long to copy from FMRTE in the fetches of December 2026.
-    static let secondsAClub = 7
+    /// A club's squad took about 7 seconds to copy from FMRTE in the fetches of December 2026; opening a club that has
+    /// no tab there and closing it again took about 2 more on 1 January 2027, and most clubs are not open.
+    static let secondsAClub = 9
 
     public static func moreLeftOut(_ count: Int) -> String { count == 1 ? "Show 1 more" : "Show \(count) more" }
 

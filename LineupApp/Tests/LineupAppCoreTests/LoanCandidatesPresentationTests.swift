@@ -11,7 +11,7 @@ import LineupEngine
     }
 
     @Test func fetchAllSaysHowManyAndHowLong() {
-        #expect(LoanCandidatesPresentation.fetchAllTitle(clubs: 64) == "Fetch all (64 clubs, about 8 minutes)")
+        #expect(LoanCandidatesPresentation.fetchAllTitle(clubs: 64) == "Fetch all (64 clubs, about 10 minutes)")
         #expect(LoanCandidatesPresentation.fetchAllTitle(clubs: 3) == "Fetch all (3 clubs, about 1 minute)")
         #expect(LoanCandidatesPresentation.fetchAllTitle(clubs: 1) == "Fetch all (1 club, about 1 minute)")
         #expect(LoanCandidatesPresentation.fetchAllTitle(clubs: 0) == nil)

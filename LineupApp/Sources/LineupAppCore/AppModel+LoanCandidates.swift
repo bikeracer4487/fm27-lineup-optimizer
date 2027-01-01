@@ -130,7 +130,9 @@ extension AppModel {
             return finishRefresh(loanReport([], notFetched: [describeConfigFailure(error)]))
         }
         let window = environment.fmrte
-        let targets = asked.map { OpponentToFetch(club: $0.name, date: nil) }
+        // With its id, a club that has no tab open in FMRTE is opened there, read and closed again; one already open
+        // is left open (the owner's request of 1 January 2027).
+        let targets = asked.map { OpponentToFetch(club: $0.name, date: nil, clubID: $0.id) }
         let fetch = await Task.detached {
             RefreshFetcher.fetchOpponents(targets, from: window) { index, club in
                 Task { @MainActor in self.showOpponentsProgress(index: index, count: targets.count, club: club, run: run) }
@@ -165,6 +167,10 @@ extension AppModel {
                 if let warning = copies.warnings[club.name] { warnings.append(warning) }
             } catch {
                 notFetched.append(RefreshText.notReadable(.opponent, reason: ErrorDescriptions.describe(error), opponent: club.name))
+                // A tab left open in FMRTE is still said, though what it copied was not kept.
+                if let warning = copies.warnings[club.name], warning.hasSuffix(RefreshText.tabNotClosed(club.name)) {
+                    warnings.append(RefreshText.tabNotClosed(club.name))
+                }
             }
         }
         if !fetched.isEmpty { change(state) }

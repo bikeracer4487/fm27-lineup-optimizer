@@ -161,12 +161,54 @@ import LineupEngine
         #expect(t.model.loanCandidates.squads[5]?.day == later.gameDate)
     }
 
+    /// FMRTE's search does not find Luton by its id, and it has no tab: the rest are still read.
     @Test func oneClubMissingLeavesTheRest() async throws {
-        let (t, _) = try model(two, open: ["Stevenage"])
+        let (t, fmrte) = try model(two, open: ["Stevenage"])
         t.model.readLoanBids()
         await t.model.fetchAllLoanSquads()
         #expect(Set(t.model.loanCandidates.squads.keys) == [6])
-        #expect(t.model.lastRefresh?.notFetched == ["Luton is not open in FMRTE. Open the club's tab, then fetch again."])
+        #expect(t.model.lastRefresh?.notFetched
+                == ["Luton could not be opened in FMRTE. Open the club's tab there, then fetch again."])
+        #expect(fmrte.opened.isEmpty && fmrte.closed.isEmpty)
+    }
+
+    /// The owner's request of 1 January 2027: a club with no tab open is opened by its id, read and closed again, and
+    /// one already open is left open.
+    @Test func fetchAllOpensTheClubsNotOpenAndClosesThem() async throws {
+        let (t, fmrte) = try model(two, open: ["Stevenage"])
+        fmrte.clubsByID = [5: try ScriptedFMRTE.opponentTab("Luton", repositoryRoot: Captures.repositoryRoot)]
+        let before = fmrte.tabs()
+        t.model.readLoanBids()
+        await t.model.fetchAllLoanSquads()
+        #expect(Set(t.model.loanCandidates.squads.keys) == [5, 6])
+        #expect(t.model.lastRefresh?.notFetched == [])
+        #expect(fmrte.opened == [5] && fmrte.closed == ["Luton"])
+        #expect(fmrte.tabs() == before && fmrte.selected == 0)
+    }
+
+    /// The tab opened holds rows that do not read as the club's (here the owner's own squad), and will not close: the
+    /// squad is not kept, and the tab left open in FMRTE is still said.
+    @Test func aTabLeftOpenIsSaidThoughItsCopyWasNotKept() async throws {
+        let (t, fmrte) = try model(two, open: ["Stevenage"])
+        var own = try ScriptedFMRTE.sampleTabs(repositoryRoot: Captures.repositoryRoot)[0]
+        own.name = "Luton"
+        fmrte.clubsByID = [5: own]
+        fmrte.tabsThatWillNotClose = ["Luton"]
+        t.model.readLoanBids()
+        await t.model.fetchAllLoanSquads()
+        #expect(Set(t.model.loanCandidates.squads.keys) == [6])
+        #expect(t.model.lastRefresh?.warnings.contains("Luton's tab in FMRTE could not be closed: close it there.") == true)
+    }
+
+    @Test func oneClubsFetchOpensItToo() async throws {
+        let (t, fmrte) = try model(two, open: [])
+        let root = Captures.repositoryRoot
+        fmrte.clubsByID = [5: try ScriptedFMRTE.opponentTab("Luton", repositoryRoot: root),
+                           6: try ScriptedFMRTE.opponentTab("Stevenage", repositoryRoot: root)]
+        t.model.readLoanBids()
+        await t.model.fetchLoanSquad(club: 6)
+        #expect(Set(t.model.loanCandidates.squads.keys) == [6])
+        #expect(fmrte.opened == [6] && fmrte.closed == ["Stevenage"])
     }
 
     @Test func windowLostHalfway() async throws {

@@ -10,8 +10,10 @@ import Synchronization
 /// run or sample-data run touches FMRTE or the clipboard.
 ///
 /// What it does to FMRTE: it sets `AXSelected` on tabs, side-rail sections and squad rows, presses `btnRefresh`, gives a
-/// cell of the grid focus and sends Command-A then Command-C to FMRTE's process alone. It never brings FMRTE to the front
-/// and sends no other key: the keys go by position, so on a keyboard layout that does not type "a" and "c" there it sends
+/// cell of the grid focus and sends Command-A then Command-C to FMRTE's process alone. To open a club it sends Command-F
+/// the same way, sets the search field's text, gives the club's result row focus and sends Return; to close a tab it
+/// presses the tab's own button (`openClub(id:)`, `closeTab(at:)`). It never brings FMRTE to the front and sends no
+/// other key: the keys go by position, so on a keyboard layout that does not type "a", "c" and "f" there it sends
 /// nothing (on AZERTY the first would be Command-Q, which quits FMRTE).
 public final class LiveFMRTE: FMRTEWindow {
     static let bundleIdentifier = "com.braca.fmrte27"
@@ -38,6 +40,23 @@ public final class LiveFMRTE: FMRTEWindow {
     /// The key codes of Command-A and Command-C, by position: A and C on a QWERTY keyboard.
     static let selectAllKey: CGKeyCode = 0
     static let copyKey: CGKeyCode = 8
+    /// Command-F, which opens FMRTE's search, by position, and Return, which opens the result that has the focus.
+    static let findKey: CGKeyCode = 3
+    static let returnKey: CGKeyCode = 36
+    /// FMRTE's search: the field and the list of its overlay, a result's row by its title, the type a club's row
+    /// carries as its last text, and the button that shows every result in a tab of this name (the spike of
+    /// 1 January 2027, FMRTE 27.2.1-build21).
+    static let searchField = "QuickSearchInput"
+    static let searchList = "QuickSearchList"
+    static let searchRowTitle = "Fmrte.Mvvm.ViewModels.Search.QuickSearchItemRow"
+    static let clubResultType = "Club"
+    static let searchSeeAllButton = "QuickSearchSeeAllButton"
+    static let searchResultsTab = "Search Results"
+    /// The longest waits for the search to open, for its results to follow the text, and for a tab to open or close.
+    static let searchOpenLimit: Duration = .seconds(3)
+    static let searchResultsLimit: Duration = .seconds(5)
+    static let tabOpenLimit: Duration = .seconds(8)
+    static let tabCloseLimit: Duration = .seconds(5)
     /// No walk of the window reads more elements than this: the whole window was about 1,300 on 2 December 2026.
     static let walkLimit = 20_000
 
@@ -195,24 +214,126 @@ public final class LiveFMRTE: FMRTEWindow {
         return board.string(forType: .string) ?? ""
     }
 
+    // MARK: Opening and closing a club's tab
+
+    /// Opens the club through FMRTE's search, all with FMRTE left where it is: Command-F to its process opens the
+    /// search, whose field takes the id as its text through Accessibility; the one result of type Club is selected and
+    /// given focus, and Return opens it in a new tab at the end of the strip. Nothing else opens a result: a press on
+    /// the row does nothing, and the toolbar's search box takes no text. Nil when any step fails or the id finds no
+    /// club or more than one, with the search closed again.
+    public func openClub(id: Int) -> Int? {
+        guard let app = application() else { return nil }
+        let namesBefore = tabs()
+        let before = namesBefore.count
+        guard before > 0 else { return nil }
+        if searchInput() == nil {
+            guard Self.layoutTypes([(Self.findKey, "f")]), post(Self.findKey, command: true, to: app.pid) else { return nil }
+        }
+        guard wait(limit: Self.searchOpenLimit, until: { searchInput() != nil }), let input = searchInput() else { return nil }
+        let text = String(id)
+        // Emptied first, and waited for, so results left from an earlier search are never read as this one's: the
+        // field keeps the last search's text and rows (the review's finding of 1 January 2027).
+        guard AXUIElementSetAttributeValue(input, kAXValueAttribute as CFString, "" as CFString) == .success,
+              wait(limit: Self.searchResultsLimit, until: { (searchText() ?? "").isEmpty && searchResults().isEmpty }) else {
+            closeSearch(tabsBefore: before)
+            return nil
+        }
+        guard AXUIElementSetAttributeValue(input, kAXValueAttribute as CFString, text as CFString) == .success,
+              wait(limit: Self.searchResultsLimit, until: { searchText() == text && clubResults().count == 1 }),
+              let row = clubResults().first,
+              AXUIElementSetAttributeValue(row, kAXSelectedAttribute as CFString, kCFBooleanTrue) == .success,
+              AXUIElementSetAttributeValue(row, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success,
+              post(Self.returnKey, command: false, to: app.pid),
+              wait(limit: Self.tabOpenLimit, until: { tabRows().count == before + 1 && searchInput() == nil }) else {
+            closeSearch(tabsBefore: before)
+            return nil
+        }
+        guard let opened = FMRTEText.openedTab(before: namesBefore, after: tabs(), showing: selectedTab()) else { return nil }
+        // The tab must be the club asked for: a club's page opens on its Information, whose first field is its unique
+        // id. Another club's, were the search to open one, is closed again and nothing is read from it.
+        guard selectTab(at: opened), wait(limit: Self.selectLimit, until: { shownClubID() == text }) else {
+            _ = closeTab(at: opened)
+            return nil
+        }
+        return opened
+    }
+
+    /// The unique id the tab showing gives: the value of the first text field of its page, on a club's Information.
+    private func shownClubID() -> String? {
+        guard let content = contentRoot() else { return nil }
+        return first(below: content, where: { $0.role == kAXTextFieldRole })?.value
+    }
+
+    public func closeTab(at index: Int) -> Bool {
+        let rows = tabRows()
+        guard rows.indices.contains(index),
+              let button = first(below: rows[index].element, where: { $0.role == kAXButtonRole })?.element,
+              AXUIElementPerformAction(button, kAXPressAction as CFString) == .success else { return false }
+        return wait(limit: Self.tabCloseLimit) { tabRows().count == rows.count - 1 }
+    }
+
+    private func searchInput() -> AXUIElement? { firstInWindows { $0.identifier == Self.searchField }?.element }
+
+    /// The search field's text; nil when the search is closed, and also when the field is empty, which Accessibility
+    /// gives no value for (found on the owner's FMRTE, 1 January 2027).
+    private func searchText() -> String? { firstInWindows { $0.identifier == Self.searchField }?.value }
+
+    /// The search's results of type Club: a row's texts are its name, then for a player his age, positions and club,
+    /// and last its type.
+    private func clubResults() -> [AXUIElement] {
+        searchResults().filter { row in
+            all(in: row) { $0.role == kAXStaticTextRole }.last?.value == Self.clubResultType
+        }
+    }
+
+    /// Every result row the search shows.
+    private func searchResults() -> [AXUIElement] {
+        guard let list = firstInWindows(where: { $0.identifier == Self.searchList }) else { return [] }
+        return all(in: list.element) { $0.role == kAXRowRole && $0.title == Self.searchRowTitle }.map(\.element)
+    }
+
+    /// Closes the search when no result was opened. Escape and a press outside do nothing from here: the button that
+    /// shows every result opens them in a tab and closes the search, and that tab is then closed.
+    private func closeSearch(tabsBefore: Int) {
+        guard searchInput() != nil, let button = firstInWindows(where: { $0.identifier == Self.searchSeeAllButton })?.element,
+              AXUIElementPerformAction(button, kAXPressAction as CFString) == .success,
+              wait(limit: Self.tabOpenLimit, until: { searchInput() == nil && tabRows().count == tabsBefore + 1 }),
+              tabs().last == Self.searchResultsTab else { return }
+        _ = closeTab(at: tabsBefore)
+    }
+
+    /// One key, down and up, to FMRTE's process alone.
+    private func post(_ key: CGKeyCode, command: Bool, to pid: pid_t) -> Bool {
+        let source = CGEventSource(stateID: .hidSystemState)
+        for down in [true, false] {
+            guard let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down) else { return false }
+            event.flags = command ? .maskCommand : []
+            event.postToPid(pid)
+        }
+        return true
+    }
+
     // MARK: The keyboard layout
 
     /// True when the keyboard layout in use types "a" on `selectAllKey` and "c" on `copyKey`, with Command held and
     /// without. The input source functions are called on the main thread, as their header requires: the run waits off
     /// the main actor, so the main thread is free to answer.
-    static func layoutTypesSelectAllAndCopy() -> Bool {
-        if Thread.isMainThread { return layoutTypesSelectAllAndCopyHere() }
-        return DispatchQueue.main.sync { layoutTypesSelectAllAndCopyHere() }
+    static func layoutTypesSelectAllAndCopy() -> Bool { layoutTypes([(selectAllKey, "a"), (copyKey, "c")]) }
+
+    /// True when the layout in use types each letter on its key, with Command held and without.
+    static func layoutTypes(_ keys: [(CGKeyCode, String)]) -> Bool {
+        if Thread.isMainThread { return layoutTypesHere(keys) }
+        return DispatchQueue.main.sync { layoutTypesHere(keys) }
     }
 
-    private static func layoutTypesSelectAllAndCopyHere() -> Bool {
+    private static func layoutTypesHere(_ keys: [(CGKeyCode, String)]) -> Bool {
         guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
               let pointer = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return false }
         let data = Unmanaged<CFData>.fromOpaque(pointer).takeUnretainedValue()
         guard let bytes = CFDataGetBytePtr(data) else { return false }
         let keyboardType = UInt32(LMGetKbdType())
         return bytes.withMemoryRebound(to: UCKeyboardLayout.self, capacity: 1) { layout in
-            [(selectAllKey, "a"), (copyKey, "c")].allSatisfy { key, letter in
+            keys.allSatisfy { key, letter in
                 [false, true].allSatisfy { command in
                     typed(key, command: command, layout: layout, keyboardType: keyboardType)?.lowercased() == letter
                 }
