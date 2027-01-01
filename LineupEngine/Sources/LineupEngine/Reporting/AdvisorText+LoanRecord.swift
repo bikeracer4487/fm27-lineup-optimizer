@@ -125,6 +125,23 @@ extension AdvisorText {
     }
 
     /// "+1", "0", "−2" (a true minus, U+2212).
+    /// What Loan candidates expected of a loan beside what he got: "Loan candidates expected 3.4 starts a month and +9
+    /// ability over the loan. He has had 4.8 a month and +7 so far."; "He had …" for a loan that has ended; the starts
+    /// left out of either half that has none.
+    public static func loanExpectationLine(_ line: LoanExpectationLine) -> String {
+        let growth = "\(change(Int(line.expected.growth.rounded()))) ability over the loan."
+        let expected = line.expected.startsAMonth.map { "Loan candidates expected \(oneDecimal($0)) starts a month and \(growth)" }
+            ?? "Loan candidates expected \(growth)"
+        let seen: String
+        if let starts = line.startsAMonth {
+            seen = line.isRunning ? "He has had \(oneDecimal(starts)) a month and \(change(line.growth)) so far."
+                : "He had \(oneDecimal(starts)) a month and \(change(line.growth))."
+        } else {
+            seen = line.isRunning ? "He has gained \(change(line.growth)) so far." : "He gained \(change(line.growth))."
+        }
+        return "\(expected) \(seen)"
+    }
+
     private static func change(_ value: Int) -> String {
         value > 0 ? "+\(value)" : signedNumber(value)
     }

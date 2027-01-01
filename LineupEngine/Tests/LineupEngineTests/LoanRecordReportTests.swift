@@ -249,4 +249,57 @@ import Testing
         #expect(woking.ability.months == 1 && woking.stalledMonths == 1)
         #expect(woking.abilityWithoutStalled == nil && woking.attributesWithoutStalled == nil)
     }
+    // MARK: What was expected of a loan (P62)
+
+    func expected(abilityAtStart: Int? = 112) -> [PlayerID: [ClubSeason: LoanExpectation]] {
+        [PlayerID(key: PlayerID.normalise("Lad")): [ClubSeason(club: "Barnet", season: Season(startYear: 2035)):
+            LoanExpectation(club: "Barnet", startsAMonth: 3.4, growth: 9, staying: 4, months: 9, day: day(2035, 7, 1),
+                            abilityAtStart: abilityAtStart)]]
+    }
+
+    func loanReadings() -> [LoanRecordReading] {
+        [reading("Lad", on: day(2035, 7, 15), ability: 112, loanedTo: "Barnet"),
+         reading("Lad", on: day(2035, 9, 30), ability: 115, loanedTo: "Barnet", starts: 6),
+         reading("Lad", on: day(2035, 12, 31), ability: 119, loanedTo: "Barnet", starts: 19)]
+    }
+
+    func report(_ readings: [LoanRecordReading], expecting: [PlayerID: [ClubSeason: LoanExpectation]]) -> LoanRecordReport {
+        LoanRecord.report(readings: readings, imports: 3, clubLeagues: [:], leagues: leagues, rules: rules,
+                          growth: EngineParameters.fm27.growthRules.value, expectations: expecting)
+    }
+
+    @Test func aLoansExpectationIsSetAgainstWhatHeGot() throws {
+        // No two of his readings are a month apart, so he has no counted month: he is listed for his expectation.
+        let lad = try #require(report(loanReadings(), expecting: expected()).players.first)
+        let line = try #require(lad.expectations.first)
+        #expect(lad.expectations.count == 1 && line.clubSeason == ClubSeason(club: "Barnet", season: Season(startYear: 2035)))
+        #expect(line.growth == 7)
+        // 19 starts over the four whole months from 1 August to 31 December.
+        #expect(line.startsAMonth == 19.0 / 4)
+        #expect(line.isRunning)
+        #expect(line.expected.growth == 9)
+    }
+
+    @Test func aLoanThatHasEndedIsNoLongerRunning() throws {
+        let home = reading("Lad", on: day(2036, 6, 15), ability: 121)
+        let line = try #require(report(loanReadings() + [home], expecting: expected()).players.first?.expectations.first)
+        #expect(!line.isRunning && line.growth == 7)
+    }
+
+    @Test func withNoAbilityKeptHisFirstReadingThereIsTheStart() throws {
+        var readings = loanReadings()
+        readings[0] = reading("Lad", on: day(2035, 7, 15), ability: 110, loanedTo: "Barnet")
+        #expect(report(readings, expecting: expected(abilityAtStart: nil)).players.first?.expectations.first?.growth == 9)
+        #expect(report(readings, expecting: expected(abilityAtStart: 112)).players.first?.expectations.first?.growth == 7)
+    }
+
+    @Test func noExpectationNoLineAndStartsNeedAMonth() throws {
+        #expect(report(loanReadings(), expecting: [:]).players.isEmpty)
+        // Under a month from 1 August, or no starts shown: the growth alone.
+        let early = Array(loanReadings().prefix(1)) + [reading("Lad", on: day(2035, 8, 20), ability: 113, loanedTo: "Barnet", starts: 3)]
+        #expect(report(early, expecting: expected()).players.first?.expectations.first?.startsAMonth == nil)
+        // An expectation for a club he has no reading at gives no line.
+        let elsewhere = loanReadings().map { reading("Lad", on: $0.day, ability: $0.ability, loanedTo: "Crewe", starts: $0.starts) }
+        #expect(report(elsewhere, expecting: expected()).players.allSatisfy { $0.expectations.isEmpty })
+    }
 }

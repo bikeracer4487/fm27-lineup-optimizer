@@ -95,13 +95,34 @@ public struct LoanRecordMonthLine: Equatable, Sendable {
 }
 
 /// A player with a loan month, and every month of his, in time order.
+/// What Loan candidates expected of one of a player's loans, beside what he got: the rise in his ability from the
+/// loan's start to his last reading at the club, and his starts for it a month.
+public struct LoanExpectationLine: Equatable, Sendable {
+    public let clubSeason: ClubSeason
+    public let expected: LoanExpectation
+    /// His starts for the club over the whole months from the later of his first reading there and 1 August to his
+    /// last reading there, as the Loans tab counts a running loan's; nil when none are shown or no month has passed.
+    public let startsAMonth: Double?
+    /// His ability at his last reading there less his ability at the loan's start.
+    public let growth: Int
+    /// His last reading there is on the record's last day.
+    public let isRunning: Bool
+
+    public init(clubSeason: ClubSeason, expected: LoanExpectation, startsAMonth: Double?, growth: Int, isRunning: Bool) {
+        self.clubSeason = clubSeason; self.expected = expected; self.startsAMonth = startsAMonth
+        self.growth = growth; self.isRunning = isRunning
+    }
+}
+
 public struct LoanRecordPlayer: Equatable, Sendable {
     public let player: PlayerID
     public let name: String
     public let months: [LoanRecordMonthLine]
+    /// What was expected of his loans that Loan candidates had rated, in club-season order.
+    public let expectations: [LoanExpectationLine]
 
-    public init(player: PlayerID, name: String, months: [LoanRecordMonthLine]) {
-        self.player = player; self.name = name; self.months = months
+    public init(player: PlayerID, name: String, months: [LoanRecordMonthLine], expectations: [LoanExpectationLine] = []) {
+        self.player = player; self.name = name; self.months = months; self.expectations = expectations
     }
 
     /// His own figure for one measure, over his loan months only, as a row's is over its months; nil with none.
@@ -171,7 +192,8 @@ extension LoanRecord {
     /// playing-time band. A row holding stalled months (`stallDays`, the app's measure of a stall) carries its figures
     /// without them too. Sums run by player key, then month.
     public static func report(readings: [LoanRecordReading], imports: Int, clubLeagues: [ClubSeason: String],
-                              leagues: LoanLeagueCatalog, rules: LoanRecordRules, growth: GrowthRules) -> LoanRecordReport {
+                              leagues: LoanLeagueCatalog, rules: LoanRecordRules, growth: GrowthRules,
+                              expectations: [PlayerID: [ClubSeason: LoanExpectation]] = [:]) -> LoanRecordReport {
         let months = months(from: readings, growth: growth)
 
         var sums: [Group: (months: Int, ability: Int, attributes: Int)] = [:]
@@ -230,16 +252,26 @@ extension LoanRecord {
         let byPlayingTime = ([.playingTime(.regular), .playingTime(.some), .playingTime(.none), .startsNotKnown]
                              as [LoanRecordRowKey]).compactMap(row)
 
+        let expected = expectationLines(expectations, readings: readings)
+        var listed: Set<PlayerID> = []
         var players: [LoanRecordPlayer] = []
         var start = lines.startIndex
         while start < lines.endIndex {
             let player = lines[start].month.player
             let end = lines[start...].firstIndex { $0.month.player != player } ?? lines.endIndex
             let own = Array(lines[start..<end])
-            if own.contains(where: { if case .onLoan = $0.month.situation { true } else { false } }) {
-                players.append(LoanRecordPlayer(player: player, name: own.last!.month.name, months: own))
+            let expected = expected[player] ?? []
+            if own.contains(where: { if case .onLoan = $0.month.situation { true } else { false } }) || !expected.isEmpty {
+                players.append(LoanRecordPlayer(player: player, name: own.last!.month.name, months: own,
+                                                expectations: expected))
             }
+            listed.insert(player)
             start = end
+        }
+        // One with an expectation and no counted month yet (a loan in its first month, or with gaps) is listed for it.
+        for player in expected.keys.sorted(by: { $0.key < $1.key }) where !listed.contains(player) {
+            guard let name = readings.last(where: { $0.player == player })?.name else { continue }
+            players.append(LoanRecordPlayer(player: player, name: name, months: [], expectations: expected[player]!))
         }
         players.sort { $0.name != $1.name ? $0.name < $1.name : $0.player.key < $1.player.key }
 
@@ -248,6 +280,33 @@ extension LoanRecord {
             loanMonths: loanMonths, homeMonths: months.count - loanMonths, byLeague: byLeague,
             byPlayingTime: byPlayingTime, clubSeasons: clubSeasonLines(readings, clubLeagues: clubLeagues),
             players: players)
+    }
+
+    /// Each kept expectation beside what the player's readings at that club in that season show: none for a loan he
+    /// has no reading of. By player, in club-season order.
+    static func expectationLines(_ expectations: [PlayerID: [ClubSeason: LoanExpectation]],
+                                 readings: [LoanRecordReading]) -> [PlayerID: [LoanExpectationLine]] {
+        guard !expectations.isEmpty, let lastDay = readings.map(\.day).max() else { return [:] }
+        var found: [PlayerID: [LoanExpectationLine]] = [:]
+        for (player, loans) in expectations {
+            let his = readings.filter { $0.player == player }
+            var lines: [LoanExpectationLine] = []
+            for (clubSeason, expectation) in loans.sorted(by: { $0.key < $1.key }) {
+                let there = his.filter { $0.loanedTo == clubSeason.club && Season(containing: $0.day) == clubSeason.season }
+                    .sorted { $0.day < $1.day }
+                guard let first = there.first, let last = there.last else { continue }
+                // Whole months, as `LoanOut.check` counts a running loan's.
+                let began = max(first.day, clubSeason.season.start)
+                var months = 0
+                while began.adding(months: months + 1) <= last.day { months += 1 }
+                let starts = months >= 1 ? last.starts.map { Double($0) / Double(months) } : nil
+                lines.append(LoanExpectationLine(clubSeason: clubSeason, expected: expectation, startsAMonth: starts,
+                                                 growth: last.ability - (expectation.abilityAtStart ?? first.ability),
+                                                 isRunning: last.day == lastDay))
+            }
+            if !lines.isEmpty { found[player] = lines }
+        }
+        return found
     }
 
     /// A row's figure for one measure, summed in the lines' order. `lines` is not empty.

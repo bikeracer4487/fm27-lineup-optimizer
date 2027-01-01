@@ -21,14 +21,17 @@ public struct LoanCandidateRules: Equatable, Codable, Sendable {
     /// The first and last months of such a club's season.
     public var noLeagueFromMonth: Int
     public var noLeagueToMonth: Int
+    /// The days a bid's expectation waits for its loan to show before it is dropped (`LoanExpectations.settled`).
+    public var expectationKeptDays: Int
 
     public init(regularShare: Double, irregularShare: Double, leastLeagueGames: Int, newArrivalDays: Int,
                 stageGapDays: Int, leastFormationShare: Double, leastMonths: Double, acceptWithin: Double,
-                noLeagueStartsAMonth: Double, noLeagueFromMonth: Int, noLeagueToMonth: Int) {
+                noLeagueStartsAMonth: Double, noLeagueFromMonth: Int, noLeagueToMonth: Int, expectationKeptDays: Int) {
         self.regularShare = regularShare; self.irregularShare = irregularShare
         self.leastLeagueGames = leastLeagueGames; self.newArrivalDays = newArrivalDays
         self.stageGapDays = stageGapDays; self.leastFormationShare = leastFormationShare; self.leastMonths = leastMonths
         self.acceptWithin = acceptWithin; self.noLeagueStartsAMonth = noLeagueStartsAMonth
         self.noLeagueFromMonth = noLeagueFromMonth; self.noLeagueToMonth = noLeagueToMonth
+        self.expectationKeptDays = expectationKeptDays
     }
 }

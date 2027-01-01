@@ -346,7 +346,7 @@ public struct LoanOutRules: Sendable {
         candidates: Parameter(
             LoanCandidateRules(regularShare: 0.7, irregularShare: 0.4, leastLeagueGames: 10, newArrivalDays: 90,
                                stageGapDays: 30, leastFormationShare: 10, leastMonths: 1, acceptWithin: 1,
-                               noLeagueStartsAMonth: 4, noLeagueFromMonth: 8, noLeagueToMonth: 4),
+                               noLeagueStartsAMonth: 4, noLeagueFromMonth: 8, noLeagueToMonth: 4, expectationKeptDays: 120),
             .derived,
             source: "this tool's estimate (docs/superpowers/specs/2026-12-22-fm27-loan-candidates-design.md, Part 3), not "
                 + "yet checked against how often loaned players start; acceptWithin is the owner's, 22 December 2026; a club with "

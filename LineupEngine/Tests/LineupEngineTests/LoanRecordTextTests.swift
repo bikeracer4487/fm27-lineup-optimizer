@@ -197,4 +197,21 @@ import Testing
         #expect(AdvisorText.loanRecordPanelLine(player([line(ability: 0, baseline: nil, stalled: true)]))
             == "On loan: 1 month, stalled. No home months of his age and room to compare with yet.")
     }
+    @Test func theWordsForAnExpectation() {
+        func line(expectedStarts: Double? = 3.4, starts: Double? = 4.75, growth: Int = 7, running: Bool = true) -> String {
+            AdvisorText.loanExpectationLine(LoanExpectationLine(
+                clubSeason: ClubSeason(club: "Barnet", season: Season(startYear: 2035)),
+                expected: LoanExpectation(club: "Barnet", startsAMonth: expectedStarts, growth: 9.2, staying: 4, months: 9,
+                                          day: Day(year: 2035, month: 7, day: 1)!, abilityAtStart: 112),
+                startsAMonth: starts, growth: growth, isRunning: running))
+        }
+        let expected = "Loan candidates expected 3.4 starts a month and +9 ability over the loan."
+        #expect(line() == expected + " He has had 4.8 a month and +7 so far.")
+        #expect(line(running: false) == expected + " He had 4.8 a month and +7.")
+        #expect(line(expectedStarts: nil, starts: nil) == "Loan candidates expected +9 ability over the loan. He has gained +7 so far.")
+        #expect(line(starts: nil, running: false) == expected + " He gained +7.")
+        // A fall is written with a true minus, and no change as 0.
+        #expect(line(growth: -1).hasSuffix("and \u{2212}1 so far."))
+        #expect(line(growth: 0).hasSuffix("and 0 so far."))
+    }
 }
