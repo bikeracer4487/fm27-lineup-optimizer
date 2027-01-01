@@ -5,12 +5,12 @@ extension AdvisorText {
     /// him another season should pay: about 9.8 points expected, 4.0 needed. His value would rise by about $4,650,000,
     /// $3,710,000 after his wage (this tool's estimate, from 102 players' values in your save)."; "Another season is
     /// not likely to pay: …"; or that his world reputation is not in the import.
-    public static func saleLines(_ reading: SaleReading, rules: SaleValueRules) -> [String] {
+    public static func saleLines(_ reading: SaleReading) -> [String] {
         guard case .outlook(let sale) = reading else {
             return ["His world reputation is not in the import, so what another season is worth is not worked out."]
         }
-        func amount(_ value: Double) -> String { saleFigure(abs(value), symbol: rules.symbol) }
-        let estimate = "(this tool's estimate, from \(rules.players) players' values in your save)."
+        func amount(_ value: Double) -> String { saleFigure(abs(value), symbol: sale.symbol) }
+        let estimate = "(this tool's estimate, from \(sale.players) players' values in your save)."
         let expected = sale.expectedGrowth < 0.05 ? "no growth expected"
             : "about \(oneDecimal(sale.expectedGrowth)) points expected"
         let needed = oneDecimal(sale.pointsNeeded)

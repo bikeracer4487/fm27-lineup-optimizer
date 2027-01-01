@@ -882,6 +882,34 @@ public enum SampleData {
         return model
     }
 
+    /// The player `modelWithSaleSum` shows the sale sum for.
+    public static let saleSumName = "Rafiq Khaleel"
+
+    /// The wage limits sample with one player of 25 in neither eleven given an ability the transfer values were
+    /// measured at, a world reputation and a wage: Player Removal shows him what another season is worth. Fails unless
+    /// he, and nobody else, is shown it.
+    @MainActor public static func modelWithSaleSum(repositoryRoot: URL) throws -> AppModel {
+        let model = try modelWithWageLimits(repositoryRoot: repositoryRoot)
+        edit(model) { player in
+            guard player.name == saleSumName else { return }
+            (player.age, player.currentAbility, player.potentialAbility, player.wagePerWeek) = (25, 126, 142, 32_620)
+            player.extras["WorldReputation"] = "2,999"
+        }
+        guard case .ready(let report) = model.adviceState else {
+            throw SampleDataError(description: "The sale sum sample's advice is not ready: \(model.adviceState)")
+        }
+        let shown = report.removal.advice.filter { $0.sale != nil }.map(\.name)
+        guard shown == [saleSumName] else {
+            let outside = report.removal.advice.filter { advice in
+                if case .backup? = advice.tier { return advice.neededAt == nil && advice.outlook == nil && advice.loanedTo == nil }
+                return false
+            }.map(\.name)
+            throw SampleDataError(description: "The sale sum sample shows the sum for \(shown), not \(saleSumName); "
+                                  + "outside both elevens and not needed: \(outside)")
+        }
+        return model
+    }
+
     /// The contracts sample with nothing typed: no club figure and no agent's figure. One player is still out of
     /// contract, one still not being renewed and one still renewed anyway. Fails unless the list holds the player made
     /// out of contract, the player renewed anyway as wanted and the player for the agent's figure, the player set aside

@@ -63,6 +63,8 @@ import Testing
         #expect(found.wageAYear == 32_620 * 52)
         #expect(abs(found.net - (-1_469_547)) < 5_000)
         #expect(!found.pays && found.expectedGrowth == 2.3)
+        // It carries what its sentence needs: the currency it is in and the players the fit rests on.
+        #expect(found.symbol == "$" && found.players == 102)
     }
 
     @Test func aSeasonThatPays() throws {
@@ -111,18 +113,18 @@ import Testing
     @Test func theWords() throws {
         let estimate = "(this tool's estimate, from 102 players' values in your save)."
         let pays = try outlook(player(age: 23, potential: 154, reputation: "2783", wage: 17_942), expected: 9.8)
-        #expect(AdvisorText.saleLines(.outlook(pays), rules: rules)
+        #expect(AdvisorText.saleLines(.outlook(pays))
             == ["Keeping him another season should pay: about 9.8 points expected, 4.0 needed. His value would rise by about "
                 + "$4,650,000, $3,710,000 after his wage \(estimate)"])
         let not = try outlook(player(), expected: 2.3)
-        #expect(AdvisorText.saleLines(.outlook(not), rules: rules)
+        #expect(AdvisorText.saleLines(.outlook(not))
             == ["Another season is not likely to pay: about 2.3 points expected, 5.7 needed for a year of age and $1,700,000 "
                 + "in wages. His value would fall by about $1,470,000 after his wage \(estimate)"])
         let flat = try outlook(player(age: 27, ability: 131, potential: 131, reputation: "3386", wage: 58_186), expected: 0)
-        #expect(AdvisorText.saleLines(.outlook(flat), rules: rules)
+        #expect(AdvisorText.saleLines(.outlook(flat))
             == ["Another season is not likely to pay: no growth expected, 7.5 needed for a year of age and $3,030,000 in "
                 + "wages. His value would fall by about $87,400, $3,110,000 after his wage \(estimate)"])
-        #expect(AdvisorText.saleLines(.reputationMissing, rules: rules)
+        #expect(AdvisorText.saleLines(.reputationMissing)
             == ["His world reputation is not in the import, so what another season is worth is not worked out."])
     }
 }

@@ -85,6 +85,46 @@ import Testing
         }
     }
 
+    // MARK: What another season is worth (P61)
+
+    private var saleOutlook: SaleOutlook {
+        SaleOutlook(value: 12_600_000, expectedGrowth: 9.8, pointsToHoldValue: 2.2, pointsNeeded: 4.0, wageAYear: 933_000,
+                    valueChange: 4_650_000, symbol: "$", players: 102)
+    }
+
+    @Test func aRowShownTheSaleSumCarriesTheEnginesLines() {
+        var shown = advice("s", name: "Spare", level: .keep, action: .monitor)
+        shown.sale = .outlook(saleOutlook)
+        let row = RemovalRow(shown, squad: nil, age: nil, mark: nil, money: MoneyStyle(symbol: "$", period: .yearly))
+        #expect(row.saleLines == AdvisorText.saleLines(.outlook(saleOutlook)))
+        #expect(row.saleLines.first?.hasPrefix("Keeping him another season should pay: about 9.8 points expected, 4.0 needed.") == true)
+        #expect(row.spokenText.contains("Keeping him another season should pay"))
+        var bare = advice("b", name: "Bare", level: .keep, action: .monitor)
+        bare.sale = .reputationMissing
+        #expect(RemovalRow(bare, squad: nil, age: nil, mark: nil, money: .weeklyPounds).saleLines
+            == ["His world reputation is not in the import, so what another season is worth is not worked out."])
+        // Nobody else has any.
+        let plain = RemovalRow(advice("p", name: "Plain"), squad: nil, age: nil, mark: nil, money: .weeklyPounds)
+        #expect(plain.saleLines.isEmpty && !plain.spokenText.contains("season"))
+    }
+
+    /// The sample the sale sum's picture is drawn from: one player outside both elevens is shown it, in the engine's
+    /// words, and nobody in an eleven is.
+    @Test @MainActor func theSaleSampleShowsTheSumForOnePlayerOutsideTheElevens() throws {
+        let model = try SampleData.modelWithSaleSum(repositoryRoot: Captures.repositoryRoot)
+        guard case .ready(let report) = model.adviceState else { Issue.record("no advice"); return }
+        let shown = report.removal.advice.filter { $0.sale != nil }
+        #expect(shown.map(\.name) == [SampleData.saleSumName])
+        let advice = try #require(shown.first)
+        switch advice.tier {
+        case .first?, .second?: Issue.record("he is in an eleven")
+        case .backup?, nil: break
+        }
+        let row = try #require(model.removalSheet(report).rows.first { $0.id == advice.player })
+        #expect(row.saleLines == AdvisorText.saleLines(try #require(advice.sale)) && row.saleLines.count == 1)
+        #expect(model.removalSheet(report).rows.filter { !$0.saleLines.isEmpty }.count == 1)
+    }
+
     // MARK: A replacement first
 
     @Test func aRowAdvisedToGoWhoIsNeededCarriesTheReplacementSentence() {

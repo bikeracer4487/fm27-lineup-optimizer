@@ -298,6 +298,14 @@ private struct RemovalDetail: View {
                     .foregroundStyle(Theme.Colour.mutedInk)
                     .padding(.leading, Theme.Removal.pointsColumn + Theme.Spacing.m)
             }
+            ForEach(row.saleLines, id: \.self) { line in
+                Text(line)
+                    .font(Theme.Typeface.text(Theme.TypeSize.body))
+                    .foregroundStyle(Theme.Colour.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, Theme.Spacing.xs)
+                    .padding(.leading, Theme.Removal.pointsColumn + Theme.Spacing.m)
+            }
             MarkControl(choices: row.markChoices, mark: row.mark, note: row.markNote, set: setMark)
             .padding(.top, Theme.Spacing.s)
             .padding(.leading, Theme.Removal.pointsColumn + Theme.Spacing.m)

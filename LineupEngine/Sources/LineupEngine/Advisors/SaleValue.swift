@@ -56,14 +56,18 @@ public struct SaleOutlook: Equatable, Sendable {
     public let wageAYear: Double
     /// The change in his value at the expected growth, a year older.
     public let valueChange: Double
+    /// The currency the amounts are in, and the players the fit rests on, for the sentence.
+    public let symbol: String
+    public let players: Int
 
     public var net: Double { valueChange - wageAYear }
     public var pays: Bool { expectedGrowth >= pointsNeeded }
 
     public init(value: Double, expectedGrowth: Double, pointsToHoldValue: Double, pointsNeeded: Double, wageAYear: Double,
-                valueChange: Double) {
+                valueChange: Double, symbol: String, players: Int) {
         self.value = value; self.expectedGrowth = expectedGrowth; self.pointsToHoldValue = pointsToHoldValue
         self.pointsNeeded = pointsNeeded; self.wageAYear = wageAYear; self.valueChange = valueChange
+        self.symbol = symbol; self.players = players
     }
 }
 
@@ -106,6 +110,7 @@ public enum SaleValue {
         return .outlook(SaleOutlook(
             value: value, expectedGrowth: expectedGrowth, pointsToHoldValue: -ageStep / perPoint,
             pointsNeeded: (log(1 + wage / value) - ageStep) / perPoint, wageAYear: wage,
-            valueChange: value * (exp(perPoint * expectedGrowth + ageStep) - 1)))
+            valueChange: value * (exp(perPoint * expectedGrowth + ageStep) - 1), symbol: rules.symbol,
+            players: rules.players))
     }
 }

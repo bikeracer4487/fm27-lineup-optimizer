@@ -1068,6 +1068,9 @@ let narrowWindow = CGSize(width: 800, height: 700)
                              variant: "wagelimit", screens: [.contracts])
     try ScreenPictures.write(model: limited, to: directory, size: CGSize(width: size.width, height: size.height * 4), variant: "wagelimit",
                              screens: [.removal])
+    // One player in neither eleven shown what another season is worth (1 January 2027).
+    try ScreenPictures.write(model: sample(SampleData.modelWithSaleSum), to: directory,
+                             size: CGSize(width: size.width, height: size.height * 4), variant: "sale", screens: [.removal])
     // Taller still, for the players not recommended with their reasons.
     try ScreenPictures.write(model: filled, to: directory, size: CGSize(width: size.width, height: size.height * 8),
                              variant: "notrecommended-open", screens: [.contracts],

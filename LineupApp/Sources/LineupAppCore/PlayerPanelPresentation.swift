@@ -207,6 +207,7 @@ extension AppModel {
         if let row = removal.rows.first(where: { $0.id == player }) {
             let lines = [ "\(RemovalPresentation.scoreLabel) \(row.scoreText)", row.whyText]
                 + row.reasons.map(\.spokenText) + [row.costsText] + [row.markText, row.replaceFirstText].compactMap { $0 }
+                + row.saleLines
             blocks.append(PanelBlock(id: "removal", title: Self.title(row.actionText, unless: row.stamp),
                                      stamp: row.stamp, lines: lines,
                                      note: row.noteText, link: PanelLink(.removal, opensRemovalRow: true)))

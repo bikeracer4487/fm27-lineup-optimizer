@@ -105,6 +105,7 @@ import Testing
             #expect(block.title == (row.actionText == row.stamp.text ? nil : row.actionText) && block.stamp == row.stamp)
             #expect(block.lines.contains(row.whyText) && block.lines.contains(row.costsText))
             #expect(row.reasons.allSatisfy { block.lines.contains($0.spokenText) })
+            #expect(row.saleLines.allSatisfy { block.lines.contains($0) })
             #expect(block.note == row.noteText)
             #expect(block.link?.tab == .removal && block.link?.opensRemovalRow == true)
         }

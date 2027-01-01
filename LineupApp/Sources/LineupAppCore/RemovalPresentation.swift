@@ -160,6 +160,9 @@ public struct RemovalRow: Identifiable, Equatable, Sendable {
     public let replaceFirstText: String?
     /// "On loan at Rotherham", under his name; nil for a player here.
     public let loanText: String?
+    /// The engine's lines on whether another season is likely to pay (`AdvisorText.saleLines`), for a player who is not
+    /// in the team; none for anyone else. They inform and change no advice.
+    public let saleLines: [String]
 
     /// Critical and high rows are open until the owner closes them; medium and keep rows closed until opened.
     public var opensByDefault: Bool {
@@ -174,7 +177,7 @@ public struct RemovalRow: Identifiable, Equatable, Sendable {
         let parts: [String?] = [stamp.text, actionText, markText, name, loanText, squadText, ageText.map { "Age \($0)" },
                                 facts?.spokenText, "\(RemovalPresentation.scoreLabel) \(scoreText)", costsText,
                                 replaceFirstText]
-        return parts.compactMap { $0 }.joined(separator: ", ")
+        return (parts.compactMap { $0 } + saleLines).joined(separator: ", ")
     }
 
     init(_ advice: RemovalAdvice, squad: Squad?, age: Int?, mark: SaleMark?, money: MoneyStyle, facts: PlayerFacts? = nil) {
@@ -194,6 +197,7 @@ public struct RemovalRow: Identifiable, Equatable, Sendable {
         self.mark = mark
         markText = mark.map(AdvisorText.name)
         loanText = advice.loanedTo.map(AdvisorText.onLoanAt)
+        saleLines = advice.sale.map(AdvisorText.saleLines) ?? []
         // A player out on loan already is not offered the mark to loan out, unless he has it.
         let canMarkToLoanOut = advice.youthContractLoanFromAge == nil && (advice.loanedTo == nil || mark == .toLoanOut)
         markChoices = canMarkToLoanOut
@@ -217,7 +221,8 @@ public struct YoungRow: Identifiable, Equatable, Sendable {
     /// advised to go stands out here as he does there; a loan for matches, which asks the owner to act, in ink where his
     /// level's tone would be muted (`RemovalPresentation.youngStampTone`).
     public let stamp: StatusStamp
-    /// The engine's sentences, as written and in its order (`AdvisorText.youngLines`).
+    /// The engine's sentences, as written and in its order (`AdvisorText.youngLines`), then what another season is
+    /// worth for one shown it (`AdvisorText.saleLines`).
     public let lines: [String]
     /// The row as said to assistive technology: "Tom Reed, Age 16, striker, Keep and develop. " and the lines.
     public let spokenText: String
@@ -237,6 +242,7 @@ public struct YoungRow: Identifiable, Equatable, Sendable {
         actionText = AdvisorText.name(for: advice)
         stamp = StatusStamp(text: actionText, tone: RemovalPresentation.youngStampTone(advice))
         lines = AdvisorText.youngLines(advice, names: RemovalPresentation.positionName)
+            + (advice.sale.map(AdvisorText.saleLines) ?? [])
         let head = ([advice.name, "Age \(age)"] + [position].compactMap { $0 } + [actionText]).joined(separator: ", ")
         spokenText = "\(head). " + (facts.map { "\($0.spokenText). " } ?? "") + lines.joined(separator: " ")
     }
