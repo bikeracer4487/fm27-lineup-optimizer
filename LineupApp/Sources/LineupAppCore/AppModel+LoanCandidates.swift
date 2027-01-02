@@ -96,7 +96,10 @@ extension AppModel {
                 bids: bids, squads: loanCandidates.squads.mapValues(\.players), own: squad.book.allPlayers, ownClub: ownClub,
                 englandOnly: englandOnly, leagues: loanLeagues, asOf: bids.gameDate, parameters: planParameters,
                 // The club's confirmed lineups, friendlies left out: in July staying is read at last season's starts.
-                history: StartHistory(history.map(\.lineup)), friendlies: friendlyFixtures))
+                history: StartHistory(history.map(\.lineup)), friendlies: friendlyFixtures,
+                // Matches he was injured or away on loan for are left out of those starts; his birthday ends a youth
+                // squad's worth to a player of 17.
+                readings: fitness.readings, ages: loans.ages))
         } catch {
             return .failure(ReadFailure(reason: ErrorDescriptions.describe(error)))
         }

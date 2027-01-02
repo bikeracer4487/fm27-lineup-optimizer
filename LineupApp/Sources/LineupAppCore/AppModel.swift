@@ -134,6 +134,8 @@ public struct AppEnvironment: Sendable {
     public internal(set) var fitness: FitnessState
     /// `fillReadingLoans` has run this launch.
     @ObservationIgnored var readingLoansFilled = false
+    /// `fillAges` is reading the kept imports.
+    @ObservationIgnored var agesFilling = false
     /// For a marked player in no squad, the squads imported since he was last seen. His mark goes only once every squad
     /// held has been imported without him: squads are imported one at a time, so a player moved between two is in
     /// neither for a moment. Not saved: after a restart the count starts again, which only keeps a mark longer.

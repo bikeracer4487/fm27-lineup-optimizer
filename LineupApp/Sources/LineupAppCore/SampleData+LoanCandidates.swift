@@ -50,11 +50,23 @@ extension SampleData {
         let men = model.players.filter { $0.name != bidOn[0].name }
         // Good enough for League Two and what is around it.
         let bidNames = Set(bidOn.map(\.name))
+        // One of them in a youth squad is 17, and the imports show his last birthday: his youth squad's worth to him
+        // is counted until he turns 18 on 6 February 2027, and his staying line says so.
+        guard let kid = bidOn.first(where: { $0.squad != .firstTeam }) else {
+            throw SampleDataError(description: "The sample has no player in a youth squad to bid for.")
+        }
         edit(model) { player in
             guard bidNames.contains(player.name) else { return }
             player.currentAbility += 28
             player.potentialAbility += 28   // as much room to grow as he had
+            if player.name == kid.name { player.age = 17 }
         }
+        var seen = AgeSightings()
+        if let before = Day(iso: "2026-02-05"), let birthday = Day(iso: "2026-02-06") {
+            seen.see(age: 16, on: before)
+            seen.see(age: 17, on: birthday)
+        }
+        model.loans.ages[kid.id] = seen
         let clubs = (0..<121).map { loanClub($0) }
         // Every club bids for one player and 32 for a second.
         let pairs = (0..<121).map { ($0 % 20, $0) } + (0..<32).map { (($0 + 7) % 20, $0) }

@@ -164,7 +164,7 @@ public enum LoanCandidatesPresentation {
                 one.best,
                 clubs: suitable.filter(\.isRecommended).map {
                     .init(club: $0.club.name, growth: $0.growth?.ability ?? 0, isOutsideEngland: $0.isOutsideEngland,
-                          hasNoPlace: $0.noPlace != nil)
+                          hasNoPlace: $0.noPlace != nil, isLevel: $0.level != nil)
                 },
                 staying: suitable.first?.staying?.ability),
             hasBest: !one.best.clubs.isEmpty, rows: rows(suitable), unsuitable: rows(unsuitable),
@@ -185,16 +185,21 @@ public enum LoanCandidatesPresentation {
             growth: one.growth.map { AdvisorText.loanGrowthFigure($0.ability) } ?? none,
             squad: squad.map { DayText.dayAndMonth($0.day) } ?? none, isRecommended: one.isRecommended,
             reason: one.unsuitable.map(AdvisorText.loanUnsuitable)
-                ?? (one.keptFor.isEmpty ? one.problem : AdvisorText.loanKept(for: one.keptFor)),
+                ?? (one.keptFor.isEmpty ? one.problem : AdvisorText.loanKept(for: one.keptFor))
+                ?? one.level.map(AdvisorText.loanLevel),
             caution: cautions.isEmpty ? nil : cautions.joined(separator: " "), hasNoPlace: one.noPlace != nil,
-            detail: detail(one))
+            detail: detail(one, squad: player.player?.squad))
     }
 
     /// How much he would grow there and by staying, the formations and what who has been starting did, the order at each of his positions, the games, then the terms.
-    private static func detail(_ one: LoanCandidate) -> [String] {
+    private static func detail(_ one: LoanCandidate, squad: Squad?) -> [String] {
         var lines: [String] = []
         if let growth = one.growth { lines.append(AdvisorText.loanGrowth(growth)) }
-        if let staying = one.staying { lines.append(AdvisorText.loanStaying(staying)) }
+        if let staying = one.staying {
+            lines.append(AdvisorText.loanStaying(staying))
+            if let young = staying.young, let squad { lines.append(AdvisorText.loanYoungAtHome(young, squad: squad)) }
+        }
+        if let level = one.level { lines.append(AdvisorText.loanLevel(level)) }
         if let share = one.share {
             var charts: [LoanFitChart] = []
             for reading in share.readings {

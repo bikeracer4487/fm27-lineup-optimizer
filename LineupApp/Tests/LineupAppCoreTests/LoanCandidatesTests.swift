@@ -27,15 +27,15 @@ import LineupEngine
         t.input.loanBids = try bids.map { (try SampleData.loanBidsFile($0), Date(timeIntervalSince1970: seconds)) }
     }
 
-    private func club(_ id: Int, _ name: String, games: Int = 28, nation: String = "England") -> LoanBidClub {
+    private func club(_ id: Int, _ name: String, games: Int = 28, nation: String = "England", running: Bool = true) -> LoanBidClub {
         let today = TestModel.today
         return LoanBidClub(
             id: id, name: name,
-            league: LoanBidLeague(id: 900, name: "Sky Bet League Two", nation: nation, reputation: 89, scheduled: true,
+            league: LoanBidLeague(id: 900, name: "Sky Bet League Two", nation: nation, reputation: 89, scheduled: running,
                                   ends: Day(iso: "2027-05-08")),
             leagueGamesPlayed: 16,
             inPossession: [LoanBidFormation(name: "4-4-2", share: 100, positions: SampleData.fourFourTwo)],
-            fixtures: (0..<games).map {
+            fixtures: (0..<(running ? games : 0)).map {
                 LoanBidFixture(date: today.adding(days: 1 + $0 * 6), competition: 900, name: "Sky Bet League Two", kind: .league)
             })
     }
@@ -77,7 +77,8 @@ import LineupEngine
         let found = try t.model.judgeLoanCandidates(bids([(1, 5)], [club(5, "Luton")], day: july), englandOnly: []).get()
         let staying = try #require(found.players.first?.bids.first?.staying)
         #expect(staying.startsFromLastSeason)
-        #expect(abs(staying.startsAMonth - 20 / (303 / 30.4375)) < 1e-9)
+        // His share of the matches he could play in, all 20, times the club's four a month over the five months they fall in.
+        #expect(abs(staying.startsAMonth - 4) < 1e-9)
     }
 
     // MARK: What was expected of each bid (P62)
@@ -216,9 +217,11 @@ import LineupEngine
     // MARK: Fetching
 
     @Test func fetchAllAsksEachClubOnce() async throws {
-        // Both players at Luton; Espinho has too few games to suit anyone.
+        // Both players at Luton; Espinho's league is not running, so it suits nobody. (Until 1 January 2027 it was a
+        // club with two games left, ruled out as growing him less than staying: within a point of staying, that is
+        // now about level, and fetched.)
         let (t, fmrte) = try model(bids([(1, 5), (2, 5), (1, 6), (1, 7)],
-                                        [club(5, "Luton"), club(6, "Stevenage"), club(7, "Espinho", games: 2)]),
+                                        [club(5, "Luton"), club(6, "Stevenage"), club(7, "Espinho", running: false)]),
                                    open: ["Luton", "Stevenage", "Espinho"])
         t.model.readLoanBids()
         #expect(t.model.loanClubsLeftToFetch == [5, 6])

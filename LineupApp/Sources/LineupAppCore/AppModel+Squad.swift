@@ -76,6 +76,7 @@ extension AppModel {
         forgetLoanRecord()
         forgetRetrainingRecord()
         recordFitness(after: target, on: date)
+        recordAges(after: target, on: date)
         // The new figures include every match played before the import, for this squad's players.
         if history.contains(where: { $0.awaitingImport.contains(target) }) {
             for index in history.indices { history[index].awaitingImport.remove(target) }

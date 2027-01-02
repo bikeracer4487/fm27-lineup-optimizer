@@ -28,6 +28,26 @@ public struct AgeSightings: Equatable, Codable, Sendable {
         return wider != held
     }
 
+    /// Takes in another record of the same player. Returns whether anything changed.
+    @discardableResult
+    public mutating func merge(_ other: AgeSightings) -> Bool {
+        var changed = false
+        for (age, span) in other.seen {
+            if see(age: age, on: span.first) { changed = true }
+            if see(age: age, on: span.last) { changed = true }
+        }
+        return changed
+    }
+
+    /// Every player's sightings in the kept imports, in any order.
+    public static func read(from snapshots: [SquadSnapshot]) -> [PlayerID: AgeSightings] {
+        var found: [PlayerID: AgeSightings] = [:]
+        for snapshot in snapshots {
+            for player in snapshot.players { found[player.id, default: AgeSightings()].see(age: player.age, on: snapshot.day) }
+        }
+        return found
+    }
+
     /// The day he turned `age`, as near as the imports say: the middle of the days from the one after he was last
     /// seen a year younger to the one he was first seen at `age`. Nil when he was never seen at either, when those
     /// two days are more than `gapDaysAtMost` apart, or when he was seen younger on or after the first day at `age`,

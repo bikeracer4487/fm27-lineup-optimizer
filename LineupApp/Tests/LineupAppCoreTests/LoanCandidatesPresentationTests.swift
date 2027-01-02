@@ -86,6 +86,41 @@ import LineupEngine
         #expect(sheet.players.contains { $0.best == AdvisorText.loanBest(.nothingFetched, clubs: [], staying: nil) })
     }
 
+    /// A club within a point of staying says so on its row, in the engine's words, and the player's line marks it
+    /// (the owner's choice of 1 January 2027); a player of 17 in a youth squad has his birthday's line under staying.
+    @Test func aClubAboutLevelWithStayingSaysSo() throws {
+        let (model, sheet) = try sample()
+        let report = try #require(model.loanCandidatesReport)
+        var level = 0, young = 0
+        for (player, section) in zip(report.players, sheet.players) {
+            for bid in player.bids {
+                let row = try #require((section.rows + section.unsuitable).first { $0.club == bid.club.id })
+                if let found = bid.level {
+                    level += 1
+                    #expect(bid.unsuitable == nil)
+                    if bid.keptFor.isEmpty, bid.problem == nil { #expect(row.reason == AdvisorText.loanLevel(found)) }
+                    #expect(row.detail.contains(AdvisorText.loanLevel(found)))
+                } else {
+                    #expect(row.reason?.contains("level with staying") != true)
+                }
+                if let note = bid.staying?.young, let squad = player.player?.squad {
+                    young += 1
+                    let line = AdvisorText.loanYoungAtHome(note, squad: squad)
+                    let staying = try #require(row.detail.firstIndex { $0.hasPrefix("Staying with you: ") })
+                    #expect(row.detail[staying + 1] == line)
+                }
+            }
+            let accepted = player.bids.filter { $0.unsuitable == nil && $0.isRecommended }
+            if !accepted.isEmpty, accepted.allSatisfy({ $0.level != nil }) {
+                #expect(section.best.hasPrefix("About level with staying"))
+            } else if accepted.contains(where: { $0.level != nil }) {
+                #expect(section.best.contains("(about level with staying)"))
+            }
+        }
+        #expect(level > 0, "the sample holds no club within a point of staying")
+        #expect(young > 0, "the sample holds no player of 17 in a youth squad")
+    }
+
     @Test func detailShowsFormationsRivalsAndGames() throws {
         let detail = try #require(sample().sheet.players[0].rows.first { $0.club == 1000 }).detail
         #expect(detail.contains { $0.hasPrefix("4-2-3-1 DM AM Wide, started in 12 of 16 games, in possession: ") })

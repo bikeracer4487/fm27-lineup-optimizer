@@ -44,6 +44,29 @@ import Testing
         #expect(seen([(16, d(2035, 2, 3)), (17, d(2035, 2, 4))]).lastBirthday(at: 18, gapDaysAtMost: 62) == nil)
     }
 
+    @Test func twoRecordsOfOnePlayerAreMerged() {
+        var held = seen([(17, d(2035, 2, 10)), (17, d(2035, 7, 18))])
+        let older = seen([(16, d(2034, 8, 2)), (16, d(2035, 2, 3)), (17, d(2035, 2, 4))])
+        let changed = held.merge(older)
+        #expect(changed && held == seen([(16, d(2034, 8, 2)), (16, d(2035, 2, 3)), (17, d(2035, 2, 4)), (17, d(2035, 7, 18))]))
+        // Merging what it already holds changes nothing, and says so.
+        let again = held.merge(older)
+        #expect(!again)
+    }
+
+    @Test func theKeptImportsAreReadForEveryPlayer() {
+        func kid(_ age: Int) -> Player { Player.fixture(name: "Kid", age: age, currentAbility: 100, potentialAbility: 150) }
+        let other = Player.fixture(name: "Other", age: 25, currentAbility: 100, potentialAbility: 100)
+        func kept(_ day: Day, _ players: [Player]) -> SquadSnapshot {
+            SquadSnapshot(squad: .u21, day: day, order: 0, takenAt: Date(timeIntervalSince1970: 0), includes: [], players: players)
+        }
+        let found = AgeSightings.read(from: [kept(d(2035, 2, 4), [kid(17)]), kept(d(2035, 2, 3), [kid(16), other]),
+                                             kept(d(2035, 7, 18), [kid(17), other])])
+        #expect(found[kid(17).id] == seen([(16, d(2035, 2, 3)), (17, d(2035, 2, 4)), (17, d(2035, 7, 18))]))
+        #expect(found[other.id] == seen([(25, d(2035, 2, 3)), (25, d(2035, 7, 18))]))
+        #expect(found.count == 2 && AgeSightings.read(from: []).isEmpty)
+    }
+
     @Test func itIsSavedAndReadBack() throws {
         let ages = seen([(16, d(2035, 2, 3)), (17, d(2035, 2, 4))])
         #expect(try JSONDecoder().decode(AgeSightings.self, from: JSONEncoder().encode(ages)) == ages)

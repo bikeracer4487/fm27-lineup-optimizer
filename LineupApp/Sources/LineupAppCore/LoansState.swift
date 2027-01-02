@@ -13,10 +13,17 @@ public struct LoansState: Equatable, Codable, Sendable {
     /// What was expected of each loan that a rated bid became, by player and club-season. Never cleared, so a loan
     /// that has ended can still be set against it on the Loan record.
     public var expectations: [PlayerID: [ClubSeason: LoanExpectation]] = [:]
+    /// The days the imports showed each player at each age, from which the loans advice reads his birthday
+    /// (`AgeSightings`; FMRTE gives none). Every import adds its day; never cleared, since a day seen stays true.
+    public var ages: [PlayerID: AgeSightings] = [:]
+    /// The kept imports from before the ages were recorded have been read for them (`AppModel.fillAges`), once.
+    public var agesReadFromImports = false
 
     public init() {}
 
-    private enum CodingKeys: String, CodingKey { case entries, clubLeagues, waitingExpectations, expectations }
+    private enum CodingKeys: String, CodingKey {
+        case entries, clubLeagues, waitingExpectations, expectations, ages, agesReadFromImports
+    }
 
     /// One loan's expectation as the file holds it: a list sorted by player, then club-season.
     private struct Expected: Codable {
@@ -45,6 +52,8 @@ public struct LoansState: Equatable, Codable, Sendable {
         for one in try values.decodeIfPresent([Expected].self, forKey: .expectations) ?? [] {
             expectations[one.player, default: [:]][ClubSeason(club: one.club, season: one.season)] = one.expectation
         }
+        ages = try values.decodeIfPresent([PlayerID: AgeSightings].self, forKey: .ages) ?? [:]
+        agesReadFromImports = try values.decodeIfPresent(Bool.self, forKey: .agesReadFromImports) ?? false
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -58,6 +67,8 @@ public struct LoansState: Equatable, Codable, Sendable {
                 .map { Expected(player: player, club: $0.key.club, season: $0.key.season, expectation: $0.value) }
         }
         try values.encode(kept, forKey: .expectations)
+        try values.encode(ages, forKey: .ages)
+        try values.encode(agesReadFromImports, forKey: .agesReadFromImports)
     }
 
     /// Moves every stored league name (club leagues, entries' established and loan leagues) to the game's name

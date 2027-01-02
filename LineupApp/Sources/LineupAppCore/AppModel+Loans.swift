@@ -3,10 +3,11 @@ import LineupEngine
 
 /// The owner's loan entries (`loans`), and what the Loans advice is handed.
 extension AppModel {
-    /// What the Loans advice reads beyond the squads: the entries and the table of leagues. Each running loan's league is
-    /// its club's for the current season (`loanEntries`).
+    /// What the Loans advice reads beyond the squads: the entries, the table of leagues and the days each player was
+    /// seen at each age. Each running loan's league is its club's for the current season (`loanEntries`). Player
+    /// Removal adds the confirmed lineups, the friendlies, the readings and the club it is handed itself.
     var loanInputs: LoanOutInputs {
-        LoanOutInputs(entries: loanEntries, leagues: loanLeagues)
+        LoanOutInputs(entries: loanEntries, leagues: loanLeagues, ages: loans.ages)
     }
 
     /// The season of the game's current day.
