@@ -74,8 +74,7 @@ import LineupEngine
                                                     starters: [.D_L: pollock.id]),
                             names: [:], tacticName: "4-2-3-1")
         }
-        let found = try t.model.judgeLoanCandidates(try #require(t.model.loanCandidates.bids ?? bids([(1, 5)], [club(5, "Luton")], day: july)),
-                                                    englandOnly: []).get()
+        let found = try t.model.judgeLoanCandidates(bids([(1, 5)], [club(5, "Luton")], day: july), englandOnly: []).get()
         let staying = try #require(found.players.first?.bids.first?.staying)
         #expect(staying.startsFromLastSeason)
         #expect(abs(staying.startsAMonth - 20 / (303 / 30.4375)) < 1e-9)
