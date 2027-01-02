@@ -501,3 +501,23 @@ Reputation is `LoanRecord.statistic(player.extras["WorldReputation"])`. In `Remo
 - [ ] **Step 3: Write the notes.** How each part works goes in `engine.md` (Advisors: Loans, Loan record, Loan candidates, a stall, the new sale sum) and `app.md` (the Loans tab, the Loan record, Player Removal, the pictures checked). One entry in `history.md` with what the owner asked, what the probe showed and the calls that are his to change. One line in `plans.md`. Mark P57 to P62 built. New test counts in `CLAUDE.md`. Close this plan with the decisions that changed during the build and the limits left.
 - [ ] **Step 4: Offer the install** (`tools/build_app.sh`) as a question the owner can select, before any unoptimized run.
 - [ ] **Step 5: Commit and push.** Look at every unpushed commit for anything from the owner's save. Push `fm27-native`, then `git fetch . fm27-native:main && git push origin main`.
+
+## What changed during the build
+
+- **Older tests:** the Reach tests moved to 45 points of room and the band tests count all room; the last-loan tests' stalled player moved to 106 of 124, since at 30 points of room he is now paused.
+- **Task 3:** the older Loan candidates tests check the engine against a working of the estimate kept in the tests; four fixtures moved because the wider spread between leagues changed which club wins.
+- **Task 4:** a player whose ability today is above his latest reading has no flat spell.
+- **Task 5:** no `isFlat` and no view change: a row behind its starts has no styling either, and the engine's lines carry the mark. The flat block leaves out the recall window when the row already names it.
+- **Task 6:** an expectation is kept only for a bid whose club's squad was read; a player with an expectation and no counted month is listed on the Loan record.
+- **Task 7:** a loan takes a waiting expectation only when it is first seen on the day of the import.
+- **Task 8:** amounts are whole dollars to three figures; "no growth expected" stands for 0.0 points; who is shown the sum is one function on plain values.
+- **Task 9:** the sale outlook carries its own currency and sample size; a new sample and picture (`removal-sale`) show the lines, so they were seen in a picture after all.
+- **Task 10:** the bids' ranks against the old estimate, and last season's flat loans, were not run on the owner's data.
+
+## Limits and small faults left
+
+- A paused player keeps his estimate for as long as he stays flat: nothing turns a long pause into a stall.
+- The sale sum rests on 102 players of other clubs on one day and knows nothing of contract length; it is shown and decides nothing.
+- The flat mark's sentence says "by the end of April" whatever `flatSpellEndsMonth` is set to.
+- The dark pictures and the smallest window were not looked at for the three changed screens, and none was checked in the running app.
+
