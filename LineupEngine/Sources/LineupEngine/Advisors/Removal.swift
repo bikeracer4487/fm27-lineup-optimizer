@@ -237,6 +237,8 @@ public enum Removal {
         var loans = loans
         loans.history = history
         loans.friendlies = friendlies
+        loans.readings = readings
+        loans.ownClub = ownClub
         func solve(_ players: [Player]) throws -> SquadView {
             try SquadView.solve(tactic: tactic, players: players, ownClub: ownClub, catalog: catalog, profile: profile,
                                 parameters: parameters)

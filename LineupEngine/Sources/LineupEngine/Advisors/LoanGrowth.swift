@@ -31,12 +31,24 @@ public struct LoanStaying: Equatable, Sendable {
     public let startsFromLastSeason: Bool
     /// No lineup of the season just ended is confirmed, so his starts in it are not known and none are counted.
     public let startsNotOnRecord: Bool
+    /// What was counted for a player of 17 in a youth squad, whose worth to him ends at 18; nil for anyone else.
+    public let young: YoungAtHome?
 
     public init(ability: Double, startsAMonth: Double, months: Double, startsFromLastSeason: Bool = false,
-                startsNotOnRecord: Bool = false) {
+                startsNotOnRecord: Bool = false, young: YoungAtHome? = nil) {
         self.ability = ability; self.startsAMonth = startsAMonth; self.months = months
         self.startsFromLastSeason = startsFromLastSeason; self.startsNotOnRecord = startsNotOnRecord
+        self.young = young
     }
+}
+
+/// How staying counted a youth squad's worth to a player at the last age it is worth more to (`LoanCandidates.grownAtHome`).
+public enum YoungAtHome: Equatable, Sendable {
+    /// He turns `age` about this day, going by the imports, before the months end: the squad's worth to a younger
+    /// player is counted until then and its worth to an older one after.
+    case until(Day, age: Int)
+    /// The imports do not show his birthday: the worth to a player of `age` is counted for all the months.
+    case birthdayNotKnown(age: Int)
 }
 
 /// A player's starts a month for the owner's club, and where they are read from (`LoanCandidates.homeStarts`).
@@ -175,7 +187,8 @@ extension LoanCandidates {
     /// `RatingError.missingAttribute` for a player without Professionalism.
     public static func staying(_ player: Player, bid: LoanBid, asOf: Day, rules: LoanOutRules,
                                history: StartHistory = StartHistory([]), friendlies: Set<FixtureID> = [],
-                               readings: [FitnessReading] = [], ownClub: String? = nil) throws -> LoanStaying {
+                               readings: [FitnessReading] = [], ownClub: String? = nil,
+                               ages: AgeSightings? = nil) throws -> LoanStaying {
         let numbers = rules.growth.value
         let professionalism = try Self.professionalism(of: player)
         let season = Season(containing: asOf)
@@ -187,12 +200,45 @@ extension LoanCandidates {
         let home = homeStarts(player, asOf: asOf, history: history, friendlies: friendlies, readings: readings,
                               ownClub: ownClub, rules: numbers)
         let starts = home.aMonth
-        let added = addedAtHome(player, rules: rules)
-        return LoanStaying(ability: grown(age: player.age, room: Double(player.potentialAbility - player.currentAbility),
-                                          professionalism: professionalism, added: added, perStart: numbers.perStart,
-                                          startsAMonth: starts, months: months, rules: numbers),
-                           startsAMonth: starts, months: months, startsFromLastSeason: home.fromLastSeason,
-                           startsNotOnRecord: home.basis == .noRecord)
+        let grown = grownAtHome(player, professionalism: professionalism, from: from, months: months, startsAMonth: starts,
+                                ages: ages, rules: rules)
+        return LoanStaying(ability: grown.ability, startsAMonth: starts, months: months,
+                           startsFromLastSeason: home.fromLastSeason, startsNotOnRecord: home.basis == .noRecord,
+                           young: grown.young)
+    }
+
+    /// How much he is likely to grow here in `months` from `from` at `startsAMonth`, in the squad he is in
+    /// (`addedAtHome`). A youth squad is worth more to a player of `stayInTheU18sToAge` (17) or under, so one of
+    /// exactly that age is counted at that worth until the day he turns a year older and at the older worth after
+    /// (the owner's choice of 1 January 2027; until then the whole season was counted at the younger worth). The day
+    /// is a year on from the birthday `ages` shows (`AgeSightings.lastBirthday`); when they show none, the younger
+    /// worth is counted throughout and `young` says so. `young` is nil when his age does not come into it.
+    static func grownAtHome(_ player: Player, professionalism: Int, from: Day, months: Double, startsAMonth: Double,
+                            ages: AgeSightings?, rules: LoanOutRules) -> (ability: Double, young: YoungAtHome?) {
+        let numbers = rules.growth.value
+        func grow(_ added: Double, _ months: Double, room: Double) -> Double {
+            grown(age: player.age, room: room, professionalism: professionalism, added: added, perStart: numbers.perStart,
+                  startsAMonth: startsAMonth, months: months, rules: numbers)
+        }
+        let room = Double(player.potentialAbility - player.currentAbility)
+        let lastYoungAge = rules.save.value.stayInTheU18sToAge
+        let worth: (young: Double, older: Double)
+        switch player.squad {
+        case .firstTeam: return (grow(numbers.atHomeFirstTeam, months, room: room), nil)
+        case .u21: worth = (numbers.atHomeU21Young, numbers.atHomeU21)
+        case .u18: worth = (numbers.atHomeU18, numbers.atHomeU21)
+        }
+        guard player.age == lastYoungAge else {
+            return (grow(player.age < lastYoungAge ? worth.young : worth.older, months, room: room), nil)
+        }
+        guard let born = ages?.lastBirthday(at: player.age, gapDaysAtMost: numbers.birthdayGapDaysAtMost) else {
+            return (grow(worth.young, months, room: room), .birthdayNotKnown(age: player.age))
+        }
+        let turns = born.adding(months: 12)
+        let youngMonths = Double(max(from.days(to: turns), 0)) / LoanGames.daysAMonth
+        guard youngMonths < months else { return (grow(worth.young, months, room: room), nil) }
+        let first = grow(worth.young, youngMonths, room: room)
+        return (first + grow(worth.older, months - youngMonths, room: room - first), .until(turns, age: player.age + 1))
     }
 
     /// What a month at home adds beyond a loan's with the same starts, by the squad he is in. The youth squads are

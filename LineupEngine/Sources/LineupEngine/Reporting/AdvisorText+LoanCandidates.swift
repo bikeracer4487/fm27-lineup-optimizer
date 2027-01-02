@@ -197,6 +197,18 @@ extension AdvisorText {
                 : staying.startsFromLastSeason ? "with no starts for you last season." : "with no starts for you counted this season.")
     }
 
+    /// Beside staying, for a player of 17 in a youth squad: "He turns 18 about 4 Feb 2036, going by your imports: the
+    /// U21s are counted as worth less to him from then."
+    public static func loanYoungAtHome(_ young: YoungAtHome, squad: Squad) -> String {
+        let squad = "the \(name(squad))"
+        return switch young {
+        case .until(let day, let age):
+            "He turns \(age) about \(fullDay(day)), going by your imports: \(squad) are counted as worth less to him from then."
+        case .birthdayNotKnown(let age):
+            "Your imports do not show his birthday, so \(squad) are counted at their worth to a \(age)-year-old throughout."
+        }
+    }
+
     /// "Likely growth: about +3.1 ability over 4.5 months. Each start is worth about 0.13, in a league a level below his own."
     public static func loanGrowth(_ growth: LoanGrowth) -> String {
         let why = switch growth.level {

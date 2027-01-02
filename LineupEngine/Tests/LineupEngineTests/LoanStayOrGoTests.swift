@@ -117,17 +117,90 @@ extension LoanOutTests {
     }
 
     @Test func midSeasonTheMonthsLeftAreCompared() throws {
-        // On 3 January 2035: 12 starts in 155 days, and the 117 days to 30 April.
-        let p = rotated(starts: "12")
+        // On 3 January 2035: 20 starts in 155 days, and the 117 days to 30 April.
+        let p = rotated(starts: "20")
         let advice = try stayOrGo(p, on: d(2035, 1, 3))
         guard case .growsMoreHere(let stay, _, let starts, _, _)? = advice.stayReason else {
             Issue.record("expected to stay for his growth, got \(String(describing: advice.stayReason))")
             return
         }
-        #expect(abs(starts - 12 / (155 / 30.4375)) < 1e-9)
+        #expect(abs(starts - 20 / (155 / 30.4375)) < 1e-9)
         #expect(abs(stay - staying(p, added: rules.growth.value.atHomeFirstTeam, starts: starts, months: 117 / 30.4375)) < 1e-9)
-        // With 10 starts, under two a month, the Premier League loan is ahead by a little and he is loaned.
-        #expect(try stayOrGo(rotated(starts: "10"), on: d(2035, 1, 3)).loanHimOut)
+    }
+
+    /// The owner's choice of 1 January 2027: staying keeps him only when it is ahead by more than a point
+    /// (`levelWithin`, the margin he chose for two loan clubs on 22 December 2026); within a point either way the loan
+    /// is still offered and the advice says the two are about level; a loan ahead by more is offered as before.
+    @Test func withinAPointTheLoanIsOfferedAndSaidToBeLevel() throws {
+        let leagues = try LoanLeagueCatalog.bundled()
+        var met: Set<String> = []
+        for count in 0...24 {
+            let p = rotated(starts: String(count))
+            let advice = try stayOrGo(p, on: d(2035, 1, 3))
+            let aim = try #require(try LoanOut.placement(for: rotated(starts: "0"), prospect: developing, gettingMatches: false,
+                                                         firstChoiceAt: nil, neededAt: nil,
+                                                         inputs: LoanOutInputs(entries: [:], leagues: leagues), asOf: d(2035, 1, 3),
+                                                         rules: rules, renewAtMonthsOrFewer: 12).advice)
+            let found = try #require(try LoanOut.stayingAgainstLoan(p, aim: aim.aim, fallback: aim.fallback, asOf: d(2035, 1, 3),
+                                                                    inputs: LoanOutInputs(entries: [:], leagues: leagues), rules: rules))
+            let ahead = found.staying - found.loan
+            if ahead > 1 {
+                met.insert("stays")
+                #expect(!advice.loanHimOut && advice.stayOrLoan == found)
+                if case .growsMoreHere? = advice.stayReason {} else { Issue.record("\(count) starts: expected to stay for his growth") }
+            } else if ahead >= -1 {
+                met.insert(ahead > 0 ? "level, staying ahead" : "level, loan ahead")
+                #expect(advice.loanHimOut && advice.stayReason == nil && advice.stayOrLoan == found)
+            } else {
+                met.insert("loan")
+                #expect(advice.loanHimOut && advice.stayOrLoan == nil)
+            }
+        }
+        #expect(met == ["stays", "level, staying ahead", "level, loan ahead", "loan"])
+    }
+
+    /// With the margin at nothing a loan is offered whenever it is ahead by anything, and staying wins the rest.
+    @Test func theMarginIsTheRules() throws {
+        var exact = rules
+        var growth = exact.growth.value
+        growth.levelWithin = 0
+        exact.growth = Parameter(growth, .derived, source: "test")
+        let leagues = try LoanLeagueCatalog.bundled()
+        func advice(_ starts: Int, _ rules: LoanOutRules) throws -> LoanOutAdvice {
+            try #require(try LoanOut.placement(for: rotated(starts: String(starts)), prospect: developing, gettingMatches: false,
+                                               firstChoiceAt: nil, neededAt: nil, inputs: LoanOutInputs(entries: [:], leagues: leagues),
+                                               asOf: d(2035, 1, 3), rules: rules, renewAtMonthsOrFewer: 12).advice)
+        }
+        // Some number of starts is level by the rule of a point and a plain stay with none.
+        let moved = try (0...24).filter { try advice($0, rules).loanHimOut && !(try advice($0, exact).loanHimOut) }
+        #expect(!moved.isEmpty)
+        for count in 0...24 { #expect(try advice(count, exact).stayOrLoan == nil || !(try advice(count, exact).loanHimOut)) }
+    }
+
+    @Test func theWordsForAboutLevel() throws {
+        let premier = try #require(try LoanLeagueCatalog.bundled().league(named: "Premier League"))
+        let level = StayOrLoan(staying: 10.52, loan: 10.9, starts: HomeStarts(aMonth: 3.42, fromLastSeason: true), league: premier, young: nil, squad: .firstTeam)
+        #expect(AdvisorText.loanLevelWithStaying(level)
+            == "About level with staying, so the choice is yours: about +10.5 at 3.4 starts a month here last season, against "
+            + "about +10.9 as a regular starter in the Premier League (this tool's estimate, from your own loans).")
+    }
+
+    /// A player of 17 in the U21s: the comparison counts their worth to him to his 18th birthday, and says so.
+    @Test func theComparisonCountsHisBirthday() throws {
+        var kid = lad("Kid", age: 17, ability: 110, professionalism: 15, potential: 160, starts: "0", squad: .u21)
+        kid.extras["JoinedClubDate"] = "7/1/2033"
+        let leagues = try LoanLeagueCatalog.bundled()
+        let two = try #require(leagues.league(named: "Sky Bet League Two"))
+        let aim = TierOption(tier: 4, options: [LeagueOption(league: two, startsNeeded: 3, expectedStarts: 3.7)])
+        func found(_ ages: [PlayerID: AgeSightings]) throws -> StayOrLoan {
+            try #require(try LoanOut.stayingAgainstLoan(kid, aim: aim, fallback: nil, asOf: Self.july,
+                                                        inputs: LoanOutInputs(entries: [:], leagues: leagues, ages: ages), rules: rules))
+        }
+        var born = AgeSightings()
+        born.see(age: 16, on: d(2035, 2, 3)); born.see(age: 17, on: d(2035, 2, 4))
+        let dated = try found([kid.id: born]), plain = try found([:])
+        #expect(dated.young == .until(d(2036, 2, 4), age: 18) && plain.young == .birthdayNotKnown(age: 17))
+        #expect(dated.staying < plain.staying - 0.5 && dated.loan == plain.loan)
     }
 
     @Test func aBandWithNoFigureCountsTheBar() throws {
@@ -166,6 +239,10 @@ extension LoanOutTests {
             == "Staying is likely to grow him more: about +6.0 with no starts here counted, against about +5.5 as a regular "
             + "starter in \(AdvisorText.inSentence(band)) \(estimate)")
     }
+}
+
+extension LoanOutPlacement {
+    var advice: LoanOutAdvice? { if case .advice(let advice) = self { advice } else { nil } }
 }
 
 /// Player Removal follows the Loans advice: a young player who would grow more by staying is kept to develop.

@@ -111,12 +111,26 @@ extension AdvisorText {
         case .growsMoreHere(let staying, let loan, let startsHere, let lastSeason, let league):
             // "Staying is likely to grow him more: about +10.5 at 3.4 starts a month here last season, against about
             // +8.5 as a regular starter in the Premier League (this tool's estimate, from your own loans)."
-            "Staying is likely to grow him more: about \(loanGrowthFigure(staying)) "
-                + (startsHere > 0 ? "at \(oneDecimal(startsHere)) starts a month here\(lastSeason ? " last season" : "")"
-                    : lastSeason ? "with no starts here last season" : "with no starts here counted")
-                + ", against about \(loanGrowthFigure(loan)) as a regular starter in "
-                + (league.isBand ? inSentence(league) : "the \(league.name)") + " (this tool's estimate, from your own loans)."
+            "Staying is likely to grow him more: "
+                + stayingAgainstLoan(staying: staying, loan: loan, startsHere: startsHere, lastSeason: lastSeason, league: league)
         }
+    }
+
+    /// "about +10.5 at 3.4 starts a month here last season, against about +8.5 as a regular starter in the Premier
+    /// League (this tool's estimate, from your own loans)."
+    static func stayingAgainstLoan(staying: Double, loan: Double, startsHere: Double, lastSeason: Bool, league: LoanLeague) -> String {
+        "about \(loanGrowthFigure(staying)) "
+            + (startsHere > 0 ? "at \(oneDecimal(startsHere)) starts a month here\(lastSeason ? " last season" : "")"
+                : lastSeason ? "with no starts here last season" : "with no starts here counted")
+            + ", against about \(loanGrowthFigure(loan)) as a regular starter in "
+            + (league.isBand ? inSentence(league) : "the \(league.name)") + " (this tool's estimate, from your own loans)."
+    }
+
+    /// Under a loan offered when staying and the loan are within a point of each other (`LoanOutAdvice.stayOrLoan`).
+    public static func loanLevelWithStaying(_ one: StayOrLoan) -> String {
+        "About level with staying, so the choice is yours: "
+            + stayingAgainstLoan(staying: one.staying, loan: one.loan, startsHere: one.starts.aMonth,
+                                 lastSeason: one.starts.fromLastSeason, league: one.league)
     }
 
     /// A player's place in the squad plan's first eleven one season on, which the Loans advice, Player Removal and the
@@ -321,6 +335,10 @@ extension AdvisorText {
                 if advice.aim == nil { lines.append(loanStatusLine) }
                 lines += starts(fallback)
             }
+            if let level = advice.stayOrLoan {
+                lines.append(loanLevelWithStaying(level))
+                if let young = level.young { lines.append(loanYoungAtHome(young, squad: level.squad)) }
+            }
             if let ask { lines += loanAskLines(ask) }
             let save = rules.save.value
             if (save.firstTeamStartsFromAge...save.firstTeamStartsToAge).contains(advice.age) { lines.append(loanFirstTeamStarts) }
@@ -333,6 +351,7 @@ extension AdvisorText {
             }
         } else if let reason = advice.stayReason {
             lines.append(loanStayReason(reason, rules: rules))
+            if let found = advice.stayOrLoan, let young = found.young { lines.append(loanYoungAtHome(young, squad: found.squad)) }
             if case .inThePlan = reason, let starts = loanPlanStarts(age: advice.age, rules: rules) { lines.append(starts) }
         }
         if advice.renewFirst { lines.append(loanRenewFirst(monthsOrFewer: monthsOrFewer)) }
