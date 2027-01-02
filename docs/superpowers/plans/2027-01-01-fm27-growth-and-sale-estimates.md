@@ -536,3 +536,7 @@ A fresh reviewer read the nine commits. No critical finding; none of the build's
 - The flat mark's sentence says "by the end of April" whatever `flatSpellEndsMonth` is set to.
 - The dark pictures and the smallest window were not looked at for the three changed screens, and none was checked in the running app.
 
+## Since then
+
+Fixed later the same day, at the owner's word (`docs/notes/history.md`, "Close calls"): the flat loan's "by the end of April" after April and whatever the rule's day (it names the day, and is left out once it has passed); "He had" on a running loan when another squad was imported later alone; the report's own test that a player needed as cover is not shown the sum (in the fixtures such a player is always in the second eleven, which is how the report keeps it from him); the misplaced comment. The rest of the list above stands.
+

@@ -196,3 +196,8 @@ A fresh reviewer read the four commits. Nothing critical. Fixed the same day, ea
 - The close season for the matches test is the stall rule's months off (June and July): changing those would move it.
 - "Staying is likely to grow him more" is said on a tie.
 - On the owner's data on 18 July 2035 nobody is kept by the growth comparison alone: the two players who moved are kept by the matches count. The comparison was seen working only in tests.
+
+## Since then
+
+The owner asked for the small faults above to be dealt with the same day, and chose by cards how (`docs/notes/history.md`, "Close calls"). Fixed: the starts rate (now his share of the matches he could play in, so a half-season loan and months with nothing confirmed no longer lower it); "with no starts for you last season" where nothing of last season is confirmed (now said to be not known); a measured-to day that makes no date (refused); the close season tied to the stall rule's months (its own rule); "more" said on a tie (staying now wins only by more than a point, and within a point the two are called level). Also found then, and not known when this plan closed: in the app the Loans tab's comparison was handed no confirmed lineups, because `Removal.report` copied them only in the overload the app does not call. It ran at no starts between seasons; nobody on the owner's data was moved by it either way. Still standing: a long injury last season is only month-accurate, and lineups never confirmed are starts not counted when the matches around them were confirmed.
+
