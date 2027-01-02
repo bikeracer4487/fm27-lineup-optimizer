@@ -74,11 +74,14 @@ public struct LoanGrowthRules: Equatable, Codable, Sendable {
     /// The day of the season loans are measured to: after it they gave few starts and little growth.
     public var measuredToMonth: Int
     public var measuredToDay: Int
+    /// His starts this season are read once this many competitive matches of it are confirmed; until then last
+    /// season's are (`LoanCandidates.homeStarts`).
+    public var seasonReadFromMatches: Int
 
     public init(perStart: Double, perStartALevel: Double, mostStarts: Double, youngToAge: Int, youngBase: Double,
                 olderBase: Double, perRoom: Double, roomCounted: Double, perProfessionalism: Double,
                 professionalismFrom: Int, atHomeFirstTeam: Double, atHomeU21: Double, atHomeU21Young: Double,
-                atHomeU18: Double, measuredToMonth: Int, measuredToDay: Int) {
+                atHomeU18: Double, measuredToMonth: Int, measuredToDay: Int, seasonReadFromMatches: Int) {
         self.perStart = perStart; self.perStartALevel = perStartALevel; self.mostStarts = mostStarts
         self.youngToAge = youngToAge; self.youngBase = youngBase; self.olderBase = olderBase; self.perRoom = perRoom
         self.roomCounted = roomCounted; self.perProfessionalism = perProfessionalism
@@ -86,6 +89,7 @@ public struct LoanGrowthRules: Equatable, Codable, Sendable {
         self.atHomeFirstTeam = atHomeFirstTeam; self.atHomeU21 = atHomeU21; self.atHomeU21Young = atHomeU21Young
         self.atHomeU18 = atHomeU18
         self.measuredToMonth = measuredToMonth; self.measuredToDay = measuredToDay
+        self.seasonReadFromMatches = seasonReadFromMatches
     }
 }
 
@@ -158,7 +162,7 @@ extension LoanCandidates {
         let lastDay = Day(year: coming + 1, month: 5, day: 31)!
         let months = max(Double(from.days(to: min(bid.ends ?? lastDay, lastDay))) / LoanGames.daysAMonth, 0)
 
-        let home = homeStarts(player, asOf: asOf, history: history, friendlies: friendlies)
+        let home = homeStarts(player, asOf: asOf, history: history, friendlies: friendlies, rules: numbers)
         let starts = home.aMonth
         let added = addedAtHome(player, rules: rules)
         return LoanStaying(ability: grown(age: player.age, room: Double(player.potentialAbility - player.currentAbility),
@@ -181,19 +185,26 @@ extension LoanCandidates {
 
     /// His starts a month for the club. In a season under way (and in June, when FMRTE still holds the season's total)
     /// they are FMRTE's for this season, over the time since 1 August or since he joined, a month at the least, to 31
-    /// May. Before 1 August of a season not yet begun FMRTE shows none, so they are his starts in the club's confirmed
+    /// May. Before 1 August of a season not yet begun FMRTE shows none, and until `seasonReadFromMatches` competitive
+    /// matches of the new season are confirmed its starts say little, so until then they are his starts in the club's confirmed
     /// competitive lineups of the season just ended (`history`, the `friendlies` left out), over the months he was
     /// here in it: until 1 January 2027 none were counted then, and every bid in July was set against staying without
     /// a start. None for a player out on loan.
-    static func homeStarts(_ player: Player, asOf: Day, history: StartHistory, friendlies: Set<FixtureID>) -> HomeStarts {
+    static func homeStarts(_ player: Player, asOf: Day, history: StartHistory, friendlies: Set<FixtureID>,
+                           rules: LoanGrowthRules) -> HomeStarts {
         let season = Season(containing: asOf)
         let began = Day(year: season.startYear, month: 8, day: 1)!
         let joined = Day(fmrteDate: player.extras["JoinedClubDate"])
         func aMonth(_ count: Int, from first: Day, to last: Day) -> Double {
             Double(count) / max(Double(first.days(to: last)) / LoanGames.daysAMonth, 1)
         }
-        guard asOf > began else {
-            let first = Day(year: season.startYear - 1, month: 8, day: 1)!, last = Day(year: season.startYear, month: 5, day: 31)!
+        let first = Day(year: season.startYear - 1, month: 8, day: 1)!, last = Day(year: season.startYear, month: 5, day: 31)!
+        // The new season has not begun, or has too few matches yet for his starts in it to say much (the matches test
+        // reads last season until then too) and the club has lineups of last season to read.
+        let tooEarly = asOf <= began
+            || (history.count(from: began, to: asOf, leavingOut: friendlies) < rules.seasonReadFromMatches
+                && history.count(from: first, to: last, leavingOut: friendlies) > 0)
+        guard !tooEarly else {
             guard player.loanedTo == nil else { return HomeStarts(aMonth: 0, fromLastSeason: true) }
             let since = max(first, joined ?? first)
             guard since <= last else { return HomeStarts(aMonth: 0, fromLastSeason: true) }

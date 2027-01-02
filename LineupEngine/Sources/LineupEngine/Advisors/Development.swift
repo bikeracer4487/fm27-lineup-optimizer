@@ -323,6 +323,11 @@ public enum Development {
     /// not: a stand-in, such as an outfield player who is the second eleven's goalkeeper, a backup, or a player the tiers
     /// did not rate. `assignments` are the tactic's.
     ///
+    /// A player short on that count in the close season (`GrowthRules.stallOffMonths`), or whenever the window held
+    /// fewer than the minimum, is counted again by the same rules over the whole season those last matches belong to
+    /// (`StartHistory.seasonLineups`), when it holds the minimum, and that count is the one returned, with the day it
+    /// runs from in `since` (1 January 2027). He has enough on either count.
+    ///
     /// The fixtures in `friendlies` are not matches here: their lineups are left out of the window and of the count
     /// back, started or not (the owner's decision of 1 January 2027: in pre-season a player was judged on friendlies
     /// beside the end of last season). A lineup whose fixture is not named counts, whatever it was.
@@ -334,48 +339,53 @@ public enum Development {
                                    friendlies: Set<FixtureID> = []) throws -> MatchesHere {
         let window = parameters.matchesHereWindowDays.value
         let minimum = parameters.matchesHereMinimumConfirmed.value
+        let recent = try judged(history.lineups(inDays: window, endingOn: asOf, atLeast: minimum, leavingOut: friendlies), since: nil)
         // In the close season, or with too few matches in the window, the last few matches played are the tail of a
         // season and say little of it (1 January 2027: a player who had started 35 of 67 was called short of matches
-        // in July on 1 start of the last 6): the whole of the season they belong to is counted, up to today.
-        var confirmed = history.lineups(inDays: window, endingOn: asOf, atLeast: 0, leavingOut: friendlies)
-        var since: Day?
-        if parameters.growthRules.value.stallOffMonths.contains(asOf.month) || confirmed.count < minimum,
-           let season = history.seasonLineups(endingOn: asOf, countingBack: minimum, leavingOut: friendlies) {
-            confirmed = season.lineups
-            since = season.lineups.count >= minimum ? season.since : nil
-        }
-        let starts = confirmed.count { StartHistory.started(player.id, $0) }
-        func startedEnough(of matches: Int) -> Bool {
-            Double(starts) + roundingNoise >= parameters.matchesHereShare.value * Double(matches)
-        }
-        let tier = tiers.tier(of: player.id)
-        if case .first = tier { return MatchesHere(starts: starts, matches: confirmed.count, basis: .firstChoice, since: since) }
-        if confirmed.count >= minimum, startedEnough(of: confirmed.count) {
-            return MatchesHere(starts: starts, matches: confirmed.count, basis: .startedEnough, since: since)
-        }
-        let joined = Day(fmrteDate: player.extras["JoinedClubDate"])
-        let matches = confirmed.filter {
-            couldPlay(player.id, in: $0, joined: joined, readings: readings, ownClub: ownClub)
-        }.count
-        let missed = confirmed.count - matches
-        guard matches >= minimum else {
-            var isSolidSecond = false
-            if case .second(let slot)? = tier, let assignment = assignments.first(where: { $0.slot == slot }) {
-                func familiarity(_ position: Position) throws -> Int {
-                    guard let value = player.familiarity[position] else {
-                        throw RatingError.missingFamiliarity(player: player.name, position: position)
+        // in July on 1 start of the last 6). A player short on them is counted over the whole of the season they
+        // belong to, up to today, and has enough on either: one who ended the season in the team is not sent out
+        // for the months before (the owner's choice of 15 December 2026).
+        guard !recent.isEnough,
+              parameters.growthRules.value.stallOffMonths.contains(asOf.month)
+                || history.lineups(inDays: window, endingOn: asOf, atLeast: 0, leavingOut: friendlies).count < minimum,
+              let season = history.seasonLineups(endingOn: asOf, countingBack: minimum, leavingOut: friendlies),
+              season.lineups.count >= minimum else { return recent }
+        return try judged(season.lineups, since: season.since)
+
+        func judged(_ confirmed: [ConfirmedLineup], since: Day?) throws -> MatchesHere {
+            let starts = confirmed.count { StartHistory.started(player.id, $0) }
+            func startedEnough(of matches: Int) -> Bool {
+                Double(starts) + roundingNoise >= parameters.matchesHereShare.value * Double(matches)
+            }
+            let tier = tiers.tier(of: player.id)
+            if case .first = tier { return MatchesHere(starts: starts, matches: confirmed.count, basis: .firstChoice, since: since) }
+            if confirmed.count >= minimum, startedEnough(of: confirmed.count) {
+                return MatchesHere(starts: starts, matches: confirmed.count, basis: .startedEnough, since: since)
+            }
+            let joined = Day(fmrteDate: player.extras["JoinedClubDate"])
+            let matches = confirmed.filter {
+                couldPlay(player.id, in: $0, joined: joined, readings: readings, ownClub: ownClub)
+            }.count
+            let missed = confirmed.count - matches
+            guard matches >= minimum else {
+                var isSolidSecond = false
+                if case .second(let slot)? = tier, let assignment = assignments.first(where: { $0.slot == slot }) {
+                    func familiarity(_ position: Position) throws -> Int {
+                        guard let value = player.familiarity[position] else {
+                            throw RatingError.missingFamiliarity(player: player.name, position: position)
+                        }
+                        return value
                     }
-                    return value
+                    let solidFrom = parameters.depthSolidFamiliarity.value
+                    let ip = try familiarity(assignment.ipPosition), oop = try familiarity(assignment.oopPosition)
+                    isSolidSecond = ip >= solidFrom && oop >= solidFrom
                 }
-                let solidFrom = parameters.depthSolidFamiliarity.value
-                let ip = try familiarity(assignment.ipPosition), oop = try familiarity(assignment.oopPosition)
-                isSolidSecond = ip >= solidFrom && oop >= solidFrom
+                return MatchesHere(starts: starts, matches: matches, missed: missed,
+                                   basis: isSolidSecond ? .solidSecondChoice : .tooFewConfirmed)
             }
             return MatchesHere(starts: starts, matches: matches, missed: missed,
-                               basis: isSolidSecond ? .solidSecondChoice : .tooFewConfirmed)
+                               basis: startedEnough(of: matches) ? .startedEnough : .startedTooFew, since: since)
         }
-        return MatchesHere(starts: starts, matches: matches, missed: missed,
-                           basis: startedEnough(of: matches) ? .startedEnough : .startedTooFew, since: since)
     }
 
     private static func isDeveloping(_ player: Player, ownClub: String?, parameters: EngineParameters) -> Bool {

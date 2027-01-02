@@ -48,10 +48,25 @@ extension DevelopmentTests {
 
     @Test func earlyInTheNewSeasonLastSeasonStillCounts() throws {
         let p = player("Rotated", slots: [.D_L])
-        let new = [lineup("n1", Day(year: 2035, month: 8, day: 10)!, starting: p),
+        // Two matches of the new season, neither started: the last six hold 1 start, so the season is read.
+        let new = [lineup("n1", Day(year: 2035, month: 8, day: 10)!, starting: nil),
                    lineup("n2", Day(year: 2035, month: 8, day: 17)!, starting: nil)]
         #expect(try matches(p, season(p, started: rotated, extra: new), on: Day(year: 2035, month: 8, day: 20)!)
-            == MatchesHere(starts: 36, matches: 69, basis: .startedEnough, since: Self.august))
+            == MatchesHere(starts: 35, matches: 69, basis: .startedEnough, since: Self.august))
+    }
+
+    /// The owner's choice of 15 December 2026 stands beside the season's count: a player who ended the season in the
+    /// team has enough on the last six, whatever the months before (a second choice who had started 4 of the last 5
+    /// was offered a loan on 1 July 2032). Either count is enough; the last six are said first.
+    @Test func aPlayerWhoEndedTheSeasonInTheTeamHasEnoughOnTheLastSix() throws {
+        let p = player("Late", slots: [.D_L])
+        // 6 starts of 67 over the season, all in its last six matches.
+        let found = try matches(p, season(p, started: Set(61..<67)), on: Day(year: 2035, month: 7, day: 18)!)
+        #expect(found == MatchesHere(starts: 6, matches: 6, basis: .startedEnough))
+        #expect(found.isEnough && found.since == nil)
+        // Two of the last six, a third, is enough too, though 2 of 67 would not be.
+        #expect(try matches(p, season(p, started: [62, 65]), on: Day(year: 2035, month: 7, day: 18)!)
+            == MatchesHere(starts: 2, matches: 6, basis: .startedEnough))
     }
 
     /// A player who truly did not play last season is still short of matches in July.

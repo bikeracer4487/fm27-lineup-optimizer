@@ -594,24 +594,24 @@ import Testing
                 == MatchesHere(starts: 0, matches: 6, basis: .startedTooFew))
     }
 
-    /// With fewer than six matches in the window, the whole of the season the last six reach back into is counted,
-    /// from its 1 August (since 1 January 2027; until then the last six alone were, which let the tail of a season
-    /// decide: `MatchesBetweenSeasonsTests`). The day is 14 November 2026, so the season began on 1 August 2026.
-    @Test func aThinWindowCountsTheWholeSeason() throws {
+    /// The close season: with fewer than six matches in the window, the last six confirmed are counted, however old
+    /// (the owner's choice of 15 December 2026). Since 1 January 2027 a player short on those is also counted over the
+    /// whole season they reach back into, from its 1 August, and has enough on either (`MatchesBetweenSeasonsTests`).
+    /// The day is 14 November 2026, so the season began on 1 August 2026.
+    @Test func aThinWindowCountsBackToTheLastSixAndThenTheSeason() throws {
         let p = player("Backup", slots: [.D_L])
         let t = tiers(ratings: [(p, .D_L, 50)])
         let august = Day(year: 2026, month: 8, day: 1)!
-        // None in the window: the six from 61 to 96 days ago are the season's, and he started all of them.
+        // None in the window: the six from 61 to 96 days ago are counted, and he started all of them.
         let old = weekly(6, newest: 61, player: p, started: Set(0..<6))
-        #expect(try matchesHere(p, t, StartHistory(old))
-                == MatchesHere(starts: 6, matches: 6, basis: .startedEnough, since: august))
-        // Five in the window, four started; one before it, started; and six older still, none started, of which the
-        // four dated from 3 August are the season's: 5 of 10. The two of July are the season before's.
+        #expect(try matchesHere(p, t, StartHistory(old)) == MatchesHere(starts: 6, matches: 6, basis: .startedEnough))
+        // Five in the window, four started; the one before it, started, makes six: 5 of 6 (Thanawin Srisai on
+        // 1 July 2032). The older matches he started none of are not needed.
         let season = weekly(5, newest: 10, player: p, started: [0, 1, 2, 3]) + weekly(1, newest: 75, player: p, started: [0])
             + weekly(6, newest: 82, player: p, started: [])
         #expect(try matchesHere(p, t, StartHistory(season))
-                == MatchesHere(starts: 5, matches: 10, basis: .startedEnough, since: august))
-        // One of the season's ten is too few.
+                == MatchesHere(starts: 5, matches: 6, basis: .startedEnough))
+        // One of the last six is too few, and so is one of the season's ten: the season's count is the one said.
         let benched = weekly(5, newest: 10, player: p, started: [0]) + weekly(6, newest: 75, player: p, started: [])
         #expect(try matchesHere(p, t, StartHistory(benched))
                 == MatchesHere(starts: 1, matches: 10, basis: .startedTooFew, since: august))

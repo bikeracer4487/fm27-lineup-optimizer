@@ -290,7 +290,9 @@ public struct LoanOutReport: Equatable, Sendable {
 /// Which young players to loan out, to which tier of league, and how the loans running are going
 /// (docs/superpowers/specs/2026-12-04-fm27-loans-tab-design.md, section 6).
 public enum LoanOut {
-    /// Where a player of the club's own, here and not on loan, stands. It reads none of his attributes. Advice is placed
+    /// Where a player of the club's own, here and not on loan, stands. Of his attributes it reads Professionalism alone,
+    /// for a player it would offer a league, in the growth it sets that league against staying by
+    /// (`stayingAgainstLoan`), and throws `RatingError.missingAttribute` for one without it. Advice is placed
     /// by the league the game names for his current ability (`LoanOutRules.gameLeagues`): aimed a league above it, with
     /// his own as the fallback (docs/superpowers/specs/2026-12-15-fm27-loans-by-the-games-lines-design.md). Throws
     /// what `LoanTiers.spans(in:rules:)` throws when the table lacks a tier's league or its reputations are out of order.
@@ -438,9 +440,11 @@ public enum LoanOut {
             Day(year: season.startYear + 1, month: numbers.measuredToMonth, day: numbers.measuredToDay) ?? season.start
         }
         var season = Season(containing: asOf)
-        if asOf > measuredTo(season) { season = Season(startYear: season.startYear + 1) }
+        // On the day itself nothing is left to compare: the season to come is.
+        if asOf >= measuredTo(season) { season = Season(startYear: season.startYear + 1) }
         let months = Double(max(max(asOf, season.start).days(to: measuredTo(season)), 0)) / LoanGames.daysAMonth
-        let home = LoanCandidates.homeStarts(player, asOf: asOf, history: inputs.history, friendlies: inputs.friendlies)
+        let home = LoanCandidates.homeStarts(player, asOf: asOf, history: inputs.history, friendlies: inputs.friendlies,
+                                             rules: numbers)
         let staying = LoanCandidates.grown(age: player.age, room: Double(player.potentialAbility - player.currentAbility),
                                            professionalism: professionalism, added: LoanCandidates.addedAtHome(player, rules: rules),
                                            perStart: numbers.perStart, startsAMonth: home.aMonth, months: months, rules: numbers)

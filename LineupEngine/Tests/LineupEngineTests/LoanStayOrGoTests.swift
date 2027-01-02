@@ -104,6 +104,18 @@ extension LoanOutTests {
         #expect(try stayOrGo(rotated(starts: "0", squad: .u21), on: d(2035, 5, 10)).loanHimOut)
     }
 
+    /// On 30 April itself nothing is left of the season's loan months: the coming season is compared, so a player who
+    /// does not start here is still loaned and nobody is kept on a tie of nothing against nothing (the review's finding).
+    @Test func onTheLastDayOfTheLoanMonthsTheComingSeasonIsCompared() throws {
+        #expect(try stayOrGo(rotated(starts: "0", squad: .u21), on: d(2035, 4, 30)).loanHimOut)
+        // And one who starts here is kept on a real comparison: a season's worth on each side, not nothing.
+        guard case .growsMoreHere(let stay, let loan, _, _, _)? = try stayOrGo(rotated(starts: "34"), on: d(2035, 4, 30)).stayReason else {
+            Issue.record("expected to stay for his growth")
+            return
+        }
+        #expect(stay > 5 && loan > 5)
+    }
+
     @Test func midSeasonTheMonthsLeftAreCompared() throws {
         // On 3 January 2035: 12 starts in 155 days, and the 117 days to 30 April.
         let p = rotated(starts: "12")
