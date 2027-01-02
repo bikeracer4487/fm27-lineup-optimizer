@@ -45,7 +45,7 @@ import Testing
     }
 
     func report(_ bids: [LoanBid], _ clubs: [LoanBidClub], squads: [Int: [Player]], own players: [Player]? = nil,
-                englandOnly: Set<PlayerID> = [], levelWithin: Double? = nil) throws -> LoanCandidatesReport {
+                englandOnly: Set<PlayerID> = [], levelWithin: Double? = nil, asOf: Day? = nil) throws -> LoanCandidatesReport {
         let players = players ?? [own(1, "A. Smith")]
         var parameters = parameters
         if let levelWithin {
@@ -57,7 +57,7 @@ import Testing
         }
         return try LoanCandidates.report(
             bids: LoanBids(gameDate: january, ownClub: "Oxford City", bids: bids, players: [], clubs: clubs), squads: squads,
-            own: players, ownClub: "Oxford City", englandOnly: englandOnly, leagues: leagues, asOf: january, parameters: parameters)
+            own: players, ownClub: "Oxford City", englandOnly: englandOnly, leagues: leagues, asOf: asOf ?? january, parameters: parameters)
     }
 
     /// The estimate worked apart from the engine, with the numbers of 1 January 2027: a month at a time on the room
@@ -548,7 +548,41 @@ import Testing
         for other in [own(3, "C. Brown", [.goalkeeper], loanedTo: "Club 5"), own(3, "C. Brown", loanedTo: "Club 9")] {
             #expect(try report([bid(1, 5)], [club(5)], squads: [:], own: [own(1, "A. Smith"), other]).players[0].bids[0].unsuitable == nil)
         }
-        #expect(try report([bid(1, 5)], [club(5)], squads: [:], own: [own(1, "A. Smith", loanedTo: "Club 5")]).players[0].bids[0].unsuitable == nil)
+    }
+
+    /// The owner's request of 1 January 2027: the game's Transfer Activity keeps the offers for a player for a while after
+    /// he has gone on loan (38 of his 302 bids on 19 July 2035 were for five players away already), so they are left out.
+    @Test func aPlayerAwayOnLoanIsLeftOutWithHisBids() throws {
+        let away = own(1, "A. Smith", loanedTo: "Club 9"), home = own(2, "B. Jones")
+        let bids = [bid(1, 5), bid(1, 6), bid(2, 5, name: "B. Jones")]
+        let found = try report(bids, [club(5), club(6, reputation: 79)], squads: [5: squad(5)], own: [away, home])
+        #expect(found.players.map(\.name) == ["B. Jones"])
+        #expect(found.away == [LoanAway(name: "A. Smith", club: "Club 9", bids: 2)])
+        // The club bidding for him alone is not fetched, and the club both wanted is not kept from the other for him.
+        #expect(found.clubsToFetch == [5])
+        #expect(found.players[0].best == .recommended([5]) && found.leftOut.isEmpty)
+        // At home he is judged as before, and so is a player the app does not hold.
+        let atHome = try report(bids, [club(5), club(6, reputation: 79)], squads: [5: squad(5)], own: [own(1, "A. Smith"), home])
+        #expect(atHome.players.map(\.name) == ["A. Smith", "B. Jones"] && atHome.away.isEmpty && atHome.clubsToFetch == [5, 6])
+        let notHeld = try report(bids, [club(5), club(6, reputation: 79)], squads: [:], own: [home])
+        #expect(notHeld.players.map(\.best).first == .notHeld && notHeld.away.isEmpty)
+    }
+
+    /// A loan running in June ends before one agreed then begins, so his offers then are for the season to come.
+    @Test func inJuneAPlayerAwayOnLoanKeepsHisBids() throws {
+        let away = own(1, "A. Smith", loanedTo: "Club 9")
+        let june = try #require(Day(iso: "2034-06-10"))
+        let found = try report([bid(1, 5)], [club(5)], squads: [:], own: [away], asOf: june)
+        #expect(found.players.map(\.name) == ["A. Smith"] && found.away.isEmpty)
+    }
+
+    @Test func thoseAwayOnLoanAreNamedInOneSentence() {
+        let smith = LoanAway(name: "A. Smith", club: "Club 9", bids: 2), jones = LoanAway(name: "B. Jones", club: "Luton", bids: 1)
+        let brown = LoanAway(name: "C. Brown", club: "Farnham", bids: 13)
+        let why = " The game keeps listing a player's offers for a while after he has gone."
+        #expect(AdvisorText.loanAway([jones]) == "Left out, already away on loan: B. Jones at Luton (1 bid)." + why)
+        #expect(AdvisorText.loanAway([smith, jones, brown])
+            == "Left out, already away on loan: A. Smith at Club 9 (2 bids), B. Jones at Luton (1 bid) and C. Brown at Farnham (13 bids)." + why)
     }
 
     @Test func clubsAreSharedOutForTheMostGrowthTogether() {

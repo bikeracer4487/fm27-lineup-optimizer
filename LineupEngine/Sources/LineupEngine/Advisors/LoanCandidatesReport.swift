@@ -103,22 +103,39 @@ public struct LoanLeftOut: Equatable, Sendable {
     }
 }
 
+/// One of the owner's players whose bids are left out: he is away on loan already, and the game's Transfer Activity keeps
+/// listing the offers made for him before he went.
+public struct LoanAway: Equatable, Sendable {
+    public let name: String
+    /// Where he is on loan.
+    public let club: String
+    /// How many bids were left out with him.
+    public let bids: Int
+
+    public init(name: String, club: String, bids: Int) { self.name = name; self.club = club; self.bids = bids }
+}
+
 public struct LoanCandidatesReport: Equatable, Sendable {
-    /// By name.
+    /// By name. Those away on loan already are not among them.
     public let players: [LoanCandidatePlayer]
     /// By the club's name, then the player's.
     public let leftOut: [LoanLeftOut]
     /// Each club with a bid that may suit, whether or not it is fetched, by name.
     public let clubsToFetch: [Int]
+    /// The players away on loan already, whose bids are not judged, by name.
+    public let away: [LoanAway]
 
-    public init(players: [LoanCandidatePlayer], leftOut: [LoanLeftOut], clubsToFetch: [Int]) {
-        self.players = players; self.leftOut = leftOut; self.clubsToFetch = clubsToFetch
+    public init(players: [LoanCandidatePlayer], leftOut: [LoanLeftOut], clubsToFetch: [Int], away: [LoanAway] = []) {
+        self.players = players; self.leftOut = leftOut; self.clubsToFetch = clubsToFetch; self.away = away
     }
 }
 
 extension LoanCandidates {
     /// Every bid judged. `squads` are the clubs' squads fetched so far, by the club's number; `englandOnly` the players
     /// the Loans tab keeps in England, whose bids from abroad are flagged. The order of the inputs changes nothing.
+    /// The bids for a player of the owner's who is away on loan already are left out and he is named in `away`: the
+    /// game keeps listing his offers for a while after he has gone (the owner's report of 1 January 2027). Not in
+    /// June, when his loan ends before one agreed then begins.
     /// A squad that cannot be read is that bid's `problem`. Throws what `LoanTiers.spans(in:rules:)` throws, and
     /// `RatingError.missingFamiliarity`.
     public static func report(bids: LoanBids, squads: [Int: [Player]], own: [Player], ownClub: String?,
@@ -140,13 +157,19 @@ extension LoanCandidates {
             })
         }
         // A loan running in June ends before one agreed then begins.
-        let out = asOf.month == 6 ? [:] : Dictionary(grouping: own.filter { $0.loanedTo != nil }) { PlayerID.normalise($0.loanedTo!) }
+        let loansRunOn = asOf.month != 6
+        let out = loansRunOn ? Dictionary(grouping: own.filter { $0.loanedTo != nil }) { PlayerID.normalise($0.loanedTo!) } : [:]
 
         var players: [LoanCandidatePlayer] = []
+        var away: [(id: Int, left: LoanAway)] = []
         var plays: [Int: Set<Position>] = [:]
         for (id, his) in Dictionary(grouping: bids.bids, by: \.player) {
             let name = his.map(\.playerName).min()!
             let player = held(id, name: name, among: own)
+            if loansRunOn, let player, let club = player.loanedTo {
+                away.append((id, LoanAway(name: player.name, club: club, bids: his.count)))
+                continue
+            }
             let hisPositions = try player.map(positions) ?? []
             plays[id] = hisPositions
             var candidates = try his.compactMap { bid in try clubs[bid.club].map { club in
@@ -194,7 +217,11 @@ extension LoanCandidates {
         let ordered = leftOut.enumerated().sorted { a, b in
             a.element.club.id != b.element.club.id ? precedes(a.element.club, b.element.club) : a.offset < b.offset
         }.map(\.element.left)
-        return LoanCandidatesReport(players: players, leftOut: ordered, clubsToFetch: toFetch.map(\.id))
+        away.sort { a, b in
+            let an = PlayerID.normalise(a.left.name), bn = PlayerID.normalise(b.left.name)
+            return an != bn ? an < bn : a.id < b.id
+        }
+        return LoanCandidatesReport(players: players, leftOut: ordered, clubsToFetch: toFetch.map(\.id), away: away.map(\.left))
     }
 
     private static func shared(_ name: String, _ a: Set<Position>, _ b: Set<Position>) -> LoanShared? {

@@ -104,6 +104,14 @@ extension AdvisorText {
         "\(club) is left out for \(one.player). " + (one.alreadyThere ? loanAlreadyThere(one.others) : loanKept(for: one.others))
     }
 
+    /// "Left out, already away on loan: A. Smith at Luton (2 bids) and B. Jones at Farnham (1 bid). The game keeps listing
+    /// a player's offers for a while after he has gone."
+    public static func loanAway(_ away: [LoanAway]) -> String {
+        "Left out, already away on loan: "
+            + inWords(away.map { "\($0.name) at \($0.club) (\($0.bids) \($0.bids == 1 ? "bid" : "bids"))" })
+            + ". The game keeps listing a player's offers for a while after he has gone."
+    }
+
     private static func sharedPositions(_ others: [LoanShared]) -> String {
         inWords(Position.allCases.filter { position in others.contains { $0.positions.contains(position) } }.map(PositionText.plain))
     }

@@ -188,4 +188,18 @@ import LineupEngine
         #expect(noBids.hint == AdvisorText.loanBidsEmpty && noBids.players.isEmpty && noBids.notes.isEmpty)
         #expect(noBids.gathered == "Gathered 13 Nov 2026: 0 bids, 0 clubs")
     }
+
+    /// The owner's request of 1 January 2027: players away on loan already are left out with their bids, and named.
+    @Test func thoseAwayOnLoanAreLeftOutAndNamed() throws {
+        let (model, sheet) = try sample(.away)
+        let report = try #require(model.loanCandidatesReport)
+        #expect(report.away.count == 2 && report.players.count == 18 && sheet.players.count == 18)
+        #expect(sheet.notes.first == AdvisorText.loanAway(report.away))
+        // What was gathered is still what the file holds.
+        #expect(sheet.gathered == "Gathered 13 Nov 2026: 153 bids, 121 clubs")
+        // The clubs bidding for them alone are not fetched.
+        let plain = try sample()
+        #expect(!plain.sheet.notes.contains { $0.hasPrefix("Left out, already away on loan") })
+        #expect(model.loanClubsLeftToFetch.count < plain.model.loanClubsLeftToFetch.count)
+    }
 }

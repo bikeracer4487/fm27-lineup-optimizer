@@ -27,6 +27,8 @@ extension SampleData {
     /// The states of the tab the pictures draw.
     public enum LoanCandidatesSample: Sendable {
         case bids, fetching, refused
+        /// The last two of the twenty have gone on loan since the bids were gathered, so their bids are left out.
+        case away
     }
 
     // The first player's bids, by the club's place among the 121: each of these is one of his.
@@ -99,6 +101,15 @@ extension SampleData {
         }
         switch state {
         case .bids: break
+        case .away:
+            let gone = Dictionary(uniqueKeysWithValues: zip(bidOn.suffix(2).map(\.name), awayLoanClubs))
+            edit(model) { player in
+                if let club = gone[player.name] { player.loanedTo = club }
+            }
+            model.loanCandidatesCache = model.judgeLoanCandidates(bids, englandOnly: Set(bidOn.prefix(1).map(\.id)))
+            guard let report = model.loanCandidatesReport, report.away.count == 2, report.players.count == 18 else {
+                throw SampleDataError(description: "The sample's players away on loan were not left out of the bids.")
+            }
         case .fetching:
             model.opponentsProgress = RefreshProgress(part: .opponent, index: 9, count: model.loanClubsLeftToFetch.count,
                                                       opponent: clubs[23].name)
@@ -187,6 +198,9 @@ extension SampleData {
             return player
         })
     }
+
+    /// Where the two players of the `away` sample have gone: neither is a club bidding.
+    private static let awayLoanClubs = ["Thame United", "Didcot Town"]
 
     // MARK: Two loans at one club
 

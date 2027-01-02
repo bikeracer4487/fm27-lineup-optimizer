@@ -1029,6 +1029,8 @@ let narrowWindow = CGSize(width: 800, height: 700)
                              loanCandidatesStart: LoanCandidatesStart(open: .noPlace))
     try ScreenPictures.write(model: sample(.fetching), to: directory, size: size, variant: "fetching", screens: [.loanCandidates])
     try ScreenPictures.write(model: sample(.refused), to: directory, size: size, variant: "refused", screens: [.loanCandidates])
+    // Two players gone on loan since the gathering, named above the list with their bids left out.
+    try ScreenPictures.write(model: sample(.away), to: directory, size: size, variant: "away", screens: [.loanCandidates])
     let shared: AppModel
     do { shared = try SampleData.modelWithSharedLoan(repositoryRoot: URL(fileURLWithPath: root, isDirectory: true)) } catch {
         fail("\(error)")

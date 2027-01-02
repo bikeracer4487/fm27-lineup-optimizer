@@ -134,6 +134,8 @@ public enum LoanCandidatesPresentation {
         let report = model.loanCandidatesReport
         let names = Dictionary(bids.clubs.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         var notes: [String] = []
+        // First, beside what was gathered: those bids are in the file and not on the screen.
+        if let away = report?.away, !away.isEmpty { notes.append(AdvisorText.loanAway(away)) }
         if report?.players.isEmpty == false { notes.append(AdvisorText.loanCandidatesEstimate) }
         if model.loanEnglandOnly == nil { notes.append(AdvisorText.loanEnglandNotKnown) }
         let clubs = Set(bids.bids.map(\.club)).count
