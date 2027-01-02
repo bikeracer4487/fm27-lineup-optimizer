@@ -77,6 +77,32 @@ import LineupEngine
         #expect(t.reopened().loans.waitingExpectations == rated)
     }
 
+    /// Reading the bids as the app comes to the front must not work the whole report out: on the owner's data that
+    /// takes seconds (the review's finding of 1 January 2027). Expectations are kept when squads are fetched, and
+    /// before the bids are replaced from a report already worked out.
+    @Test func readingTheBidsDoesNotWorkTheReportOut() async throws {
+        let (t, _) = try model(two)
+        t.model.readLoanBids()
+        #expect(t.model.loanCandidatesCache == nil)
+        await t.model.fetchAllLoanSquads()
+        #expect(!t.model.loans.waitingExpectations.isEmpty)
+        try put(bids([(2, 5)], [club(5, "Luton")]), in: t, at: 200)
+        t.model.readLoanBidsIfNewer()
+        #expect(t.model.loanCandidatesCache == nil)
+    }
+
+    /// A report the owner has looked at since the last fetch is kept from before the bids are replaced.
+    @Test func aReportAlreadyWorkedOutIsKeptFromBeforeTheBidsAreReplaced() async throws {
+        let (t, _) = try model(two)
+        t.model.readLoanBids()
+        await t.model.fetchAllLoanSquads()
+        t.model.loans.waitingExpectations = [:]
+        let report = try #require(t.model.loanCandidatesReport)
+        try put(bids([(2, 5)], [club(5, "Luton")]), in: t, at: 200)
+        t.model.readLoanBids()
+        #expect(t.model.loans.waitingExpectations == LoanExpectations.rated(report, on: TestModel.today))
+    }
+
     @Test func theLoanTakesItsExpectationThoughTheBidsWereReadAgainFirst() async throws {
         let (t, _) = try model(two)
         t.model.readLoanBids()

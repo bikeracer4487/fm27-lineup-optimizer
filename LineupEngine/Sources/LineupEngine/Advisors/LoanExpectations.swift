@@ -61,7 +61,8 @@ public enum LoanExpectations {
     }
 
     /// After an import on `today` that first showed the players of `began` at a loan club: each one's waiting
-    /// expectation for that club becomes the loan's, for the club as the import names it and the season `today` is in,
+    /// expectation for that club becomes the loan's, for the club as the import names it and the season `today` is in
+    /// (the coming season in June),
     /// with his ability at the import; his other waiting expectations are dropped, as they are when nobody rated the
     /// club he went to. A waiting expectation rated more than `expectationKeptDays` before `today` is dropped. One kept
     /// for a loan is never cleared.
@@ -69,12 +70,16 @@ public enum LoanExpectations {
                                began: [Player], today: Day, rules: LoanCandidateRules)
         -> (waiting: [PlayerID: [LoanExpectation]], kept: [PlayerID: [ClubSeason: LoanExpectation]]) {
         var waiting = waiting, kept = kept
+        // The summer window opens in June: a loan first seen then is for the season to come, as the estimate of
+        // staying reads June (`LoanCandidates.staying`), and its readings from July are that season's.
+        let current = Season(containing: today)
+        let season = today.month == 6 ? Season(startYear: current.startYear + 1) : current
         for player in began {
             guard let club = player.loanedTo else { continue }
             let name = PlayerID.normalise(club)
             if var expectation = waiting[player.id]?.first(where: { PlayerID.normalise($0.club) == name }) {
                 expectation.abilityAtStart = player.currentAbility
-                kept[player.id, default: [:]][ClubSeason(club: club, season: Season(containing: today))] = expectation
+                kept[player.id, default: [:]][ClubSeason(club: club, season: season)] = expectation
             }
             waiting[player.id] = nil
         }

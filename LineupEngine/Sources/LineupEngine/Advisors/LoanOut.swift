@@ -399,17 +399,20 @@ public enum LoanOut {
     }
 
     /// The mark for a loan whose player, of `flatSpellToAge` or under and below his potential, has gone
-    /// `flatSpellDays` or more days of play without a rise: what he is likely to gain from `asOf` to the season's
+    /// `flatSpellDays` or more days of play since the loan `began` without a rise: what he is likely to gain from `asOf` to the season's
     /// `flatSpellEndsDay` at the rate for a spell of that length, and when he can be recalled. Nil for anyone else.
-    public static func flatSpell(for player: Player, spell: FlatSpell?, asOf: Day, rules: LoanOutRules,
+    public static func flatSpell(for player: Player, spell: FlatSpell?, began: Day, asOf: Day, rules: LoanOutRules,
                                  growth: GrowthRules) -> LoanFlatSpell? {
-        guard let spell, player.age <= growth.flatSpellToAge, spell.days >= growth.flatSpellDays,
-              player.currentAbility < player.potentialAbility,
-              let rate = growth.flatSpellRates.last(where: { $0.fromDays <= spell.days }) else { return nil }
+        guard let spell, player.age <= growth.flatSpellToAge, player.currentAbility < player.potentialAbility else { return nil }
+        // The mark is the loan's: the days of the spell before it began are not counted against it.
+        let since = max(spell.since, began)
+        let days = spell.days - growth.stallDaysCounted(from: spell.since, to: since)
+        guard days >= growth.flatSpellDays,
+              let rate = growth.flatSpellRates.last(where: { $0.fromDays <= days }) else { return nil }
         let season = Season(containing: asOf).startYear
         let ends = Day(year: season + 1, month: growth.flatSpellEndsMonth, day: growth.flatSpellEndsDay)
         let months = Double(max(ends.map { asOf.days(to: $0) } ?? 0, 0)) / LoanGames.daysAMonth
-        return LoanFlatSpell(since: spell.since, days: spell.days,
+        return LoanFlatSpell(since: since, days: days,
                              likelyMore: min(rate.aMonth * months, Double(player.potentialAbility - player.currentAbility)),
                              recall: recallTiming(on: asOf, rules: rules.recall.value))
     }

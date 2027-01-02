@@ -97,6 +97,30 @@ extension LoanOutRemovalTests {
         }
     }
 
+    /// A player out on loan whom the Loans advice would recall to an eleven counts as in it, as his row's own line
+    /// does: no sum for him (the review's finding of 1 January 2027). One with no place to come back to is shown it.
+    @Test func aLoaneeWhoWouldBeRecalledToAnElevenIsNotShownIt() throws {
+        func loanee(_ level: Int) throws -> Player {
+            let back = try #require(try tactic.assignments(catalog: catalog).first { $0.slot == .D_L })
+            var player = Player.fixture(name: "Loanee", age: 25, all: level, currentAbility: 120, potentialAbility: 130,
+                                        loanedTo: "Barnet")
+            player.familiarity[back.ipPosition] = 20
+            player.familiarity[back.oopPosition] = 20
+            player.extras["WorldReputation"] = "3,000"
+            player.wagePerWeek = 20_000
+            player.monthsLeft = 24
+            return player
+        }
+        let starter = try loanee(16)
+        let recalled = try saleReport([starter])
+        try #require(recalled.loanOut.outOnLoan.first { $0.player == starter.id }?.recallToSquad != nil)
+        #expect(try advice(starter.id, in: recalled).sale == nil)
+        let weak = try loanee(5)
+        let away = try saleReport([weak])
+        try #require(away.loanOut.outOnLoan.first { $0.player == weak.id }?.recallToSquad == nil)
+        #expect(try advice(weak.id, in: away).sale != nil)
+    }
+
     @Test func whoIsShownTheSum() {
         let rules = parameters.loanOutRules.value.sale.value
         func shown(age: Int = 25, inEleven: Bool = false, growingToSell: Bool = false, matches: Bool = false,

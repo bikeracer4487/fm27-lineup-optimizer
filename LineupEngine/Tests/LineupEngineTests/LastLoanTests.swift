@@ -56,14 +56,14 @@ extension LoanOutRemovalTests {
         let flat = try lastLoanReport(lad, on: day, readings: flat(to: day))
         let check = try #require(flat.loanOut.outOnLoan.first { $0.player == lad.id })
         let mark = try #require(check.flat)
-        // Flat from a year before: 365 days less the 61 of June and July.
-        #expect(mark.days == 304 && mark.since == day.adding(days: -365))
+        // Flat from a year before, but his loan is counted from the season's start, 1 August: the 146 days since.
+        #expect(mark.days == 146 && mark.since == Day(year: 2033, month: 8, day: 1)!)
         #expect(mark.recall == LoanOut.recallTiming(on: day, rules: parameters.loanOutRules.value.recall.value))
         let bare = try lastLoanReport(lad, on: day, readings: [])
         let unmarked = try #require(bare.loanOut.outOnLoan.first { $0.player == lad.id })
         #expect(unmarked.flat == nil)
         #expect(unmarked.state == check.state && unmarked.starts == check.starts && unmarked.recall == check.recall)
-        #expect(AdvisorText.loanCheckLines(check, rules: parameters.loanOutRules.value).contains { $0.hasPrefix("No rise in his ability for 304 days of play") })
+        #expect(AdvisorText.loanCheckLines(check, rules: parameters.loanOutRules.value).contains { $0.hasPrefix("No rise in his ability for 146 days of play") })
         #expect(!AdvisorText.loanCheckLines(unmarked, rules: parameters.loanOutRules.value).contains { $0.hasPrefix("No rise") })
     }
 

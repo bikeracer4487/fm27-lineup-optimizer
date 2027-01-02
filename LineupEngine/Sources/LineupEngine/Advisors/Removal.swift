@@ -384,7 +384,9 @@ public enum Removal {
                 leaving.insert(player.id)
                 wagesAtStake += player.wagePerWeek
             }
-            advice.append(try withSale(one, for: player, league: league, money: money, growth: growth, parameters: parameters))
+            // One the Loans advice would recall to an eleven counts as in it, as his row's own line does.
+            advice.append(try withSale(one, for: player, recalledToAnEleven: recalls[player.id] != nil, league: league,
+                                       money: money, growth: growth, parameters: parameters))
         }
         let byAge: (LoanOutAdvice, LoanOutAdvice) -> Bool = {
             $0.age != $1.age ? $0.age < $1.age : $0.player.key < $1.player.key
@@ -395,7 +397,7 @@ public enum Removal {
                 var check = LoanOut.check(for: $0, inputs: loans, asOf: asOf, rules: parameters.loanOutRules.value)
                 check.sharedWith = try LoanOut.sharedPlaces(for: $0, among: loanedOut, parameters: parameters)
                 check.recallToSquad = recalls[$0.id]
-                check.flat = LoanOut.flatSpell(for: $0, spell: growth.flat[$0.id], asOf: asOf,
+                check.flat = LoanOut.flatSpell(for: $0, spell: growth.flat[$0.id], began: check.began, asOf: asOf,
                                                rules: parameters.loanOutRules.value, growth: parameters.growthRules.value)
                 return check
             },
@@ -927,14 +929,16 @@ public enum Removal {
 
     /// `advice` with the sale sum for the coming season, when it is shown for him (`showsSale`) and the values were
     /// measured where he is (`SaleValue.reading`): at the growth his outlook expects next season, or for a player too
-    /// old for an outlook the growth `Reach.estimate` gives him. Read from what the advice already holds; nothing in
-    /// the report reads it.
-    private static func withSale(_ advice: RemovalAdvice, for player: Player, league: String?, money: MoneyStyle,
-                                 growth: GrowthContext, parameters: EngineParameters) throws -> RemovalAdvice {
+    /// old for an outlook the growth `Reach.estimate` gives him. Read from what the advice already holds, and for a
+    /// player out on loan from whether the Loans advice would recall him to an eleven (`recalledToAnEleven`), which
+    /// his advice counts as being in one; nothing in the report reads it.
+    private static func withSale(_ advice: RemovalAdvice, for player: Player, recalledToAnEleven: Bool = false,
+                                 league: String?, money: MoneyStyle, growth: GrowthContext,
+                                 parameters: EngineParameters) throws -> RemovalAdvice {
         let rules = parameters.loanOutRules.value.sale.value
         let inEitherEleven = switch advice.tier {
         case .first?, .second?: true
-        case .backup?, nil: false
+        case .backup?, nil: recalledToAnEleven
         }
         guard league == rules.league, money.symbol == rules.symbol,
               showsSale(age: player.age, inEitherEleven: inEitherEleven, isGrowingToSell: advice.growingToSell != nil,

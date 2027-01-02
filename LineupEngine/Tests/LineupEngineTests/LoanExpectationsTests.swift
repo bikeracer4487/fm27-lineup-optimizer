@@ -55,6 +55,20 @@ import Testing
         #expect(settled.waiting.isEmpty)
     }
 
+    /// The summer window opens in June, and a loan first seen then is for the season to come, as the estimate of
+    /// staying reads June: its readings from July on are that season's (the review's finding of 1 January 2027).
+    @Test func aLoanFirstSeenInJuneIsTheComingSeasons() {
+        let waiting = [smith: [expectation("Barnet")]]
+        func season(on today: Day) -> Season? {
+            LoanExpectations.settled(waiting: waiting, kept: [:], began: [onLoan(at: "Barnet")], today: today, rules: rules)
+                .kept[smith]?.keys.first?.season
+        }
+        #expect(season(on: d(2035, 6, 20)) == Season(startYear: 2035))
+        #expect(season(on: d(2035, 7, 1)) == Season(startYear: 2035))
+        #expect(season(on: d(2035, 5, 31)) == Season(startYear: 2034))
+        #expect(season(on: d(2036, 1, 10)) == Season(startYear: 2035))
+    }
+
     @Test func aLoanNobodyRatedKeepsNothingAndClearsHisWaiting() {
         let waiting = [smith: [expectation("Barnet")]]
         let settled = LoanExpectations.settled(waiting: waiting, kept: [:], began: [onLoan(at: "Luton")], today: d(2035, 7, 15),

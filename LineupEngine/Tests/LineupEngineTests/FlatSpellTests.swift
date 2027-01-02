@@ -63,9 +63,25 @@ import Testing
 
     // MARK: On a loan
 
-    func marked(_ p: Player? = nil, days: Int = 74, asOf: Day? = nil) -> LoanFlatSpell? {
-        LoanOut.flatSpell(for: p ?? player(), spell: FlatSpell(since: d(2034, 10, 12), days: days),
+    func marked(_ p: Player? = nil, days: Int = 74, asOf: Day? = nil, began: Day? = nil) -> LoanFlatSpell? {
+        LoanOut.flatSpell(for: p ?? player(), spell: FlatSpell(since: d(2034, 10, 12), days: days), began: began ?? d(2034, 8, 1),
                           asOf: asOf ?? d(2034, 12, 25), rules: rules, growth: growth)
+    }
+
+    /// The mark is the loan's: days without a rise before it began are not counted against it (the review's finding
+    /// of 1 January 2027). Flat since 12 October, 120 days of play to 9 February.
+    @Test func onlyTheDaysSinceTheLoanBeganAreCounted() throws {
+        // Loaned on 2 January: 82 of the 120 days were at home, and 38 on loan is no mark yet.
+        #expect(marked(days: 120, asOf: d(2035, 2, 9), began: d(2035, 1, 2)) == nil)
+        // Loaned on 1 November: 20 days were at home, and the 100 since are the loan's.
+        let flat = try #require(marked(days: 120, asOf: d(2035, 2, 9), began: d(2034, 11, 1)))
+        #expect(flat.days == 100 && flat.since == d(2034, 11, 1))
+        // Begun before the spell: all of it counts.
+        #expect(marked(days: 120, asOf: d(2035, 2, 9), began: d(2034, 8, 1))?.days == 120)
+        // Flat since April and loaned for the new season: nothing counts on 1 August.
+        let summer = LoanOut.flatSpell(for: player(), spell: FlatSpell(since: d(2034, 4, 1), days: 61), began: d(2034, 8, 1),
+                                       asOf: d(2034, 8, 1), rules: rules, growth: growth)
+        #expect(summer == nil)
     }
 
     @Test func aLoanFlatForSixtyDaysIsMarked() throws {
@@ -76,7 +92,7 @@ import Testing
         #expect(flat.recall == LoanOut.recallTiming(on: d(2034, 12, 25), rules: rules.recall.value))
         #expect(marked(days: 59) == nil)
         #expect(marked(days: 60) != nil)
-        #expect(LoanOut.flatSpell(for: player(), spell: nil, asOf: d(2034, 12, 25), rules: rules, growth: growth) == nil)
+        #expect(LoanOut.flatSpell(for: player(), spell: nil, began: d(2034, 8, 1), asOf: d(2034, 12, 25), rules: rules, growth: growth) == nil)
     }
 
     @Test func afterFiveMonthsTheRateIsLower() throws {

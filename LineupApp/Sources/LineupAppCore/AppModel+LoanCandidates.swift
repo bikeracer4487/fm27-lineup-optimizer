@@ -48,19 +48,26 @@ extension AppModel {
         }
     }
 
-    private func change(_ state: LoanCandidatesState) {
+    /// Stores `state`. What the report held expected of its bids is kept first, when it had been worked out, since the
+    /// bids it rated are about to go; `fetched` (squads were just copied) then works the new report out and keeps
+    /// what that expects too. Reading the bids alone never works the report out: that takes seconds on a long list,
+    /// and the file is read whenever the app comes to the front.
+    private func change(_ state: LoanCandidatesState, fetched: Bool = false) {
+        keepLoanExpectations(workingItOut: false)
         loanCandidatesCache = nil
         loanCandidates = state
         save(.loanCandidates)
-        keepLoanExpectations()
+        if fetched { keepLoanExpectations(workingItOut: true) }
     }
 
-    /// After the bids or the squads fetched change: what the report now expects of each bid whose squad is read is put
-    /// with those already waiting in the loans file (`LoanExpectations.merged`), a later rating of a club's bid taking
-    /// the place of an earlier one. Kept now, not when the loan shows: the plugin's file is read again whenever the app
-    /// comes to the front, and by the refresh that shows the loan the bid may be gone. Saved only when something changed.
-    private func keepLoanExpectations() {
-        guard let bids = loanCandidates.bids, let report = loanCandidatesReport else { return }
+    /// What the report expects of each bid whose squad is read is put with those already waiting in the loans file
+    /// (`LoanExpectations.merged`), a later rating of a club's bid taking the place of an earlier one. Kept when the
+    /// squads are fetched, and from a report already worked out before the bids are replaced or a loan is recorded,
+    /// not when the loan shows: by the refresh that shows it the bid may be gone. Without `workingItOut` a report not
+    /// yet worked out is left so. Saved only when something changed.
+    func keepLoanExpectations(workingItOut: Bool) {
+        guard let bids = loanCandidates.bids,
+              let report = workingItOut ? loanCandidatesReport : (try? loanCandidatesCache?.get()) else { return }
         let merged = LoanExpectations.merged(loans.waitingExpectations, with: LoanExpectations.rated(report, on: bids.gameDate))
         guard merged != loans.waitingExpectations else { return }
         loans.waitingExpectations = merged
@@ -186,7 +193,7 @@ extension AppModel {
                 }
             }
         }
-        if !fetched.isEmpty { change(state) }
+        if !fetched.isEmpty { change(state, fetched: true) }
         if fetched.count > RefreshText.opponentLinesListed { fetched = [RefreshText.loanClubsFetchedCount(fetched.count)] }
         return loanReport(fetched, notFetched: notFetched, warnings: warnings, clipboardLeftAlone: copies.clipboardLeftAlone)
     }

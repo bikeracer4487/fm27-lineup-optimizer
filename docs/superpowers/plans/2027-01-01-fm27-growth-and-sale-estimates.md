@@ -514,7 +514,22 @@ Reputation is `LoanRecord.statistic(player.extras["WorldReputation"])`. In `Remo
 - **Task 9:** the sale outlook carries its own currency and sample size; a new sample and picture (`removal-sale`) show the lines, so they were seen in a picture after all.
 - **Task 10:** the bids' ranks against the old estimate, and last season's flat loans, were not run on the owner's data.
 
+## What the whole-change review found
+
+A fresh reviewer read the nine commits. No critical finding; none of the build's rulings judged wrong. Four were fixed, each with a test that failed first:
+
+- **A loanee to recall was shown the sale sum.** A player out on loan has no tier, so one the Loans advice would recall into an eleven was read as outside both. He now counts as in an eleven, as his row's own line does.
+- **A loan first seen in June** was filed under the season ending, so its expectation would never meet its readings. June is now the coming season.
+- **The flat mark counted days before the loan began.** Only the days since it began count.
+- **Reading the bids worked the whole report out** on the main actor each time the app came to the front: about 4 seconds on the owner's data. Expectations are now kept when squads are fetched, and otherwise only from a report already worked out.
+
 ## Limits and small faults left
+
+- After April a flat loan reads "he is not likely to gain more by the end of April" (the reviewer's finding).
+- A running loan's expectation line can read "He had" when another squad was imported alone on a later day.
+- The report has no test of its own for a player needed for cover being denied the sum; the rule is tested on plain values.
+- A doc comment in `AdvisorText+LoanRecord.swift` sits above the wrong function.
+- A loanee's wage is counted in full in the sale sum, though the loan club may pay part; a player of 27 always reads "no growth expected"; one of 16 or 17 is valued outside the fit's ages.
 
 - A paused player keeps his estimate for as long as he stays flat: nothing turns a long pause into a stall.
 - The sale sum rests on 102 players of other clubs on one day and knows nothing of contract length; it is shown and decides nothing.

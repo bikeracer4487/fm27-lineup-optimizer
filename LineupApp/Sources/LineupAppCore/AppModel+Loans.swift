@@ -108,6 +108,8 @@ extension AppModel {
         let updated = LoanOut.updatedEntries(loans.entries, players: players, previous: previous,
                                              squadWasHeld: squadWasHeld, ownClub: ownClub, today: day)
         // A loan first seen today takes the expectation waiting for its club; waiting ones that are too old lapse.
+        // What a report already worked out expects is kept first, in case it was looked at since the last fetch.
+        keepLoanExpectations(workingItOut: false)
         let began = players.filter { player in
             guard let entry = updated[player.id], entry.loanClub != nil, entry.loanSeen == day else { return false }
             return entry.loanClub != loans.entries[player.id]?.loanClub
