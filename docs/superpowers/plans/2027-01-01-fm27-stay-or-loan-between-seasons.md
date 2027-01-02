@@ -171,3 +171,28 @@ With no starts counted: "…about +6.0 with no starts here counted, against…".
 - [ ] **Step 4: Both whole suites**, side by side; notes for each area, the history entry with the list of who moved, the plans line, the counts.
 - [ ] **Step 5: Whole-change review** by a fresh reviewer; fix what is important, each with a failing test first.
 - [ ] **Step 6: Offer the install**, then commit and push, and move `main` forward.
+
+## What changed during the build
+
+- **The last six still count.** The design replaced the last six matches with the whole season between seasons. The review pointed out that this judged a second-eleven player on the season alone, so one who ended it in the team could be sent out for the months before, which is what the owner chose against on 15 December 2026. A player now has enough on the last six or on the whole season; the season's count is the one said when he is short on both or passes on the season alone.
+- **A thin window mid-season reads the season so far**, as the design's "whenever the 60 days hold fewer than six" says, and again only in the player's favour.
+- **Staying and the loan are compared over the same months on the Loans tab, both to 30 April.** The design had staying run to 31 May. The extra month at home at the full rate was worth about a point and a half to a young player with room, where the record has May worth under half a point more at home than on loan. Loan candidates still runs staying to 31 May or the bid's end, so the two screens' staying figures differ for the same player.
+- **Last season's starts are read until six competitive matches of the new season are confirmed** (`LoanGrowthRules.seasonReadFromMatches`), not only before 1 August. Without it a player's starts here fell to none on 2 August and the Loans tab turned him from staying to a loan in the loan window (the review's finding).
+- **From 30 April itself the coming season is compared**, not from the day after: on the day nothing is left of the loan months and everybody tied at nothing.
+- **The Loans advice reads Professionalism again**, for the growth estimate, and only for a player it would offer a league. A test of 14 December 2026 said it read none of his attributes; it now says what is read and why.
+- **The reason carries the league, not its name**, so the sentence can word a reputation band.
+- **The "before" on the owner's data** was first restated inside the probe and then, since the restatement misread one player, run properly from a scratch worktree of the commit before this plan.
+
+## What the whole-change review found
+
+A fresh reviewer read the four commits. Nothing critical. Fixed the same day, each with a failing test first: last season's starts dropped on 2 August; everybody better staying on 30 April; the season's count overriding the last six. Two stale comments were corrected.
+
+## Limits and small faults left
+
+- Beyond 120 days the app keeps one fitness reading a month, so when the whole season is counted a long injury last season is only month-accurate: a player hurt for part of it can be counted short of matches in July. He is less often, now that the last six also count, and the Loans tab still sets his growth here against a loan.
+- Last season's rate divides his starts by the calendar months from 1 August, or from the day he joined. A player back from a half-season loan reads low. Lineups never confirmed, as on a holiday run, are starts not counted. Both understate staying.
+- With no lineup of last season at all, July says "with no starts for you last season", which is not known.
+- A `measuredToMonth` and `measuredToDay` that made no date would compare nothing, with no error; a test pins the bundled 30 April.
+- The close season for the matches test is the stall rule's months off (June and July): changing those would move it.
+- "Staying is likely to grow him more" is said on a tie.
+- On the owner's data on 18 July 2035 nobody is kept by the growth comparison alone: the two players who moved are kept by the matches count. The comparison was seen working only in tests.
