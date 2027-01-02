@@ -193,6 +193,7 @@ extension AdvisorText {
             + (staying.startsAMonth > 0
                 ? "at \(oneDecimal(staying.startsAMonth)) starts a month for you "
                     + (staying.startsFromLastSeason ? "last season." : "so far this season.")
+                : staying.startsNotOnRecord ? "with no match of last season confirmed to count his starts from."
                 : staying.startsFromLastSeason ? "with no starts for you last season." : "with no starts for you counted this season.")
     }
 

@@ -78,6 +78,12 @@ public struct StartHistory: Equatable, Sendable {
         lineups.count { $0.date >= first && $0.date <= last && !leavingOut.contains($0.fixture) && Self.started(player, $0) }
     }
 
+    /// The lineups dated from `first` to `last`, both included, in day order; those of the fixtures in `leavingOut` are
+    /// passed over.
+    func lineups(from first: Day, to last: Day, leavingOut: Set<FixtureID> = []) -> [ConfirmedLineup] {
+        lineups.filter { $0.date >= first && $0.date <= last && !leavingOut.contains($0.fixture) }
+    }
+
     /// How many lineups are dated from `first` to `last`, both included; those of the fixtures in `leavingOut` are
     /// passed over.
     func count(from first: Day, to last: Day, leavingOut: Set<FixtureID> = []) -> Int {

@@ -424,6 +424,18 @@ public enum FitnessModel {
         if !(1...12).contains(months) {
             found.append("loanOutRules' season months is \(months), not 1 to 12")
         }
+        let loanGrowth = loans.growth.value
+        if Day(year: 2001, month: loanGrowth.measuredToMonth, day: loanGrowth.measuredToDay) == nil {
+            found.append("loanOutRules growth measuredToMonth and measuredToDay are \(loanGrowth.measuredToMonth) and "
+                         + "\(loanGrowth.measuredToDay), not a day of the year")
+        }
+        if !(loanGrowth.levelWithin >= 0 && loanGrowth.levelWithin.isFinite) {
+            found.append("loanOutRules growth levelWithin is \(loanGrowth.levelWithin), not a finite number of 0 or more")
+        }
+        for (name, value) in [("birthdayGapDaysAtMost", loanGrowth.birthdayGapDaysAtMost),
+                              ("seasonReadFromMatches", loanGrowth.seasonReadFromMatches)] where value < 1 {
+            found.append("loanOutRules growth \(name) is \(value), not 1 or more")
+        }
         let tiers = loans.tiers.value
         let gameLines = loans.gameLeagues.value
         if tiers.tierLeagues.count != 7 || tiers.tierLeagues.contains(where: \.isEmpty) || gameLines.last?.minimumAbility != 0

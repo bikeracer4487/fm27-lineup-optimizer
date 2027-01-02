@@ -55,7 +55,7 @@ extension LoanOutTests {
             Issue.record("expected to stay for his growth, got \(String(describing: advice.stayReason))")
             return
         }
-        let rate = 34 / (303 / 30.4375)
+        let rate = 34.0 / 60 * 6
         #expect(abs(starts - rate) < 1e-9 && lastSeason)
         #expect(abs(stay - staying(p, added: rules.growth.value.atHomeFirstTeam, starts: rate)) < 1e-9)
         // The Premier League is his own league: a regular starter's starts there, at 0.19 each.

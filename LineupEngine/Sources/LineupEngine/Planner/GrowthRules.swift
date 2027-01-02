@@ -44,12 +44,17 @@ public struct GrowthRules: Equatable, Sendable {
     public var flatSpellRates: [FlatSpellRate]
     public var flatSpellEndsMonth: Int
     public var flatSpellEndsDay: Int
+    /// The months with no competitive matches, in which a young player short on his last matches is counted over the
+    /// season just ended (`Development.matchesHere`). The same months as `stallOffMonths` today and kept apart from
+    /// them, so changing the stall's does not move the matches test.
+    public var closeSeasonMonths: [Int]
 
     public init(caps: [Double], tierChances: [[Int]], neutralFacilities: Int, stallDays: Int, stallOffMonths: [Int],
                 stallWithinPoints: Int,
                 stallUpToAge: Int, abilityKeptDays: Int, shownGrowthDays: Int, captaincyLeadership: Int,
                 roomCounted: Int, stallRoomAtMost: Int, flatSpellDays: Int, flatSpellToAge: Int,
-                flatSpellRates: [FlatSpellRate], flatSpellEndsMonth: Int, flatSpellEndsDay: Int) {
+                flatSpellRates: [FlatSpellRate], flatSpellEndsMonth: Int, flatSpellEndsDay: Int,
+                closeSeasonMonths: [Int]) {
         self.caps = caps; self.tierChances = tierChances; self.neutralFacilities = neutralFacilities
         self.stallDays = stallDays; self.stallOffMonths = stallOffMonths
         self.stallWithinPoints = stallWithinPoints; self.stallUpToAge = stallUpToAge
@@ -58,6 +63,7 @@ public struct GrowthRules: Equatable, Sendable {
         self.roomCounted = roomCounted; self.stallRoomAtMost = stallRoomAtMost
         self.flatSpellDays = flatSpellDays; self.flatSpellToAge = flatSpellToAge; self.flatSpellRates = flatSpellRates
         self.flatSpellEndsMonth = flatSpellEndsMonth; self.flatSpellEndsDay = flatSpellEndsDay
+        self.closeSeasonMonths = closeSeasonMonths
     }
 
     /// The days from `start` up to but not including `end` that count towards a stall: all but `stallOffMonths`'s.
@@ -120,6 +126,10 @@ public struct GrowthRules: Equatable, Sendable {
         if Day(year: 2001, month: rules.flatSpellEndsMonth, day: rules.flatSpellEndsDay) == nil {
             found.append("growthRules flatSpellEndsMonth and flatSpellEndsDay are \(rules.flatSpellEndsMonth) and "
                          + "\(rules.flatSpellEndsDay), not a day of the year")
+        }
+        if rules.closeSeasonMonths.contains(where: { !(1...12).contains($0) })
+            || Set(rules.closeSeasonMonths).count != rules.closeSeasonMonths.count {
+            found.append("growthRules closeSeasonMonths is \(rules.closeSeasonMonths), not different months from 1 to 12")
         }
         if !(1...20).contains(rules.captaincyLeadership) {
             found.append("growthRules captaincyLeadership is \(rules.captaincyLeadership), not from 1 to 20")

@@ -362,7 +362,8 @@ public struct LoanOutRules: Sendable {
             LoanGrowthRules(perStart: 0.19, perStartALevel: 0.067, mostStarts: 4, youngToAge: 18, youngBase: -0.39,
                             olderBase: -0.64, perRoom: 0.036, roomCounted: 40, perProfessionalism: 0.056,
                             professionalismFrom: 13, atHomeFirstTeam: 0.18, atHomeU21: 0.02, atHomeU21Young: 0.63,
-                            atHomeU18: 1.01, measuredToMonth: 4, measuredToDay: 30, seasonReadFromMatches: 6),
+                            atHomeU18: 1.01, measuredToMonth: 4, measuredToDay: 30, seasonReadFromMatches: 6,
+                            levelWithin: 1, birthdayGapDaysAtMost: 62),
             .fm27Measured,
             source: "the owner's save to 14 July 2035, docs/Research/fm27-growth-at-home-and-on-loan-in-the-save.md "
                 + "section 6: 2,918 months of 208 players of 23 and under, home and loan, August to April; a start was worth "
@@ -371,7 +372,9 @@ public struct LoanOutRules: Sendable {
                 + "0.011); at home against a loan: 0.18 a month more in the first-team squad (se 0.10), 0.02 in the U21s "
                 + "(0.63 at 17 or under) and 1.01 in the U18s; each season predicted from a fit on the other five, out by "
                 + "2.9 ability over 319 stays against 3.5 with the numbers of 22 December 2026 (the owner's choice of 1 "
-                + "January 2027, P57)"),
+                + "January 2027, P57); staying and a loan within a point are about level (the owner's choice of 1 January "
+                + "2027, the margin he chose on 22 December 2026 for two loan clubs); a birthday is read from imports at "
+                + "most 62 days apart, two months, and a new season's starts from six confirmed matches (this tool's calls)"),
         sale: Parameter(
             SaleValueRules(intercept: 9.1812, perAbility: 0.0326, perPotential: 0.0203, perYear: -0.1029,
                            perYearSquared: 0.0103, ageCentre: 23, perLogReputation: 0.8582, reputationBase: 3000,

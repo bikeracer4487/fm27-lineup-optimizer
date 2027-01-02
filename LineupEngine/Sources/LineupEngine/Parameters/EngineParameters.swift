@@ -1632,7 +1632,7 @@ public struct EngineParameters: Sendable {
                             abilityKeptDays: 400, shownGrowthDays: 365, captaincyLeadership: 9, roomCounted: 50, stallRoomAtMost: 20,
                             flatSpellDays: 60, flatSpellToAge: 23,
                             flatSpellRates: [FlatSpellRate(fromDays: 60, aMonth: 0.25), FlatSpellRate(fromDays: 150, aMonth: 0.15)],
-                            flatSpellEndsMonth: 4, flatSpellEndsDay: 30),
+                            flatSpellEndsMonth: 4, flatSpellEndsDay: 30, closeSeasonMonths: [6, 7]),
                 .derived,
                 source: "the caps are FM27, read from save files by caiograco; the tier table and the score it is rolled "
                     + "on are carried over from FM24 and a video (docs/Research/fm27-progression-tier-ca-cap.md, "

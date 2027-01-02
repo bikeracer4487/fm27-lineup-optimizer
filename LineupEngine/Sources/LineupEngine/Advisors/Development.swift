@@ -323,7 +323,7 @@ public enum Development {
     /// not: a stand-in, such as an outfield player who is the second eleven's goalkeeper, a backup, or a player the tiers
     /// did not rate. `assignments` are the tactic's.
     ///
-    /// A player short on that count in the close season (`GrowthRules.stallOffMonths`), or whenever the window held
+    /// A player short on that count in the close season (`GrowthRules.closeSeasonMonths`), or whenever the window held
     /// fewer than the minimum, is counted again by the same rules over the whole season those last matches belong to
     /// (`StartHistory.seasonLineups`), when it holds the minimum, and that count is the one returned, with the day it
     /// runs from in `since` (1 January 2027). He has enough on either count.
@@ -346,7 +346,7 @@ public enum Development {
         // belong to, up to today, and has enough on either: one who ended the season in the team is not sent out
         // for the months before (the owner's choice of 15 December 2026).
         guard !recent.isEnough,
-              parameters.growthRules.value.stallOffMonths.contains(asOf.month)
+              parameters.growthRules.value.closeSeasonMonths.contains(asOf.month)
                 || history.lineups(inDays: window, endingOn: asOf, atLeast: 0, leavingOut: friendlies).count < minimum,
               let season = history.seasonLineups(endingOn: asOf, countingBack: minimum, leavingOut: friendlies),
               season.lineups.count >= minimum else { return recent }
