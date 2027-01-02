@@ -295,6 +295,18 @@ import Testing
         #expect(!ended.isRunning)
     }
 
+    /// Back from his loan and moved to another squad, which alone is imported afterwards: a later reading of him at
+    /// home ends the loan, whichever squad it is in (the review's finding of 1 January 2027).
+    @Test func aLaterReadingOfHimAtHomeInAnotherSquadEndsHisLoan() throws {
+        let away = [reading("Lad", on: day(2035, 7, 15), ability: 112, loanedTo: "Barnet", squad: .u21),
+                    reading("Lad", on: day(2035, 12, 31), ability: 119, loanedTo: "Barnet", squad: .u21, starts: 19)]
+        let running = try #require(report(away, expecting: expected()).players.first?.expectations.first)
+        #expect(running.isRunning)
+        let home = reading("Lad", on: day(2036, 1, 4), ability: 119, squad: .firstTeam)
+        let ended = try #require(report(away + [home], expecting: expected()).players.first?.expectations.first)
+        #expect(!ended.isRunning)
+    }
+
     @Test func aLoanThatHasEndedIsNoLongerRunning() throws {
         let home = reading("Lad", on: day(2036, 6, 15), ability: 121)
         let line = try #require(report(loanReadings() + [home], expecting: expected()).players.first?.expectations.first)

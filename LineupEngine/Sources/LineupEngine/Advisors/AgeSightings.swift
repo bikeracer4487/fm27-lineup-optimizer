@@ -28,6 +28,12 @@ public struct AgeSightings: Equatable, Codable, Sendable {
         return wider != held
     }
 
+    /// The latest day he can turn a year older than `age`: a year on from the first day he was seen at it, since he had
+    /// turned it by then. Nil when he was never seen at `age`.
+    public func nextBirthdayAtTheLatest(at age: Int) -> Day? {
+        seen[age]?.first.adding(months: 12)
+    }
+
     /// Takes in another record of the same player. Returns whether anything changed.
     @discardableResult
     public mutating func merge(_ other: AgeSightings) -> Bool {

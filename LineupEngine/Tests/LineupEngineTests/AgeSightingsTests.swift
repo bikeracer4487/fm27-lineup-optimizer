@@ -44,6 +44,15 @@ import Testing
         #expect(seen([(16, d(2035, 2, 3)), (17, d(2035, 2, 4))]).lastBirthday(at: 18, gapDaysAtMost: 62) == nil)
     }
 
+    /// With no birthday shown, the first day he was seen at his age still bounds the next: he had turned it by then,
+    /// so he turns a year older within a year of it.
+    @Test func theFirstSightingBoundsTheNextBirthday() {
+        #expect(seen([(17, d(2035, 2, 1)), (17, d(2035, 7, 18))]).nextBirthdayAtTheLatest(at: 17) == d(2036, 2, 1))
+        #expect(seen([(17, d(2035, 2, 1))]).nextBirthdayAtTheLatest(at: 18) == nil)
+        // A leap day's year on is the last of February.
+        #expect(seen([(17, d(2036, 2, 29))]).nextBirthdayAtTheLatest(at: 17) == d(2037, 2, 28))
+    }
+
     @Test func twoRecordsOfOnePlayerAreMerged() {
         var held = seen([(17, d(2035, 2, 10)), (17, d(2035, 7, 18))])
         let older = seen([(16, d(2034, 8, 2)), (16, d(2035, 2, 3)), (17, d(2035, 2, 4))])
@@ -114,6 +123,24 @@ extension LoanGrowthTests {
         #expect(try stay(p, ages: AgeSightings()).young == .birthdayNotKnown(age: 17))
     }
 
+    /// His birthday is not shown, but he was first seen at 17 on 1 February 2035: he is 18 by 1 February 2036 at the
+    /// latest, 184 days into the 304, and the younger worth is counted no further (the review's finding of
+    /// 1 January 2027: it was counted to the end of May).
+    @Test func withNoBirthdayShownTheFirstSightingAtHisAgeEndsTheYoungerWorth() throws {
+        let p = kid()
+        var ages = AgeSightings()
+        ages.see(age: 17, on: d(2035, 2, 1))
+        let found = try stay(p, ages: ages)
+        let young = grown(age: 17, room: 50, professionalism: 15, added: r.atHomeU21Young, starts: 0, months: 184 / 30.4375)
+        let older = grown(age: 17, room: 50 - young, professionalism: 15, added: r.atHomeU21, starts: 0, months: 120 / 30.4375)
+        #expect(abs(found.ability - (young + older)) < 1e-9)
+        #expect(found.young == .byAtTheLatest(d(2036, 2, 1), age: 18))
+        // First seen at 17 on 10 June 2035: the bound is past the end of May, and nothing is known to say.
+        var late = AgeSightings()
+        late.see(age: 17, on: d(2035, 6, 10))
+        #expect(try stay(p, ages: late).young == .birthdayNotKnown(age: 17))
+    }
+
     @Test func theU18sWorthStopsThereToo() throws {
         let p = kid(.u18)
         let found = try stay(p, ages: born(d(2035, 2, 4)))
@@ -150,10 +177,13 @@ extension LoanGrowthTests {
     }
 
     @Test func theWordsForHisBirthday() {
+        // No tense: the day may have passed by the time it is read, when an import still shows him at 17.
         #expect(AdvisorText.loanYoungAtHome(.until(d(2036, 2, 4), age: 18), squad: .u21)
-            == "He turns 18 about 4 Feb 2036, going by your imports: the U21s are counted as worth less to him from then.")
+            == "His 18th birthday is about 4 Feb 2036, going by your imports: the U21s are counted as worth less to him from then.")
         #expect(AdvisorText.loanYoungAtHome(.until(d(2036, 2, 4), age: 18), squad: .u18)
-            == "He turns 18 about 4 Feb 2036, going by your imports: the U18s are counted as worth less to him from then.")
+            == "His 18th birthday is about 4 Feb 2036, going by your imports: the U18s are counted as worth less to him from then.")
+        #expect(AdvisorText.loanYoungAtHome(.byAtTheLatest(d(2036, 2, 1), age: 18), squad: .u21)
+            == "His 18th birthday is by 1 Feb 2036 at the latest, going by your imports: the U21s are counted as worth less to him from then.")
         #expect(AdvisorText.loanYoungAtHome(.birthdayNotKnown(age: 17), squad: .u21)
             == "Your imports do not show his birthday, so the U21s are counted at their worth to a 17-year-old throughout.")
     }

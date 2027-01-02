@@ -525,6 +525,18 @@ import Testing
         #expect(found.players.map(\.best) == [.recommended([5]), .noneLeft])
     }
 
+    /// A club ruled out because another of his players is already there is not also called level with staying (the
+    /// review's finding of 1 January 2027: its row said both).
+    @Test func aClubRuledOutForAManAlreadyThereIsNotAlsoLevel() throws {
+        let there = own(3, "C. Brown", loanedTo: "Club 5")
+        // A margin wide enough that every club is level with staying.
+        let alone = try report([bid(1, 5)], [club(5)], squads: [:], levelWithin: 100).players[0].bids[0]
+        try #require(alone.level != nil && alone.unsuitable == nil)
+        let shared = try report([bid(1, 5)], [club(5)], squads: [:], own: [own(1, "A. Smith"), there], levelWithin: 100).players[0].bids[0]
+        #expect(shared.unsuitable == .alreadyThere([LoanShared(name: "C. Brown", positions: [.striker])]))
+        #expect(shared.level == nil)
+    }
+
     @Test func aClubWithAManOfHisPositionOnLoanIsLeftOut() throws {
         let there = own(3, "C. Brown", loanedTo: "Club 5")
         let found = try report([bid(1, 5), bid(1, 6)], [club(5), club(6, reputation: 79)], squads: [:], own: [own(1, "A. Smith"), there])

@@ -211,13 +211,17 @@ extension AdvisorText {
             + "\(loanGrowthFigure(level.likely)) against \(loanGrowthFigure(level.staying)). The choice is yours."
     }
 
-    /// Beside staying, for a player of 17 in a youth squad: "He turns 18 about 4 Feb 2036, going by your imports: the
-    /// U21s are counted as worth less to him from then."
+    /// Beside staying, for a player of 17 in a youth squad: "His 18th birthday is about 4 Feb 2036, going by your
+    /// imports: the U21s are counted as worth less to him from then." No tense: an import may still show him at 17
+    /// after the day.
     public static func loanYoungAtHome(_ young: YoungAtHome, squad: Squad) -> String {
         let squad = "the \(name(squad))"
         return switch young {
         case .until(let day, let age):
-            "He turns \(age) about \(fullDay(day)), going by your imports: \(squad) are counted as worth less to him from then."
+            "His \(age)th birthday is about \(fullDay(day)), going by your imports: \(squad) are counted as worth less to him from then."
+        case .byAtTheLatest(let day, let age):
+            "His \(age)th birthday is by \(fullDay(day)) at the latest, going by your imports: \(squad) are counted as worth less "
+                + "to him from then."
         case .birthdayNotKnown(let age):
             "Your imports do not show his birthday, so \(squad) are counted at their worth to a \(age)-year-old throughout."
         }

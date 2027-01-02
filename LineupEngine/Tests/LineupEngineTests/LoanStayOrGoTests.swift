@@ -171,7 +171,8 @@ extension LoanOutTests {
                                                firstChoiceAt: nil, neededAt: nil, inputs: LoanOutInputs(entries: [:], leagues: leagues),
                                                asOf: d(2035, 1, 3), rules: rules, renewAtMonthsOrFewer: 12).advice)
         }
-        // Some number of starts is level by the rule of a point and a plain stay with none.
+        // Some number of starts is level by the rule of a point and a plain stay with no margin: with none, staying wins
+        // whenever it is ahead by anything, and only an exact tie is level.
         let moved = try (0...24).filter { try advice($0, rules).loanHimOut && !(try advice($0, exact).loanHimOut) }
         #expect(!moved.isEmpty)
         for count in 0...24 { #expect(try advice(count, exact).stayOrLoan == nil || !(try advice(count, exact).loanHimOut)) }
@@ -183,6 +184,27 @@ extension LoanOutTests {
         #expect(AdvisorText.loanLevelWithStaying(level)
             == "About level with staying, so the choice is yours: about +10.5 at 3.4 starts a month here last season, against "
             + "about +10.9 as a regular starter in the Premier League (this tool's estimate, from your own loans).")
+    }
+
+    /// With nothing of last season confirmed, the Loans tab says his starts are not known, as Loan candidates does
+    /// (the review's finding of 1 January 2027: it said "with no starts here counted", as for none this season).
+    @Test func theLoansTabSaysWhenLastSeasonIsNotOnRecord() throws {
+        let north = try #require(try LoanLeagueCatalog.bundled().league(named: "Enterprise North"))
+        let unknown = StayOrLoan(staying: 12.6, loan: 13.2, starts: HomeStarts(aMonth: 0, basis: .noRecord), league: north,
+                                 young: nil, squad: .u21)
+        #expect(AdvisorText.loanLevelWithStaying(unknown)
+            == "About level with staying, so the choice is yours: about +12.6 with no match of last season confirmed to count "
+            + "his starts from, against about +13.2 as a regular starter in the Enterprise North (this tool's estimate, from your own loans).")
+        // And in the lines of a player kept for his growth, whose reason holds only whether the starts were last season's.
+        // 17 and in the U21s, which are worth to him about what a loan is: level, or better, with no starts at all.
+        // Under 84, where the league a loan is in has made no difference.
+        let kid = lad("Kid", age: 17, ability: 70, professionalism: 15, potential: 120, starts: "0", squad: .u21)
+        let advice = try stayOrGo(kid)
+        let found = try #require(advice.stayOrLoan)
+        try #require(found.starts.basis == .noRecord)
+        let lines = AdvisorText.loanLines(advice, rules: rules, monthsOrFewer: 12)
+        #expect(lines.contains { $0.contains("with no match of last season confirmed to count his starts from") })
+        #expect(!lines.contains { $0.contains("with no starts here counted") })
     }
 
     /// A player of 17 in the U21s: the comparison counts their worth to him to his 18th birthday, and says so.
@@ -298,5 +320,17 @@ extension LoanOutRemovalTests {
         let advice = try #require((report.loanOut.loanOut + report.loanOut.betterStaying).first { $0.player == lad.id })
         let found = try #require(advice.stayOrLoan, "staying and the loan are not within a point, or staying is not ahead by more")
         #expect(found.starts == HomeStarts(aMonth: 19.0 / 60 * 6, basis: .lastSeason))
+        // His readings and the club are handed on too: out on loan from 19 May, the two lineups after it are not
+        // matches he could play in, and his 19 starts are of the other 58 (still under a third, so still short of matches).
+        let away = FitnessReading(day: Day(year: 2035, month: 5, day: 19)!, jadedness: 0, condition: 100, sharpness: 100,
+                                  isInjured: false, includes: [], loanedTo: "Barnet", loanKnown: true)
+        let back = FitnessReading(day: Day(year: 2035, month: 6, day: 20)!, jadedness: 0, condition: 100, sharpness: 100,
+                                  isInjured: false, includes: [], loanedTo: nil, loanKnown: true)
+        let read = try Removal.report(players: players, ownClub: "Oxford City", money: .weeklyPounds, history: history,
+                                      readings: [lad.id: [away, back]], asOf: july, retraining: [],
+                                      assignments: try tactic.assignments(catalog: catalog), elevens: view.elevens,
+                                      depth: view.depth, parameters: parameters, loans: LoanOutInputs(entries: [:], leagues: leagues))
+        let his = try #require((read.loanOut.loanOut + read.loanOut.betterStaying).first { $0.player == lad.id }?.stayOrLoan)
+        #expect(abs(his.starts.aMonth - 19.0 / 58 * 6) < 1e-9)
     }
 }

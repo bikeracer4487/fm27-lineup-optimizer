@@ -91,7 +91,7 @@ import LineupEngine
     @Test func aClubAboutLevelWithStayingSaysSo() throws {
         let (model, sheet) = try sample()
         let report = try #require(model.loanCandidatesReport)
-        var level = 0, young = 0
+        var level = 0, young = 0, marked = 0
         for (player, section) in zip(report.players, sheet.players) {
             for bid in player.bids {
                 let row = try #require((section.rows + section.unsuitable).first { $0.club == bid.club.id })
@@ -112,13 +112,18 @@ import LineupEngine
             }
             let accepted = player.bids.filter { $0.unsuitable == nil && $0.isRecommended }
             if !accepted.isEmpty, accepted.allSatisfy({ $0.level != nil }) {
+                marked += 1
                 #expect(section.best.hasPrefix("About level with staying"))
             } else if accepted.contains(where: { $0.level != nil }) {
+                marked += 1
                 #expect(section.best.contains("(about level with staying)"))
+            } else {
+                #expect(!section.best.contains("level with staying"))
             }
         }
         #expect(level > 0, "the sample holds no club within a point of staying")
         #expect(young > 0, "the sample holds no player of 17 in a youth squad")
+        #expect(marked > 0, "the sample holds no player with a level club among those to accept")
     }
 
     @Test func detailShowsFormationsRivalsAndGames() throws {

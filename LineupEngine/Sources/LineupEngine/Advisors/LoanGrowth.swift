@@ -47,7 +47,11 @@ public enum YoungAtHome: Equatable, Sendable {
     /// He turns `age` about this day, going by the imports, before the months end: the squad's worth to a younger
     /// player is counted until then and its worth to an older one after.
     case until(Day, age: Int)
-    /// The imports do not show his birthday: the worth to a player of `age` is counted for all the months.
+    /// The imports do not show his birthday, but he was first seen at his age a year before this day, so he turns
+    /// `age` by it at the latest: the younger worth is counted until then.
+    case byAtTheLatest(Day, age: Int)
+    /// The imports do not show his birthday, nor bound it within the months: the worth to a player of `age` is
+    /// counted for all of them.
     case birthdayNotKnown(age: Int)
 }
 
@@ -207,12 +211,15 @@ extension LoanCandidates {
                            young: grown.young)
     }
 
-    /// How much he is likely to grow here in `months` from `from` at `startsAMonth`, in the squad he is in
-    /// (`addedAtHome`). A youth squad is worth more to a player of `stayInTheU18sToAge` (17) or under, so one of
+    /// How much he is likely to grow here in `months` from `from` at `startsAMonth`, in the squad he is in: what a
+    /// month at home adds beyond a loan's with the same starts is the first-team squad's, the U21s' or the U18s'
+    /// (`LoanGrowthRules.atHome…`). A youth squad is worth more to a player of `stayInTheU18sToAge` (17) or under, so one of
     /// exactly that age is counted at that worth until the day he turns a year older and at the older worth after
     /// (the owner's choice of 1 January 2027; until then the whole season was counted at the younger worth). The day
-    /// is a year on from the birthday `ages` shows (`AgeSightings.lastBirthday`); when they show none, the younger
-    /// worth is counted throughout and `young` says so. `young` is nil when his age does not come into it.
+    /// is a year on from the birthday `ages` shows (`AgeSightings.lastBirthday`); when they show none, it is the
+    /// latest day it can be, a year on from the first day he was seen at his age (`nextBirthdayAtTheLatest`), if that
+    /// falls within the months, and otherwise the younger worth is counted throughout. `young` says which, and is nil
+    /// when his age does not come into it or his birthday falls after the months.
     static func grownAtHome(_ player: Player, professionalism: Int, from: Day, months: Double, startsAMonth: Double,
                             ages: AgeSightings?, rules: LoanOutRules) -> (ability: Double, young: YoungAtHome?) {
         let numbers = rules.growth.value
@@ -231,26 +238,21 @@ extension LoanCandidates {
         guard player.age == lastYoungAge else {
             return (grow(player.age < lastYoungAge ? worth.young : worth.older, months, room: room), nil)
         }
-        guard let born = ages?.lastBirthday(at: player.age, gapDaysAtMost: numbers.birthdayGapDaysAtMost) else {
-            return (grow(worth.young, months, room: room), .birthdayNotKnown(age: player.age))
+        func split(at turns: Day) -> Double? {
+            let youngMonths = Double(max(from.days(to: turns), 0)) / LoanGames.daysAMonth
+            guard youngMonths < months else { return nil }
+            let first = grow(worth.young, youngMonths, room: room)
+            return first + grow(worth.older, months - youngMonths, room: room - first)
         }
-        let turns = born.adding(months: 12)
-        let youngMonths = Double(max(from.days(to: turns), 0)) / LoanGames.daysAMonth
-        guard youngMonths < months else { return (grow(worth.young, months, room: room), nil) }
-        let first = grow(worth.young, youngMonths, room: room)
-        return (first + grow(worth.older, months - youngMonths, room: room - first), .until(turns, age: player.age + 1))
-    }
-
-    /// What a month at home adds beyond a loan's with the same starts, by the squad he is in. The youth squads are
-    /// worth more to a player of 17 or under: measured to 17, and only three of the U18s' months were an older player's.
-    static func addedAtHome(_ player: Player, rules: LoanOutRules) -> Double {
-        let numbers = rules.growth.value
-        let young = player.age <= rules.save.value.stayInTheU18sToAge
-        return switch player.squad {
-        case .firstTeam: numbers.atHomeFirstTeam
-        case .u21: young ? numbers.atHomeU21Young : numbers.atHomeU21
-        case .u18: young ? numbers.atHomeU18 : numbers.atHomeU21
+        if let born = ages?.lastBirthday(at: player.age, gapDaysAtMost: numbers.birthdayGapDaysAtMost) {
+            let turns = born.adding(months: 12)
+            guard let ability = split(at: turns) else { return (grow(worth.young, months, room: room), nil) }
+            return (ability, .until(turns, age: player.age + 1))
         }
+        if let latest = ages?.nextBirthdayAtTheLatest(at: player.age), let ability = split(at: latest) {
+            return (ability, .byAtTheLatest(latest, age: player.age + 1))
+        }
+        return (grow(worth.young, months, room: room), .birthdayNotKnown(age: player.age))
     }
 
     /// His starts a month for the club. In a season under way (and in June, when FMRTE still holds the season's total)

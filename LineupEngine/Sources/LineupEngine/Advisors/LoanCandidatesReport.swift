@@ -29,7 +29,7 @@ public struct LoanCandidate: Equatable, Sendable {
     public internal(set) var keptFor: [LoanShared] = []
     /// His likely growth there and staying's are within a point of each other (`LoanGrowthRules.levelWithin`): about
     /// level, and not ruled out. Nil when the club is ahead or behind by more, or ruled out for another reason.
-    public let level: LoanLevel?
+    public internal(set) var level: LoanLevel?
 
     public init(bid: LoanBid, club: LoanBidClub, tier: Int?, games: LoanGames?, unsuitable: LoanUnsuitable?,
                 share: LoanShare?, startsAMonth: Double?, growth: LoanGrowth?, staying: LoanStaying?,
@@ -162,7 +162,11 @@ extension LoanCandidates {
             for index in candidates.indices where candidates[index].candidate.unsuitable == nil {
                 let there = try (out[PlayerID.normalise(candidates[index].candidate.club.name)] ?? []).filter { $0.id != player.id }
                     .compactMap { try shared($0.name, hisPositions, positions($0)) }
-                if !there.isEmpty { candidates[index].candidate.unsuitable = .alreadyThere(there.sorted { $0.name < $1.name }) }
+                if !there.isEmpty {
+                    candidates[index].candidate.unsuitable = .alreadyThere(there.sorted { $0.name < $1.name })
+                    // Ruled out: not also a choice that is level with staying.
+                    candidates[index].candidate.level = nil
+                }
             }
             let sorted = candidates.map { ($0.candidate, rank($0.candidate, atMost: $0.atMost)) }.sorted { a, b in
                 a.1 != b.1 ? a.1.lexicographicallyPrecedes(b.1) : precedes(a.0.club, b.0.club)
