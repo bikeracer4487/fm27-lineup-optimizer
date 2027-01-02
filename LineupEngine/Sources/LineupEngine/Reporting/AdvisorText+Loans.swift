@@ -246,7 +246,7 @@ extension AdvisorText {
 
     /// A loan whose player has not risen for two months of play: since when, what the owner's save showed of such
     /// spells, when he can be recalled (left out with `behind`, for a loan whose other lines already say it) and what he
-    /// is likely to gain by the end of April.
+    /// is likely to gain by the day loans are measured to (30 April), which is left out once that day has passed.
     public static func loanFlatLines(_ flat: LoanFlatSpell, behind: Bool) -> [String] {
         var lines = ["No rise in his ability for \(flat.days) days of play, since \(fullDay(flat.since)). In your save a player "
                      + "who had gone two months without one rose in the following month one time in five."]
@@ -260,9 +260,11 @@ extension AdvisorText {
                 lines.append("No window opens before his loan ends.")
             }
         }
-        let more = Int(flat.likelyMore.rounded())
-        lines.append(more < 1 ? "At that rate he is not likely to gain more by the end of April."
-                     : "At that rate he is likely to gain about \(more) more by the end of April.")
+        if let by = flat.likelyBy {
+            let more = Int(flat.likelyMore.rounded())
+            lines.append(more < 1 ? "At that rate he is not likely to gain more by \(fullDay(by))."
+                         : "At that rate he is likely to gain about \(more) more by \(fullDay(by)).")
+        }
         return lines
     }
 

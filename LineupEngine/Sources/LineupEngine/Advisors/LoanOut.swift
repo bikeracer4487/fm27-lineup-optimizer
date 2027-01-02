@@ -238,9 +238,13 @@ public struct LoanFlatSpell: Equatable, Sendable {
     /// What he is likely to gain by the end of the months loans are measured over, never above his room.
     public let likelyMore: Double
     public let recall: RecallTiming
+    /// The day that ends the months loans are measured over, which `likelyMore` runs to; nil once it has passed, when
+    /// nothing more is forecast.
+    public let likelyBy: Day?
 
-    public init(since: Day, days: Int, likelyMore: Double, recall: RecallTiming) {
+    public init(since: Day, days: Int, likelyMore: Double, recall: RecallTiming, likelyBy: Day?) {
         self.since = since; self.days = days; self.likelyMore = likelyMore; self.recall = recall
+        self.likelyBy = likelyBy
     }
 }
 
@@ -521,7 +525,8 @@ public enum LoanOut {
         let months = Double(max(ends.map { asOf.days(to: $0) } ?? 0, 0)) / LoanGames.daysAMonth
         return LoanFlatSpell(since: since, days: days,
                              likelyMore: min(rate.aMonth * months, Double(player.potentialAbility - player.currentAbility)),
-                             recall: recallTiming(on: asOf, rules: rules.recall.value))
+                             recall: recallTiming(on: asOf, rules: rules.recall.value),
+                             likelyBy: ends.flatMap { asOf <= $0 ? $0 : nil })
     }
 
     /// The players of the club's own out on loan to recall (16 December 2026, the owner: "Bring them back when they

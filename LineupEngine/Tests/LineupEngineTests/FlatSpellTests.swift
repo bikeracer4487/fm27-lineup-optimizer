@@ -104,7 +104,10 @@ import Testing
         #expect(marked(player(age: 23)) != nil)
         #expect(marked(player(age: 24)) == nil)
         #expect(try #require(marked(player(ability: 149))).likelyMore == 1)
-        #expect(try #require(marked(asOf: d(2035, 5, 10))).likelyMore == 0)
+        // After 30 April the months loans are measured over have ended: nothing more is forecast, and no day is named.
+        let after = try #require(marked(asOf: d(2035, 5, 10)))
+        #expect(after.likelyMore == 0 && after.likelyBy == nil)
+        #expect(marked()?.likelyBy == d(2035, 4, 30) && marked(asOf: d(2035, 4, 30))?.likelyBy == d(2035, 4, 30))
         #expect(marked(player(potential: 122)) == nil)
     }
 
@@ -112,11 +115,11 @@ import Testing
 
     @Test func theWords() {
         func flat(_ recall: RecallTiming, more: Double = 1.03) -> LoanFlatSpell {
-            LoanFlatSpell(since: d(2034, 10, 12), days: 74, likelyMore: more, recall: recall)
+            LoanFlatSpell(since: d(2034, 10, 12), days: 74, likelyMore: more, recall: recall, likelyBy: d(2035, 4, 30))
         }
         let first = "No rise in his ability for 74 days of play, since 12 Oct 2034. In your save a player who had gone two "
             + "months without one rose in the following month one time in five."
-        let last = "At that rate he is likely to gain about 1 more by the end of April."
+        let last = "At that rate he is likely to gain about 1 more by 30 Apr 2035."
         #expect(AdvisorText.loanFlatLines(flat(.opensOn(d(2035, 1, 1))), behind: false)
             == [first, "He can be recalled when the window opens on 1 Jan 2035, if the loan allows it.", last])
         #expect(AdvisorText.loanFlatLines(flat(.openUntil(d(2035, 1, 31))), behind: false)[1]
@@ -125,8 +128,11 @@ import Testing
         // A loan behind its starts already says when he can be recalled.
         #expect(AdvisorText.loanFlatLines(flat(.opensOn(d(2035, 1, 1))), behind: true) == [first, last])
         #expect(AdvisorText.loanFlatLines(flat(.opensOn(d(2035, 1, 1)), more: 0.4), behind: true)[1]
-            == "At that rate he is not likely to gain more by the end of April.")
+            == "At that rate he is not likely to gain more by 30 Apr 2035.")
         #expect(AdvisorText.loanFlatLines(flat(.opensOn(d(2035, 1, 1)), more: 2.6), behind: true)[1]
-            == "At that rate he is likely to gain about 3 more by the end of April.")
+            == "At that rate he is likely to gain about 3 more by 30 Apr 2035.")
+        // Once that day has passed the line about it is left out (until 1 January 2027 it still said "by the end of April").
+        let past = LoanFlatSpell(since: d(2034, 10, 12), days: 200, likelyMore: 0, recall: .opensOn(d(2035, 6, 1)), likelyBy: nil)
+        #expect(AdvisorText.loanFlatLines(past, behind: true) == [first.replacingOccurrences(of: "74 days", with: "200 days")])
     }
 }

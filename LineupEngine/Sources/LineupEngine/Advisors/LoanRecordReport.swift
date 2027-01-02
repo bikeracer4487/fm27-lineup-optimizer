@@ -105,7 +105,7 @@ public struct LoanExpectationLine: Equatable, Sendable {
     public let startsAMonth: Double?
     /// His ability at his last reading there less his ability at the loan's start.
     public let growth: Int
-    /// His last reading there is on the record's last day.
+    /// His last reading there is on the last day his own squad was read.
     public let isRunning: Bool
 
     public init(clubSeason: ClubSeason, expected: LoanExpectation, startsAMonth: Double?, growth: Int, isRunning: Bool) {
@@ -286,7 +286,11 @@ extension LoanRecord {
     /// has no reading of. By player, in club-season order.
     static func expectationLines(_ expectations: [PlayerID: [ClubSeason: LoanExpectation]],
                                  readings: [LoanRecordReading]) -> [PlayerID: [LoanExpectationLine]] {
-        guard !expectations.isEmpty, let lastDay = readings.map(\.day).max() else { return [:] }
+        guard !expectations.isEmpty else { return [:] }
+        // The last day each squad was read: a loan is running while his last reading there is his squad's last, so
+        // another squad imported alone on a later day does not end it.
+        var lastDay: [Squad: Day] = [:]
+        for reading in readings { lastDay[reading.squad] = max(lastDay[reading.squad] ?? reading.day, reading.day) }
         var found: [PlayerID: [LoanExpectationLine]] = [:]
         for (player, loans) in expectations {
             let his = readings.filter { $0.player == player }
@@ -302,7 +306,7 @@ extension LoanRecord {
                 let starts = months >= 1 ? last.starts.map { Double($0) / Double(months) } : nil
                 lines.append(LoanExpectationLine(clubSeason: clubSeason, expected: expectation, startsAMonth: starts,
                                                  growth: last.ability - (expectation.abilityAtStart ?? first.ability),
-                                                 isRunning: last.day == lastDay))
+                                                 isRunning: last.day == lastDay[last.squad]))
             }
             if !lines.isEmpty { found[player] = lines }
         }

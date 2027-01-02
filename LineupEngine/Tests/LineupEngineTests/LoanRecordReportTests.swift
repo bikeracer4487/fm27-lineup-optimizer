@@ -280,6 +280,21 @@ import Testing
         #expect(line.expected.growth == 9)
     }
 
+    /// Another squad imported alone on a later day does not end his loan: it is running while his last reading there
+    /// is the last of any player of his own squad (until 1 January 2027 the record's last day decided, and the line
+    /// said "He had").
+    @Test func anotherSquadImportedLaterDoesNotEndHisLoan() throws {
+        let other = reading("Senior", on: day(2036, 1, 4), ability: 150, squad: .u21)
+        let line = try #require(report(loanReadings() + [other], expecting: expected()).players
+            .first { $0.name == "Lad" }?.expectations.first)
+        #expect(line.isRunning)
+        // One of his own squad read later without him: he has gone, and the loan is over.
+        let mate = reading("Mate", on: day(2036, 1, 4), ability: 150)
+        let ended = try #require(report(loanReadings() + [mate], expecting: expected()).players
+            .first { $0.name == "Lad" }?.expectations.first)
+        #expect(!ended.isRunning)
+    }
+
     @Test func aLoanThatHasEndedIsNoLongerRunning() throws {
         let home = reading("Lad", on: day(2036, 6, 15), ability: 121)
         let line = try #require(report(loanReadings() + [home], expecting: expected()).players.first?.expectations.first)

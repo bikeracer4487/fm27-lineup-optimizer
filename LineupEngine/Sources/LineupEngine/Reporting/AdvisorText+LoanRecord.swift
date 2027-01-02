@@ -124,7 +124,6 @@ extension AdvisorText {
             + "(\(Display.money(figure.monthsWithBaseline, symbol: "")) compared)."
     }
 
-    /// "+1", "0", "−2" (a true minus, U+2212).
     /// What Loan candidates expected of a loan beside what he got: "Loan candidates expected 3.4 starts a month and +9
     /// ability over the loan. He has had 4.8 a month and +7 so far."; "He had …" for a loan that has ended; the starts
     /// left out of either half that has none.
@@ -142,6 +141,7 @@ extension AdvisorText {
         return "\(expected) \(seen)"
     }
 
+    /// "+1", "0", "−2" (a true minus, U+2212).
     private static func change(_ value: Int) -> String {
         value > 0 ? "+\(value)" : signedNumber(value)
     }

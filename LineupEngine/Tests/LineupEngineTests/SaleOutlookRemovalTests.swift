@@ -9,8 +9,9 @@ extension LoanOutRemovalTests {
     static let dollars = MoneyStyle(symbol: "$", period: .yearly)
 
     /// The fixture's two elevens, all 25 with a world reputation and a wage, and `extra`.
-    func saleReport(_ extra: [Player], league: String? = "Premier League", money: MoneyStyle = dollars) throws -> RemovalReport {
-        let squad = try PlannerFixture.squad().map { held -> Player in
+    func saleReport(_ extra: [Player], league: String? = "Premier League", money: MoneyStyle = dollars,
+                    without gone: [PlayerID] = []) throws -> RemovalReport {
+        let squad = try PlannerFixture.squad().filter { !gone.contains($0.id) }.map { held -> Player in
             var player = held
             player.extras["WorldReputation"] = "3,000"
             player.wagePerWeek = 40_000
@@ -95,6 +96,25 @@ extension LoanOutRemovalTests {
                         && other.growingToSell == here.growingToSell)
             }
         }
+    }
+
+    /// A player the squad needs as cover is never shown the sum, in the whole report and not only by the rule's own
+    /// test: with no other second left back the squad's cover there is thin, he is the cover, and no sum is shown; with
+    /// the fixture's second left back in place the same player is a backup nobody needs, and is shown it.
+    @Test func aPlayerNeededAsCoverIsNotShownIt() throws {
+        // As good as the fixture's second left back, who keeps the second eleven's place by the order of their names.
+        var cover = Player.fixture(name: "Spare", age: 25, all: 12, familiarity: [.defenderLeft: 20], currentAbility: 100,
+                                   potentialAbility: 110)
+        cover.extras["WorldReputation"] = "2,800"
+        cover.wagePerWeek = 20_000
+        cover.monthsLeft = 24
+        let spare = try advice(cover.id, in: try saleReport([cover]))
+        try #require(spare.tier == .backup && spare.neededAt == nil)
+        #expect(spare.sale != nil)
+        let thin = try saleReport([cover], without: [PlannerFixture.id(.D_L, "second")])
+        let needed = try advice(cover.id, in: thin)
+        try #require(needed.neededAt?.kind == .cover)
+        #expect(needed.sale == nil)
     }
 
     /// A player out on loan whom the Loans advice would recall to an eleven counts as in it, as his row's own line
