@@ -594,23 +594,27 @@ import Testing
                 == MatchesHere(starts: 0, matches: 6, basis: .startedTooFew))
     }
 
-    /// The close season: with fewer than six matches in the window, the last six confirmed are counted, however old.
-    @Test func aThinWindowCountsBackToTheLastSixMatches() throws {
+    /// With fewer than six matches in the window, the whole of the season the last six reach back into is counted,
+    /// from its 1 August (since 1 January 2027; until then the last six alone were, which let the tail of a season
+    /// decide: `MatchesBetweenSeasonsTests`). The day is 14 November 2026, so the season began on 1 August 2026.
+    @Test func aThinWindowCountsTheWholeSeason() throws {
         let p = player("Backup", slots: [.D_L])
         let t = tiers(ratings: [(p, .D_L, 50)])
-        // None in the window: the six from 61 to 96 days ago are counted, and he started all of them.
+        let august = Day(year: 2026, month: 8, day: 1)!
+        // None in the window: the six from 61 to 96 days ago are the season's, and he started all of them.
         let old = weekly(6, newest: 61, player: p, started: Set(0..<6))
-        #expect(try matchesHere(p, t, StartHistory(old)) == MatchesHere(starts: 6, matches: 6, basis: .startedEnough))
-        // Five in the window, four started; the one before it, started, makes six: 5 of 6 (Thanawin Srisai on
-        // 1 July 2032). Older matches still are not counted, though he started none of them.
+        #expect(try matchesHere(p, t, StartHistory(old))
+                == MatchesHere(starts: 6, matches: 6, basis: .startedEnough, since: august))
+        // Five in the window, four started; one before it, started; and six older still, none started, of which the
+        // four dated from 3 August are the season's: 5 of 10. The two of July are the season before's.
         let season = weekly(5, newest: 10, player: p, started: [0, 1, 2, 3]) + weekly(1, newest: 75, player: p, started: [0])
             + weekly(6, newest: 82, player: p, started: [])
         #expect(try matchesHere(p, t, StartHistory(season))
-                == MatchesHere(starts: 5, matches: 6, basis: .startedEnough))
-        // Counted back, one of six is still too few.
+                == MatchesHere(starts: 5, matches: 10, basis: .startedEnough, since: august))
+        // One of the season's ten is too few.
         let benched = weekly(5, newest: 10, player: p, started: [0]) + weekly(6, newest: 75, player: p, started: [])
         #expect(try matchesHere(p, t, StartHistory(benched))
-                == MatchesHere(starts: 1, matches: 6, basis: .startedTooFew))
+                == MatchesHere(starts: 1, matches: 10, basis: .startedTooFew, since: august))
     }
 
     /// Fewer than six confirmed in all: none is counted, and his place decides, as before.
@@ -632,7 +636,7 @@ import Testing
         }
         let lineups = later + weekly(6, newest: 70, player: p, started: [])
         #expect(try matchesHere(p, t, StartHistory(lineups))
-                == MatchesHere(starts: 0, matches: 6, basis: .startedTooFew))
+                == MatchesHere(starts: 0, matches: 6, basis: .startedTooFew, since: Day(year: 2026, month: 8, day: 1)!))
     }
 
     /// Counting back, matches he could not play in are still left out: here he joined after the older ones.
@@ -809,9 +813,9 @@ import Testing
         let h = history(starts: 1, of: 4, player: p)
         #expect(try !matchesHere(p, t, h, parameters: q).isEnough)
         #expect(try matchesHere(p, t, history(starts: 2, of: 4, player: p), parameters: q).isEnough)
-        // A window of 3 days holds 2 of the 4 matches, under the minimum of 3, so the last 3 are counted.
+        // A window of 3 days holds 2 of the 4 matches, under the minimum of 3, so the season's four are counted.
         q.matchesHereWindowDays = Parameter(3, .derived, source: "test")
-        #expect(try matchesHere(p, t, h, parameters: q).matches == 3)
+        #expect(try matchesHere(p, t, h, parameters: q).matches == 4)
         // With a minimum of 2 the same window holds enough, and counts no further back.
         q.matchesHereMinimumConfirmed = Parameter(2, .derived, source: "test")
         #expect(try matchesHere(p, t, h, parameters: q).matches == 2)

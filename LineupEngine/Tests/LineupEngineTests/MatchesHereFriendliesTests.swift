@@ -34,11 +34,13 @@ extension DevelopmentTests {
         let friendlies = weekly(4, newest: 1, player: p, started: [0, 1, 2, 3])
         let season = weekly(6, newest: 61, player: p, started: [])
         let lineups = friendlies + season
-        // Counted, the window holds four, so the last six are taken: the four friendlies and two of the season's.
-        #expect(try matchesHere(p, t, lineups, friendlies: []) == MatchesHere(starts: 4, matches: 6, basis: .startedEnough))
-        // Left out, the window holds none, and the last six are the season's.
+        // Counted, the window holds four, under six, so the whole season is taken: the four friendlies and its six.
+        let august = Day(year: 2026, month: 8, day: 1)!
+        #expect(try matchesHere(p, t, lineups, friendlies: [])
+                == MatchesHere(starts: 4, matches: 10, basis: .startedEnough, since: august))
+        // Left out, the window holds none, and the season's six are counted.
         #expect(try matchesHere(p, t, lineups, friendlies: Set(friendlies.map(\.fixture)))
-                == MatchesHere(starts: 0, matches: 6, basis: .startedTooFew))
+                == MatchesHere(starts: 0, matches: 6, basis: .startedTooFew, since: august))
     }
 
     @Test func withOnlyFriendliesConfirmedNothingIsCounted() throws {

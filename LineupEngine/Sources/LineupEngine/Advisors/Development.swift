@@ -110,12 +110,16 @@ public struct MatchesHere: Equatable, Sendable {
     /// The confirmed matches left out of `matches` because he could not play in them (`Development.couldPlay`).
     public let missed: Int
     public let basis: MatchesHereBasis
+    /// The day his starts are counted from when the whole season was read (between seasons, or with too few matches
+    /// in the window); nil when they are those of the window or the count was too small to judge by.
+    public let since: Day?
 
-    public init(starts: Int, matches: Int, missed: Int = 0, basis: MatchesHereBasis) {
+    public init(starts: Int, matches: Int, missed: Int = 0, basis: MatchesHereBasis, since: Day? = nil) {
         self.starts = starts
         self.matches = matches
         self.missed = missed
         self.basis = basis
+        self.since = since
     }
 
     /// False when too few matches were confirmed to judge by, and his place in the elevens decided it.
@@ -330,15 +334,24 @@ public enum Development {
                                    friendlies: Set<FixtureID> = []) throws -> MatchesHere {
         let window = parameters.matchesHereWindowDays.value
         let minimum = parameters.matchesHereMinimumConfirmed.value
-        let confirmed = history.lineups(inDays: window, endingOn: asOf, atLeast: minimum, leavingOut: friendlies)
+        // In the close season, or with too few matches in the window, the last few matches played are the tail of a
+        // season and say little of it (1 January 2027: a player who had started 35 of 67 was called short of matches
+        // in July on 1 start of the last 6): the whole of the season they belong to is counted, up to today.
+        var confirmed = history.lineups(inDays: window, endingOn: asOf, atLeast: 0, leavingOut: friendlies)
+        var since: Day?
+        if parameters.growthRules.value.stallOffMonths.contains(asOf.month) || confirmed.count < minimum,
+           let season = history.seasonLineups(endingOn: asOf, countingBack: minimum, leavingOut: friendlies) {
+            confirmed = season.lineups
+            since = season.lineups.count >= minimum ? season.since : nil
+        }
         let starts = confirmed.count { StartHistory.started(player.id, $0) }
         func startedEnough(of matches: Int) -> Bool {
             Double(starts) + roundingNoise >= parameters.matchesHereShare.value * Double(matches)
         }
         let tier = tiers.tier(of: player.id)
-        if case .first = tier { return MatchesHere(starts: starts, matches: confirmed.count, basis: .firstChoice) }
+        if case .first = tier { return MatchesHere(starts: starts, matches: confirmed.count, basis: .firstChoice, since: since) }
         if confirmed.count >= minimum, startedEnough(of: confirmed.count) {
-            return MatchesHere(starts: starts, matches: confirmed.count, basis: .startedEnough)
+            return MatchesHere(starts: starts, matches: confirmed.count, basis: .startedEnough, since: since)
         }
         let joined = Day(fmrteDate: player.extras["JoinedClubDate"])
         let matches = confirmed.filter {
@@ -362,7 +375,7 @@ public enum Development {
                                basis: isSolidSecond ? .solidSecondChoice : .tooFewConfirmed)
         }
         return MatchesHere(starts: starts, matches: matches, missed: missed,
-                           basis: startedEnough(of: matches) ? .startedEnough : .startedTooFew)
+                           basis: startedEnough(of: matches) ? .startedEnough : .startedTooFew, since: since)
     }
 
     private static func isDeveloping(_ player: Player, ownClub: String?, parameters: EngineParameters) -> Bool {

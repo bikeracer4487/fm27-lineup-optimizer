@@ -61,6 +61,17 @@ public struct StartHistory: Equatable, Sendable {
         return Array(kept.filter { $0.date <= day }.suffix(minimum))
     }
 
+    /// Every lineup of the season that the last `minimum` lineups dated on or before `day` reach back into, from its
+    /// 1 August (or from the earliest of them, when that is a match played in July before it) to `day`, oldest first,
+    /// with the day they are counted from; the lineups of the fixtures in `leavingOut` are passed over. Nil with none.
+    func seasonLineups(endingOn day: Day, countingBack minimum: Int,
+                       leavingOut: Set<FixtureID> = []) -> (lineups: [ConfirmedLineup], since: Day)? {
+        let kept = lineups.filter { $0.date <= day && !leavingOut.contains($0.fixture) }
+        guard let earliest = kept.suffix(max(minimum, 1)).first else { return nil }
+        let since = min(Season(containing: earliest.date).start, earliest.date)
+        return (kept.filter { $0.date >= since }, since)
+    }
+
     /// Whether he started the lineup.
     static func started(_ player: PlayerID, _ lineup: ConfirmedLineup) -> Bool {
         slot(of: player, in: lineup) != nil

@@ -264,9 +264,15 @@ extension AdvisorText {
     }
 
     /// "He has started 1 of the last 9 matches here.", with "he could play in" when some were left out because he was
-    /// injured or not yet at the club; when they are not counted, or none is confirmed, that too few are.
+    /// injured or not yet at the club; when they are not counted, or none is confirmed, that too few are. Counted over
+    /// a whole season (`MatchesHere.since`): "He has started 35 of your 67 matches since 1 Aug 2034, not counting
+    /// friendlies."
     public static func matchesHere(_ matches: MatchesHere) -> String {
         guard matches.isCounted, matches.matches > 0 else { return tooFewToCount }
+        if let since = matches.since {
+            let counted = matches.missed > 0 ? "the \(matches.matches) matches he could play in" : "your \(matches.matches) matches"
+            return "He has started \(matches.starts) of \(counted) since \(fullDay(since)), not counting friendlies."
+        }
         return "He has started \(matches.starts) of the last \(matches.matches) "
             + "\(matches.matches == 1 ? "match" : "matches") here"
             + (matches.missed > 0 ? " he could play in" : "") + ", not counting friendlies."
