@@ -27,13 +27,29 @@ public struct LoanCandidate: Equatable, Sendable {
     public internal(set) var isRecommended = false
     /// Who it is kept for instead, when it would be recommended but for them.
     public internal(set) var keptFor: [LoanShared] = []
+    /// His likely growth there and staying's are within a point of each other (`LoanGrowthRules.levelWithin`): about
+    /// level, and not ruled out. Nil when the club is ahead or behind by more, or ruled out for another reason.
+    public let level: LoanLevel?
 
     public init(bid: LoanBid, club: LoanBidClub, tier: Int?, games: LoanGames?, unsuitable: LoanUnsuitable?,
                 share: LoanShare?, startsAMonth: Double?, growth: LoanGrowth?, staying: LoanStaying?,
-                isOutsideEngland: Bool, noPlace: LoanNoPlace?, problem: String?) {
+                isOutsideEngland: Bool, noPlace: LoanNoPlace?, problem: String?, level: LoanLevel? = nil) {
+        self.level = level
         self.bid = bid; self.club = club; self.tier = tier; self.games = games; self.unsuitable = unsuitable
         self.share = share; self.startsAMonth = startsAMonth; self.growth = growth; self.staying = staying
         self.isOutsideEngland = isOutsideEngland; self.noPlace = noPlace; self.problem = problem
+    }
+}
+
+/// A loan and staying about level: his likely growth at the club, or a first choice's when its squad is not read,
+/// against staying's.
+public struct LoanLevel: Equatable, Sendable {
+    public let likely: Double
+    public let staying: Double
+    public let asFirstChoice: Bool
+
+    public init(likely: Double, staying: Double, asFirstChoice: Bool) {
+        self.likely = likely; self.staying = staying; self.asFirstChoice = asFirstChoice
     }
 }
 
@@ -108,7 +124,8 @@ extension LoanCandidates {
     public static func report(bids: LoanBids, squads: [Int: [Player]], own: [Player], ownClub: String?,
                               englandOnly: Set<PlayerID>, leagues: LoanLeagueCatalog, asOf: Day,
                               parameters: EngineParameters, history: StartHistory = StartHistory([]),
-                              friendlies: Set<FixtureID> = []) throws -> LoanCandidatesReport {
+                              friendlies: Set<FixtureID> = [], readings: [PlayerID: [FitnessReading]] = [:],
+                              ages: [PlayerID: AgeSightings] = [:]) throws -> LoanCandidatesReport {
         let clubs = Dictionary(bids.clubs.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let details = Dictionary(bids.players.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let own = own.sorted { $0.id.key < $1.id.key }
@@ -135,7 +152,7 @@ extension LoanCandidates {
             var candidates = try his.compactMap { bid in try clubs[bid.club].map { club in
                 try judge(bid, by: club, player: player, plays: hisPositions, details: details[id], squad: squads[club.id], own: own, ownClub: ownClub,
                           englandOnly: player.map { englandOnly.contains($0.id) } ?? false, leagues: leagues, asOf: asOf,
-                          parameters: parameters, history: history, friendlies: friendlies)
+                          parameters: parameters, history: history, friendlies: friendlies, readings: readings, ages: ages)
             } }
             guard let player else {
                 players.append(LoanCandidatePlayer(name: name, id: id, player: nil,
@@ -226,12 +243,14 @@ extension LoanCandidates {
     private static func judge(_ bid: LoanBid, by club: LoanBidClub, player: Player?, plays: Set<Position>, details: LoanBidPlayer?,
                               squad: [Player]?, own: [Player], ownClub: String?, englandOnly: Bool,
                               leagues: LoanLeagueCatalog, asOf: Day, parameters: EngineParameters,
-                              history: StartHistory, friendlies: Set<FixtureID>) throws
+                              history: StartHistory, friendlies: Set<FixtureID>, readings: [PlayerID: [FitnessReading]],
+                              ages: [PlayerID: AgeSightings]) throws
         -> (candidate: LoanCandidate, atMost: Double?) {
         let rules = parameters.loanOutRules.value
         let games = LoanGames.read(bid: bid, player: details, club: club, asOf: asOf, rules: rules)
         let tier = try self.tier(of: club, leagues: leagues, rules: rules)
         var unsuitable: LoanUnsuitable?
+        var level: LoanLevel?
         var share: LoanShare?
         var problem: String?
         if let player {
@@ -253,7 +272,8 @@ extension LoanCandidates {
             var stays: LoanStaying?
             do {
                 professionalism = try self.professionalism(of: player)
-                stays = try self.staying(player, bid: bid, asOf: asOf, rules: rules, history: history, friendlies: friendlies)
+                stays = try self.staying(player, bid: bid, asOf: asOf, rules: rules, history: history, friendlies: friendlies,
+                                         readings: readings[player.id] ?? [], ownClub: ownClub, ages: ages[player.id])
             } catch {
                 problem = ErrorDescriptions.describe(error)
             }
@@ -272,14 +292,21 @@ extension LoanCandidates {
             if games == nil {
                 unsuitable = club.league != nil || club.isBelowNorthAndSouth ? .leagueNotRunning
                     : club.nation == nil ? .nationNotKnown : .noRecordAbroad
-            } else if let likely = growth?.ability ?? atMost, let staying, likely + LoanOut.startsNoise < staying.ability {
-                unsuitable = .growsLessThanStaying(likely: likely, staying: staying.ability, asFirstChoice: growth == nil)
+            } else if let likely = growth?.ability ?? atMost, let staying {
+                // Ruled out only when staying is ahead by more than a point; within a point either way the two are
+                // about level and the choice is the owner's (his choice of 1 January 2027).
+                let margin = rules.growth.value.levelWithin + LoanOut.growthNoise
+                if staying.ability - likely > margin {
+                    unsuitable = .growsLessThanStaying(likely: likely, staying: staying.ability, asFirstChoice: growth == nil)
+                } else if likely - staying.ability <= margin {
+                    level = LoanLevel(likely: likely, staying: staying.ability, asFirstChoice: growth == nil)
+                }
             }
         }
         let isAbroad = englandOnly && (club.league?.nation ?? club.nation).map { $0 != "England" } ?? false
         return (LoanCandidate(bid: bid, club: club, tier: tier, games: games, unsuitable: unsuitable, share: share,
                               startsAMonth: starts, growth: growth, staying: staying, isOutsideEngland: isAbroad,
-                              noPlace: player == nil ? nil : noPlace(in: club, for: plays), problem: problem),
+                              noPlace: player == nil ? nil : noPlace(in: club, for: plays), problem: problem, level: level),
                 atMost)
     }
 

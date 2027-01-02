@@ -45,8 +45,16 @@ import Testing
     }
 
     func report(_ bids: [LoanBid], _ clubs: [LoanBidClub], squads: [Int: [Player]], own players: [Player]? = nil,
-                englandOnly: Set<PlayerID> = []) throws -> LoanCandidatesReport {
+                englandOnly: Set<PlayerID> = [], levelWithin: Double? = nil) throws -> LoanCandidatesReport {
         let players = players ?? [own(1, "A. Smith")]
+        var parameters = parameters
+        if let levelWithin {
+            var rules = parameters.loanOutRules.value
+            var growth = rules.growth.value
+            growth.levelWithin = levelWithin
+            rules.growth = Parameter(growth, .derived, source: "test")
+            parameters.loanOutRules = Parameter(rules, .derived, source: "test")
+        }
         return try LoanCandidates.report(
             bids: LoanBids(gameDate: january, ownClub: "Oxford City", bids: bids, players: [], clubs: clubs), squads: squads,
             own: players, ownClub: "Oxford City", englandOnly: englandOnly, leagues: leagues, asOf: january, parameters: parameters)
@@ -177,14 +185,16 @@ import Testing
     }
 
     @Test func itIsOnlyTheBestSoFarUntilEverySuitableSquadIsFetched() throws {
+        // These clubs are within a point of staying, which since 1 January 2027 is about level and not ruled out
+        // (`aClubWithinAPointOfStayingIsLevelNotRuledOut`): the margin is set to nothing here to keep the rule in view.
         let clubs = [club(5), club(6), club(7, reputation: 20)]
         let bids = [bid(1, 5), bid(1, 6), bid(1, 7)]
-        let some = try report(bids, clubs, squads: [5: squad(5)])
+        let some = try report(bids, clubs, squads: [5: squad(5)], levelWithin: 0)
         #expect(some.players[0].best == .bestSoFar([5]))
         #expect(some.clubsToFetch == [5, 6])   // not the club ruled out
-        #expect(try report(bids, clubs, squads: [5: squad(5), 6: squad(6)]).players[0].best == .recommended([5, 6]))
-        #expect(try report(bids, clubs, squads: [:]).players[0].best == .nothingFetched)
-        #expect(try report([bid(1, 7)], clubs, squads: [:]).players[0].best == .noneSuitable)
+        #expect(try report(bids, clubs, squads: [5: squad(5), 6: squad(6)], levelWithin: 0).players[0].best == .recommended([5, 6]))
+        #expect(try report(bids, clubs, squads: [:], levelWithin: 0).players[0].best == .nothingFetched)
+        #expect(try report([bid(1, 7)], clubs, squads: [:], levelWithin: 0).players[0].best == .noneSuitable)
     }
 
     // MARK: Clubs the game gives no league
@@ -204,14 +214,16 @@ import Testing
     }
 
     @Test func anEnglishClubWithNoLeagueIsJudgedByGrowth() throws {
+        // These clubs are within a point of staying, which since 1 January 2027 is about level and not ruled out
+        // (`aClubWithinAPointOfStayingIsLevelNotRuledOut`): the margin is set to nothing here to keep the rule in view.
         let clubs = [noLeague(5, nation: "England")]
-        let unread = try report([bid(1, 5)], clubs, squads: [:], own: [low(age: 18)])
+        let unread = try report([bid(1, 5)], clubs, squads: [:], own: [low(age: 18)], levelWithin: 0)
         #expect(unread.players[0].bids[0].unsuitable == nil && unread.clubsToFetch == [5])
         // At 17 the U21s grow him as a loan would (P57): over the longer time at home he would grow more by staying.
-        let seventeen = try report([bid(1, 5)], clubs, squads: [:], own: [low(age: 17)]).players[0].bids[0]
+        let seventeen = try report([bid(1, 5)], clubs, squads: [:], own: [low(age: 17)], levelWithin: 0).players[0].bids[0]
         guard case .growsLessThanStaying? = seventeen.unsuitable else { Issue.record("a 17-year-old in the U21s stays"); return }
         let weaker = squad(5).map { man in var man = man; man.currentAbility = 50; return man }
-        let one = try report([bid(1, 5)], clubs, squads: [5: weaker], own: [low(age: 18)]).players[0]
+        let one = try report([bid(1, 5)], clubs, squads: [5: weaker], own: [low(age: 18)], levelWithin: 0).players[0]
         #expect(one.best == .recommended([5]) && one.bids[0].tier == 7)
         #expect(abs(one.bids[0].startsAMonth! - 4) < 1e-9)
         #expect(abs(one.bids[0].growth!.ability - worked(age: 18, room: 40, starts: 4, months: 117 / 30.4375)) < 1e-9)
@@ -255,19 +267,73 @@ import Testing
     // MARK: Staying
 
     @Test func aClubThatWouldGrowHimLessThanStayingIsRuledOut() throws {
+        // These clubs are within a point of staying, which since 1 January 2027 is about level and not ruled out
+        // (`aClubWithinAPointOfStayingIsLevelNotRuledOut`): the margin is set to nothing here to keep the rule in view.
         // Staying in the first-team squad without a start, for the 148 days to 31 May.
         let staying = worked(age: 25, room: 50, added: 0.18, starts: 0, months: 148 / 30.4375)
-        let found = try report([bid(1, 5), bid(1, 6)], [club(5), club(6)], squads: [5: squad(5), 6: squad(6, striker: 100)])
+        let found = try report([bid(1, 5), bid(1, 6)], [club(5), club(6)], squads: [5: squad(5), 6: squad(6, striker: 100)], levelWithin: 0)
         let kept = found.players[0].bids[0], out = found.players[0].bids[1]
         #expect(kept.club.id == 5 && kept.unsuitable == nil && abs(kept.staying!.ability - staying) < 1e-9)
         #expect(out.unsuitable == .growsLessThanStaying(likely: out.growth!.ability, staying: out.staying!.ability, asFirstChoice: false))
         #expect(found.players[0].best == .recommended([5]) && found.clubsToFetch == [5])
         // The only club: nobody is recommended.
-        #expect(try report([bid(1, 6)], [club(6)], squads: [6: squad(6, striker: 100)]).players[0].best == .noneSuitable)
+        #expect(try report([bid(1, 6)], [club(6)], squads: [6: squad(6, striker: 100)], levelWithin: 0).players[0].best == .noneSuitable)
+    }
+
+    /// The owner's choice of 1 January 2027: a club is ruled out only when staying is ahead by more than a point
+    /// (`levelWithin`). Within a point either way it stays a choice and is marked about level with staying.
+    @Test func aClubWithinAPointOfStayingIsLevelNotRuledOut() throws {
+        let clubs = [club(5), club(6)], squads = [5: squad(5), 6: squad(6, striker: 100)]
+        // With no margin: club 5 is ahead of staying and club 6 behind it, by these amounts.
+        let exact = try report([bid(1, 5), bid(1, 6)], clubs, squads: squads, levelWithin: 0).players[0]
+        let ahead = exact.bids[0].growth!.ability - exact.bids[0].staying!.ability
+        let behind = exact.bids[1].staying!.ability - exact.bids[1].growth!.ability
+        #expect(ahead > 0 && behind > 0 && exact.bids.map(\.level) == [nil, nil])
+        #expect(exact.bids[1].unsuitable != nil && exact.best == .recommended([5]))
+
+        // A margin just short of the gap leaves club 6 ruled out; one just past it makes it a level choice.
+        let short = try report([bid(1, 5), bid(1, 6)], clubs, squads: squads, levelWithin: behind - 0.01).players[0]
+        #expect(short.bids.first { $0.club.id == 6 }?.unsuitable != nil)
+        let past = try report([bid(1, 5), bid(1, 6)], clubs, squads: squads, levelWithin: behind + 0.01).players[0]
+        let six = try #require(past.bids.first { $0.club.id == 6 })
+        #expect(six.unsuitable == nil)
+        #expect(six.level == LoanLevel(likely: six.growth!.ability, staying: six.staying!.ability, asFirstChoice: false))
+
+        // A club ahead of staying by less than the margin is level too; one ahead by more is not.
+        func five(_ margin: Double) throws -> LoanCandidate {
+            try #require(try report([bid(1, 5)], [club(5)], squads: [5: squad(5)], levelWithin: margin).players[0].bids.first)
+        }
+        #expect(try five(ahead - 0.01).level == nil)
+        #expect(try five(ahead + 0.01).level != nil && five(ahead + 0.01).unsuitable == nil)
+    }
+
+    /// A club not fetched is judged on a first choice's growth, and is level on that.
+    @Test func aClubNotFetchedCanBeLevelAsFirstChoice() throws {
+        let exact = try report([bid(1, 5)], [club(5, games: 4)], squads: [:], levelWithin: 0).players[0].bids[0]
+        guard case .growsLessThanStaying(let likely, let staying, true)? = exact.unsuitable else { Issue.record("4 games are too few"); return }
+        let level = try report([bid(1, 5)], [club(5, games: 4)], squads: [:], levelWithin: staying - likely + 0.01).players[0].bids[0]
+        #expect(level.unsuitable == nil && level.level == LoanLevel(likely: likely, staying: staying, asFirstChoice: true))
+    }
+
+    @Test func theWordsForAboutLevelWithStaying() {
+        #expect(AdvisorText.loanLevel(LoanLevel(likely: 14.71, staying: 15.04, asFirstChoice: false))
+            == "About level with staying: +14.7 against +15.0. The choice is yours.")
+        #expect(AdvisorText.loanLevel(LoanLevel(likely: 16.8, staying: 16.8, asFirstChoice: true))
+            == "As first choice he would be about level with staying: +16.8 against +16.8. The choice is yours.")
+        let level = AdvisorText.LoanAccepted(club: "Carshalton", growth: 14.71, isOutsideEngland: false, isLevel: true)
+        let clear = AdvisorText.LoanAccepted(club: "Stevenage", growth: 17.0, isOutsideEngland: false)
+        #expect(AdvisorText.loanBest(.recommended([5]), clubs: [level], staying: 15.04)
+            == "About level with staying, so the choice is yours: Carshalton +14.7. Staying: +15.0.")
+        #expect(AdvisorText.loanBest(.bestSoFar([5]), clubs: [level], staying: 15.04)
+            == "About level with staying so far: Carshalton +14.7. Staying: +15.0.")
+        #expect(AdvisorText.loanBest(.recommended([6, 5]), clubs: [clear, level], staying: 15.04)
+            == "Accept: Stevenage +17.0, Carshalton +14.7 (about level with staying). Staying: +15.0.")
     }
 
     @Test func aClubNotFetchedIsRuledOutWhenEvenAFirstChoiceWouldGrowLess() throws {
-        let found = try report([bid(1, 5), bid(1, 6)], [club(5, games: 4), club(6)], squads: [:])
+        // These clubs are within a point of staying, which since 1 January 2027 is about level and not ruled out
+        // (`aClubWithinAPointOfStayingIsLevelNotRuledOut`): the margin is set to nothing here to keep the rule in view.
+        let found = try report([bid(1, 5), bid(1, 6)], [club(5, games: 4), club(6)], squads: [:], levelWithin: 0)
         #expect(found.players[0].bids.map(\.club.id) == [6, 5])
         guard case .growsLessThanStaying(_, _, true)? = found.players[0].bids[1].unsuitable else { Issue.record("4 games are too few"); return }
         #expect(found.clubsToFetch == [6])
@@ -284,11 +350,13 @@ import Testing
     }
 
     @Test func aWeakLeagueIsJudgedByGrowthAlone() throws {
+        // These clubs are within a point of staying, which since 1 January 2027 is about level and not ruled out
+        // (`aClubWithinAPointOfStayingIsLevelNotRuledOut`): the margin is set to nothing here to keep the rule in view.
         // Two levels below his own: ruled out for a player who grows at home, not for one who does not start and hardly would.
-        #expect(try report([bid(1, 5)], [club(5, reputation: 45, games: 23)], squads: [:]).players[0].bids[0].unsuitable != nil)
+        #expect(try report([bid(1, 5)], [club(5, reputation: 45, games: 23)], squads: [:], levelWithin: 0).players[0].bids[0].unsuitable != nil)
         var old = own(1, "A. Smith")
         old.potentialAbility = 105
-        #expect(try report([bid(1, 5)], [club(5, reputation: 45, games: 23)], squads: [:], own: [old]).players[0].bids[0].unsuitable == nil)
+        #expect(try report([bid(1, 5)], [club(5, reputation: 45, games: 23)], squads: [:], own: [old], levelWithin: 0).players[0].bids[0].unsuitable == nil)
     }
 
     /// One without Professionalism has no estimate, his bids say why, and the other players' bids are rated all the same.

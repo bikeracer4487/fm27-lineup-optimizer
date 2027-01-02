@@ -56,24 +56,32 @@ extension AdvisorText {
         public let isOutsideEngland: Bool
         /// Its main formation has no place for him.
         public let hasNoPlace: Bool
+        /// His growth there is within a point of staying's (`LoanCandidate.level`).
+        public let isLevel: Bool
 
-        public init(club: String, growth: Double, isOutsideEngland: Bool, hasNoPlace: Bool = false) {
+        public init(club: String, growth: Double, isOutsideEngland: Bool, hasNoPlace: Bool = false, isLevel: Bool = false) {
             self.club = club; self.growth = growth; self.isOutsideEngland = isOutsideEngland; self.hasNoPlace = hasNoPlace
+            self.isLevel = isLevel
         }
 
-        var flags: String {
+        /// `sayingLevel` is false when the line's heading already says every club is level.
+        func flags(sayingLevel: Bool) -> String {
             let flags = (isOutsideEngland ? ["not in England"] : []) + (hasNoPlace ? ["no place in its main formation"] : [])
+                + (isLevel && sayingLevel ? ["about level with staying"] : [])
             return flags.isEmpty ? "" : " (\(flags.joined(separator: ", ")))"
         }
     }
 
     /// A player's line: "Accept: Stevenage +2.3, Ajax +2.0 (not in England). Staying: +0.3." `clubs` are those of `best`.
+    /// When every one of them is about level with staying the line says that in place of "Accept": "About level with
+    /// staying, so the choice is yours: Carshalton +14.7. Staying: +15.0."
     public static func loanBest(_ best: LoanBest, clubs: [LoanAccepted], staying: Double?) -> String {
-        let list = clubs.map { "\($0.club) \(loanGrowthFigure($0.growth))\($0.flags)" }
+        let allLevel = !clubs.isEmpty && clubs.allSatisfy(\.isLevel)
+        let list = clubs.map { "\($0.club) \(loanGrowthFigure($0.growth))\($0.flags(sayingLevel: !allLevel))" }
             .joined(separator: ", ") + "." + (staying.map { " Staying: \(loanGrowthFigure($0))." } ?? "")
         return switch best {
-        case .recommended: "Accept: \(list)"
-        case .bestSoFar: "Accept so far: \(list)"
+        case .recommended: allLevel ? "About level with staying, so the choice is yours: \(list)" : "Accept: \(list)"
+        case .bestSoFar: allLevel ? "About level with staying so far: \(list)" : "Accept so far: \(list)"
         case .nothingFetched: "Fetch a squad to see how much he would grow."
         case .noneSuitable: "No club here suits him better than staying."
         case .noneLeft: "Every club that suits him is kept for another of your players."
@@ -195,6 +203,12 @@ extension AdvisorText {
                     + (staying.startsFromLastSeason ? "last season." : "so far this season.")
                 : staying.startsNotOnRecord ? "with no match of last season confirmed to count his starts from."
                 : staying.startsFromLastSeason ? "with no starts for you last season." : "with no starts for you counted this season.")
+    }
+
+    /// On a bid whose club and staying are within a point: "About level with staying: +14.7 against +15.0. The choice is yours."
+    public static func loanLevel(_ level: LoanLevel) -> String {
+        (level.asFirstChoice ? "As first choice he would be about level with staying: " : "About level with staying: ")
+            + "\(loanGrowthFigure(level.likely)) against \(loanGrowthFigure(level.staying)). The choice is yours."
     }
 
     /// Beside staying, for a player of 17 in a youth squad: "He turns 18 about 4 Feb 2036, going by your imports: the
