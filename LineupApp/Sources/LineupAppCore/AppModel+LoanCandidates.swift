@@ -94,7 +94,9 @@ extension AppModel {
         do {
             return .success(try LoanCandidates.report(
                 bids: bids, squads: loanCandidates.squads.mapValues(\.players), own: squad.book.allPlayers, ownClub: ownClub,
-                englandOnly: englandOnly, leagues: loanLeagues, asOf: bids.gameDate, parameters: planParameters))
+                englandOnly: englandOnly, leagues: loanLeagues, asOf: bids.gameDate, parameters: planParameters,
+                // The club's confirmed lineups, friendlies left out: in July staying is read at last season's starts.
+                history: StartHistory(history.map(\.lineup)), friendlies: friendlyFixtures))
         } catch {
             return .failure(ReadFailure(reason: ErrorDescriptions.describe(error)))
         }

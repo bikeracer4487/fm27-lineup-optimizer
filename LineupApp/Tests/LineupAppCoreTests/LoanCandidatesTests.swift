@@ -62,6 +62,25 @@ import LineupEngine
         #expect(t.reopened().loanCandidates == t.model.loanCandidates)
     }
 
+    /// In July FMRTE shows no starts for the new season: staying is set against a bid at the starts he had in the
+    /// club's confirmed lineups of the season just ended (1 January 2027).
+    @Test func inJulyStayingCountsLastSeasonsConfirmedStarts() throws {
+        let july = Day(iso: "2027-07-10")!
+        let (t, _) = try model(bids([(1, 5)], [club(5, "Luton")], day: july))
+        let pollock = try #require(t.model.players.first { $0.name == "Scott Pollock" })
+        // Twenty lineups of 2026/27, a week apart from 15 August, every one started by him.
+        t.model.history = (0..<20).map { n in
+            ConfirmedRecord(lineup: ConfirmedLineup(fixture: FixtureID("s\(n)"), date: Day(iso: "2026-08-15")!.adding(days: 7 * n),
+                                                    starters: [.D_L: pollock.id]),
+                            names: [:], tacticName: "4-2-3-1")
+        }
+        let found = try t.model.judgeLoanCandidates(try #require(t.model.loanCandidates.bids ?? bids([(1, 5)], [club(5, "Luton")], day: july)),
+                                                    englandOnly: []).get()
+        let staying = try #require(found.players.first?.bids.first?.staying)
+        #expect(staying.startsFromLastSeason)
+        #expect(abs(staying.startsAMonth - 20 / (303 / 30.4375)) < 1e-9)
+    }
+
     // MARK: What was expected of each bid (P62)
 
     @Test func aRatedBidsExpectationWaitsInTheLoansFile() async throws {

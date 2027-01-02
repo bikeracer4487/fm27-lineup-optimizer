@@ -190,8 +190,10 @@ extension AdvisorText {
     /// "Staying with you: about +2.0 ability over 4.9 months, at 1.5 starts a month for you so far this season."
     public static func loanStaying(_ staying: LoanStaying) -> String {
         "Staying with you: about \(loanGrowthFigure(staying.ability)) ability over \(oneDecimal(staying.months)) months, "
-            + (staying.startsAMonth > 0 ? "at \(oneDecimal(staying.startsAMonth)) starts a month for you so far this season."
-                : "with no starts for you counted this season.")
+            + (staying.startsAMonth > 0
+                ? "at \(oneDecimal(staying.startsAMonth)) starts a month for you "
+                    + (staying.startsFromLastSeason ? "last season." : "so far this season.")
+                : staying.startsFromLastSeason ? "with no starts for you last season." : "with no starts for you counted this season.")
     }
 
     /// "Likely growth: about +3.1 ability over 4.5 months. Each start is worth about 0.13, in a league a level below his own."

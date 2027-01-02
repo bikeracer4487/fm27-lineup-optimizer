@@ -81,4 +81,82 @@ import Testing
         // Under 84 the league makes no difference.
         #expect(growth(70, tier: 7).perStart == 0.19 && growth(70, tier: 5).perStart == 0.19)
     }
+    // MARK: His starts here, and staying in July (1 January 2027)
+
+    func d(_ y: Int, _ m: Int, _ day: Int) -> Day { Day(year: y, month: m, day: day)! }
+
+    func homePlayer(starts: String? = "0", joined: String? = nil, loanedTo: String? = nil) -> Player {
+        var player = Player.fixture(name: "Rotated", age: 20, attributes: [.professionalism: 17], currentAbility: 161,
+                                    potentialAbility: 187, loanedTo: loanedTo)
+        player.extras["StatsContainer.OverallClub.Starts"] = starts
+        player.extras["JoinedClubDate"] = joined
+        return player
+    }
+
+    /// 60 competitive lineups of 2034/35, every five days from 3 August 2034 to 25 May 2035; he started those numbered in `started`.
+    func lastSeason(_ player: Player, started: Set<Int>, extra: [ConfirmedLineup] = []) -> StartHistory {
+        StartHistory((0..<60).map { n in
+            ConfirmedLineup(fixture: FixtureID("s\(n)"), date: d(2034, 8, 3).adding(days: n * 5),
+                            starters: [.D_L: started.contains(n) ? player.id : PlayerID(key: "other")])
+        } + extra)
+    }
+
+    @Test func inJulyHisStartsHereAreLastSeasons() {
+        let p = homePlayer()
+        let history = lastSeason(p, started: Set(0..<34))
+        let july = LoanCandidates.homeStarts(p, asOf: d(2035, 7, 18), history: history, friendlies: [])
+        // 34 starts over the 303 days from 1 August to 31 May.
+        #expect(abs(july.aMonth - 34 / (303 / 30.4375)) < 1e-9 && july.fromLastSeason)
+        // A friendly he started in July is no start of last season's, nor one left out of it.
+        let friendly = ConfirmedLineup(fixture: FixtureID("f"), date: d(2034, 8, 1), starters: [.D_L: p.id])
+        let with = lastSeason(p, started: Set(0..<34), extra: [friendly])
+        #expect(LoanCandidates.homeStarts(p, asOf: d(2035, 7, 18), history: with, friendlies: [FixtureID("f")]) == july)
+        #expect(LoanCandidates.homeStarts(p, asOf: d(2035, 7, 18), history: with, friendlies: []).aMonth > july.aMonth)
+    }
+
+    @Test func oneWhoJoinedInJanuaryIsCountedFromThen() {
+        let p = homePlayer(joined: "1/1/2035")
+        // Lineups 31 to 59 are dated from 5 January; he started 15 of them, over the 150 days from 1 January to 31 May.
+        let found = LoanCandidates.homeStarts(p, asOf: d(2035, 7, 18), history: lastSeason(p, started: Set(31..<46)), friendlies: [])
+        #expect(abs(found.aMonth - 15 / (150 / 30.4375)) < 1e-9 && found.fromLastSeason)
+        // One who joined this summer had no season here.
+        let new = homePlayer(joined: "7/1/2035")
+        #expect(LoanCandidates.homeStarts(new, asOf: d(2035, 7, 18), history: lastSeason(new, started: []), friendlies: []).aMonth == 0)
+    }
+
+    /// One who was out on loan last season started nothing here, and one on loan now has no starts here to count.
+    @Test func aPlayerWhoWasAwayHasNoStartsHereAndNoError() {
+        let back = homePlayer()
+        let none = LoanCandidates.homeStarts(back, asOf: d(2035, 7, 18), history: lastSeason(back, started: []), friendlies: [])
+        #expect(none == HomeStarts(aMonth: 0, fromLastSeason: true))
+        #expect(LoanCandidates.homeStarts(back, asOf: d(2035, 7, 18), history: StartHistory([]), friendlies: []) == none)
+        let away = homePlayer(loanedTo: "Luton")
+        #expect(LoanCandidates.homeStarts(away, asOf: d(2035, 7, 18), history: lastSeason(away, started: Set(0..<34)), friendlies: []).aMonth == 0)
+    }
+
+    @Test func inTheSeasonAndInJuneFMRTEsStartsAreReadAsBefore() {
+        let history = lastSeason(homePlayer(), started: Set(0..<34))
+        // 10 starts from 1 August to 3 January, 155 days.
+        let january = LoanCandidates.homeStarts(homePlayer(starts: "10"), asOf: d(2035, 1, 3), history: history, friendlies: [])
+        #expect(abs(january.aMonth - 10 / (155 / 30.4375)) < 1e-9 && !january.fromLastSeason)
+        // In June FMRTE still holds last season's total: 34 over the 303 days to 31 May.
+        let june = LoanCandidates.homeStarts(homePlayer(starts: "34"), asOf: d(2035, 6, 10), history: StartHistory([]), friendlies: [])
+        #expect(abs(june.aMonth - 34 / (303 / 30.4375)) < 1e-9 && !june.fromLastSeason)
+    }
+
+    @Test func stayingInJulyCountsThoseStarts() throws {
+        let p = homePlayer()
+        let history = lastSeason(p, started: Set(0..<34))
+        let bid = LoanBid(player: 1, playerName: "Rotated", club: 5, length: "End of season", canPlayInCups: true)
+        let with = try LoanCandidates.staying(p, bid: bid, asOf: d(2035, 7, 18), rules: rules, history: history)
+        // His starts are over last season's 303 days; staying runs the 304 days from 1 August 2035 to 31 May 2036.
+        let rate = 34 / (303 / 30.4375), months = 304 / 30.4375
+        #expect(abs(with.startsAMonth - rate) < 1e-9 && with.startsFromLastSeason)
+        #expect(abs(with.ability - grown(age: 20, room: 26, professionalism: 17, added: r.atHomeFirstTeam, starts: rate, months: months)) < 1e-9)
+        // Without the lineups it is as it was: no starts to go by.
+        let without = try LoanCandidates.staying(p, bid: bid, asOf: d(2035, 7, 18), rules: rules)
+        #expect(without.startsAMonth == 0 && without.ability < with.ability)
+        #expect(AdvisorText.loanStaying(with) == "Staying with you: about +11.5 ability over 10.0 months, at 3.4 starts a month for you last season.")
+        #expect(AdvisorText.loanStaying(without) == "Staying with you: about +6.0 ability over 10.0 months, with no starts for you last season.")
+    }
 }

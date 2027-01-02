@@ -107,7 +107,8 @@ extension LoanCandidates {
     /// `RatingError.missingFamiliarity`.
     public static func report(bids: LoanBids, squads: [Int: [Player]], own: [Player], ownClub: String?,
                               englandOnly: Set<PlayerID>, leagues: LoanLeagueCatalog, asOf: Day,
-                              parameters: EngineParameters) throws -> LoanCandidatesReport {
+                              parameters: EngineParameters, history: StartHistory = StartHistory([]),
+                              friendlies: Set<FixtureID> = []) throws -> LoanCandidatesReport {
         let clubs = Dictionary(bids.clubs.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let details = Dictionary(bids.players.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let own = own.sorted { $0.id.key < $1.id.key }
@@ -134,7 +135,7 @@ extension LoanCandidates {
             var candidates = try his.compactMap { bid in try clubs[bid.club].map { club in
                 try judge(bid, by: club, player: player, plays: hisPositions, details: details[id], squad: squads[club.id], own: own, ownClub: ownClub,
                           englandOnly: player.map { englandOnly.contains($0.id) } ?? false, leagues: leagues, asOf: asOf,
-                          parameters: parameters)
+                          parameters: parameters, history: history, friendlies: friendlies)
             } }
             guard let player else {
                 players.append(LoanCandidatePlayer(name: name, id: id, player: nil,
@@ -224,7 +225,8 @@ extension LoanCandidates {
     /// The bid judged, and the growth of a first choice there: nil when he is not held or the league's level is not known.
     private static func judge(_ bid: LoanBid, by club: LoanBidClub, player: Player?, plays: Set<Position>, details: LoanBidPlayer?,
                               squad: [Player]?, own: [Player], ownClub: String?, englandOnly: Bool,
-                              leagues: LoanLeagueCatalog, asOf: Day, parameters: EngineParameters) throws
+                              leagues: LoanLeagueCatalog, asOf: Day, parameters: EngineParameters,
+                              history: StartHistory, friendlies: Set<FixtureID>) throws
         -> (candidate: LoanCandidate, atMost: Double?) {
         let rules = parameters.loanOutRules.value
         let games = LoanGames.read(bid: bid, player: details, club: club, asOf: asOf, rules: rules)
@@ -251,7 +253,7 @@ extension LoanCandidates {
             var stays: LoanStaying?
             do {
                 professionalism = try self.professionalism(of: player)
-                stays = try self.staying(player, bid: bid, asOf: asOf, rules: rules)
+                stays = try self.staying(player, bid: bid, asOf: asOf, rules: rules, history: history, friendlies: friendlies)
             } catch {
                 problem = ErrorDescriptions.describe(error)
             }

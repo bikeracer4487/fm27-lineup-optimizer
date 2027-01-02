@@ -113,9 +113,12 @@ extension AppModel {
         request.contractsDismissed = Set(contracts.dismissed.keys)
         request.today = settings.currentDate
         // A friendly is not a match here: its lineup is left out of the matches a young player's starts are counted over.
-        request.friendlies = Set(fixtures.filter { $0.competition == .friendly }.map(\.id))
+        request.friendlies = friendlyFixtures
         return request
     }
+
+    /// The fixtures that are friendlies: their lineups are no matches for a player's starts.
+    var friendlyFixtures: Set<FixtureID> { Set(fixtures.filter { $0.competition == .friendly }.map(\.id)) }
 
     /// The engine's sentence for the failure, and the screen that puts it right: a player's data is put right by
     /// importing his squad again (`playerDataFix`); anything else the advisors refuse is in the engine's parameters,
