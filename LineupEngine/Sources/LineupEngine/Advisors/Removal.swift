@@ -233,12 +233,6 @@ public enum Removal {
                               friendlies: Set<FixtureID> = []) throws -> RemovalReport {
         let problems = FitnessModel.problems(in: parameters)
         guard problems.isEmpty else { throw PlanError.badParameters(problems) }
-        // The Loans advice sets staying against a loan at his starts here, which before a season begins are last season's.
-        var loans = loans
-        loans.history = history
-        loans.friendlies = friendlies
-        loans.readings = readings
-        loans.ownClub = ownClub
         func solve(_ players: [Player]) throws -> SquadView {
             try SquadView.solve(tactic: tactic, players: players, ownClub: ownClub, catalog: catalog, profile: profile,
                                 parameters: parameters)
@@ -278,6 +272,14 @@ public enum Removal {
                        recalls: [PlayerID: LoanRecall] = [:],
                        plannedNextSeason: [PlayerID: SlotID] = [:],
                        friendlies: Set<FixtureID> = []) throws -> RemovalReport {
+        // The Loans advice sets staying against a loan at his starts here, which before a season begins are last
+        // season's, less the matches he was injured or away for. Copied here, in the report every caller reaches: until
+        // 1 January 2027 only the report that works the elevens out copied the lineups, which the app does not call.
+        var loanInputs = loans
+        loanInputs.history = history
+        loanInputs.friendlies = friendlies
+        loanInputs.readings = readings
+        loanInputs.ownClub = ownClub
         // Sorting by key makes every list, and the first error, independent of input order.
         var own: [Player] = []
         var loanedIn: [Player] = []
@@ -343,14 +345,14 @@ public enum Removal {
             var firstChoiceAt: SlotID?
             if case .first(let slot)? = tier { firstChoiceAt = slot }
             let lastLoan = try LastLoan.of(player, outlook: outlook, readings: readings[player.id] ?? [],
-                                           entry: loans.entries[player.id], asOf: asOf, growth: growth, parameters: parameters)
+                                           entry: loanInputs.entries[player.id], asOf: asOf, growth: growth, parameters: parameters)
             var prospect = LoanOutProspect(outlook: outlook, rules: parameters.loanOutRules.value)
             prospect.lastLoanBy = lastLoan?.decideBy
             let placement = try LoanOut.placement(
                 for: player, prospect: prospect, gettingMatches: matchesHere?.isEnough ?? false,
                 firstChoiceAt: firstChoiceAt, neededAt: squad.need(of: player.id, tier: tier)?.slot,
                 nextWhereThin: squad.nextWhereThin(player.id, tier: tier),
-                inputs: loans, asOf: asOf,
+                inputs: loanInputs, asOf: asOf,
                 rules: parameters.loanOutRules.value, renewAtMonthsOrFewer: parameters.loanForMatchesMonthsAbove.value)
             var loan: LoanOutAdvice?
             var isNextWhereThin = false
@@ -380,7 +382,7 @@ public enum Removal {
         for player in loanedOut {
             let (outlooks, worths, squad) = sold.contains(player.id) ? going ?? staying : staying
             let lastLoan = try LastLoan.of(player, outlook: outlooks[player.id], readings: readings[player.id] ?? [],
-                                           entry: loans.entries[player.id], asOf: asOf, growth: growth, parameters: parameters)
+                                           entry: loanInputs.entries[player.id], asOf: asOf, growth: growth, parameters: parameters)
             let one = Self.advice(for: player, traits: traits[player.id]!, outlook: outlooks[player.id], matchesHere: nil,
                                   worth: worths[player.id], loan: nil, isNextWhereThin: false, squad: squad,
                                   contractRunningOut: isContractRunningOut(player), loanedTo: player.loanedTo ?? "",
@@ -400,7 +402,7 @@ public enum Removal {
         let loanReport = LoanOutReport(
             loanOut: loanOut.sorted(by: byAge), betterStaying: betterStaying.sorted(by: byAge),
             outOnLoan: try loanedOut.map {
-                var check = LoanOut.check(for: $0, inputs: loans, asOf: asOf, rules: parameters.loanOutRules.value)
+                var check = LoanOut.check(for: $0, inputs: loanInputs, asOf: asOf, rules: parameters.loanOutRules.value)
                 check.sharedWith = try LoanOut.sharedPlaces(for: $0, among: loanedOut, parameters: parameters)
                 check.recallToSquad = recalls[$0.id]
                 check.flat = LoanOut.flatSpell(for: $0, spell: growth.flat[$0.id], began: check.began, asOf: asOf,

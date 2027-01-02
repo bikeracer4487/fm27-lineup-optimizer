@@ -272,3 +272,31 @@ extension LoanOutRemovalTests {
         #expect(staying > away && !after.loanOut.loanOut.contains { $0.player == playing.id })
     }
 }
+
+/// The app reaches Player Removal through the report that is handed the elevens already worked out
+/// (`Advisors.removal`), not the one that works them out. Found on the owner's data on 1 January 2027: only the
+/// second copied the confirmed lineups into the Loans advice, so in the app a player's starts here last season were
+/// never read in July and his line said "with no starts here counted".
+extension LoanOutRemovalTests {
+    @Test func theReportHandedItsElevensReadsLastSeasonsStartsToo() throws {
+        let july = Day(year: 2035, month: 7, day: 18)!
+        var lad = young("Rotated", age: 20, professionalism: 17, ability: 161, potential: 187, squad: .firstTeam)
+        lad.extras["StatsContainer.OverallClub.Starts"] = "0"
+        // 60 competitive lineups of 2034/35, every five days from 3 August; he started 19, under a third.
+        let history = StartHistory((0..<60).map { n in
+            ConfirmedLineup(fixture: FixtureID("s\(n)"), date: Day(year: 2034, month: 8, day: 3)!.adding(days: n * 5),
+                            starters: [.D_L: n < 19 ? lad.id : PlayerID(key: "other")])
+        })
+        let players = try PlannerFixture.squad() + [lad]
+        let view = try SquadView.solve(tactic: tactic, players: players, ownClub: "Oxford City", catalog: catalog, profile: profile,
+                                       parameters: parameters)
+        let leagues = try LoanLeagueCatalog.bundled()
+        let report = try Removal.report(players: players, ownClub: "Oxford City", money: .weeklyPounds, history: history,
+                                        asOf: july, retraining: [], assignments: try tactic.assignments(catalog: catalog),
+                                        elevens: view.elevens, depth: view.depth, parameters: parameters,
+                                        loans: LoanOutInputs(entries: [:], leagues: leagues))
+        let advice = try #require((report.loanOut.loanOut + report.loanOut.betterStaying).first { $0.player == lad.id })
+        let found = try #require(advice.stayOrLoan, "staying and the loan are not within a point, or staying is not ahead by more")
+        #expect(found.starts == HomeStarts(aMonth: 19.0 / 60 * 6, basis: .lastSeason))
+    }
+}
