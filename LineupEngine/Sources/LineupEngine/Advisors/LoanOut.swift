@@ -22,10 +22,17 @@ public struct LoanOutEntry: Equatable, Codable, Sendable {
 public struct LoanOutInputs: Equatable, Sendable {
     public var entries: [PlayerID: LoanOutEntry]
     public var leagues: LoanLeagueCatalog
+    /// The club's confirmed lineups and the fixtures among them that are friendlies: his starts here last season, read
+    /// before a new season begins, for staying set against a loan (`LoanOut.stayingAgainstLoan`).
+    public var history: StartHistory
+    public var friendlies: Set<FixtureID>
 
-    public init(entries: [PlayerID: LoanOutEntry], leagues: LoanLeagueCatalog) {
+    public init(entries: [PlayerID: LoanOutEntry], leagues: LoanLeagueCatalog, history: StartHistory = StartHistory([]),
+                friendlies: Set<FixtureID> = []) {
         self.entries = entries
         self.leagues = leagues
+        self.history = history
+        self.friendlies = friendlies
     }
 
     /// No entries, the bundled leagues (none if they cannot be read).
@@ -109,6 +116,10 @@ public enum StayReason: Equatable, Sendable {
     /// whatever the leagues offer (the owner's decision of 31 December 2026,
     /// docs/superpowers/specs/2026-12-31-fm27-stay-for-the-plan-design.md).
     case inThePlan(slot: SlotID)
+    /// Staying is likely to grow him as much as the better of the leagues he would be aimed at, or more, by the growth
+    /// estimate: `staying` at his `startsHere` a month (`lastSeason`'s, before a new season begins) against `loan` as a
+    /// regular starter in `league`, over the same months (1 January 2027).
+    case growsMoreHere(staying: Double, loan: Double, startsHere: Double, lastSeason: Bool, league: LoanLeague)
 }
 
 public struct LoanOutAdvice: Equatable, Sendable {
@@ -342,12 +353,22 @@ public enum LoanOut {
         // player as much as a loan.
         let planned = prospect.plannedFirstAt
         let stays = inTheU18s || planned != nil
-        let aim = stays ? nil : option(aimTier)
-        let fallback = stays || fallbackTier == aimTier ? nil : option(fallbackTier)
+        var aim = stays ? nil : option(aimTier)
+        var fallback = stays || fallbackTier == aimTier ? nil : option(fallbackTier)
+        // A league passes the bar of starts, but would he grow more there than here? Until 1 January 2027 nothing on
+        // this tab asked: a player who started over three matches a month at home was sent out for the same starts.
+        var growsMoreHere: StayReason?
+        if let found = try stayingAgainstLoan(player, aim: aim, fallback: fallback, asOf: asOf, inputs: inputs, rules: rules),
+           found.staying + startsNoise >= found.loan {
+            growsMoreHere = .growsMoreHere(staying: found.staying, loan: found.loan, startsHere: found.starts.aMonth,
+                                           lastSeason: found.starts.fromLastSeason, league: found.league)
+            aim = nil
+            fallback = nil
+        }
         let loanHimOut = aim != nil || fallback != nil
         // Every tier holds its English league, so with no option left he stays for want of starts.
         let stayReason: StayReason? = loanHimOut ? nil
-            : planned.map { .inThePlan(slot: $0) } ?? (inTheU18s ? .inTheU18s(age: player.age) : .tooFewStarts)
+            : planned.map { .inThePlan(slot: $0) } ?? (inTheU18s ? .inTheU18s(age: player.age) : growsMoreHere ?? .tooFewStarts)
 
         var advice = LoanOutAdvice(
             player: player.id, name: player.name, age: player.age, ability: player.currentAbility,
@@ -396,6 +417,43 @@ public enum LoanOut {
                          leagueUnlisted: unlisted, leagueAssumed: league == nil,
                          starts: starts, needed: needed, began: began, beganAssumed: seen == nil, seasonMonths: months,
                          state: state, recall: state == .behind ? recallTiming(on: asOf, rules: rules.recall.value) : nil)
+    }
+
+    /// Staying set against a loan by the growth estimate, for a player the leagues of `aim` and `fallback` would take;
+    /// nil with neither. Both run over the same months: from the later of `asOf` and 1 August to the day loans are
+    /// measured to (`LoanGrowthRules.measuredToMonth` and `measuredToDay`, 30 April) of the season in hand, or of the
+    /// next once that day has passed. Staying is at his starts here (`LoanCandidates.homeStarts`) in the squad he is
+    /// in; the loan is the better of the two tiers', as a regular starter in the tier's first league with a figure for
+    /// its starts (the bar, for a tier of reputation bands alone), and `league` is that league. May is left out of
+    /// both: it grew players a little at home and a little less on loan. Throws `RatingError.missingAttribute` for a
+    /// player without Professionalism.
+    static func stayingAgainstLoan(_ player: Player, aim: TierOption?, fallback: TierOption?, asOf: Day,
+                                   inputs: LoanOutInputs, rules: LoanOutRules) throws
+        -> (staying: Double, loan: Double, starts: HomeStarts, league: LoanLeague)? {
+        let options = [aim, fallback].compactMap { $0 }
+        guard !options.isEmpty else { return nil }
+        let numbers = rules.growth.value
+        let professionalism = try LoanCandidates.professionalism(of: player)
+        func measuredTo(_ season: Season) -> Day {
+            Day(year: season.startYear + 1, month: numbers.measuredToMonth, day: numbers.measuredToDay) ?? season.start
+        }
+        var season = Season(containing: asOf)
+        if asOf > measuredTo(season) { season = Season(startYear: season.startYear + 1) }
+        let months = Double(max(max(asOf, season.start).days(to: measuredTo(season)), 0)) / LoanGames.daysAMonth
+        let home = LoanCandidates.homeStarts(player, asOf: asOf, history: inputs.history, friendlies: inputs.friendlies)
+        let staying = LoanCandidates.grown(age: player.age, room: Double(player.potentialAbility - player.currentAbility),
+                                           professionalism: professionalism, added: LoanCandidates.addedAtHome(player, rules: rules),
+                                           perStart: numbers.perStart, startsAMonth: home.aMonth, months: months, rules: numbers)
+        var best: (growth: Double, league: LoanLeague)?
+        for option in options {
+            guard let choice = option.options.first(where: { $0.expectedStarts != nil }) ?? option.options.first else { continue }
+            let growth = LoanCandidates.growth(age: player.age, ability: player.currentAbility, potential: player.potentialAbility,
+                                               professionalism: professionalism, tier: option.tier,
+                                               startsAMonth: choice.expectedStarts ?? rules.startsAMonth.value, months: months,
+                                               rules: rules).ability
+            if best.map({ growth > $0.growth }) ?? true { best = (growth, choice.league) }
+        }
+        return best.map { (staying, $0.growth, home, $0.league) }
     }
 
     /// The mark for a loan whose player, of `flatSpellToAge` or under and below his potential, has gone

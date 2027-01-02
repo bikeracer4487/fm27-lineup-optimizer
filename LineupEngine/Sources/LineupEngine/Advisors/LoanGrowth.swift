@@ -71,17 +71,21 @@ public struct LoanGrowthRules: Equatable, Codable, Sendable {
     /// The same for a player of `LoanSaveRules.stayInTheU18sToAge` or under in the U21s.
     public var atHomeU21Young: Double
     public var atHomeU18: Double
+    /// The day of the season loans are measured to: after it they gave few starts and little growth.
+    public var measuredToMonth: Int
+    public var measuredToDay: Int
 
     public init(perStart: Double, perStartALevel: Double, mostStarts: Double, youngToAge: Int, youngBase: Double,
                 olderBase: Double, perRoom: Double, roomCounted: Double, perProfessionalism: Double,
                 professionalismFrom: Int, atHomeFirstTeam: Double, atHomeU21: Double, atHomeU21Young: Double,
-                atHomeU18: Double) {
+                atHomeU18: Double, measuredToMonth: Int, measuredToDay: Int) {
         self.perStart = perStart; self.perStartALevel = perStartALevel; self.mostStarts = mostStarts
         self.youngToAge = youngToAge; self.youngBase = youngBase; self.olderBase = olderBase; self.perRoom = perRoom
         self.roomCounted = roomCounted; self.perProfessionalism = perProfessionalism
         self.professionalismFrom = professionalismFrom
         self.atHomeFirstTeam = atHomeFirstTeam; self.atHomeU21 = atHomeU21; self.atHomeU21Young = atHomeU21Young
         self.atHomeU18 = atHomeU18
+        self.measuredToMonth = measuredToMonth; self.measuredToDay = measuredToDay
     }
 }
 
@@ -156,18 +160,23 @@ extension LoanCandidates {
 
         let home = homeStarts(player, asOf: asOf, history: history, friendlies: friendlies)
         let starts = home.aMonth
-        // The youth squads are worth more to a player of 17 or under: measured to 17, and only three of the U18s'
-        // months were an older player's.
-        let young = player.age <= rules.save.value.stayInTheU18sToAge
-        let added = switch player.squad {
-        case .firstTeam: numbers.atHomeFirstTeam
-        case .u21: young ? numbers.atHomeU21Young : numbers.atHomeU21
-        case .u18: young ? numbers.atHomeU18 : numbers.atHomeU21
-        }
+        let added = addedAtHome(player, rules: rules)
         return LoanStaying(ability: grown(age: player.age, room: Double(player.potentialAbility - player.currentAbility),
                                           professionalism: professionalism, added: added, perStart: numbers.perStart,
                                           startsAMonth: starts, months: months, rules: numbers),
                            startsAMonth: starts, months: months, startsFromLastSeason: home.fromLastSeason)
+    }
+
+    /// What a month at home adds beyond a loan's with the same starts, by the squad he is in. The youth squads are
+    /// worth more to a player of 17 or under: measured to 17, and only three of the U18s' months were an older player's.
+    static func addedAtHome(_ player: Player, rules: LoanOutRules) -> Double {
+        let numbers = rules.growth.value
+        let young = player.age <= rules.save.value.stayInTheU18sToAge
+        return switch player.squad {
+        case .firstTeam: numbers.atHomeFirstTeam
+        case .u21: young ? numbers.atHomeU21Young : numbers.atHomeU21
+        case .u18: young ? numbers.atHomeU18 : numbers.atHomeU21
+        }
     }
 
     /// His starts a month for the club. In a season under way (and in June, when FMRTE still holds the season's total)

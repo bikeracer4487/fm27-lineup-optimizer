@@ -108,6 +108,14 @@ extension AdvisorText {
             "No league where he would start gives a regular starter about \(bar(rules.startsAMonth.value)) starts a month."
         case .inThePlan(let slot):
             plannedFirstEleven(at: slot) + ": keep him and play him."
+        case .growsMoreHere(let staying, let loan, let startsHere, let lastSeason, let league):
+            // "Staying is likely to grow him more: about +10.5 at 3.4 starts a month here last season, against about
+            // +8.5 as a regular starter in the Premier League (this tool's estimate, from your own loans)."
+            "Staying is likely to grow him more: about \(loanGrowthFigure(staying)) "
+                + (startsHere > 0 ? "at \(oneDecimal(startsHere)) starts a month here\(lastSeason ? " last season" : "")"
+                    : lastSeason ? "with no starts here last season" : "with no starts here counted")
+                + ", against about \(loanGrowthFigure(loan)) as a regular starter in "
+                + (league.isBand ? inSentence(league) : "the \(league.name)") + " (this tool's estimate, from your own loans)."
         }
     }
 

@@ -19,7 +19,8 @@ import Testing
         #expect(r == LoanGrowthRules(perStart: 0.19, perStartALevel: 0.067, mostStarts: 4, youngToAge: 18,
                                      youngBase: -0.39, olderBase: -0.64, perRoom: 0.036, roomCounted: 40,
                                      perProfessionalism: 0.056, professionalismFrom: 13,
-                                     atHomeFirstTeam: 0.18, atHomeU21: 0.02, atHomeU21Young: 0.63, atHomeU18: 1.01))
+                                     atHomeFirstTeam: 0.18, atHomeU21: 0.02, atHomeU21Young: 0.63, atHomeU18: 1.01,
+                                     measuredToMonth: 4, measuredToDay: 30))
         #expect(rules.growth.evidence == .fm27Measured)
     }
 

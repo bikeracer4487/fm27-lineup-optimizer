@@ -87,12 +87,13 @@ import Testing
         }
     }
 
-    /// The advice read Professionalism for the youth floor of the match-points arithmetic, which is gone: a player
-    /// without it is placed as any other (the estimate behind his prospect still refuses him, where it is read).
-    @Test func theAdviceNoLongerReadsProfessionalism() throws {
+    /// The advice reads Professionalism again since 1 January 2027, for the growth it sets a loan against staying by
+    /// (from 14 December 2026 until then it read none of his attributes): a player without it is an error naming him,
+    /// and at either end of it this player, who starts nothing here, is loaned all the same.
+    @Test func theAdviceReadsProfessionalismForItsGrowthEstimate() throws {
         var player = lad(age: 18)
         player.attributes[.professionalism] = nil
-        #expect(try advice(player) == advice(lad(age: 18)))
+        #expect(throws: RatingError.missingAttribute(player: "Lad", attribute: .professionalism)) { try advice(player) }
         #expect(try advice(lad(age: 18, professionalism: 1)) == advice(lad(age: 18, professionalism: 20)))
     }
 

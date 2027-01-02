@@ -233,6 +233,10 @@ public enum Removal {
                               friendlies: Set<FixtureID> = []) throws -> RemovalReport {
         let problems = FitnessModel.problems(in: parameters)
         guard problems.isEmpty else { throw PlanError.badParameters(problems) }
+        // The Loans advice sets staying against a loan at his starts here, which before a season begins are last season's.
+        var loans = loans
+        loans.history = history
+        loans.friendlies = friendlies
         func solve(_ players: [Player]) throws -> SquadView {
             try SquadView.solve(tactic: tactic, players: players, ownClub: ownClub, catalog: catalog, profile: profile,
                                 parameters: parameters)
